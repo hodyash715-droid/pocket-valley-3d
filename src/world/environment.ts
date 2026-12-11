@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { WORLD_LAYOUT } from '../data/worldLayout';
 import type { WorldTextureSet } from '../textures/proceduralTextures';
+import { getKitBounds, getKitPiece } from '../assets/library';
 import { getGroundHeight, isInsideStoryGate, isWithinWalkableZones } from './terrain';
 
 export interface EnvironmentHandle {
@@ -484,6 +485,33 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
   const ownedTextures: THREE.Texture[] = [];
   const shaderMaterials: THREE.ShaderMaterial[] = [];
   const windTimeUniform = { value: 0 };
+
+  /** Places a ready-made piece from the model kit (buildings, rocks, props) into the world. */
+  const addKit = (
+    piece: string,
+    x: number,
+    z: number,
+    scale: number | [number, number, number],
+    rotY = 0,
+    y = getGroundHeight(x, z)
+  ): THREE.Object3D => {
+    const obj = getKitPiece(piece);
+    if (typeof scale === 'number') obj.scale.setScalar(scale);
+    else obj.scale.set(scale[0], scale[1], scale[2]);
+    obj.position.set(x, y, z);
+    obj.rotation.y = rotY;
+    obj.traverse((o) => {
+      // Geometry and material belong to the model library: never dispose them from here.
+      o.userData.sharedAsset = true;
+      const mesh = o as THREE.Mesh;
+      if (mesh.isMesh) {
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+      }
+    });
+    root.add(obj);
+    return obj;
+  };
 
   const trackTex = (tex: THREE.CanvasTexture, rx: number, ry: number): THREE.CanvasTexture => {
     const c = cloneTex(tex, rx, ry);
@@ -1409,13 +1437,6 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
     color: 0xc2b59e,
     roughness: 0.82,
   });
-  const cliffMat = new THREE.MeshStandardMaterial({
-    color: 0x89745b,
-    map: trackTex(textures.gymBrick, 2.5, 2.5),
-    bumpMap: trackTex(textures.brickBump, 2.5, 2.5),
-    bumpScale: 0.1,
-    roughness: 0.94,
-  });
 
   const stairSteps = 8;
   for (let i = 0; i < stairSteps; i++) {
@@ -1479,23 +1500,29 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
   daisRunner.receiveShadow = true;
   root.add(daisRunner);
 
-  // Towering Rocky Canyon Cliff Walls framing Stonecrest Hall Summit
-  const canyonRockGeo = new THREE.DodecahedronGeometry(1, 0);
+  // Towering rocky canyon walls framing Stonecrest Hall Summit
+  const cliffPieces = ['mountain_A', 'mountain_B', 'mountain_C', 'mountain_A_grass', 'mountain_B_grass', 'mountain_C_grass'];
   const placeCliffMass = (cx: number, cz: number, sx: number, sy: number, sz: number) => {
-    const crag = new THREE.Mesh(canyonRockGeo, cliffMat);
-    crag.scale.set(sx, sy, sz);
-    crag.position.set(cx, sy * 0.65, cz);
-    crag.rotation.set((rand() - 0.5) * 0.2, rand() * Math.PI, (rand() - 0.5) * 0.2);
-    crag.castShadow = true;
-    crag.receiveShadow = true;
-    root.add(crag);
+    const piece = cliffPieces[Math.floor(rand() * cliffPieces.length)];
+    const turn = (Math.floor(rand() * 6) * Math.PI) / 3;
+    const jitter = 0.94 + rand() * 0.12;
+    addKit(piece, cx, cz, [sx * 1.2 * jitter, sy * 0.78, sz * 1.2 * jitter], turn, -0.3);
   };
   for (let z = -68; z >= -104; z -= 4.2) {
     placeCliffMass(-18.2 - rand() * 2.2, z, 3.8 + rand() * 1.4, 5.4 + rand() * 3.6, 3.8 + rand() * 1.2);
     placeCliffMass(18.2 + rand() * 2.2, z, 3.8 + rand() * 1.4, 5.4 + rand() * 3.6, 3.8 + rand() * 1.2);
   }
   for (let x = -20; x <= 20; x += 4.5) {
-    placeCliffMass(x, -104.5 - rand() * 2.0, 4.2 + rand() * 1.5, 7.2 + rand() * 4.5, 4.2 + rand() * 1.5);
+    const cz = -104.5 - rand() * 2.0;
+    const sx = 4.2 + rand() * 1.5;
+    const sy = 7.2 + rand() * 4.5;
+    const sz = 4.2 + rand() * 1.5;
+    // The castle keep fills the middle of the north wall
+    if (Math.abs(x) < 9) {
+      rand(); rand(); rand(); // keep the seeded layout of everything placed after this stable
+      continue;
+    }
+    placeCliffMass(x, cz, sx, sy, sz);
   }
   for (const sx of [-9.5, -13.5, 9.5, 13.5]) {
     placeCliffMass(sx, -68.2, 2.8, 3.2 + rand() * 1.4, 2.2);
@@ -1578,6 +1605,64 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
     root.add(sg);
   }
 
+  // --- 10b. Set dressing from the model kit: wells, market tents, barrels, crates, training gear ---
+  // [piece, x, z, scale, turn]. Pieces big enough to block the way have a matching entry in WORLD_LAYOUT.colliders.
+  const dressing: [string, number, number, number, number][] = [
+    // Willowbrook
+    ['well_blue', -10, 13.6, 6, 0],
+    ['barrel', -5.9, 3.6, 7, 0.4],
+    ['crate_A_big', -5.7, 2.3, 7, 0.3],
+    ['sack', -6.0, 1.1, 7, 1.2],
+    ['crate_B_big', 5.8, 0.7, 7, -0.2],
+    ['bucket_water', 5.9, 2.0, 7, 0],
+    ['flag_blue', 6.2, 4.7, 9, 0],
+    ['flag_red', -6.2, 4.7, 9, 0],
+    // Meadow Trail camp
+    ['tent', -14.5, -17.2, 6, 0.6],
+    ['crate_A_small', -12.4, -16.2, 7, 0.9],
+    // Crossroads
+    ['tavern_yellow', -18.6, -63.2, 5.6, 0],
+    ['tent', 19.3, -51.6, 6, -0.5],
+    ['crate_long_A', 18.9, -48.9, 7, 0.3],
+    ['barrel', -8.6, -50.2, 7, 0],
+    ['barrel', -8.4, -51.4, 7, 1.1],
+    ['crate_A_small', -8.7, -52.5, 7, 0.5],
+    // Stonecrest trial ground
+    ['weaponrack', -12.6, -76, 7, Math.PI / 2],
+    ['target', 12.6, -76, 7, -Math.PI / 2],
+    ['target', 12.6, -79.5, 7, -Math.PI / 2],
+    ['flag_red', -7, -94.4, 10, 0],
+    ['flag_red', 7, -94.4, 10, 0],
+    // Lakeshore
+    ['watermill_blue', 41, -69.2, 6.5, 0],
+    // Tidewater
+    ['barrel', 74.0, -43.4, 7, 0],
+    ['crate_B_small', 74.1, -44.6, 7, 0.4],
+    ['crate_long_A', 92.3, -44.0, 7, Math.PI / 2],
+    ['sack', 92.4, -45.7, 7, 0.7],
+    ['flag_green', 73.2, -41.6, 9, 0],
+    ['flag_yellow', 92.8, -41.6, 9, 0],
+    // Landmarks just outside the paths, one per area
+    ['lumbermill_green', -38, -71.2, 5.5, 0],
+    ['resource_lumber', -32.6, -68.6, 7, 0.3],
+    ['trees_A_cut', -44.5, -69.6, 4.5, 0.8],
+    ['blacksmith_red', 105.2, -56, 5.5, -Math.PI / 2],
+    ['resource_stone', 103.2, -50.6, 7, 0.5],
+    ['tower_A_blue', 104, -69.5, 5.5, -Math.PI / 2],
+    ['mine_red', 63.2, -88, 5, Math.PI / 2],
+    ['tower_A_red', 64, -112, 5.5, Math.PI / 2],
+  ];
+  // Footprint radius of each piece, so trees keep clear of it.
+  const dressingClear: [number, number, number][] = [];
+  for (const [piece, px, pz, scale, turn] of dressing) {
+    addKit(piece, px, pz, scale, turn);
+    const bounds = getKitBounds(piece);
+    if (bounds) {
+      const size = bounds.getSize(new THREE.Vector3());
+      dressingClear.push([px, pz, Math.max(size.x, size.z) * scale * 0.5 + 1.7]);
+    }
+  }
+
   // --- 11. Sculpted Storybook Trees (Flared Bark Trunks + 5-Cluster Wind-Swaying Foliage!) ---
   const treePositions: { x: number; y: number; z: number; scale: number; tint: THREE.Color }[] = [];
 
@@ -1596,6 +1681,9 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
     }
     for (const l of WORLD_LAYOUT.ledges) {
       if (Math.abs(tx - l.x) < l.width * 0.5 + 1.4 && Math.abs(tz - l.z) < 2.2) return true;
+    }
+    for (const [dx, dz, r] of dressingClear) {
+      if (Math.hypot(tx - dx, tz - dz) < r) return true;
     }
     if (tz > 20.5) return true;
     if (tz < -68.5 && tx > -22 && tx < 22) return true;
@@ -2100,6 +2188,7 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
         sm.dispose();
       }
       root.traverse((obj) => {
+        if (obj.userData.sharedAsset) return;
         if (obj instanceof THREE.Mesh || obj instanceof THREE.Points) {
           obj.geometry.dispose();
           if (Array.isArray(obj.material)) {

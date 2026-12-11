@@ -44,6 +44,7 @@ export function loadModelLibrary(onProgress?: (done: number, total: number) => v
           const mat = mesh.material as THREE.MeshStandardMaterial;
           if (mat.map) mat.map.anisotropy = 4;
         });
+        if (name === KIT) prepareKit(gltf.scene);
         assets.set(name, { scene: gltf.scene, clips: gltf.animations });
         onProgress?.(++done, entries.length);
       })
@@ -65,6 +66,67 @@ export function getModelAsset(name: string): ModelAsset {
 /** A fresh, independently posable copy. Geometry and materials stay shared with the library. */
 export function instantiateModel(name: string): THREE.Object3D {
   return cloneSkinned(getModelAsset(name).scene);
+}
+
+// --------------------------------------------------------------------------
+// Environment kit: buildings, trees, rocks and props that share one palette texture.
+// --------------------------------------------------------------------------
+const KIT = 'env-kit';
+const kitBounds = new Map<string, THREE.Box3>();
+
+/** The kit is stored with compact integer vertex data; world batching wants plain floats. */
+function prepareKit(scene: THREE.Object3D): void {
+  let shared: THREE.MeshStandardMaterial | null = null;
+  scene.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    const geo = mesh.geometry;
+    for (const key of Object.keys(geo.attributes)) {
+      const src = geo.attributes[key];
+      const out = new Float32Array(src.count * src.itemSize);
+      for (let i = 0; i < src.count; i++) {
+        for (let c = 0; c < src.itemSize; c++) out[i * src.itemSize + c] = src.getComponent(i, c);
+      }
+      geo.setAttribute(key, new THREE.BufferAttribute(out, src.itemSize));
+    }
+    if (!shared) {
+      shared = mesh.material as THREE.MeshStandardMaterial;
+      shared.roughness = 0.86;
+      shared.metalness = 0;
+      if (shared.map) {
+        // Palette texture: mip levels would bleed neighbouring swatches into each other.
+        shared.map.generateMipmaps = false;
+        shared.map.minFilter = THREE.LinearFilter;
+        shared.map.needsUpdate = true;
+      }
+    }
+    mesh.material = shared;
+  });
+}
+
+export function hasKitPiece(name: string): boolean {
+  return !!assets.get(KIT)?.scene.getObjectByName(name);
+}
+
+/** A copy of one kit piece (origin at its base centre). Geometry and material are shared. */
+export function getKitPiece(name: string): THREE.Object3D {
+  const source = getModelAsset(KIT).scene.getObjectByName(name);
+  if (!source) throw new Error(`Environment piece "${name}" is missing from the kit.`);
+  const copy = source.clone(true);
+  copy.position.set(0, 0, 0);
+  return copy;
+}
+
+/** Unscaled bounding box of a kit piece. */
+export function getKitBounds(name: string): THREE.Box3 {
+  let box = kitBounds.get(name);
+  if (!box) {
+    const piece = getKitPiece(name);
+    piece.updateMatrixWorld(true);
+    box = new THREE.Box3().setFromObject(piece);
+    kitBounds.set(name, box);
+  }
+  return box;
 }
 
 export function findClip(clips: THREE.AnimationClip[], ...names: string[]): THREE.AnimationClip | undefined {

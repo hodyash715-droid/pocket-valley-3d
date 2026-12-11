@@ -121,7 +121,7 @@ export const WORLD_LAYOUT: WorldLayout = {
       d: 6,
       roofColor: 0xd94b3d,
       wallColor: 0xfbf4e4,
-      collider: { x: -10, z: 2, w: 8.2, d: 6.2 },
+      collider: { x: -10, z: 1.58, w: 6.5, d: 7.0 },
     },
     {
       id: 'rival-home',
@@ -133,7 +133,7 @@ export const WORLD_LAYOUT: WorldLayout = {
       d: 6,
       roofColor: 0x3b8ea5,
       wallColor: 0xfbf4e4,
-      collider: { x: 10, z: 2, w: 8.2, d: 6.2 },
+      collider: { x: 10, z: 1.58, w: 6.5, d: 7.0 },
     },
     {
       id: 'prof-lab',
@@ -145,7 +145,7 @@ export const WORLD_LAYOUT: WorldLayout = {
       d: 5.5,
       roofColor: 0x5c7c99,
       wallColor: 0xf4f6f9,
-      collider: { x: 10, z: 11.8, w: 11.2, d: 5.6 },
+      collider: { x: 10, z: 11.49, w: 7.2, d: 5.9 },
     },
     {
       id: 'healing-center',
@@ -157,7 +157,7 @@ export const WORLD_LAYOUT: WorldLayout = {
       d: 6,
       roofColor: 0x3f9e6e,
       wallColor: 0xfff8f4,
-      collider: { x: -12, z: -51.5, w: 9.2, d: 6.2 },
+      collider: { x: -12, z: -51.8, w: 5.5, d: 6.8 },
     },
     {
       id: 'item-mart',
@@ -169,7 +169,7 @@ export const WORLD_LAYOUT: WorldLayout = {
       d: 6,
       roofColor: 0xe0a23a,
       wallColor: 0xf4f8ff,
-      collider: { x: 12, z: -51.5, w: 9.2, d: 6.2 },
+      collider: { x: 12, z: -51.66, w: 8.8, d: 6.5 },
     },
     {
       id: 'gym-arena',
@@ -181,7 +181,7 @@ export const WORLD_LAYOUT: WorldLayout = {
       d: 5,
       roofColor: 0x7b6d5b,
       wallColor: 0xb9aa96,
-      collider: { x: 0, z: -97.5, w: 18.4, d: 5.2 },
+      collider: { x: 0, z: -101.77, w: 12.1, d: 13.7 },
     },
     {
       id: 'tide-healing',
@@ -193,7 +193,7 @@ export const WORLD_LAYOUT: WorldLayout = {
       d: 6.5,
       roofColor: 0x3f9e6e,
       wallColor: 0xfff8f4,
-      collider: { x: 70, z: -67, w: 8.2, d: 6.7 },
+      collider: { x: 70, z: -67.05, w: 5.5, d: 6.8 },
     },
     {
       id: 'tide-shop',
@@ -205,7 +205,7 @@ export const WORLD_LAYOUT: WorldLayout = {
       d: 6,
       roofColor: 0xe0a23a,
       wallColor: 0xf4f8ff,
-      collider: { x: 95, z: -67, w: 7.2, d: 6.2 },
+      collider: { x: 95, z: -67.16, w: 8.8, d: 6.5 },
     },
     {
       id: 'tide-house-1',
@@ -217,7 +217,7 @@ export const WORLD_LAYOUT: WorldLayout = {
       d: 5,
       roofColor: 0x4f8fbf,
       wallColor: 0xf6efe2,
-      collider: { x: 70, z: -45, w: 7.2, d: 5.2 },
+      collider: { x: 70, z: -45.49, w: 5.7, d: 6.2 },
     },
     {
       id: 'tide-house-2',
@@ -229,7 +229,7 @@ export const WORLD_LAYOUT: WorldLayout = {
       d: 5,
       roofColor: 0x4f8fbf,
       wallColor: 0xf6efe2,
-      collider: { x: 96, z: -45, w: 7.2, d: 5.2 },
+      collider: { x: 96, z: -45.49, w: 5.7, d: 6.2 },
     },
   ],
   grassPatches: [
@@ -431,6 +431,18 @@ export const WORLD_LAYOUT: WorldLayout = {
     { x: -14.2, z: -26, w: 6.5, d: 6.5 }, // Meadow Trail western pond
   ],
   colliders: [
+    // Set dressing placed by world/environment.ts (wells, tents, crate stacks, training gear)
+    { x: -10, z: 13.6, w: 3.6, d: 4.0 },
+    { x: -5.8, z: 2.4, w: 1.5, d: 3.6 },
+    { x: 5.85, z: 1.3, w: 1.4, d: 2.4 },
+    { x: -14.5, z: -17.2, w: 3.0, d: 3.0 },
+    { x: -18.6, z: -63.2, w: 6.6, d: 7.6 },
+    { x: 19.3, z: -51.6, w: 3.0, d: 3.0 },
+    { x: -8.6, z: -51.3, w: 1.5, d: 3.4 },
+    { x: -12.6, z: -76, w: 1.2, d: 2.4 },
+    { x: 12.6, z: -77.7, w: 1.2, d: 5.0 },
+    { x: 74.05, z: -44.0, w: 1.4, d: 2.4 },
+    { x: 92.35, z: -44.8, w: 1.4, d: 3.2 },
     // Professor's Lab Table (in front of lab, open veranda)
     { x: 10, z: 16.4, w: 5.2, d: 1.4 },
     // Crossroads Town central fountain
