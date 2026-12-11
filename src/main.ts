@@ -1,0 +1,807 @@
+import * as THREE from 'three';
+import './styles/main.css';
+
+import { createAudioEngine } from './audio';
+import { createFieldBattle } from './battle/fieldBattle';
+import { getRivalStarterId, getSpecies } from './data/creatures';
+import { getZoneAt, getZoneById, WORLD_LAYOUT } from './data/worldLayout';
+import { modelsAndVfx } from './models';
+import { createSunlitEnvironmentMap } from './rendering/environment';
+import { createPostFxPipeline } from './rendering/postfx';
+import { gameStore } from './state/gameStore';
+import {
+  buyItem,
+  createRivalBattleContext,
+  createTrainerBattleContext,
+  createWildBattleContext,
+  useFieldHealingItem,
+} from './systems';
+import type {
+  BattleContext,
+  CameraMode,
+  ItemId,
+  NpcDefinition,
+  SignDefinition,
+  StarterOrbPedestal,
+  ZoneBounds,
+} from './types/game';
+import type { BattleResult, UiCallbacks, WorldCallbacks } from './types/modules';
+import { createUiController } from './ui';
+import { createOverworld } from './world';
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => window.setTimeout(resolve, ms));
+}
+
+function initGame(): void {
+  const canvas = document.getElementById('game-canvas') as HTMLCanvasElement | null;
+  const uiRoot = document.getElementById('ui-root');
+  if (!canvas || !uiRoot) {
+    throw new Error('Pocket Valley 3D failed to find #game-canvas or #ui-root.');
+  }
+
+  // --- Shared WebGL Renderer ---
+  const renderer = new THREE.WebGLRenderer({
+    canvas,
+    antialias: true,
+    powerPreference: 'high-performance',
+  });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.06;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+  const audio = createAudioEngine();
+
+  // Unlock Web Audio cleanly on the very first user gesture anywhere
+  let audioUnlocked = false;
+  const unlockAudioOnce = (): void => {
+    if (audioUnlocked) return;
+    audioUnlocked = true;
+    audio.unlock();
+    const st = gameStore.getState();
+    if (st.mode === 'title') {
+      audio.playMusic('title');
+    } else if (st.mode === 'overworld' || st.mode === 'dialogue' || st.mode === 'mart') {
+      audio.playMusic(getZoneById(st.currentZone).music);
+    }
+  };
+  window.addEventListener('pointerdown', unlockAudioOnce, { passive: true });
+  window.addEventListener('keydown', unlockAudioOnce, { passive: true });
+
+  // Prevent overlapping async event sequences (battles, dialogues, healing)
+  let sequenceBusy = false;
+  let lastCameraMode: CameraMode = gameStore.getState().cameraMode;
+  let lastZoneBannerId: string | null = null;
+
+  // --- Overworld Callbacks ---
+  const worldCallbacks: WorldCallbacks = {
+    onInteractNpc(npc: NpcDefinition): void {
+      if (sequenceBusy || gameStore.getState().mode !== 'overworld') return;
+      void handleNpcInteraction(npc);
+    },
+
+    onInteractSign(sign: SignDefinition): void {
+      if (sequenceBusy || gameStore.getState().mode !== 'overworld') return;
+      void runDialogue(sign.title, sign.lines);
+    },
+
+    onInteractStarterOrb(pedestal: StarterOrbPedestal): void {
+      if (sequenceBusy || gameStore.getState().mode !== 'overworld') return;
+      const st = gameStore.getState();
+      if (st.starterChosen) {
+        void runDialogue(
+          'Lab Table',
+          ['The remaining Bond Seed rests safely on its cushion.']
+        );
+        return;
+      }
+      openStarterSelection(pedestal.speciesId);
+    },
+
+    onInteractHealStation(): void {
+      if (sequenceBusy || gameStore.getState().mode !== 'overworld') return;
+      void handleHealingSequence();
+    },
+
+    onInteractMart(): void {
+      if (sequenceBusy || gameStore.getState().mode !== 'overworld') return;
+      audio.playSfx('ui-confirm');
+      overworld.setInputEnabled(false);
+      gameStore.setMode('mart');
+      ui.openMart();
+    },
+
+    onWildEncounter(speciesId: string, level: number): void {
+      if (sequenceBusy || gameStore.getState().mode !== 'overworld') return;
+      const ctx = createWildBattleContext(speciesId, level);
+      void runBattleSequence(ctx);
+    },
+
+    onTrainerSpotted(npc: NpcDefinition): void {
+      if (sequenceBusy || gameStore.getState().mode !== 'overworld') return;
+      void handleTrainerSightEncounter(npc);
+    },
+
+    onZoneChanged(zone: ZoneBounds): void {
+      const st = gameStore.getState();
+      if (st.mode === 'title') return;
+      if (lastZoneBannerId !== zone.id) {
+        lastZoneBannerId = zone.id;
+        ui.showZoneBanner(zone.name, zone.subtitle);
+      }
+      if (st.mode === 'overworld') {
+        audio.playMusic(zone.music);
+      }
+      gameStore.notify();
+    },
+
+    onLedgeHop(): void {
+      audio.playSfx('ledge-hop');
+    },
+
+    onGrassStep(): void {
+      audio.playSfx('grass-rustle');
+    },
+
+    onHintChanged(hint): void {
+      ui.setInteractHint(hint);
+    },
+  };
+
+  // --- UI Callbacks ---
+  const uiCallbacks: UiCallbacks = {
+    async onPractice() {
+      audio.unlock();
+      sequenceBusy = true;
+      gameStore.startPractice();
+      overworld.setTitleFlyover(false);
+      overworld.setInputEnabled(false);
+      overworld.teleportPlayer(0, 5, Math.PI);
+      const ctx = createWildBattleContext('granitox', 15);
+      ctx.canCatch = false;
+      ctx.trainerName = 'Practice';
+      gameStore.setMode('battle');
+      await battle.start(ctx);
+      window.location.reload();
+    },
+
+    onNewGame(): void {
+      audio.unlock();
+      gameStore.resetNewGame();
+      overworld.setStarterOrbTaken(null);
+      overworld.setTitleFlyover(false);
+      overworld.setCameraMode(gameStore.getState().cameraMode);
+      overworld.teleportPlayer(
+        WORLD_LAYOUT.playerSpawn.x,
+        WORLD_LAYOUT.playerSpawn.z,
+        0
+      );
+      lastZoneBannerId = 'starter-town';
+      audio.playMusic('town');
+      ui.showZoneBanner('Willowbrook', 'Shades of Your Journey Await');
+      void runOpeningWelcome();
+    },
+
+    onContinueGame(): void {
+      audio.unlock();
+      if (!gameStore.load()) {
+        ui.showToast('Could not open this save. Your original save is unchanged.');
+        return;
+      }
+      const st = gameStore.getState();
+      overworld.setStarterOrbTaken(null);
+      if (st.starterChosen && st.starterSpeciesId) {
+        overworld.setStarterOrbTaken(st.starterSpeciesId);
+        overworld.setStarterOrbTaken(getRivalStarterId(st.starterSpeciesId));
+      }
+      overworld.setTitleFlyover(false);
+      overworld.setCameraMode(st.cameraMode);
+      overworld.teleportPlayer(st.playerPos.x, st.playerPos.z, st.playerFacing);
+      overworld.setInputEnabled(true);
+      const zone = getZoneById(st.currentZone);
+      lastZoneBannerId = zone.id;
+      audio.playMusic(zone.music);
+      ui.showZoneBanner(zone.name, zone.subtitle);
+      if (gameStore.getFirstHealthyPartyIndex() < 0 && st.party.length) {
+        gameStore.healAllParty();
+      }
+      ui.showToast(`Welcome back to ${zone.name}!`);
+    },
+
+    onChooseStarter(speciesId: string): void {
+      if (sequenceBusy) return;
+      void handleStarterChosen(speciesId);
+    },
+
+    onToggleCamera(): void {
+      const cur = gameStore.getState().cameraMode;
+      const next: CameraMode =
+        cur === 'diorama' ? 'third-person' : cur === 'third-person' ? 'orbit' : 'diorama';
+      gameStore.setCameraMode(next);
+    },
+
+    onSetCameraMode(mode: CameraMode): void {
+      gameStore.setCameraMode(mode);
+    },
+
+    onToggleRetroFilter(): void {
+      const active = gameStore.toggleRetroFilter();
+      ui.showToast(active ? 'Retro Handheld Filter: ON' : 'Retro Handheld Filter: OFF');
+    },
+
+    onToggleMute(): void {
+      const muted = !audio.isMuted();
+      audio.setMuted(muted);
+      ui.showToast(muted ? 'Audio Muted' : 'Audio On');
+    },
+
+    onOpenParty(): void {
+      if (sequenceBusy || gameStore.getState().mode !== 'overworld') return;
+      overworld.setInputEnabled(false);
+      gameStore.setMode('party');
+      ui.openParty();
+    },
+
+    onOpenDex(): void {
+      if (sequenceBusy || gameStore.getState().mode !== 'overworld') return;
+      overworld.setInputEnabled(false);
+      gameStore.setMode('dex');
+      ui.openDex();
+    },
+
+    onTransfer(partyIndex, boxIndex): void {
+      const ok = gameStore.moveBetweenTeams(partyIndex, boxIndex);
+      audio.playSfx(ok ? 'ui-confirm' : 'ui-cancel');
+      if (!ok) ui.showToast('Keep at least one healthy partner in your party.');
+    },
+
+    onSwapParty(idxA: number, idxB: number): void {
+      gameStore.swapPartyOrder(idxA, idxB);
+      ui.showToast('Party order updated!');
+    },
+
+    onUseFieldPotion(itemId: ItemId, partyIndex: number): void {
+      const res = useFieldHealingItem(itemId, partyIndex);
+      if (res.ok) {
+        audio.playSfx('heal-jingle');
+      } else {
+        audio.playSfx('ui-cancel');
+      }
+      ui.showToast(res.message);
+    },
+
+    onBuyItem(itemId: ItemId): boolean {
+      const res = buyItem(itemId);
+      if (res.ok) {
+        audio.playSfx('coin');
+      } else {
+        audio.playSfx('ui-cancel');
+      }
+      ui.showToast(res.message);
+      return res.ok;
+    },
+
+    onCloseOverlay(): void {
+      const mode = gameStore.getState().mode;
+      if (
+        mode === 'party' ||
+        mode === 'dex' ||
+        mode === 'mart' ||
+        mode === 'starter-select'
+      ) {
+        gameStore.setMode('overworld');
+        overworld.setInputEnabled(true);
+      }
+    },
+
+    onContinueAfterVictory(): void {
+      gameStore.setMode('overworld');
+      overworld.setInputEnabled(true);
+      const zone = getZoneById(gameStore.getState().currentZone);
+      audio.playMusic(zone.music);
+    },
+  };
+
+  // --- Instantiate Modules ---
+  const envMap = createSunlitEnvironmentMap(renderer);
+  const overworld = createOverworld(canvas, worldCallbacks, modelsAndVfx);
+  overworld.scene.environment = envMap;
+  overworld.scene.environmentIntensity = 0.72;
+
+  const battle = createFieldBattle(overworld, modelsAndVfx, audio, uiRoot);
+
+  const postFx = createPostFxPipeline(
+    renderer,
+    overworld.scene,
+    overworld.camera,
+    window.innerWidth,
+    window.innerHeight
+  );
+  const ui = createUiController(uiRoot, uiCallbacks, audio, modelsAndVfx);
+
+  if (import.meta.env.DEV) {
+    (window as unknown as Record<string, unknown>).__pv = {
+      renderer, overworld, battle, gameStore, audio,
+      fightWild: (id: string, level: number) => runBattleSequence(createWildBattleContext(id, level)),
+    };
+  }
+
+  // Start in Title Flyover mode
+  overworld.setInputEnabled(false);
+  overworld.setTitleFlyover(true);
+
+  // Sync UI & camera whenever store updates
+  const syncAll = (): void => {
+    const st = gameStore.getState();
+    ui.syncState(st, st.mode === 'title' && gameStore.hasSaveData());
+    if (st.cameraMode !== lastCameraMode) {
+      lastCameraMode = st.cameraMode;
+      overworld.setCameraMode(st.cameraMode);
+      if (st.mode === 'overworld') {
+        const msg =
+          st.cameraMode === 'third-person'
+            ? 'Camera: Third-Person View (Drag / Q-E Look • Scroll Zoom)'
+            : st.cameraMode === 'orbit'
+              ? 'Camera: Free Orbit (Drag / Q-E / Scroll)'
+              : 'Camera: Classic 3/4 Diorama';
+        ui.showToast(msg);
+      }
+    }
+  };
+  gameStore.subscribe(syncAll);
+  syncAll();
+
+  // --- Choreographed Sequences ---
+
+  async function runOpeningWelcome(): Promise<void> {
+    sequenceBusy = true;
+    overworld.setInputEnabled(false);
+    gameStore.setMode('dialogue');
+    try {
+      await sleep(350);
+      await ui.showDialogue('Willowbrook', [
+        'Welcome to Willowbrook! Your grand 3D adventure begins today!',
+        "Pick a partner at Dr. Maren's Lab to the south-east. In the wild, approach a creature and press E to challenge it.",
+      ]);
+    } finally {
+      sequenceBusy = false;
+      gameStore.setMode('overworld');
+      overworld.setInputEnabled(true);
+    }
+  }
+
+  async function runDialogue(speaker: string | null, lines: string[]): Promise<void> {
+    sequenceBusy = true;
+    overworld.setInputEnabled(false);
+    gameStore.setMode('dialogue');
+    try {
+      await ui.showDialogue(speaker, lines);
+    } finally {
+      sequenceBusy = false;
+      gameStore.setMode('overworld');
+      overworld.setInputEnabled(true);
+    }
+  }
+
+  function openStarterSelection(initialSpeciesId?: string): void {
+    audio.playSfx('ui-confirm');
+    overworld.setInputEnabled(false);
+    gameStore.setMode('starter-select');
+    ui.openStarterSelector(initialSpeciesId);
+  }
+
+  async function handleStarterChosen(speciesId: string): Promise<void> {
+    sequenceBusy = true;
+    overworld.setInputEnabled(false);
+    ui.closeStarterSelector();
+
+    const starter = gameStore.chooseStarter(speciesId);
+    const sp = getSpecies(starter.speciesId);
+    const rivalStarterId = getRivalStarterId(speciesId);
+    const rivalSp = getSpecies(rivalStarterId);
+
+    overworld.setStarterOrbTaken(speciesId);
+    overworld.setStarterOrbTaken(rivalStarterId);
+
+    gameStore.setMode('dialogue');
+    audio.playSfx('level-up');
+    await ui.showDialogue('Dr. Maren', [
+      `Wonderful choice! You received ${sp.name}, the ${sp.title}!`,
+      'Here are 6 Bond Seeds and 4 Berry Tonics to start your journey. Treat your partner well!',
+    ]);
+
+    // Iconic Rival Challenge right after choosing starter!
+    audio.playSfx('alert-bang');
+    overworld.showNpcAlert('rival-kai', true);
+    await sleep(650);
+    await overworld.walkNpcTowardPlayer('rival-kai');
+    overworld.showNpcAlert('rival-kai', false);
+
+    await ui.showDialogue('Kai', [
+      `Hold it! I grabbed ${rivalSp.name} from the table — it has the edge over your ${sp.name}!`,
+      "Choose attacks with 1–4. Your partner moves and dodges. When you have more partners, press F to send them all and Tab to switch control.",
+    ]);
+
+    sequenceBusy = false;
+    const rivalCtx = createRivalBattleContext(speciesId);
+    await runBattleSequence(rivalCtx);
+  }
+
+  async function handleNpcInteraction(npc: NpcDefinition): Promise<void> {
+    const st = gameStore.getState();
+
+    if (npc.role === 'nurse') {
+      await handleHealingSequence(npc);
+      return;
+    }
+
+    if (npc.role === 'merchant') {
+      audio.playSfx('ui-confirm');
+      overworld.setInputEnabled(false);
+      gameStore.setMode('mart');
+      ui.openMart();
+      return;
+    }
+
+    if (npc.role === 'professor') {
+      if (!st.starterChosen) {
+        await runDialogue(npc.name, npc.dialogueBefore);
+        openStarterSelection('emberkit');
+      } else {
+        await runDialogue(npc.name, npc.dialogueAfter ?? npc.dialogueBefore);
+      }
+      return;
+    }
+
+    if (npc.role === 'rival') {
+      if (!st.starterChosen) {
+        await runDialogue(npc.name, npc.dialogueBefore);
+      } else if (!st.rivalDefeated && st.starterSpeciesId) {
+        await runDialogue(npc.name, [
+          "Ready for our first battle? Show me what your new partner can do!",
+        ]);
+        await runBattleSequence(createRivalBattleContext(st.starterSpeciesId));
+      } else {
+        await runDialogue(npc.name, npc.dialogueAfter ?? npc.dialogueBefore);
+      }
+      return;
+    }
+
+    if (npc.role === 'legend') {
+      await handleGuardianEncounter(npc);
+      return;
+    }
+
+    if (npc.requiresBadges && st.badges.length < npc.requiresBadges) {
+      await runDialogue(npc.name, ['Come back once you hold every crest in the valley.']);
+      return;
+    }
+
+    if (npc.role === 'trainer' || npc.role === 'gym-leader') {
+      if (!st.starterChosen) {
+        await runDialogue(npc.name, [
+          'Pick a partner from Dr. Maren first before challenging trainers!',
+        ]);
+        return;
+      }
+      if (st.defeatedTrainers.includes(npc.id)) {
+        await runDialogue(npc.name, npc.dialogueAfter ?? ['Great battle earlier!']);
+        return;
+      }
+      await runDialogue(npc.name, npc.dialogueBefore);
+      await runBattleSequence(createTrainerBattleContext(npc));
+      return;
+    }
+
+    await runDialogue(npc.name, npc.dialogueBefore);
+  }
+
+  /** Cloud Summit: meet Nimbuluma once Kai has been beaten, then roll the ending. */
+  async function handleGuardianEncounter(npc: NpcDefinition): Promise<void> {
+    const st = gameStore.getState();
+    if (st.storyComplete) {
+      await runDialogue(null, ['The clouds above the shrine drift quietly. The valley feels peaceful.']);
+      return;
+    }
+    if (!st.defeatedTrainers.includes('kai-summit')) {
+      await runDialogue(null, [...npc.dialogueBefore, 'Kai is calling to you from the summit path. Talk to Kai first.']);
+      return;
+    }
+    await runDialogue(npc.name, [
+      ...npc.dialogueBefore,
+      'Nimbuluma sings, and the clouds swirl down around you. It wants to see your bond for itself!',
+    ]);
+    const ctx = createWildBattleContext('nimbuluma', 30);
+    ctx.trainerName = 'Guardian';
+    ctx.trainerId = npc.id;
+    const outcome = await runBattleSequence(ctx);
+    if (outcome !== 'win' && outcome !== 'caught') return;
+    await runEnding(outcome === 'caught');
+  }
+
+  async function runEnding(caught: boolean): Promise<void> {
+    sequenceBusy = true;
+    overworld.setInputEnabled(false);
+    gameStore.setMode('dialogue');
+    try {
+      await ui.showDialogue(null, [
+        caught
+          ? 'Nimbuluma settles into your Bond Seed with a gentle hum. The guardian has chosen you.'
+          : 'Nimbuluma bows its great head, then rises back into the clouds, singing softly.',
+        'Rain begins to fall over the whole valley, warm and bright.',
+      ]);
+      await ui.showDialogue('Kai', [
+        'Did you see that?! Nobody is going to believe us.',
+        'Hey... thanks for being my rival. Same time next adventure?',
+      ]);
+      await ui.showDialogue('Dr. Maren', [
+        'I heard everything over the radio! You and your partners did something wonderful today.',
+        'The Field Guide still has empty pages. The valley is yours to explore!',
+      ]);
+    } finally {
+      sequenceBusy = false;
+    }
+    gameStore.completeStory();
+    audio.playMusic('victory');
+    audio.playSfx('badge-fanfare');
+    gameStore.setMode('victory');
+    ui.showGymVictory('Valley Champion');
+  }
+
+  async function handleTrainerSightEncounter(npc: NpcDefinition): Promise<void> {
+    if (gameStore.getState().defeatedTrainers.includes(npc.id)) return;
+    sequenceBusy = true;
+    overworld.setInputEnabled(false);
+    gameStore.setMode('dialogue');
+
+    audio.playSfx('alert-bang');
+    overworld.showNpcAlert(npc.id, true);
+    await sleep(650);
+    await overworld.walkNpcTowardPlayer(npc.id);
+    overworld.showNpcAlert(npc.id, false);
+    await ui.showDialogue(npc.name, npc.dialogueBefore);
+
+    sequenceBusy = false;
+    await runBattleSequence(createTrainerBattleContext(npc));
+  }
+
+  async function handleHealingSequence(carer?: NpcDefinition): Promise<void> {
+    const st = gameStore.getState();
+    const carerName = carer?.name ?? 'Caretaker Lin';
+    const greeting = carer?.dialogueBefore[0] ?? 'Welcome to the Crossroads Healing Grove!';
+    if (st.party.length === 0) {
+      await runDialogue(carerName, [
+        'Welcome to the Crossroads Healing Grove! Once you have a partner, I can heal your team anytime.',
+      ]);
+      return;
+    }
+
+    sequenceBusy = true;
+    overworld.setInputEnabled(false);
+    gameStore.setMode('dialogue');
+    try {
+      await ui.showDialogue(carerName, [
+        greeting,
+        'Rest your Bond Seeds on the warm moss tray for a moment...',
+      ]);
+
+      audio.playSfx('heal-jingle');
+      await overworld.playHealingTrayAnimation(st.party.length);
+      gameStore.healAllParty();
+      await sleep(300);
+
+      await ui.showDialogue(carerName, [
+        'All better! Your team is fully rested. Come back any time.',
+      ]);
+    } finally {
+      sequenceBusy = false;
+      gameStore.setMode('overworld');
+      overworld.setInputEnabled(true);
+    }
+  }
+
+  async function runBattleSequence(ctx: BattleContext): Promise<BattleResult['outcome']> {
+    sequenceBusy = true;
+    overworld.setInputEnabled(false);
+    ui.setInteractHint(null);
+
+    try {
+      gameStore.save();
+      gameStore.setMode('battle');
+      const result = await battle.start(ctx);
+
+      // Return to overworld with seamless post-battle flow
+      if (result.outcome === 'lose') {
+        // Wake up in front of the nearest caretaker (or at home before the first town).
+        const here = overworld.getPlayerPosition();
+        const carers = WORLD_LAYOUT.npcs.filter((n) => n.role === 'nurse');
+        let spot = { x: WORLD_LAYOUT.playerSpawn.x, z: WORLD_LAYOUT.playerSpawn.z };
+        let best = Math.hypot(here.x - spot.x, here.z - spot.z);
+        for (const n of carers) {
+          const d = Math.hypot(here.x - n.x, here.z - n.z);
+          if (d < best) {
+            best = d;
+            spot = { x: n.x + Math.sin(n.facing) * 2.2, z: n.z + Math.cos(n.facing) * 2.2 };
+          }
+        }
+        overworld.teleportPlayer(spot.x, spot.z, 0);
+        gameStore.healAllParty();
+        gameStore.setMode('overworld');
+        gameStore.save();
+        overworld.setInputEnabled(true);
+        audio.playMusic(getZoneById(gameStore.getState().currentZone).music);
+        ui.showToast('Your team rested and recovered full HP!');
+        return result.outcome;
+      }
+
+      // Commit the completed battle before any optional dialogue.
+      gameStore.setMode('dialogue');
+      gameStore.save();
+
+      // Hall Warden Badge Celebration!
+      if (result.outcome === 'win' && ctx.badgeReward) {
+        if (ctx.trainerDialogueAfter && ctx.trainerDialogueAfter.length > 0) {
+          gameStore.setMode('dialogue');
+          await ui.showDialogue(ctx.trainerName ?? 'Leader', ctx.trainerDialogueAfter);
+        }
+        audio.playMusic('victory');
+        audio.playSfx('badge-fanfare');
+        gameStore.setMode('victory');
+        ui.showGymVictory(ctx.badgeReward);
+        return result.outcome;
+      }
+
+      // Trainer post-battle banter (Rival / Route Trainers)
+      if (
+        result.outcome === 'win' &&
+        ctx.trainerDialogueAfter &&
+        ctx.trainerDialogueAfter.length > 0
+      ) {
+        gameStore.setMode('dialogue');
+        await ui.showDialogue(ctx.trainerName ?? null, ctx.trainerDialogueAfter);
+      }
+
+      gameStore.setMode('overworld');
+      overworld.setInputEnabled(true);
+      const pos = overworld.getPlayerPosition();
+      const zone = getZoneAt(pos.x, pos.z);
+      audio.playMusic(zone.music);
+      gameStore.save();
+      return result.outcome;
+    } finally {
+      sequenceBusy = false;
+    }
+  }
+
+  // --- Global Overworld Hotkeys (P: Party, X: Dex, G: Retro Filter, M: Mute) ---
+  window.addEventListener('keydown', (e: KeyboardEvent) => {
+    if (e.repeat) return;
+    const st = gameStore.getState();
+
+    if (e.code === 'KeyM' && st.mode !== 'title') {
+      uiCallbacks.onToggleMute();
+      return;
+    }
+
+    if (e.code === 'KeyG' && st.mode !== 'title') {
+      uiCallbacks.onToggleRetroFilter();
+      return;
+    }
+
+    if (st.mode === 'overworld' && !sequenceBusy) {
+      if (e.code === 'KeyP') {
+        e.preventDefault();
+        audio.playSfx('ui-select');
+        uiCallbacks.onOpenParty();
+      } else if (e.code === 'KeyX') {
+        e.preventDefault();
+        audio.playSfx('ui-select');
+        uiCallbacks.onOpenDex();
+      }
+    }
+  });
+
+  // --- Responsive Window Resize ---
+  // Adaptive resolution: if the machine cannot hold a smooth frame rate the internal render
+  // resolution steps down (and back up when there is headroom) instead of the game stuttering.
+  const maxPixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+  let pixelRatio = maxPixelRatio;
+  let frameEma = 1 / 60;
+  let slowFor = 0;
+  let fastFor = 0;
+  let drops = 0;
+  const applyPixelRatio = (): void => {
+    renderer.setPixelRatio(pixelRatio);
+    postFx.resize(window.innerWidth, window.innerHeight, pixelRatio);
+  };
+  const governQuality = (rawDt: number): void => {
+    if (rawDt > 0.25 || navigator.webdriver) return; // tab was in the background / automated test
+    frameEma += (rawDt - frameEma) * 0.08;
+    if (frameEma > 1 / 42) {
+      slowFor += rawDt;
+      fastFor = 0;
+    } else if (frameEma < 1 / 57) {
+      fastFor += rawDt;
+      slowFor = 0;
+    } else {
+      slowFor = 0;
+      fastFor = 0;
+    }
+    if (slowFor > 1.2 && pixelRatio > 0.6) {
+      pixelRatio = Math.max(0.6, pixelRatio * 0.85);
+      slowFor = 0;
+      drops++;
+      applyPixelRatio();
+    } else if (fastFor > 8 * (1 + drops * 2) && pixelRatio < maxPixelRatio) {
+      pixelRatio = Math.min(maxPixelRatio, pixelRatio * 1.1);
+      fastFor = 0;
+      applyPixelRatio();
+    }
+  };
+
+  const handleResize = (): void => {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    renderer.setSize(w, h);
+    postFx.resize(w, h, pixelRatio);
+    overworld.resize(w, h);
+
+  };
+  window.addEventListener('resize', handleResize);
+  window.addEventListener('pagehide', () => gameStore.save());
+
+  // --- Main 60fps Game Loop ---
+  let lastTime = performance.now();
+  let elapsed = 0;
+  let saveTimer = 0;
+  let lastMinimapX = Number.NaN;
+  let lastMinimapZ = Number.NaN;
+  let lastMinimapFacing = Number.NaN;
+  let minimapTimer = 0;
+
+  const tick = (now: number): void => {
+    requestAnimationFrame(tick);
+    const rawDt = (now - lastTime) / 1000;
+    const dt = Math.min(rawDt, 0.05);
+    lastTime = now;
+    governQuality(rawDt);
+    elapsed += dt;
+
+    const st = gameStore.getState();
+    battle.update(dt, elapsed);
+    overworld.update(dt, elapsed);
+    postFx.setBloomStrength(st.mode === 'battle' ? 0.34 : 0.28);
+    postFx.render(overworld.scene, overworld.camera);
+    if (st.mode !== 'battle') {
+      if (st.mode !== 'title') {
+        const pos = overworld.getPlayerPosition();
+        minimapTimer += dt;
+        const moved =
+          Number.isNaN(lastMinimapX) ||
+          Math.abs(pos.x - lastMinimapX) > 0.06 ||
+          Math.abs(pos.z - lastMinimapZ) > 0.06 ||
+          Math.abs(pos.facing - lastMinimapFacing) > 0.05;
+        if (moved && minimapTimer >= 0.08) {
+          minimapTimer = 0;
+          lastMinimapX = pos.x;
+          lastMinimapZ = pos.z;
+          lastMinimapFacing = pos.facing;
+          ui.updateMinimap(pos.x, pos.z, pos.facing);
+        }
+        st.playTimeSeconds += dt;
+        saveTimer += dt;
+        if (saveTimer >= 10) {
+          saveTimer = 0;
+          gameStore.save();
+        }
+      }
+    }
+  };
+  requestAnimationFrame(tick);
+}
+
+initGame();

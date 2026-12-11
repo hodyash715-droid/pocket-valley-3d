@@ -1,0 +1,101 @@
+import { getRivalStarterId, getSpecies } from '../data/creatures';
+import { getMove } from '../data/moves';
+import { WORLD_LAYOUT } from '../data/worldLayout';
+import { createCreatureInstance, gameStore } from '../state/gameStore';
+import type { BattleContext, CreatureInstance, NpcDefinition } from '../types/game';
+
+/** Creates a wild tall-grass encounter BattleContext */
+export function createWildBattleContext(speciesId: string, level: number): BattleContext {
+  const clampedLevel = Math.max(1, Math.min(50, Math.round(level)));
+  const wildCreature = createCreatureInstance(speciesId, clampedLevel);
+  const firstHealthy = gameStore.getFirstHealthyPartyIndex();
+
+  return {
+    kind: 'wild',
+    rewardCoins: Math.floor(15 + clampedLevel * 8),
+    enemyParty: [wildCreature],
+    enemyActiveIndex: 0,
+    playerActiveIndex: firstHealthy >= 0 ? firstHealthy : 0,
+    canRun: true,
+    canCatch: true,
+  };
+}
+
+/**
+ * Creates the classic Dr. Maren Lab Kai battle:
+ * Rival counter-picks at Level 4 with only its 2 basic Level-1 moves
+ * (just like the iconic Lab Rival duel!) so the opening battle is thrilling and fair.
+ */
+export function createRivalBattleContext(playerStarterId: string): BattleContext {
+  const rivalStarterId = getRivalStarterId(playerStarterId);
+  const rivalMon = createCreatureInstance(rivalStarterId, 4);
+  const rivalSpecies = getSpecies(rivalStarterId);
+  const basicMoves = rivalSpecies.learnset
+    .filter((entry) => entry.level === 1)
+    .map((entry) => {
+      const m = getMove(entry.moveId);
+      return { moveId: m.id, pp: m.maxPp, maxPp: m.maxPp };
+    });
+  if (basicMoves.length > 0) {
+    rivalMon.moves = basicMoves;
+  }
+
+  const rivalNpc = WORLD_LAYOUT.npcs.find((n) => n.id === 'rival-kai');
+  const firstHealthy = gameStore.getFirstHealthyPartyIndex();
+
+  return {
+    kind: 'rival',
+    trainerId: rivalNpc?.id ?? 'rival-kai',
+    trainerName: rivalNpc?.name ?? 'Kai',
+    trainerDialogueAfter: rivalNpc?.dialogueAfter,
+    rewardCoins: rivalNpc?.rewardCoins ?? 250,
+    enemyParty: [rivalMon],
+    enemyActiveIndex: 0,
+    playerActiveIndex: firstHealthy >= 0 ? firstHealthy : 0,
+    canRun: false,
+    canCatch: false,
+  };
+}
+
+/** Creates a Trainer or Hall Warden BattleContext from an NpcDefinition */
+export function createTrainerBattleContext(npc: NpcDefinition): BattleContext {
+  if (npc.role === 'rival') {
+    const starterId = gameStore.getState().starterSpeciesId ?? 'emberkit';
+    return createRivalBattleContext(starterId);
+  }
+
+  const partySpecs =
+    npc.party && npc.party.length > 0 ? npc.party : [{ speciesId: 'breezeling', level: 4 }];
+  // 'RIVAL_STARTER' stands for Kai's partner from the lab, fully grown by the summit.
+  const rivalStarter = getRivalStarterId(gameStore.getState().starterSpeciesId ?? 'emberkit');
+  const enemyParty = partySpecs.map((spec) => {
+    const id = spec.speciesId === 'RIVAL_STARTER' ? getSpecies(rivalStarter).evolvesTo ?? rivalStarter : spec.speciesId;
+    return createCreatureInstance(id, spec.level);
+  });
+  const isGymLeader = npc.role === 'gym-leader';
+  const firstHealthy = gameStore.getFirstHealthyPartyIndex();
+
+  return {
+    kind: isGymLeader ? 'gym-leader' : 'trainer',
+    trainerId: npc.id,
+    trainerName: npc.name,
+    trainerDialogueAfter: npc.dialogueAfter,
+    rewardCoins: npc.rewardCoins ?? (isGymLeader ? 1000 : 200),
+    badgeReward: npc.badgeReward,
+    enemyParty,
+    enemyActiveIndex: 0,
+    playerActiveIndex: firstHealthy >= 0 ? firstHealthy : 0,
+    canRun: false,
+    canCatch: false,
+  };
+}
+
+/** Generous XP yield so partners keep pace with each Warden's team */
+export function calculateXpReward(
+  defeatedEnemy: CreatureInstance,
+  battleKind: BattleContext['kind']
+): number {
+  const sp = getSpecies(defeatedEnemy.speciesId);
+  const multiplier = battleKind === 'wild' ? 1.15 : 1.5;
+  return Math.max(12, Math.floor(((sp.baseXpYield * defeatedEnemy.level) / 3.8) * multiplier));
+}

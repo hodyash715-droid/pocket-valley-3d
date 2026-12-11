@@ -1,0 +1,264 @@
+import { WORLD_LAYOUT } from '../data/worldLayout';
+import type { GameState, ZoneId } from '../types/game';
+import { hexNumToCss } from './helpers';
+import { objective } from '../systems/fieldGuide';
+
+const ZONE_FILLS: Record<ZoneId, string> = {
+  'starter-town': '#94d47e',
+  'route-1': '#82c570',
+  'crossroads-town': '#ddd5be',
+  'sunlit-forest': '#589c56',
+  'boulder-gym': '#b6a892',
+  'lakeshore-trail': '#8fd0a0',
+  'tidewater-town': '#cfe3e8',
+  'ember-pass': '#b08a74',
+  'ember-hall': '#9c6b58',
+  'cloud-summit': '#dfe7f2',
+};
+
+export interface MinimapRenderer {
+  render(
+    playerX: number,
+    playerZ: number,
+    playerFacing: number,
+    state: GameState | null
+  ): void;
+  dispose(): void;
+}
+
+export function createMinimapRenderer(canvas: HTMLCanvasElement): MinimapRenderer {
+  const ctx = canvas.getContext('2d');
+  const bounds = WORLD_LAYOUT.worldBounds;
+  const worldW = bounds.maxX - bounds.minX;
+  const worldD = bounds.maxZ - bounds.minZ;
+  const pad = 7;
+
+  let staticCanvas: HTMLCanvasElement | null = document.createElement('canvas');
+  let staticCtx: CanvasRenderingContext2D | null = staticCanvas.getContext('2d');
+
+  let lastDpr = 0;
+  let lastW = 0;
+  let lastH = 0;
+  let cachedScale = 1;
+  let cachedOffX = 0;
+  let cachedOffY = 0;
+
+  const toX = (wx: number) => cachedOffX + (wx - bounds.minX) * cachedScale;
+  const toY = (wz: number) => cachedOffY + (wz - bounds.minZ) * cachedScale;
+
+  const rebuildStaticLayer = (w: number, h: number, dpr: number) => {
+    if (!staticCanvas || !staticCtx) return;
+
+    const pxW = Math.round(w * dpr);
+    const pxH = Math.round(h * dpr);
+    staticCanvas.width = pxW;
+    staticCanvas.height = pxH;
+
+    cachedScale = Math.min((w - pad * 2) / worldW, (h - pad * 2) / worldD);
+    const mapPxW = worldW * cachedScale;
+    const mapPxH = worldD * cachedScale;
+    cachedOffX = (w - mapPxW) * 0.5;
+    cachedOffY = (h - mapPxH) * 0.5;
+
+    const sctx = staticCtx;
+    sctx.save();
+    sctx.scale(dpr, dpr);
+
+    // Backdrop border woods
+    sctx.fillStyle = '#477a48';
+    sctx.fillRect(0, 0, w, h);
+
+    // 1. Zones
+    for (const zone of WORLD_LAYOUT.zones) {
+      const zx = toX(zone.minX);
+      const zy = toY(zone.minZ);
+      const zw = (zone.maxX - zone.minX) * cachedScale;
+      const zh = (zone.maxZ - zone.minZ) * cachedScale;
+      sctx.fillStyle = ZONE_FILLS[zone.id];
+      sctx.fillRect(zx, zy, zw, zh);
+
+      sctx.strokeStyle = 'rgba(35, 42, 52, 0.28)';
+      sctx.lineWidth = 1;
+      sctx.strokeRect(zx + 0.5, zy + 0.5, zw - 1, zh - 1);
+    }
+
+    // 2. Main connecting trail spine
+    sctx.fillStyle = '#e7d5a8';
+    const trailW = Math.max(3.5, 4.4 * cachedScale);
+    sctx.fillRect(toX(0) - trailW * 0.5, toY(-92), trailW, (15 - -92) * cachedScale);
+    sctx.fillRect(toX(-45), toY(-56) - trailW * 0.5, (82 - -45) * cachedScale, trailW);
+    sctx.fillRect(toX(82) - trailW * 0.5, toY(-142), trailW, (-56 - -142) * cachedScale);
+
+    // 3. Ponds / Lakes
+    for (const pond of WORLD_LAYOUT.ponds) {
+      const px = toX(pond.x - pond.w * 0.5);
+      const py = toY(pond.z - pond.d * 0.5);
+      const pw = pond.w * cachedScale;
+      const ph = pond.d * cachedScale;
+      sctx.fillStyle = '#48a4eb';
+      sctx.fillRect(px, py, pw, ph);
+      sctx.strokeStyle = '#2d6ea8';
+      sctx.lineWidth = 1;
+      sctx.strokeRect(px, py, pw, ph);
+    }
+
+    // 4. Tall Grass Patches (vibrant emerald)
+    for (const patch of WORLD_LAYOUT.grassPatches) {
+      const gx = toX(patch.x - patch.w * 0.5);
+      const gy = toY(patch.z - patch.d * 0.5);
+      const gw = patch.w * cachedScale;
+      const gh = patch.d * cachedScale;
+      sctx.fillStyle = '#2c823b';
+      sctx.fillRect(gx, gy, gw, gh);
+      sctx.strokeStyle = '#1e5c29';
+      sctx.lineWidth = 0.8;
+      sctx.strokeRect(gx, gy, gw, gh);
+    }
+
+    // 5. One-way Ledges
+    sctx.strokeStyle = '#8b633c';
+    sctx.lineWidth = 2;
+    for (const ledge of WORLD_LAYOUT.ledges) {
+      const lx1 = toX(ledge.x - ledge.width * 0.5);
+      const lx2 = toX(ledge.x + ledge.width * 0.5);
+      const ly = toY(ledge.z);
+      sctx.beginPath();
+      sctx.moveTo(lx1, ly);
+      sctx.lineTo(lx2, ly);
+      sctx.stroke();
+    }
+
+    // 6. Buildings
+    for (const b of WORLD_LAYOUT.buildings) {
+      const bx = toX(b.x - b.w * 0.5);
+      const by = toY(b.z - b.d * 0.5);
+      const bw = Math.max(4, b.w * cachedScale);
+      const bh = Math.max(4, b.d * cachedScale);
+
+      if (b.kind === 'healing-center') {
+        sctx.fillStyle = '#e53935';
+      } else if (b.kind === 'item-mart') {
+        sctx.fillStyle = '#2563eb';
+      } else if (b.kind === 'gym-arena') {
+        sctx.fillStyle = '#7b6d5b';
+      } else {
+        sctx.fillStyle = hexNumToCss(b.roofColor);
+      }
+      sctx.fillRect(bx, by, bw, bh);
+
+      sctx.strokeStyle = '#1f2630';
+      sctx.lineWidth = 1.2;
+      sctx.strokeRect(bx, by, bw, bh);
+
+      const cx = bx + bw * 0.5;
+      const cy = by + bh * 0.5;
+      if (b.kind === 'healing-center') {
+        sctx.fillStyle = '#ffffff';
+        sctx.fillRect(cx - 1, cy - 3, 2, 6);
+        sctx.fillRect(cx - 3, cy - 1, 6, 2);
+      } else if (b.kind === 'item-mart') {
+        sctx.fillStyle = '#ffffff';
+        sctx.fillRect(cx - 2.5, cy - 1.2, 5, 2.4);
+      } else if (b.kind === 'gym-arena') {
+        sctx.fillStyle = '#ffd24d';
+        sctx.beginPath();
+        sctx.moveTo(cx, cy - 3);
+        sctx.lineTo(cx + 3, cy);
+        sctx.lineTo(cx, cy + 3);
+        sctx.lineTo(cx - 3, cy);
+        sctx.closePath();
+        sctx.fill();
+      }
+    }
+
+    sctx.restore();
+  };
+
+  const ensureResolution = (): boolean => {
+    const cssW = canvas.clientWidth || 152;
+    const cssH = canvas.clientHeight || 174;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (cssW !== lastW || cssH !== lastH || dpr !== lastDpr) {
+      lastW = cssW;
+      lastH = cssH;
+      lastDpr = dpr;
+      canvas.width = Math.round(cssW * dpr);
+      canvas.height = Math.round(cssH * dpr);
+      rebuildStaticLayer(cssW, cssH, dpr);
+      return true;
+    }
+    return false;
+  };
+
+  return {
+    render(
+      playerX: number,
+      playerZ: number,
+      playerFacing: number,
+      state: GameState | null
+    ) {
+      if (!ctx || !staticCanvas) return;
+      ensureResolution();
+      const dpr = lastDpr || 1;
+
+      // Blit pre-rendered static terrain/buildings/grass/ledges/ponds layer
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.drawImage(staticCanvas, 0, 0);
+
+      // Draw dynamic overlays (objective beacon + rotating player arrow)
+      ctx.save();
+      ctx.scale(dpr, dpr);
+
+      const point = state && objective(state).point;
+      if (point) {
+        ctx.beginPath();
+        ctx.arc(toX(point.x), toY(point.z), 5, 0, Math.PI * 2);
+        ctx.strokeStyle = '#493818';
+        ctx.lineWidth = 4;
+        ctx.stroke();
+        ctx.strokeStyle = '#ffe269';
+        ctx.lineWidth = 2.4;
+        ctx.stroke();
+      }
+
+      // Rotating Player Arrow (facing: 0=+Z down, PI=-Z up, +PI/2=+X right)
+      const px = toX(playerX);
+      const py = toY(playerZ);
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.rotate(-playerFacing);
+
+      ctx.beginPath();
+      ctx.arc(0, 0, 6.2, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.42)';
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(0, 6.4);
+      ctx.lineTo(4.6, -4.4);
+      ctx.lineTo(0, -2.0);
+      ctx.lineTo(-4.6, -4.4);
+      ctx.closePath();
+      ctx.fillStyle = '#e53935';
+      ctx.fill();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+      ctx.strokeStyle = '#1b222c';
+      ctx.lineWidth = 0.7;
+      ctx.stroke();
+
+      ctx.restore();
+      ctx.restore();
+    },
+
+    dispose() {
+      if (staticCanvas) {
+        staticCanvas.width = 0;
+        staticCanvas.height = 0;
+        staticCanvas = null;
+      }
+      staticCtx = null;
+    },
+  };
+}

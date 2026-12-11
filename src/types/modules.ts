@@ -1,0 +1,169 @@
+import type * as THREE from 'three';
+import type {
+  AudioEngineAPI,
+  BattleContext,
+  CameraMode,
+  CharacterModelHandle,
+  CreatureInstance,
+  CreatureModelHandle,
+  EvolutionEvent,
+  GameState,
+  InteractableHint,
+  ItemId,
+  NpcDefinition,
+  SignDefinition,
+  StarterOrbPedestal,
+  StatGainSummary,
+  VfxType,
+  ZoneBounds,
+} from './game';
+
+/** Contract for `src/models/` and `src/vfx/` (creature-artist) */
+export interface ModelsAndVfxContract {
+  createCreatureModel(speciesId: string): CreatureModelHandle;
+  createCharacterModel(options: {
+    isPlayer?: boolean;
+    shirtColor: number;
+    hatColor?: number;
+    hairColor: number;
+  }): CharacterModelHandle;
+  createCaptureOrbModel(kind?: 'capture-orb' | 'super-orb'): THREE.Group;
+  createGymBadgeModel(): THREE.Group;
+  BattleVfxManager: new (scene: THREE.Scene) => BattleVfxController;
+}
+
+export interface BattleVfxController {
+  spawnMoveVfx(vfx: VfxType, from: THREE.Vector3, to: THREE.Vector3): Promise<void>;
+  spawnHitBurst(pos: THREE.Vector3, superEffective: boolean): void;
+  spawnCatchSparkles(pos: THREE.Vector3): void;
+  spawnEvolutionSparkles(pos: THREE.Vector3): void;
+  update(dt: number, elapsed: number): void;
+  clear(): void;
+}
+
+/** Callbacks from `src/world/` (world-builder) to `src/main.ts` */
+export interface WorldCallbacks {
+  onInteractNpc(npc: NpcDefinition): void;
+  onInteractSign(sign: SignDefinition): void;
+  onInteractStarterOrb(pedestal: StarterOrbPedestal): void;
+  onInteractHealStation(): void;
+  onInteractMart(): void;
+  onWildEncounter(speciesId: string, level: number, zoneName: string): void;
+  onTrainerSpotted(npc: NpcDefinition): void;
+  onZoneChanged(zone: ZoneBounds): void;
+  onLedgeHop(): void;
+  onGrassStep(): void;
+  onHintChanged(hint: InteractableHint | null): void;
+}
+
+export interface FieldAccess {
+  focus: THREE.Vector3 | null;
+  spread: number;
+  player: THREE.Vector3;
+  free(x: number, z: number): boolean;
+  takeLead(): CreatureModelHandle | null;
+  takeWild(): CreatureModelHandle | null;
+  getThrowOrigin(): THREE.Vector3;
+  getNpcPos(npcId: string): THREE.Vector3 | null;
+  facePlayerToward(x: number, z: number): void;
+  /** Camera-relative WASD direction on the ground plane while a battle is running (zero when idle). */
+  moveInput?: { x: number; z: number };
+  /** Returns true once per dodge press (Space) during battle. */
+  takeDash?(): boolean;
+  /** The partner under direct control and the opponent: drives the lock-on battle camera. */
+  target?: THREE.Vector3 | null;
+  lookAt?: THREE.Vector3 | null;
+  /** Camera shake impulse (0..1). */
+  shake?(amount: number): void;
+  /** Ground dust puff. */
+  dust?(x: number, z: number, count: number, power: number): void;
+}
+export interface OverworldController {
+  readonly field: FieldAccess;
+  readonly scene: THREE.Scene;
+  readonly camera: THREE.PerspectiveCamera;
+  setTitleFlyover(active: boolean): void;
+  setInputEnabled(enabled: boolean): void;
+  setCameraMode(mode: CameraMode): void;
+  teleportPlayer(x: number, z: number, facing?: number): void;
+  getPlayerPosition(): { x: number; z: number; facing: number };
+  setStarterOrbTaken(speciesId: string | null): void;
+  playHealingTrayAnimation(orbCount: number): Promise<void>;
+  walkNpcTowardPlayer(npcId: string): Promise<void>;
+  showNpcAlert(npcId: string, visible: boolean): void;
+  update(dt: number, elapsed: number): void;
+  resize(width: number, height: number): void;
+  dispose(): void;
+}
+
+/** Callbacks from `src/battle/` (battle-engineer) to UI and main */
+export interface BattleUiBridge {
+  showMessage(text: string): Promise<void>;
+  promptPlayerAction(ctx: BattleContext, activeMon: CreatureInstance): Promise<BattlePlayerCommand>;
+  showStatGains(summary: StatGainSummary): Promise<void>;
+  updateBattleHud(ctx: BattleContext): void;
+  playScreenFlash(): Promise<void>;
+}
+
+export type BattlePlayerCommand =
+  | { type: 'move'; moveIndex: number }
+  | { type: 'item'; itemId: ItemId; targetPartyIndex?: number }
+  | { type: 'switch'; partyIndex: number }
+  | { type: 'run' };
+
+export interface BattleResult {
+  outcome: 'win' | 'caught' | 'run' | 'lose';
+  caughtCreature?: CreatureInstance;
+  evolution?: EvolutionEvent | null;
+}
+
+export interface BattleController {
+  readonly scene: THREE.Scene;
+  readonly camera: THREE.PerspectiveCamera;
+  startBattle(ctx: BattleContext, ui: BattleUiBridge, audio: AudioEngineAPI): Promise<BattleResult>;
+  playEvolutionScene(
+    evo: EvolutionEvent,
+    ui: BattleUiBridge,
+    audio: AudioEngineAPI
+  ): Promise<void>;
+  update(dt: number, elapsed: number): void;
+  resize(width: number, height: number): void;
+  dispose(): void;
+}
+
+/** Callbacks from `src/ui/` (ui-designer) to `src/main.ts` */
+export interface UiCallbacks {
+  onNewGame(): void;
+  onPractice(): void;
+  onContinueGame(): void;
+  onChooseStarter(speciesId: string): void;
+  onToggleCamera(): void;
+  onSetCameraMode(mode: CameraMode): void;
+  onToggleRetroFilter(): void;
+  onToggleMute(): void;
+  onOpenParty(): void;
+  onOpenDex(): void;
+  onSwapParty(idxA: number, idxB: number): void;
+  onTransfer(partyIndex: number | null, boxIndex: number | null): void;
+  onUseFieldPotion(itemId: ItemId, partyIndex: number): void;
+  onBuyItem(itemId: ItemId): boolean;
+  onCloseOverlay(): void;
+  onContinueAfterVictory(): void;
+}
+
+export interface UiController {
+  syncState(state: GameState, hasSave: boolean): void;
+  showZoneBanner(title: string, subtitle: string): void;
+  setInteractHint(hint: InteractableHint | null): void;
+  updateMinimap(playerX: number, playerZ: number, playerFacing: number): void;
+  showDialogue(speaker: string | null, lines: string[]): Promise<void>;
+  openStarterSelector(initialSpeciesId?: string): void;
+  closeStarterSelector(): void;
+  openMart(): void;
+  openParty(): void;
+  openDex(): void;
+  showGymVictory(badgeName: string): void;
+  showToast(message: string): void;
+
+  dispose(): void;
+}

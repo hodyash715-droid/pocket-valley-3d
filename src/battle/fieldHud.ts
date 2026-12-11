@@ -1,0 +1,307 @@
+import { Vector3, type Camera } from 'three';
+import { getSpecies } from '../data/creatures';
+import { TYPE_COLORS } from '../data/typesChart';
+import type { BattleContext, CreatureInstance, Inventory, MoveDefinition } from '../types/game';
+import { el } from '../ui/helpers';
+import '../styles/field.css';
+
+export interface FieldTagView {
+  id: string;
+  label: string;
+  level: number;
+  role: 'you' | 'auto' | 'wild' | 'trainer';
+  hp: number;
+  maxHp: number;
+  pos: Vector3;
+}
+
+interface View {
+  ctx: BattleContext;
+  party: CreatureInstance[];
+  active: CreatureInstance[];
+  selected: CreatureInstance;
+  enemy: CreatureInstance;
+  moves: MoveDefinition[];
+  remaining: number[];
+  maxCooldowns: number[];
+  queued: number | null;
+  inventory: Inventory;
+  itemsLocked: boolean;
+  paused: boolean;
+  locked: boolean;
+  message: string;
+  tags: FieldTagView[];
+  camera: Camera;
+  /** 0 = dodge ready, 1 = just used */
+  dash?: number;
+  /** A perfect dodge has charged the next hit */
+  counter?: boolean;
+}
+
+const title = (m: CreatureInstance) => m.nickname ?? getSpecies(m.speciesId).name;
+function label(node: HTMLElement, value: string) {
+  if (node.textContent !== value) node.textContent = value;
+}
+
+export function createCommandBar(root: HTMLElement, command: (key: string) => void) {
+  const panel = el('section', 'field-hud hidden');
+  panel.setAttribute('aria-label', 'Live field battle');
+
+  // Slim overhead health bars projected from the 3D scene
+  const tagsLayer = el('div', 'field-tags-layer');
+  const tagPool = new Map<string, { wrap: HTMLElement; name: HTMLElement; fill: HTMLElement }>();
+
+  function button(parent: HTMLElement, key: string, text: string, cls = '') {
+    const b = el('button', cls, text);
+    b.type = 'button';
+    b.dataset.command = key;
+    b.onclick = () => command(key);
+    parent.append(b);
+    return b;
+  }
+
+  // --- Top: opponent plate + pause ---
+  const top = el('div', 'field-top');
+  const enemy = el('div', 'field-enemy');
+  const enemyOwner = el('small', 'field-enemy-owner');
+  const enemyRow = el('div', 'field-enemy-row');
+  const enemyName = el('strong');
+  const enemyLevel = el('span', 'field-enemy-level');
+  enemyRow.append(enemyName, enemyLevel);
+  const hp = el('div', 'field-hp field-hp-big');
+  const hpFill = el('i');
+  hp.append(hpFill);
+  const enemyFoot = el('div', 'field-enemy-foot');
+  const enemyHpText = el('span');
+  const enemyPips = el('span', 'field-pips');
+  enemyFoot.append(enemyHpText, enemyPips);
+  enemy.append(enemyOwner, enemyRow, hp, enemyFoot);
+
+  const topControls = el('div', 'field-top-controls');
+  const pause = button(topControls, 'pause', 'Pause [Esc]');
+  top.append(enemy, topControls);
+
+  const message = el('div', 'field-message');
+
+  // --- Bottom left: the team ---
+  const team = el('div', 'field-team');
+  const slots = Array.from({ length: 6 }, (_, i) => {
+    const b = button(team, 'party:' + i, '');
+    const key = el('kbd', '', String(i + 1));
+    const body = el('span', 'field-slot-body');
+    const nameEl = el('strong');
+    const status = el('small');
+    const barEl = el('div', 'field-hp');
+    const fill = el('i');
+    barEl.append(fill);
+    body.append(nameEl, barEl);
+    b.append(key, body, status);
+    return { b, status, name: nameEl, fill };
+  });
+
+  // --- Bottom centre: dodge + four moves ---
+  const dock = el('div', 'field-dock');
+  const dodge = el('div', 'field-dodge');
+  const dodgeFill = el('i');
+  const dodgeKey = el('kbd', '', 'Space');
+  const dodgeText = el('strong', '', 'Dodge');
+  dodge.append(dodgeFill, dodgeKey, dodgeText);
+  const moves = el('div', 'field-moves');
+  const actions = Array.from({ length: 4 }, (_, i) => {
+    const b = button(moves, 'move:' + i, '');
+    const cdOverlay = el('span', 'field-cd-bar');
+    const key = el('kbd', '', String(i + 1));
+    const nameEl = el('strong');
+    const info = el('small');
+    b.append(cdOverlay, key, nameEl, info);
+    return { b, cdOverlay, name: nameEl, info };
+  });
+  const hint = el('div', 'field-hint', 'WASD move  ·  Space dodge  ·  1–4 attack  ·  Tab switch');
+  dock.append(dodge, moves);
+
+  // --- Bottom right: tools ---
+  const tools = el('div', 'field-tools');
+  const send = button(tools, 'all', 'Send all [F]');
+  const recall = button(tools, 'recall', 'Recall [R]');
+  const items = (['capture-orb', 'super-orb', 'potion', 'super-potion'] as const).map((id, i) => ({
+    id,
+    b: button(tools, 'item:' + id, '', id.endsWith('orb') ? 'is-seed' : 'is-tonic'),
+    name: ['Bond Seed [B]', 'Star Seed', 'Berry Tonic [H]', 'Grand Tonic'][i],
+  }));
+  const run = button(tools, 'run', 'Leave battle', 'is-run');
+
+  panel.append(tagsLayer, top, message, team, dock, hint, tools);
+
+  function setBar(fill: HTMLElement, cur: number, max: number) {
+    const ratio = max > 0 ? Math.max(0, Math.min(1, cur / max)) : 0;
+    fill.style.width = 100 * ratio + '%';
+    fill.style.background = ratio > 0.5 ? '#4fdc8c' : ratio > 0.22 ? '#ffc94a' : '#ff5d55';
+  }
+
+  const proj = new Vector3();
+
+  function syncOverheadTags(tags: FieldTagView[], camera: Camera) {
+    const seen = new Set<string>();
+    for (const t of tags) {
+      seen.add(t.id);
+      let entry = tagPool.get(t.id);
+      if (!entry) {
+        const wrap = el('div', 'field-unit-tag');
+        const nameEl = el('span', 'field-unit-name');
+        const barWrap = el('div', 'field-hp');
+        const fill = el('i');
+        barWrap.append(fill);
+        wrap.append(nameEl, barWrap);
+        tagsLayer.append(wrap);
+        entry = { wrap, name: nameEl, fill };
+        tagPool.set(t.id, entry);
+      }
+
+      proj.copy(t.pos);
+      proj.y += 1.9;
+      proj.project(camera);
+
+      if (proj.z > 1 || proj.z < -1) {
+        entry.wrap.style.display = 'none';
+        continue;
+      }
+
+      entry.wrap.style.display = 'block';
+      entry.wrap.style.left = `${(proj.x * 0.5 + 0.5) * 100}%`;
+      entry.wrap.style.top = `${(-proj.y * 0.5 + 0.5) * 100}%`;
+      entry.wrap.dataset.role = t.role;
+      label(entry.name, t.role === 'you' ? `▼ ${t.label}` : t.role === 'auto' ? t.label : `${t.label} · Lv ${t.level}`);
+      setBar(entry.fill, t.hp, t.maxHp);
+    }
+
+    for (const [id, entry] of tagPool) {
+      if (!seen.has(id)) {
+        entry.wrap.remove();
+        tagPool.delete(id);
+      }
+    }
+  }
+
+  function float(pos: Vector3, text: string, kind: string, camera: Camera) {
+    pos.y += 1.7;
+    pos.project(camera);
+    if (pos.z > 1 || pos.z < -1) return;
+    const n = el('div', 'field-damage', text);
+    n.dataset.kind = kind;
+    n.style.left = 50 + 50 * pos.x + (Math.random() - 0.5) * 3 + '%';
+    n.style.top = 50 - 50 * pos.y + '%';
+    panel.append(n);
+    window.setTimeout(() => n.remove(), 900);
+  }
+
+  return {
+    render(v: View) {
+      if (!panel.isConnected) root.append(panel);
+      panel.classList.remove('hidden');
+      const locked = v.paused || v.locked;
+
+      label(pause, v.paused ? 'Resume [Esc]' : 'Pause [Esc]');
+      if (v.enemy) {
+        label(enemyOwner, v.ctx.kind === 'wild' ? 'Wild creature' : (v.ctx.trainerName ?? 'Opponent'));
+        label(enemyName, title(v.enemy));
+        label(enemyLevel, `Lv ${v.enemy.level}`);
+        label(enemyHpText, `${v.enemy.currentHp} / ${v.enemy.maxHp}`);
+        setBar(hpFill, v.enemy.currentHp, v.enemy.maxHp);
+        const pipKey = v.ctx.enemyParty.map((m) => (m.currentHp > 0 ? '1' : '0')).join('');
+        if (enemyPips.dataset.key !== pipKey) {
+          enemyPips.dataset.key = pipKey;
+          enemyPips.replaceChildren(
+            ...(v.ctx.enemyParty.length > 1
+              ? v.ctx.enemyParty.map((m) => el('i', m.currentHp > 0 ? 'on' : ''))
+              : [])
+          );
+        }
+      }
+      label(message, v.message);
+
+      slots.forEach(({ b, name: nameEl, status, fill }, i) => {
+        const m = v.party[i];
+        b.hidden = !m;
+        if (!m) return;
+        const active = v.active.includes(m);
+        const manual = m === v.selected && active;
+        b.disabled = locked || !m.currentHp;
+        b.classList.toggle('manual', manual);
+        b.classList.toggle('auto', active && !manual);
+        b.classList.toggle('fainted', !m.currentHp);
+        b.setAttribute('aria-pressed', String(manual));
+        b.title = active
+          ? 'Take direct control (Tab cycles partners on the field)'
+          : 'Send this partner into the battle (Shift + number)';
+        label(status, !m.currentHp ? 'OUT' : manual ? 'YOU' : active ? 'AUTO' : 'SEND');
+        label(nameEl, title(m));
+        setBar(fill, m.currentHp, m.maxHp);
+      });
+
+      const dash = Math.max(0, Math.min(1, v.dash ?? 0));
+      dodge.classList.toggle('is-cooling', dash > 0);
+      dodge.classList.toggle('is-charged', !!v.counter);
+      dodgeFill.style.height = `${dash * 100}%`;
+      label(dodgeText, v.counter ? 'Counter!' : 'Dodge');
+
+      actions.forEach(({ b, cdOverlay, name: nameEl, info }, i) => {
+        const move = v.moves[i];
+        b.hidden = !move;
+        if (!move) return;
+        const time = v.remaining[i] ?? 0;
+        const maxCd = Math.max(0.1, v.maxCooldowns[i] ?? 1);
+        b.disabled = locked || time > 0;
+        b.classList.toggle('is-queued', v.queued === i);
+        b.style.setProperty('--element', TYPE_COLORS[move.type]);
+        b.title = move.description;
+        cdOverlay.style.height = time > 0 ? `${Math.min(100, (time / maxCd) * 100)}%` : '0%';
+        label(nameEl, move.name);
+        label(
+          info,
+          time > 0
+            ? `${time.toFixed(1)}s`
+            : v.queued === i
+              ? 'charging in…'
+              : move.power
+                ? `${move.type} ${move.power}`
+                : `${move.type} boost`
+        );
+      });
+
+      send.disabled = locked || !v.party.some((m) => m.currentHp > 0 && !v.active.includes(m));
+      send.hidden = v.party.length < 2;
+      recall.disabled = locked || v.active.length < 2;
+      recall.hidden = v.party.length < 2;
+
+      items.forEach(({ id, b, name: itemName }) => {
+        const orb = id.endsWith('orb');
+        const count = v.inventory[id] ?? 0;
+        b.hidden = (orb && !v.ctx.canCatch) || (!count && (id === 'super-orb' || id === 'super-potion'));
+        const selHpFull = v.selected ? v.selected.currentHp >= v.selected.maxHp : true;
+        b.disabled = locked || !count || v.itemsLocked || (!orb && selHpFull);
+        label(b, `${itemName} ×${count}`);
+      });
+
+      run.hidden = !v.ctx.canRun;
+      run.disabled = locked;
+
+      syncOverheadTags(v.tags, v.camera);
+    },
+
+    damage(pos: Vector3, amount: number, strong: boolean, camera: Camera) {
+      float(pos, '−' + amount, strong ? 'strong' : 'hit', camera);
+    },
+
+    popup(pos: Vector3, text: string, kind: 'dodge' | 'perfect' | 'buff' | 'debuff', camera: Camera) {
+      float(pos, text, kind, camera);
+    },
+
+    hide() {
+      panel.classList.add('hidden');
+      for (const entry of tagPool.values()) {
+        entry.wrap.remove();
+      }
+      tagPool.clear();
+    },
+  };
+}

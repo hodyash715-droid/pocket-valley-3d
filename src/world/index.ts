@@ -1,0 +1,1931 @@
+import * as THREE from 'three';
+import { getSpecies } from '../data/creatures';
+import { getZoneAt, WORLD_LAYOUT } from '../data/worldLayout';
+import { gameStore } from '../state/gameStore';
+import { createWorldTextures } from '../textures/proceduralTextures';
+import type {
+  CameraMode,
+  CharacterModelHandle,
+  CreatureModelHandle,
+  GrassPatchDefinition,
+  InteractableHint,
+  NpcDefinition,
+  SignDefinition,
+  StarterOrbPedestal,
+  ZoneId,
+} from '../types/game';
+import type {
+  ModelsAndVfxContract,
+  OverworldController,
+  WorldCallbacks,
+} from '../types/modules';
+import { buildAllBuildings } from './buildings';
+import { createCompanion } from './companion';
+import { createWildlife, type Roamer } from './wildlife';
+import type { FieldAccess } from '../types/modules';
+import {
+  buildWorldEnvironment,
+  OVERWORLD_FOG_COLOR,
+  OVERWORLD_FOG_FAR,
+  OVERWORLD_FOG_NEAR,
+} from './environment';
+import {
+  buildStaticAabbColliders,
+  type CircleCollider,
+  clampCameraPosition,
+  detectLedgeHop,
+  getGroundHeight,
+  isPositionFree,
+  type LedgeHopPlan,
+  resolvePlayerMovement,
+} from './terrain';
+import { setHeldCrests } from './terrain';
+import { buildEasternRegions } from './regions';
+import { beginStaticBatch } from './staticBatch';
+
+export { createWorldTextures } from '../textures/proceduralTextures';
+export { getGroundHeight } from './terrain';
+
+interface NpcRuntime {
+  def: NpcDefinition;
+  model: CharacterModelHandle;
+  x: number;
+  z: number;
+  facing: number;
+  indicator: THREE.Mesh | null;
+  alertActive: boolean;
+  spottedCooldown: number;
+}
+
+interface ActiveNpcWalk {
+  npc: NpcRuntime;
+  targetX: number;
+  targetZ: number;
+  resolve: () => void;
+}
+
+interface ActiveHopState {
+  plan: LedgeHopPlan;
+  elapsed: number;
+  duration: number;
+  startY: number;
+  endY: number;
+}
+
+type InteractTarget =
+  | { kind: 'wild'; animal: Roamer; hint: InteractableHint }
+  | { kind: 'starter-orb'; pedestal: StarterOrbPedestal; hint: InteractableHint }
+  | { kind: 'heal-station'; hint: InteractableHint }
+  | { kind: 'mart-counter'; hint: InteractableHint }
+  | { kind: 'npc'; npc: NpcRuntime; hint: InteractableHint }
+  | { kind: 'sign'; sign: SignDefinition; hint: InteractableHint };
+
+const PLAYER_RADIUS = 0.45;
+const WALK_SPEED = 6.2;
+const SPRINT_SPEED = 9.4;
+const INTERACT_RANGE = 2.9;
+const GROUND_ACCEL = 11.5;
+const GROUND_BRAKE = 13.5;
+const AIR_CONTROL = 3.2;
+const JUMP_VELOCITY = 7.4;
+const GRAVITY = 21;
+const HOP_DURATION = 0.42;
+const HOP_HEIGHT = 0.65; // Pairs cleanly with CharacterModelHandle.triggerHop() (+0.72 local arc) over the 0.58 ledge crest
+
+const BATTLE_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyQ', 'KeyE']);
+const NPC_DRAW_RANGE = 62;
+const NPC_SHADOW_RANGE = 24;
+
+/** Turns real-time shadow casting on/off for a whole model; only touches the scene graph when the state flips. */
+function setShadowDetail(group: THREE.Object3D, on: boolean): void {
+  if (group.userData.shadowDetail === on) return;
+  group.userData.shadowDetail = on;
+  group.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    if (mesh.userData.castShadowBase === undefined) mesh.userData.castShadowBase = mesh.castShadow;
+    mesh.castShadow = on && mesh.userData.castShadowBase === true;
+  });
+}
+
+function lerpAngle(current: number, target: number, alpha: number): number {
+  let diff = ((target - current + Math.PI) % (Math.PI * 2)) - Math.PI;
+  if (diff < -Math.PI) diff += Math.PI * 2;
+  return current + diff * alpha;
+}
+
+export function createOverworld(
+  canvas: HTMLCanvasElement,
+  callbacks: WorldCallbacks,
+  models: ModelsAndVfxContract
+): OverworldController {
+  // --- 1. Scene, Camera & Warm Sunlit Lighting Rig (Harmonized with PMREM Sky IBL + Selective Bloom) ---
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x8fd3fe);
+  scene.fog = new THREE.Fog(OVERWORLD_FOG_COLOR, OVERWORLD_FOG_NEAR, OVERWORLD_FOG_FAR);
+
+  const initialWidth = canvas.clientWidth || window.innerWidth || 1280;
+  const initialHeight = canvas.clientHeight || window.innerHeight || 720;
+  const camera = new THREE.PerspectiveCamera(45, initialWidth / initialHeight, 0.2, 480);
+
+  // Tuned cleanly alongside scene.environment PMREM IBL for crisp sunlit contrast
+  const hemiLight = new THREE.HemisphereLight(0xc2e8ff, 0x6ba353, 0.62);
+  scene.add(hemiLight);
+
+  const sunLight = new THREE.DirectionalLight(0xfff3d4, 1.48);
+  sunLight.castShadow = true;
+  sunLight.shadow.mapSize.set(1024, 1024);
+  sunLight.shadow.camera.near = 2;
+  sunLight.shadow.camera.far = 96;
+  const shadowExtent = 24;
+  sunLight.shadow.camera.left = -shadowExtent;
+  sunLight.shadow.camera.right = shadowExtent;
+  sunLight.shadow.camera.top = shadowExtent;
+  sunLight.shadow.camera.bottom = -shadowExtent;
+  sunLight.shadow.bias = -0.0005;
+  sunLight.shadow.normalBias = 0.03;
+  scene.add(sunLight);
+  scene.add(sunLight.target);
+
+  // Cool sky-blue rim fill opposite the sun so 3rd-person silhouettes & roofs pop crisply
+  const skyRimLight = new THREE.DirectionalLight(0x8bcaff, 0.34);
+  skyRimLight.position.set(-18, 16, -20);
+  scene.add(skyRimLight);
+
+  // --- 2. Build Procedural Textures, Buildings & Connected World Diorama ---
+  const textures = createWorldTextures();
+  const buildings = buildAllBuildings(textures, models);
+  const environment = buildWorldEnvironment(textures);
+  scene.add(environment.group);
+  scene.add(buildings.group);
+  const regions = buildEasternRegions(textures);
+  scene.add(regions.group);
+  setHeldCrests(gameStore.getState().badges);
+
+  // Sync taken starter orb if resuming a saved game
+  const initState = gameStore.getState();
+  if (initState.starterChosen && initState.starterSpeciesId) {
+    buildings.setStarterOrbTaken(initState.starterSpeciesId);
+  }
+
+  // --- 3. Player & NPC Character Models ---
+  let playerX = initState.playerPos.x;
+  let playerZ = initState.playerPos.z;
+
+  // Merge everything in the world that never moves into a handful of big meshes.
+  // The three modules are ticked a few times first so anything animated is detected and kept apart.
+  {
+    const batches = [environment.group, buildings.group, regions.group].map((g) => beginStaticBatch(g));
+    for (let i = 1; i <= 3; i++) {
+      const t = i * 1.37;
+      environment.update(0.1, t, playerX, playerZ, false);
+      buildings.update(0.1, t);
+      regions.update(0.1, t, initState.badges);
+    }
+    for (const b of batches) b.finish();
+  }
+  let playerFacing = initState.playerFacing;
+  let currentZoneId: ZoneId = getZoneAt(playerX, playerZ).id;
+
+  const playerModel = models.createCharacterModel({
+    isPlayer: true,
+    shirtColor: 0xe9a23b,
+    hatColor: 0x2f8a5a,
+    hairColor: 0x221d1a,
+  });
+  playerModel.group.position.set(playerX, getGroundHeight(playerX, playerZ), playerZ);
+  playerModel.group.rotation.y = playerFacing;
+  scene.add(playerModel.group);
+
+  // Spawn every NPC from WORLD_LAYOUT with subtle quest/role floating beacon
+  const npcs = new Map<string, NpcRuntime>();
+  const indicatorGeo = new THREE.OctahedronGeometry(0.18, 0);
+  const indicatorMats: THREE.Material[] = [];
+
+  for (const def of WORLD_LAYOUT.npcs) {
+    const model = models.createCharacterModel({
+      isPlayer: false,
+      shirtColor: def.shirtColor,
+      hatColor: def.hatColor,
+      hairColor: def.hairColor,
+    });
+    const ny = getGroundHeight(def.x, def.z);
+    model.group.position.set(def.x, ny, def.z);
+    model.group.rotation.y = def.facing;
+    scene.add(model.group);
+    if (def.role === 'legend') {
+      // The guardian of the valley floats above its shrine instead of a person model.
+      for (const child of model.group.children) child.visible = false;
+      const guardian = models.createCreatureModel('nimbuluma');
+      guardian.group.scale.setScalar(2.2);
+      guardian.group.position.y = 1.4;
+      model.group.add(guardian.group);
+      model.group.userData.guardian = guardian;
+    }
+
+    let indicator: THREE.Mesh | null = null;
+    if (
+      def.role === 'professor' ||
+      def.role === 'gym-leader' ||
+      def.role === 'trainer' ||
+      def.role === 'rival' ||
+      def.role === 'nurse' ||
+      def.role === 'merchant' ||
+      def.role === 'legend'
+    ) {
+      const colorByRole: Record<string, number> = {
+        professor: 0xffd166,
+        'gym-leader': 0xffc300,
+        trainer: 0xff6b57,
+        rival: 0x56cfe1,
+        nurse: 0xff7aa2,
+        merchant: 0x4ea8ff,
+        legend: 0xffd6f6,
+      };
+      const col = colorByRole[def.role] ?? 0xffd166;
+      const mat = new THREE.MeshStandardMaterial({
+        color: col,
+        emissive: col,
+        emissiveIntensity: 0.75,
+        roughness: 0.25,
+      });
+      indicatorMats.push(mat);
+      indicator = new THREE.Mesh(indicatorGeo, mat);
+      indicator.position.set(0, 2.38, 0);
+      model.group.add(indicator);
+    }
+
+    npcs.set(def.id, {
+      def,
+      model,
+      x: def.x,
+      z: def.z,
+      facing: def.facing,
+      indicator,
+      alertActive: false,
+      spottedCooldown: 0,
+    });
+  }
+
+  // --- 4. Static & Sign Colliders ---
+  const staticAabbs = buildStaticAabbColliders();
+  const signCircles: CircleCollider[] = WORLD_LAYOUT.signs.map((s) => ({
+    id: s.id,
+    x: s.x,
+    z: s.z,
+    radius: 0.34,
+  }));
+
+  // --- 5. Runtime Gameplay & Camera State ---
+  let titleFlyover = initState.mode === 'title';
+  let inputEnabled = initState.mode === 'overworld';
+  let cameraMode: CameraMode = initState.cameraMode;
+  let disposed = false;
+
+  // Orbit & Third-Person Adventure camera parameters
+  let orbitYaw = 0;
+  let orbitPitch = 0.62;
+  let orbitDist = 14.5;
+  let tpYaw = playerFacing + Math.PI;
+  let tpPitch = 0.28;
+  let tpDist = 6.2;
+  let timeSinceManualLook = 4.0;
+  let pointerDownActive = false;
+  let pointerDownX = 0;
+  let pointerDownY = 0;
+  let isDraggingCamera = false;
+  let lastPointerX = 0;
+  let lastPointerY = 0;
+
+  // Smooth camera tracking vectors (reused per frame to avoid GC churn)
+  const camTarget = new THREE.Vector3(playerX, getGroundHeight(playerX, playerZ) + 0.9, playerZ);
+  const camDesiredTarget = new THREE.Vector3();
+  const camGoalPos = new THREE.Vector3(playerX, 13.5, playerZ + 13.5);
+  camera.position.copy(camGoalPos);
+  camera.lookAt(camTarget);
+
+  // Movement, ledge hop, wild encounter & Dr. Maren guard state
+  const keys = new Set<string>();
+  let activeHop: ActiveHopState | null = null;
+  let activeNpcWalk: ActiveNpcWalk | null = null;
+  let lastProfWarningTime = -10;
+  let grassStepAccum = 0;
+  // Battle: direct partner control + lock-on camera state
+  let battleDashRequested = false;
+  let inputEnabledAt = 0;
+  let battleCamActive = false;
+  let battleYaw = 0;
+  let battleYawOffset = 0;
+  let battlePitch = 0.5;
+  let battleZoom = 0;
+  let cameraShake = 0;
+  const battleAnchor = new THREE.Vector3();
+  let tpAutoPitch = 0;
+  const camProbe = new THREE.Vector3();
+  /** How far (0..1 of the wanted distance) a third-person camera at this yaw/pitch can sit before hitting something. */
+  const tpClearance = (yaw: number, pitch: number): number => {
+    const gy = getGroundHeight(playerX, playerZ);
+    const horiz = Math.cos(pitch) * tpDist;
+    const rawX = playerX + Math.sin(yaw) * horiz;
+    const rawZ = playerZ + Math.cos(yaw) * horiz;
+    clampCameraPosition(playerX, gy + 1.4, playerZ, rawX, gy + 1.45 + Math.sin(pitch) * tpDist, rawZ, 0.65, camProbe);
+    return Math.hypot(camProbe.x - playerX, camProbe.z - playerZ) / Math.max(0.01, horiz);
+  };
+  /** Behind the hero if there is room; otherwise the nearest direction with a clear view. */
+  const clearTpYaw = (): number => {
+    const behind = playerFacing + Math.PI;
+    for (const offset of [0, 0.7, -0.7, 1.4, -1.4, 2.1, -2.1, Math.PI]) {
+      if (tpClearance(behind + offset, tpPitch) > 0.85) return behind + offset;
+    }
+    return behind;
+  };
+  // Momentum-based hero movement state
+  let velX = 0;
+  let velZ = 0;
+  let jumpHeight = 0;
+  let jumpVelocity = 0;
+  let jumpBuffer = 0;
+  let squash = 0;
+  let dustAccum = 0;
+
+  let elapsedClock = 0;
+  const takenStarterIds = new Set<string>();
+  if (initState.starterSpeciesId) {
+    takenStarterIds.add(initState.starterSpeciesId);
+  }
+
+  let currentInteractTarget: InteractTarget | null = null;
+  let lastHintKey = '';
+
+  const emitHint = (hint: InteractableHint | null): void => {
+    const key = hint ? `${hint.label}|${hint.actionText}` : '';
+    if (key !== lastHintKey) {
+      lastHintKey = key;
+      callbacks.onHintChanged(hint);
+    }
+  };
+
+  /** Builds dynamic circle colliders for signs + NPCs (excluding any actively walking NPC). */
+  const collectCircleColliders = (): CircleCollider[] => {
+    const circles: CircleCollider[] = [...signCircles];
+    for (const npc of npcs.values()) {
+      if (activeNpcWalk && activeNpcWalk.npc === npc) continue;
+      circles.push({ id: npc.def.id, x: npc.x, z: npc.z, radius: 0.5 });
+    }
+    return circles;
+  };
+
+  const companion = createCompanion(scene, models, (x, z) =>
+    isPositionFree(x, z, PLAYER_RADIUS, staticAabbs, collectCircleColliders()));
+
+  const free = (x:number,z:number) => isPositionFree(x,z,0.4,staticAabbs,collectCircleColliders());
+  const wildlife = createWildlife(scene,models,free);
+  let challenged: Roamer | null = null;
+  let companionOut = false;
+
+  // --- 5b. Live Overworld Bond Seed Pull-Out, Aim Arc & Monster Lock-On Visuals ---
+  const WILD_LOCK_RANGE = 12.5;
+  const TRAINER_THROW_RANGE = 7.0;
+
+  const heldOrb = models.createCaptureOrbModel('capture-orb');
+  heldOrb.scale.setScalar(0.28);
+  heldOrb.visible = false;
+  scene.add(heldOrb);
+
+  const lockRingGeo = new THREE.RingGeometry(0.76, 0.94, 40);
+  const lockRingMat = new THREE.MeshBasicMaterial({
+    color: 0xffc83d,
+    transparent: true,
+    opacity: 0.92,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const targetLockRing = new THREE.Mesh(lockRingGeo, lockRingMat);
+  targetLockRing.rotation.x = -Math.PI / 2;
+  targetLockRing.renderOrder = 8;
+  targetLockRing.visible = false;
+  scene.add(targetLockRing);
+
+  const aimArcGroup = new THREE.Group();
+  aimArcGroup.visible = false;
+  const aimDotGeo = new THREE.SphereGeometry(0.085, 10, 8);
+  const aimDotMat = new THREE.MeshBasicMaterial({
+    color: 0xffe066,
+    transparent: true,
+    opacity: 0.92,
+  });
+  const aimDots: THREE.Mesh[] = [];
+  for (let i = 0; i < 12; i++) {
+    const dot = new THREE.Mesh(aimDotGeo, aimDotMat);
+    aimArcGroup.add(dot);
+    aimDots.push(dot);
+  }
+  const aimLandGeo = new THREE.RingGeometry(0.45, 0.62, 32);
+  const aimLandMat = new THREE.MeshBasicMaterial({
+    color: 0xff5a45,
+    transparent: true,
+    opacity: 0.9,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const aimLandRing = new THREE.Mesh(aimLandGeo, aimLandMat);
+  aimLandRing.rotation.x = -Math.PI / 2;
+  aimArcGroup.add(aimLandRing);
+  scene.add(aimArcGroup);
+
+  let aimingBall = false;
+  let lockedWild: Roamer | null = null;
+  const aimLandPos = new THREE.Vector3();
+
+  const getPlayerThrowOrigin = (): THREE.Vector3 => {
+    const py = getGroundHeight(playerX, playerZ);
+    const rightX = Math.cos(playerFacing) * 0.42;
+    const rightZ = -Math.sin(playerFacing) * 0.42;
+    const fwdX = Math.sin(playerFacing) * 0.36;
+    const fwdZ = Math.cos(playerFacing) * 0.36;
+    return new THREE.Vector3(playerX + rightX + fwdX, py + 1.12, playerZ + rightZ + fwdZ);
+  };
+
+  const findNearestChallengeableTrainer = (maxRange: number): NpcRuntime | null => {
+    const state = gameStore.getState();
+    let best: NpcRuntime | null = null;
+    let bestDist = maxRange;
+    for (const npc of npcs.values()) {
+      if (npc.def.role !== 'trainer' && npc.def.role !== 'gym-leader' && npc.def.role !== 'rival') {
+        continue;
+      }
+      if (state.defeatedTrainers.includes(npc.def.id)) continue;
+      if (npc.def.role === 'rival' && state.rivalDefeated) continue;
+      const d = Math.hypot(npc.x - playerX, npc.z - playerZ);
+      if (d < bestDist) {
+        bestDist = d;
+        best = npc;
+      }
+    }
+    return best;
+  };
+
+  const executeLiveSeedThrow = (): void => {
+    aimingBall = false;
+    heldOrb.visible = false;
+    aimArcGroup.visible = false;
+    const state = gameStore.getState();
+    if (!state.starterChosen || gameStore.getFirstHealthyPartyIndex() === -1) {
+      return;
+    }
+
+    // 1. If a wild monster is locked within throw range, throw Bond Seed live to start combat!
+    const targetWild = lockedWild ?? wildlife.nearest(field.player, WILD_LOCK_RANGE);
+    if (targetWild) {
+      const wp = targetWild.model.group.position;
+      const dx = wp.x - playerX;
+      const dz = wp.z - playerZ;
+      if (Math.hypot(dx, dz) > 0.05) {
+        playerFacing = Math.atan2(dx, dz);
+        playerModel.group.rotation.y = playerFacing;
+      }
+      keys.clear();
+      playerModel.setMoving(false);
+      challenged = targetWild;
+      callbacks.onWildEncounter(
+        targetWild.model.speciesId,
+        targetWild.level,
+        getZoneAt(playerX, playerZ).name
+      );
+      return;
+    }
+
+    // 2. If a challengeable trainer / gym leader is right in front of you, initiate live trainer battle!
+    const nearbyTrainer = findNearestChallengeableTrainer(TRAINER_THROW_RANGE);
+    if (nearbyTrainer) {
+      const dx = nearbyTrainer.x - playerX;
+      const dz = nearbyTrainer.z - playerZ;
+      if (Math.hypot(dx, dz) > 0.05) {
+        playerFacing = Math.atan2(dx, dz);
+        playerModel.group.rotation.y = playerFacing;
+      }
+      keys.clear();
+      playerModel.setMoving(false);
+      callbacks.onInteractNpc(nearbyTrainer.def);
+      return;
+    }
+
+    // 3. Open field with no opponent: toss out / recall your lead buddy to walk with you!
+    companionOut = !companionOut;
+    if (!companionOut) {
+      companion.dispose();
+    } else {
+      companion.reset();
+    }
+  };
+
+  // --- Dust puffs (sprint footsteps, jump landings, battle dashes) ---
+  const dustGeo = new THREE.SphereGeometry(0.16, 7, 5);
+  const dustPool: { mesh: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>; life: number; max: number; vx: number; vy: number; vz: number }[] = [];
+  for (let i = 0; i < 28; i++) {
+    const mesh = new THREE.Mesh(
+      dustGeo,
+      new THREE.MeshBasicMaterial({ color: 0xf1e4c6, transparent: true, opacity: 0, depthWrite: false })
+    );
+    mesh.visible = false;
+    scene.add(mesh);
+    dustPool.push({ mesh, life: 0, max: 0, vx: 0, vy: 0, vz: 0 });
+  }
+  let dustCursor = 0;
+  const spawnDust = (x: number, z: number, count: number, power: number): void => {
+    const y = getGroundHeight(x, z) + 0.12;
+    for (let i = 0; i < count; i++) {
+      const d = dustPool[dustCursor];
+      dustCursor = (dustCursor + 1) % dustPool.length;
+      const a = Math.random() * Math.PI * 2;
+      d.vx = Math.cos(a) * power * (0.5 + Math.random() * 0.7);
+      d.vz = Math.sin(a) * power * (0.5 + Math.random() * 0.7);
+      d.vy = 0.5 + Math.random() * 0.8;
+      d.max = 0.38 + Math.random() * 0.22;
+      d.life = d.max;
+      d.mesh.position.set(x + d.vx * 0.08, y, z + d.vz * 0.08);
+      d.mesh.visible = true;
+    }
+  };
+  const updateDust = (dt: number): void => {
+    for (const d of dustPool) {
+      if (d.life <= 0) continue;
+      d.life -= dt;
+      if (d.life <= 0) {
+        d.mesh.visible = false;
+        continue;
+      }
+      const t = 1 - d.life / d.max;
+      d.mesh.position.x += d.vx * dt;
+      d.mesh.position.y += d.vy * dt;
+      d.mesh.position.z += d.vz * dt;
+      d.vx *= 1 - 3 * dt;
+      d.vz *= 1 - 3 * dt;
+      d.mesh.scale.setScalar(0.6 + t * 1.5);
+      d.mesh.material.opacity = (1 - t) * 0.5;
+    }
+  };
+
+  const field: FieldAccess = {
+    focus: null,
+    spread: 0,
+    player: playerModel.group.position,
+    free,
+    takeLead: () => {
+      companionOut = false;
+      return companion.take();
+    },
+    takeWild() {
+      const animal = challenged;
+      challenged = null;
+      return animal ? wildlife.take(animal) : null;
+    },
+    getThrowOrigin: getPlayerThrowOrigin,
+    getNpcPos(npcId: string) {
+      const npc = npcs.get(npcId);
+      if (!npc) return null;
+      return new THREE.Vector3(npc.x, getGroundHeight(npc.x, npc.z) + 1.15, npc.z);
+    },
+    facePlayerToward(x: number, z: number) {
+      const dx = x - playerX;
+      const dz = z - playerZ;
+      if (Math.hypot(dx, dz) > 0.05) {
+        playerFacing = Math.atan2(dx, dz);
+        playerModel.group.rotation.y = playerFacing;
+      }
+    },
+    moveInput: { x: 0, z: 0 },
+    takeDash() {
+      const requested = battleDashRequested;
+      battleDashRequested = false;
+      return requested;
+    },
+    target: null,
+    lookAt: null,
+    shake(amount: number) {
+      cameraShake = Math.min(1, Math.max(cameraShake, amount));
+    },
+    dust: spawnDust,
+  };
+
+  /** Finds the closest valid interactable within INTERACT_RANGE (2.9 units). */
+  const findClosestInteractable = (): InteractTarget | null => {
+    const state = gameStore.getState();
+    let bestTarget: InteractTarget | null = null;
+    let bestScore = Infinity;
+
+    // 1. Starter Orbs on Dr. Maren's Lab Table (available before starter is chosen)
+    if (!state.starterChosen) {
+      for (const ped of WORLD_LAYOUT.starterOrbs) {
+        if (takenStarterIds.has(ped.speciesId)) continue;
+        const d = Math.hypot(playerX - ped.x, playerZ - ped.z);
+        if (d <= INTERACT_RANGE && d - 0.35 < bestScore) {
+          const sp = getSpecies(ped.speciesId);
+          bestScore = d - 0.35;
+          bestTarget = {
+            kind: 'starter-orb',
+            pedestal: ped,
+            hint: { label: `${sp.name} Seed`, actionText: 'Inspect Starter' },
+          };
+        }
+      }
+    }
+
+    // 2. Crossroads Healing Station
+    const healDist = Math.hypot(
+      playerX - WORLD_LAYOUT.healStationPos.x,
+      playerZ - WORLD_LAYOUT.healStationPos.z
+    );
+    if (healDist <= INTERACT_RANGE && healDist - 0.8 < bestScore) {
+      bestScore = healDist - 0.8;
+      bestTarget = {
+        kind: 'heal-station',
+        hint: { label: 'Healing Grove', actionText: 'Heal Party' },
+      };
+    }
+
+    // 3. Crossroads Trail Shop Counter
+    const martDist = Math.hypot(
+      playerX - WORLD_LAYOUT.martCounterPos.x,
+      playerZ - WORLD_LAYOUT.martCounterPos.z
+    );
+    if (martDist <= INTERACT_RANGE && martDist - 0.8 < bestScore) {
+      bestScore = martDist - 0.8;
+      bestTarget = {
+        kind: 'mart-counter',
+        hint: { label: 'Trail Shop', actionText: 'Open Shop' },
+      };
+    }
+
+    // 4. NPCs (skip desk attendants while right in front of their service station)
+    for (const npc of npcs.values()) {
+      if (npc.def.role === 'nurse' && healDist <= INTERACT_RANGE) continue;
+      if (npc.def.role === 'merchant' && martDist <= INTERACT_RANGE) continue;
+      const d = Math.hypot(playerX - npc.x, playerZ - npc.z);
+      if (d <= INTERACT_RANGE && d < bestScore) {
+        const defeated = state.defeatedTrainers.includes(npc.def.id);
+        let actionText = 'Talk';
+        if (npc.def.role === 'gym-leader' && !defeated) {
+          actionText = 'Challenge Warden';
+        } else if (npc.def.role === 'trainer' && !defeated) {
+          actionText = 'Battle Trainer';
+        } else if (npc.def.role === 'nurse') {
+          actionText = 'Heal Party';
+        } else if (npc.def.role === 'merchant') {
+          actionText = 'Open Shop';
+        }
+        bestScore = d;
+        bestTarget = {
+          kind: 'npc',
+          npc,
+          hint: { label: npc.def.name, actionText },
+        };
+      }
+    }
+
+    // 5. Town & Route Signposts
+    for (const sign of WORLD_LAYOUT.signs) {
+      const d = Math.hypot(playerX - sign.x, playerZ - sign.z);
+      if (d <= INTERACT_RANGE && d + 0.15 < bestScore) {
+        bestScore = d + 0.15;
+        bestTarget = {
+          kind: 'sign',
+          sign,
+          hint: { label: sign.title, actionText: 'Read Sign' },
+        };
+      }
+    }
+
+    if (state.starterChosen && gameStore.getFirstHealthyPartyIndex() !== -1) {
+      const animal = wildlife.nearest(field.player, WILD_LOCK_RANGE);
+      if (animal) {
+        const wildDist = animal.model.group.position.distanceTo(field.player);
+        // Prefer nearby NPC/station/sign only when directly standing right next to them
+        if (!bestTarget || wildDist <= bestScore + 1.2) {
+          return {
+            kind: 'wild',
+            animal,
+            hint: {
+              actionText: 'Hold/Tap [F] Throw Bond Seed',
+              label: `${getSpecies(animal.model.speciesId).name} Lv.${animal.level}`,
+            },
+          };
+        }
+      }
+    }
+    return bestTarget;
+  };
+
+  /** Executes the active context-sensitive interaction. */
+  const triggerInteract = (): boolean => {
+    const target = findClosestInteractable();
+    if (!target) return false;
+    keys.clear();
+    playerModel.setMoving(false);
+
+    switch (target.kind) {
+      case 'wild':
+        challenged=target.animal;
+        callbacks.onWildEncounter(target.animal.model.speciesId,target.animal.level,getZoneAt(playerX,playerZ).name);
+        return true;
+      case 'starter-orb':
+        callbacks.onInteractStarterOrb(target.pedestal);
+        return true;
+      case 'heal-station':
+        callbacks.onInteractHealStation();
+        return true;
+      case 'mart-counter':
+        callbacks.onInteractMart();
+        return true;
+      case 'npc': {
+        // Turn both player and NPC to face each other naturally
+        const dx = target.npc.x - playerX;
+        const dz = target.npc.z - playerZ;
+        if (Math.hypot(dx, dz) > 0.05) {
+          playerFacing = Math.atan2(dx, dz);
+          playerModel.group.rotation.y = playerFacing;
+          target.npc.facing = Math.atan2(-dx, -dz);
+          target.npc.model.group.rotation.y = target.npc.facing;
+        }
+        if (target.npc.def.role === 'nurse') {
+          callbacks.onInteractHealStation();
+        } else if (target.npc.def.role === 'merchant') {
+          callbacks.onInteractMart();
+        } else {
+          callbacks.onInteractNpc(target.npc.def);
+        }
+        return true;
+      }
+      case 'sign':
+        callbacks.onInteractSign(target.sign);
+        return true;
+    }
+  };
+
+  /** Finds the tall grass patch containing (x, z), if any. */
+  const findGrassPatchAt = (x: number, z: number): GrassPatchDefinition | null => {
+    for (const patch of WORLD_LAYOUT.grassPatches) {
+      if (
+        Math.abs(x - patch.x) <= patch.w * 0.5 &&
+        Math.abs(z - patch.z) <= patch.d * 0.5
+      ) {
+        return patch;
+      }
+    }
+    return null;
+  };
+
+  /** Checks line-of-sight trainers along their facing cone. */
+  const checkTrainerLineOfSight = (dt: number): void => {
+    const state = gameStore.getState();
+    for (const npc of npcs.values()) {
+      if (npc.spottedCooldown > 0) {
+        npc.spottedCooldown = Math.max(0, npc.spottedCooldown - dt);
+      }
+    }
+    if (!state.starterChosen || state.party.length === 0 || gameStore.getFirstHealthyPartyIndex() === -1) {
+      return;
+    }
+    for (const npc of npcs.values()) {
+      const range = npc.def.sightRange;
+      if (!range) continue;
+      if (npc.spottedCooldown > 0) continue;
+      if (state.defeatedTrainers.includes(npc.def.id)) continue;
+      if (npc.def.requiresBadges && state.badges.length < npc.def.requiresBadges) continue;
+
+      const dx = playerX - npc.x;
+      const dz = playerZ - npc.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist > range || dist < 0.35) continue;
+
+      const fx = Math.sin(npc.facing);
+      const fz = Math.cos(npc.facing);
+      const forwardProj = dx * fx + dz * fz;
+      const lateralOffset = Math.abs(dx * fz - dz * fx);
+
+      if (forwardProj > 0.25 && forwardProj <= range && lateralOffset <= 1.55) {
+        npc.spottedCooldown = 6.0;
+        keys.clear();
+        playerModel.setMoving(false);
+        emitHint(null);
+        callbacks.onTrainerSpotted(npc.def);
+        return;
+      }
+    }
+  };
+
+  /** Keeps directional sun shadow frustum centered cleanly around focus point. */
+  const updateSunShadowFrustum = (focusX: number, focusY: number, focusZ: number): void => {
+    // Texel-snap to prevent shimmering shadows while moving smoothly
+    const snap = 0.5;
+    const sx = Math.round(focusX / snap) * snap;
+    const sz = Math.round(focusZ / snap) * snap;
+    sunLight.target.position.set(sx, focusY, sz);
+    sunLight.position.set(sx + 18, focusY + 32, sz + 20);
+    sunLight.target.updateMatrixWorld();
+  };
+
+  // --- 6. Input Listeners (Keyboard + Orbit Mouse/Wheel + Live Bond Seed Aim/Throw) ---
+  const onKeyDown = (e: KeyboardEvent): void => {
+    if (disposed || titleFlyover) return;
+
+    const code = e.code;
+
+    // Allow cycling camera mode (Diorama / 3rd Person / Orbit) even during live field battles!
+    if (code === 'KeyC' && !e.repeat && (inputEnabled || field.focus)) {
+      const nextMode: CameraMode =
+        cameraMode === 'diorama'
+          ? 'third-person'
+          : cameraMode === 'third-person'
+            ? 'orbit'
+            : 'diorama';
+      gameStore.setCameraMode(nextMode);
+      if (cameraMode !== nextMode) {
+        if (nextMode === 'third-person') {
+          tpYaw = clearTpYaw();
+          tpPitch = 0.28;
+          tpDist = 6.2;
+          timeSinceManualLook = 0;
+        } else if (nextMode === 'orbit') {
+          orbitYaw = 0;
+          orbitPitch = 0.62;
+          orbitDist = 14.5;
+        }
+        cameraMode = nextMode;
+      }
+      return;
+    }
+
+    // During a live battle the movement keys steer the selected partner and Space dodges
+    if (field.focus && !inputEnabled) {
+      if (code === 'Space') {
+        e.preventDefault();
+        if (!e.repeat) battleDashRequested = true;
+      } else if (BATTLE_KEYS.has(code)) {
+        if (code.startsWith('Arrow')) e.preventDefault();
+        keys.add(code);
+      }
+      return;
+    }
+
+    if (!inputEnabled) return;
+
+    if (
+      code === 'ArrowUp' ||
+      code === 'ArrowDown' ||
+      code === 'ArrowLeft' ||
+      code === 'ArrowRight' ||
+      code === 'Space'
+    ) {
+      e.preventDefault();
+    }
+
+    keys.add(code);
+
+    if (e.repeat) return;
+
+    // Pull out & aim Bond Seed LIVE with F (release to throw!)
+    if (code === 'KeyF') {
+      const st = gameStore.getState();
+      if (!activeHop && st.starterChosen && gameStore.getFirstHealthyPartyIndex() !== -1) {
+        e.preventDefault();
+        aimingBall = true;
+      }
+      return;
+    }
+
+    // Toggle walking companion buddy out/in of Bond Seed
+    if (code === 'KeyV') {
+      const st = gameStore.getState();
+      if (st.starterChosen && gameStore.getFirstHealthyPartyIndex() !== -1) {
+        companionOut = !companionOut;
+        if (!companionOut) companion.dispose();
+        else companion.reset();
+      }
+      return;
+    }
+
+    if (code === 'Space') {
+      // Space talks/interacts when something is in reach, otherwise it jumps
+      // (the key press that closes a dialogue must not also make the hero jump)
+      if (performance.now() - inputEnabledAt < 280) return;
+      if (!activeHop && !(currentInteractTarget && currentInteractTarget.kind !== 'wild' && triggerInteract())) {
+        jumpBuffer = 0.14;
+      }
+      return;
+    }
+
+    if (code === 'Enter') {
+      if (!activeHop) {
+        triggerInteract();
+      }
+      return;
+    }
+
+    if (code === 'KeyE') {
+      if (!activeHop && currentInteractTarget) {
+        triggerInteract();
+      }
+      return;
+    }
+  };
+
+  const onKeyUp = (e: KeyboardEvent): void => {
+    keys.delete(e.code);
+    if (e.code === 'KeyF' && aimingBall && inputEnabled && !titleFlyover) {
+      executeLiveSeedThrow();
+    }
+  };
+
+  const onWindowBlur = (): void => {
+    keys.clear();
+    pointerDownActive = false;
+    isDraggingCamera = false;
+    aimingBall = false;
+    heldOrb.visible = false;
+    aimArcGroup.visible = false;
+  };
+
+  const onContextMenu = (e: MouseEvent): void => {
+    if (inputEnabled && !titleFlyover && gameStore.getState().starterChosen) {
+      e.preventDefault();
+    }
+  };
+
+  const onPointerDown = (e: PointerEvent): void => {
+    if (disposed || titleFlyover || (!inputEnabled && !field.focus)) return;
+    // Right-click in overworld pulls out & aims the Bond Seed live!
+    if (e.button === 2 && inputEnabled && !field.focus) {
+      const st = gameStore.getState();
+      if (!activeHop && st.starterChosen && gameStore.getFirstHealthyPartyIndex() !== -1) {
+        e.preventDefault();
+        aimingBall = true;
+        return;
+      }
+    }
+    if (e.button !== 0) return;
+    pointerDownActive = true;
+    pointerDownX = e.clientX;
+    pointerDownY = e.clientY;
+    lastPointerX = e.clientX;
+    lastPointerY = e.clientY;
+    isDraggingCamera = cameraMode === 'orbit' || cameraMode === 'third-person';
+  };
+
+  const onPointerMove = (e: PointerEvent): void => {
+    if (!pointerDownActive || disposed || titleFlyover || (!inputEnabled && !field.focus)) return;
+
+    if (field.focus) {
+      // Lock-on battle camera: dragging swings the view around the fight
+      battleYawOffset -= (e.clientX - lastPointerX) * 0.0068;
+      battlePitch = Math.max(0.22, Math.min(1.05, battlePitch + (e.clientY - lastPointerY) * 0.0052));
+      lastPointerX = e.clientX;
+      lastPointerY = e.clientY;
+      return;
+    }
+
+    if (!isDraggingCamera) {
+      const dragDist = Math.hypot(e.clientX - pointerDownX, e.clientY - pointerDownY);
+      if (dragDist < 8) return;
+      // Seamlessly initialize orbit angles from the current diorama offset (0, 13.5, 13.5)
+      orbitYaw = 0;
+      orbitPitch = Math.atan2(12.3, 13.5);
+      orbitDist = Math.hypot(12.3, 13.5);
+      cameraMode = 'orbit';
+      isDraggingCamera = true;
+      gameStore.setCameraMode('orbit');
+    }
+
+    const dx = e.clientX - lastPointerX;
+    const dy = e.clientY - lastPointerY;
+    lastPointerX = e.clientX;
+    lastPointerY = e.clientY;
+
+    if (cameraMode === 'third-person') {
+      tpYaw -= dx * 0.0068;
+      tpPitch = Math.max(0.08, Math.min(0.82, tpPitch + dy * 0.0052));
+      timeSinceManualLook = 0;
+    } else if (cameraMode === 'orbit') {
+      orbitYaw -= dx * 0.0075;
+      orbitPitch = Math.max(0.24, Math.min(1.22, orbitPitch + dy * 0.0065));
+    }
+  };
+
+  const onPointerUp = (e: PointerEvent): void => {
+    if (e.button === 2 && aimingBall && inputEnabled && !titleFlyover) {
+      executeLiveSeedThrow();
+    }
+    pointerDownActive = false;
+    isDraggingCamera = false;
+  };
+
+  const onWheel = (e: WheelEvent): void => {
+    if (disposed || titleFlyover || (!inputEnabled && !field.focus)) return;
+    if (field.focus) {
+      e.preventDefault();
+      battleZoom = Math.max(-2.5, Math.min(6, battleZoom + e.deltaY * 0.008));
+      return;
+    }
+    if (cameraMode === 'third-person') {
+      e.preventDefault();
+      tpDist = Math.max(4.0, Math.min(9.5, tpDist + e.deltaY * 0.006));
+    } else if (cameraMode === 'orbit') {
+      e.preventDefault();
+      orbitDist = Math.max(7.5, Math.min(24.0, orbitDist + e.deltaY * 0.012));
+    }
+  };
+
+  window.addEventListener('keydown', onKeyDown);
+  window.addEventListener('keyup', onKeyUp);
+  window.addEventListener('blur', onWindowBlur);
+  canvas.addEventListener('pointerdown', onPointerDown);
+  canvas.addEventListener('contextmenu', onContextMenu);
+  window.addEventListener('pointermove', onPointerMove);
+  window.addEventListener('pointerup', onPointerUp);
+  window.addEventListener('pointercancel', onPointerUp);
+  canvas.addEventListener('wheel', onWheel, { passive: false });
+
+  // Run one initial tick so instanced grass/flowers and sun shadows are primed before frame 1
+  environment.update(0, 0, playerX, playerZ, false);
+  updateSunShadowFrustum(playerX, getGroundHeight(playerX, playerZ), playerZ);
+
+  // --- 7. OverworldController Implementation ---
+  return {
+    scene,
+    camera,
+    field,
+
+    setTitleFlyover(active: boolean): void {
+      titleFlyover = active;
+      if (active) {
+        keys.clear();
+        pointerDownActive = false;
+        isDraggingCamera = false;
+        playerModel.setMoving(false);
+        emitHint(null);
+      } else {
+        // Snap camera smoothly behind player when leaving title screen
+        const py = getGroundHeight(playerX, playerZ);
+        if (cameraMode === 'third-person') {
+          tpYaw = clearTpYaw();
+          const horiz = Math.cos(tpPitch) * tpDist;
+          const vert = Math.sin(tpPitch) * tpDist;
+          clampCameraPosition(
+            playerX,
+            py + 1.4,
+            playerZ,
+            playerX + Math.sin(tpYaw) * horiz,
+            py + 1.45 + vert,
+            playerZ + Math.cos(tpYaw) * horiz,
+            0.65,
+            camera.position
+          );
+          camTarget.set(playerX, py + 1.45, playerZ);
+        } else {
+          camTarget.set(playerX, py + 0.9, playerZ);
+          camera.position.set(playerX, py + 13.5, playerZ + 13.5);
+        }
+        camera.lookAt(camTarget);
+      }
+    },
+
+    setInputEnabled(enabled: boolean): void {
+      if (enabled && !inputEnabled) inputEnabledAt = performance.now();
+      inputEnabled = enabled;
+      if (!enabled) {
+        keys.clear();
+        pointerDownActive = false;
+        isDraggingCamera = false;
+        aimingBall = false;
+        heldOrb.visible = false;
+        aimArcGroup.visible = false;
+        targetLockRing.visible = false;
+        playerModel.setMoving(false);
+        emitHint(null);
+      }
+    },
+
+    setCameraMode(mode: CameraMode): void {
+      if (cameraMode === mode) return;
+      cameraMode = mode;
+      if (mode === 'third-person') {
+        tpYaw = clearTpYaw();
+        tpPitch = 0.28;
+        tpDist = 6.2;
+        timeSinceManualLook = 0;
+      } else if (mode === 'orbit') {
+        orbitYaw = 0;
+        orbitPitch = 0.62;
+        orbitDist = 14.5;
+      }
+    },
+
+    teleportPlayer(x: number, z: number, facing?: number): void {
+      companion.reset();
+      activeHop = null;
+      keys.clear();
+      playerX = x;
+      playerZ = z;
+      if (facing !== undefined) {
+        playerFacing = facing;
+      }
+      const py = getGroundHeight(playerX, playerZ);
+      playerModel.group.position.set(playerX, py, playerZ);
+      playerModel.group.rotation.y = playerFacing;
+      playerModel.setMoving(false);
+
+      const zone = getZoneAt(playerX, playerZ);
+      gameStore.setPlayerPosition(playerX, playerZ, playerFacing, zone.id);
+      if (zone.id !== currentZoneId) {
+        currentZoneId = zone.id;
+        callbacks.onZoneChanged(zone);
+      }
+
+      if (!titleFlyover) {
+        if (cameraMode === 'diorama') {
+          camTarget.set(playerX, py + 0.9, playerZ);
+          camera.position.set(playerX, py + 13.5, playerZ + 13.5);
+        } else if (cameraMode === 'third-person') {
+          tpYaw = clearTpYaw();
+          const horiz = Math.cos(tpPitch) * tpDist;
+          const vert = Math.sin(tpPitch) * tpDist;
+          clampCameraPosition(
+            playerX,
+            py + 1.4,
+            playerZ,
+            playerX + Math.sin(tpYaw) * horiz,
+            py + 1.45 + vert,
+            playerZ + Math.cos(tpYaw) * horiz,
+            0.65,
+            camera.position
+          );
+          camTarget.set(playerX, py + 1.45, playerZ);
+        } else {
+          const horiz = Math.cos(orbitPitch) * orbitDist;
+          const vert = Math.sin(orbitPitch) * orbitDist;
+          clampCameraPosition(
+            playerX,
+            py + 1.2,
+            playerZ,
+            playerX + Math.sin(orbitYaw) * horiz,
+            py + 1.2 + vert,
+            playerZ + Math.cos(orbitYaw) * horiz,
+            1.4,
+            camera.position
+          );
+          camTarget.set(playerX, py + 1.15, playerZ);
+        }
+        camera.lookAt(camTarget);
+      }
+      updateSunShadowFrustum(playerX, py, playerZ);
+    },
+
+    getPlayerPosition(): { x: number; z: number; facing: number } {
+      return { x: playerX, z: playerZ, facing: playerFacing };
+    },
+
+    setStarterOrbTaken(speciesId: string | null): void {
+      if (speciesId === null) {
+        takenStarterIds.clear();
+      } else {
+        takenStarterIds.add(speciesId);
+      }
+      buildings.setStarterOrbTaken(speciesId);
+      // On New Game reset (speciesId === null), restore NPCs to their initial coordinates & facings
+      if (speciesId === null) {
+        if (activeNpcWalk) {
+          activeNpcWalk.npc.model.setMoving(false);
+          activeNpcWalk.resolve();
+          activeNpcWalk = null;
+        }
+        for (const npc of npcs.values()) {
+          npc.x = npc.def.x;
+          npc.z = npc.def.z;
+          npc.facing = npc.def.facing;
+          npc.spottedCooldown = 0;
+          npc.alertActive = false;
+          npc.model.setAlert(false);
+          npc.model.setMoving(false);
+          npc.model.group.position.set(npc.x, getGroundHeight(npc.x, npc.z), npc.z);
+          npc.model.group.rotation.y = npc.facing;
+        }
+      }
+    },
+
+    playHealingTrayAnimation(orbCount: number): Promise<void> {
+      return buildings.playHealingTrayAnimation(orbCount);
+    },
+
+    walkNpcTowardPlayer(npcId: string): Promise<void> {
+      const npc = npcs.get(npcId);
+      if (!npc) return Promise.resolve();
+
+      // Resolve any previous walk cleanly
+      if (activeNpcWalk) {
+        activeNpcWalk.npc.model.setMoving(false);
+        activeNpcWalk.resolve();
+        activeNpcWalk = null;
+      }
+
+      const dx = playerX - npc.x;
+      const dz = playerZ - npc.z;
+      const dist = Math.hypot(dx, dz);
+
+      // Face player and NPC toward each other immediately
+      if (dist > 0.05) {
+        npc.facing = Math.atan2(dx, dz);
+        npc.model.group.rotation.y = npc.facing;
+        playerFacing = Math.atan2(-dx, -dz);
+        playerModel.group.rotation.y = playerFacing;
+      }
+
+      const stopDist = 1.85;
+      if (dist <= stopDist + 0.15) {
+        return Promise.resolve();
+      }
+
+      const ratio = (dist - stopDist) / dist;
+      const targetX = npc.x + dx * ratio;
+      const targetZ = npc.z + dz * ratio;
+
+      return new Promise<void>((resolve) => {
+        npc.model.setMoving(true, false);
+        activeNpcWalk = {
+          npc,
+          targetX,
+          targetZ,
+          resolve,
+        };
+      });
+    },
+
+    showNpcAlert(npcId: string, visible: boolean): void {
+      const npc = npcs.get(npcId);
+      if (npc) {
+        npc.alertActive = visible;
+        npc.model.setAlert(visible);
+      }
+    },
+
+    update(rawDt: number, elapsed: number): void {
+      if (disposed) return;
+      const dt = Math.min(rawDt, 0.05);
+      elapsedClock = elapsed;
+
+      let playerMoving = false;
+      let playerSprinting = false;
+
+      // --- A. Active NPC Walk-Toward-Player Choreography ---
+      if (activeNpcWalk) {
+        const { npc, targetX, targetZ } = activeNpcWalk;
+        const dx = targetX - npc.x;
+        const dz = targetZ - npc.z;
+        const remain = Math.hypot(dx, dz);
+        const step = 4.6 * dt;
+        if (remain <= step + 0.04) {
+          npc.x = targetX;
+          npc.z = targetZ;
+          npc.model.group.position.set(npc.x, getGroundHeight(npc.x, npc.z), npc.z);
+          npc.model.setMoving(false);
+          const done = activeNpcWalk.resolve;
+          activeNpcWalk = null;
+          done();
+        } else {
+          npc.x += (dx / remain) * step;
+          npc.z += (dz / remain) * step;
+          npc.facing = Math.atan2(dx, dz);
+          npc.model.group.position.set(npc.x, getGroundHeight(npc.x, npc.z), npc.z);
+          npc.model.group.rotation.y = npc.facing;
+        }
+      }
+
+      // --- B. Active One-Way Ledge Hop Parabolic Arc ---
+      if (activeHop) {
+        activeHop.elapsed += dt;
+        const t = Math.min(1, activeHop.elapsed / activeHop.duration);
+        playerX = activeHop.plan.startX + (activeHop.plan.endX - activeHop.plan.startX) * t;
+        playerZ = activeHop.plan.startZ + (activeHop.plan.endZ - activeHop.plan.startZ) * t;
+        const baseH = activeHop.startY + (activeHop.endY - activeHop.startY) * t;
+        const arcY = Math.sin(t * Math.PI) * HOP_HEIGHT;
+        playerModel.group.position.set(playerX, baseH + arcY, playerZ);
+        playerMoving = true;
+
+        if (t >= 1) {
+          activeHop = null;
+          const landY = getGroundHeight(playerX, playerZ);
+          playerModel.group.position.set(playerX, landY, playerZ);
+          gameStore.setPlayerPosition(playerX, playerZ, playerFacing, getZoneAt(playerX, playerZ).id);
+        }
+      } else if (inputEnabled && !titleFlyover) {
+        // --- C. Standard Player Movement & Camera Q/E Look Rotation ---
+        timeSinceManualLook += dt;
+        if (cameraMode === 'third-person') {
+          if (keys.has('KeyQ')) {
+            tpYaw += dt * 1.95;
+            timeSinceManualLook = 0;
+          }
+          if (keys.has('KeyE') && !currentInteractTarget) {
+            tpYaw -= dt * 1.95;
+            timeSinceManualLook = 0;
+          }
+        } else if (cameraMode === 'orbit') {
+          if (keys.has('KeyQ')) orbitYaw += dt * 1.9;
+          if (keys.has('KeyE') && !currentInteractTarget) orbitYaw -= dt * 1.9;
+        }
+
+        let inX = 0;
+        let inZ = 0;
+        if (keys.has('KeyW') || keys.has('ArrowUp')) inZ -= 1;
+        if (keys.has('KeyS') || keys.has('ArrowDown')) inZ += 1;
+        if (keys.has('KeyA') || keys.has('ArrowLeft')) inX -= 1;
+        if (keys.has('KeyD') || keys.has('ArrowRight')) inX += 1;
+
+        const inLen = Math.hypot(inX, inZ);
+        const hasInput = inLen > 0.01;
+        let worldMoveX = 0;
+        let worldMoveZ = 0;
+        if (hasInput) {
+          inX /= inLen;
+          inZ /= inLen;
+          worldMoveX = inX;
+          worldMoveZ = inZ;
+          // Camera-relative planar movement in both Third-Person and Orbit modes
+          if (cameraMode === 'third-person' || cameraMode === 'orbit') {
+            const activeYaw = cameraMode === 'third-person' ? tpYaw : orbitYaw;
+            const cosY = Math.cos(activeYaw);
+            const sinY = Math.sin(activeYaw);
+            // Forward (W: inZ = -1) moves straight along camera forward (-sinY, -cosY); A/D strafe cleanly
+            worldMoveX = inX * cosY + inZ * sinY;
+            worldMoveZ = -inX * sinY + inZ * cosY;
+          }
+        }
+
+        // Momentum: the hero accelerates into a run and eases to a stop instead of snapping
+        // between 0 and full speed. Less control in the air, snappier on the ground.
+        playerSprinting = hasInput && (keys.has('ShiftLeft') || keys.has('ShiftRight'));
+        const targetSpeed = hasInput ? (playerSprinting ? SPRINT_SPEED : WALK_SPEED) : 0;
+        const grounded = jumpHeight <= 0.0001 && jumpVelocity <= 0;
+        const response = !grounded ? AIR_CONTROL : hasInput ? GROUND_ACCEL : GROUND_BRAKE;
+        const blend = 1 - Math.exp(-response * dt);
+        velX += (worldMoveX * targetSpeed - velX) * blend;
+        velZ += (worldMoveZ * targetSpeed - velZ) * blend;
+        if (!hasInput && Math.hypot(velX, velZ) < 0.12) {
+          velX = 0;
+          velZ = 0;
+        }
+        const planarSpeed = Math.hypot(velX, velZ);
+
+        // Jump (Space): a quick, weighty hop with squash & stretch
+        jumpBuffer = Math.max(0, jumpBuffer - dt);
+        if (jumpBuffer > 0 && grounded) {
+          jumpBuffer = 0;
+          jumpVelocity = JUMP_VELOCITY;
+          squash = -0.22;
+          callbacks.onLedgeHop();
+        }
+        if (!grounded || jumpVelocity > 0) {
+          jumpVelocity -= GRAVITY * dt * (jumpVelocity < 0 ? 1.35 : 1);
+          jumpHeight += jumpVelocity * dt;
+          if (jumpHeight <= 0) {
+            jumpHeight = 0;
+            jumpVelocity = 0;
+            squash = 0.3;
+            spawnDust(playerX, playerZ, 7, 1.5);
+          }
+        }
+
+        const circleColliders = planarSpeed > 0.001 ? collectCircleColliders() : [];
+
+        // Check One-Way Ledge Hop trigger before standard collision blocking!
+        const hopPlan =
+          hasInput && grounded
+            ? detectLedgeHop(playerX, playerZ, worldMoveX, worldMoveZ, PLAYER_RADIUS, staticAabbs, circleColliders)
+            : null;
+
+        if (hopPlan) {
+          const hopDx = hopPlan.endX - hopPlan.startX;
+          const hopDz = hopPlan.endZ - hopPlan.startZ;
+          playerFacing = Math.atan2(hopDx, hopDz);
+          playerModel.group.rotation.y = playerFacing;
+          activeHop = {
+            plan: hopPlan,
+            elapsed: 0,
+            duration: HOP_DURATION,
+            startY: getGroundHeight(hopPlan.startX, hopPlan.startZ),
+            endY: getGroundHeight(hopPlan.endX, hopPlan.endZ),
+          };
+          playerModel.triggerHop();
+          callbacks.onLedgeHop();
+          playerMoving = true;
+        } else if (planarSpeed > 0.001 || jumpHeight > 0) {
+          let candX = playerX + velX * dt;
+          let candZ = playerZ + velZ * dt;
+
+          // Dr. Maren's Meadow Trail guard (cannot venture into tall grass without a partner!)
+          const state = gameStore.getState();
+          if (!state.starterChosen && candZ < -5.2) {
+            candZ = -5.1;
+            velZ = 0;
+            if (elapsedClock - lastProfWarningTime >= 2.5) {
+              lastProfWarningTime = elapsedClock;
+              keys.clear();
+              velX = 0;
+              callbacks.onInteractSign({
+                id: 'prof-warning',
+                x: 0,
+                z: -5.5,
+                title: 'DR. MAREN',
+                lines: [
+                  "Wait! Don't go out into the tall grass without a partner!",
+                  'Come choose one of the 3 Bond Seeds at my lab table first!',
+                ],
+              });
+            }
+          }
+
+          const prevX = playerX;
+          const prevZ = playerZ;
+          const resolved = resolvePlayerMovement(
+            playerX,
+            playerZ,
+            candX,
+            candZ,
+            PLAYER_RADIUS,
+            staticAabbs,
+            circleColliders
+          );
+          playerX = resolved.x;
+          playerZ = resolved.z;
+          // Sliding along a wall keeps only the velocity that actually moved us
+          if (dt > 0.0001) {
+            if (Math.abs(playerX - prevX) < Math.abs(velX * dt) * 0.5) velX *= 0.2;
+            if (Math.abs(playerZ - prevZ) < Math.abs(velZ * dt) * 0.5) velZ *= 0.2;
+          }
+
+          const movedDist = Math.hypot(playerX - prevX, playerZ - prevZ);
+          playerMoving = movedDist > 0.002 && planarSpeed > 0.5;
+          playerSprinting = playerSprinting && planarSpeed > WALK_SPEED + 0.6;
+
+          if (hasInput) {
+            const targetFacing = Math.atan2(worldMoveX, worldMoveZ);
+            playerFacing = lerpAngle(playerFacing, targetFacing, Math.min(1, dt * (grounded ? 13 : 7)));
+          }
+          playerModel.group.position.set(playerX, getGroundHeight(playerX, playerZ) + jumpHeight, playerZ);
+          playerModel.group.rotation.y = playerFacing;
+
+          // Kick up dust while sprinting
+          if (grounded && playerSprinting) {
+            dustAccum += movedDist;
+            if (dustAccum > 1.15) {
+              dustAccum = 0;
+              spawnDust(playerX - Math.sin(playerFacing) * 0.3, playerZ - Math.cos(playerFacing) * 0.3, 2, 0.8);
+            }
+          }
+
+          // Lazy follow camera: steering sideways gently swings the view behind the hero
+          if (
+            cameraMode === 'third-person' &&
+            playerMoving &&
+            !isDraggingCamera &&
+            timeSinceManualLook > 1.2 &&
+            Math.abs(inX) > 0.25 &&
+            inZ <= 0.05
+          ) {
+            tpYaw = lerpAngle(tpYaw, playerFacing + Math.PI, Math.min(1, dt * 1.15));
+          }
+
+          // Zone detection & store sync
+          const zone = getZoneAt(playerX, playerZ);
+          gameStore.setPlayerPosition(playerX, playerZ, playerFacing, zone.id);
+          if (zone.id !== currentZoneId) {
+            currentZoneId = zone.id;
+            callbacks.onZoneChanged(zone);
+          }
+
+          // Tall grass rustles without forcing combat
+          if (movedDist > 0.001 && grounded) {
+            const patch = findGrassPatchAt(playerX, playerZ);
+            const curState = gameStore.getState();
+            if (
+              patch &&
+              curState.starterChosen &&
+              curState.party.length > 0 &&
+              gameStore.getFirstHealthyPartyIndex() !== -1
+            ) {
+              grassStepAccum += movedDist;
+              if (grassStepAccum >= 0.95) {
+                grassStepAccum = 0;
+                environment.emitGrassRustleBurst(playerX, playerZ);
+                callbacks.onGrassStep();
+              }
+            }
+          }
+        }
+      } else if (!activeHop) {
+        // Input is locked (dialogue, battle, menus): come to rest and land any jump in progress
+        velX = 0;
+        velZ = 0;
+        if (jumpHeight > 0 || jumpVelocity > 0) {
+          jumpVelocity -= GRAVITY * dt;
+          jumpHeight = Math.max(0, jumpHeight + jumpVelocity * dt);
+          if (jumpHeight === 0) jumpVelocity = 0;
+          playerModel.group.position.y = getGroundHeight(playerX, playerZ) + jumpHeight;
+        }
+      }
+
+      // Squash & stretch spring on the whole hero (jump take-off stretch, landing squash)
+      squash += (0 - squash) * (1 - Math.exp(-11 * dt));
+      playerModel.group.scale.set(1 + squash * 0.55, 1 - squash, 1 + squash * 0.55);
+      updateDust(dt);
+
+      playerModel.setMoving(playerMoving && !activeHop && jumpHeight < 0.05, playerSprinting);
+      playerModel.update(dt, elapsed);
+
+      // --- D. Update NPCs, Floating Role Beacons, Wildlife & Live Bond Seed Aiming ---
+      const storeState = gameStore.getState();
+      const lead = storeState.party.find((mon) => mon.currentHp > 0);
+      if (!field.focus) {
+        companion.update(companionOut ? lead?.speciesId : undefined, field.player, playerFacing, dt, elapsed);
+        wildlife.update(dt, elapsed, field.player);
+      }
+
+      // Live battle: Q/E swing the camera, WASD steer the selected partner relative to the view
+      if (field.focus && !inputEnabled && !titleFlyover) {
+        if (keys.has('KeyQ')) battleYawOffset += dt * 1.9;
+        if (keys.has('KeyE')) battleYawOffset -= dt * 1.9;
+        let bx = 0;
+        let bz = 0;
+        if (keys.has('KeyW') || keys.has('ArrowUp')) bz -= 1;
+        if (keys.has('KeyS') || keys.has('ArrowDown')) bz += 1;
+        if (keys.has('KeyA') || keys.has('ArrowLeft')) bx -= 1;
+        if (keys.has('KeyD') || keys.has('ArrowRight')) bx += 1;
+        const bl = Math.hypot(bx, bz);
+        if (bl > 0.01) {
+          bx /= bl;
+          bz /= bl;
+          const yaw = battleYaw + battleYawOffset;
+          field.moveInput!.x = bx * Math.cos(yaw) + bz * Math.sin(yaw);
+          field.moveInput!.z = -bx * Math.sin(yaw) + bz * Math.cos(yaw);
+        } else {
+          field.moveInput!.x = 0;
+          field.moveInput!.z = 0;
+        }
+      } else {
+        field.moveInput!.x = 0;
+        field.moveInput!.z = 0;
+        battleDashRequested = false;
+      }
+
+      // Live Lock-On Ring & Curved 3D Bond Seed Aim Trajectory in Overworld
+      if (
+        inputEnabled &&
+        !titleFlyover &&
+        !field.focus &&
+        storeState.starterChosen &&
+        gameStore.getFirstHealthyPartyIndex() !== -1
+      ) {
+        lockedWild = wildlife.nearest(field.player, WILD_LOCK_RANGE);
+        if (lockedWild) {
+          const wp = lockedWild.model.group.position;
+          targetLockRing.visible = true;
+          targetLockRing.position.set(wp.x, wp.y + 0.06, wp.z);
+          const pulse = 1.0 + Math.sin(elapsed * 5.2) * 0.1;
+          targetLockRing.scale.setScalar(pulse);
+          targetLockRing.rotation.z = elapsed * 1.4;
+          lockRingMat.color.setHex(aimingBall ? 0xff523b : 0xffd24c);
+        } else {
+          targetLockRing.visible = false;
+        }
+
+        if (aimingBall) {
+          const origin = getPlayerThrowOrigin();
+          if (lockedWild) {
+            const wp = lockedWild.model.group.position;
+            const dx = wp.x - playerX;
+            const dz = wp.z - playerZ;
+            const dist = Math.hypot(dx, dz);
+            if (dist > 0.05) {
+              playerFacing = lerpAngle(playerFacing, Math.atan2(dx, dz), Math.min(1, dt * 16));
+              playerModel.group.rotation.y = playerFacing;
+            }
+            // Land your partner Bond Seed cleanly right in front of the wild monster!
+            const stopRatio = dist > 2.3 ? (dist - 1.8) / dist : 0.45;
+            const lx = playerX + dx * stopRatio;
+            const lz = playerZ + dz * stopRatio;
+            aimLandPos.set(lx, getGroundHeight(lx, lz), lz);
+          } else {
+            const aimDist = 4.2;
+            const lx = playerX + Math.sin(playerFacing) * aimDist;
+            const lz = playerZ + Math.cos(playerFacing) * aimDist;
+            aimLandPos.set(lx, getGroundHeight(lx, lz), lz);
+          }
+
+          heldOrb.visible = true;
+          heldOrb.position.copy(origin);
+          heldOrb.rotation.y = elapsed * 3.8;
+          heldOrb.position.y += Math.sin(elapsed * 7) * 0.03;
+
+          aimArcGroup.visible = true;
+          const arcPeak = Math.min(2.6, 1.15 + origin.distanceTo(aimLandPos) * 0.16);
+          for (let i = 0; i < aimDots.length; i++) {
+            const frac = (i + 1) / (aimDots.length + 1);
+            const dot = aimDots[i];
+            dot.position.lerpVectors(origin, aimLandPos, frac);
+            dot.position.y += Math.sin(frac * Math.PI) * arcPeak;
+            dot.scale.setScalar(0.75 + Math.sin(frac * Math.PI) * 0.45);
+          }
+          aimLandRing.position.set(aimLandPos.x, aimLandPos.y + 0.07, aimLandPos.z);
+          aimLandRing.scale.setScalar(1.0 + Math.sin(elapsed * 7) * 0.08);
+        } else {
+          heldOrb.visible = false;
+          aimArcGroup.visible = false;
+        }
+      } else {
+        lockedWild = null;
+        targetLockRing.visible = false;
+        heldOrb.visible = false;
+        aimArcGroup.visible = false;
+      }
+
+      setHeldCrests(storeState.badges);
+      regions.update(dt, elapsed, storeState.badges);
+      for (const npc of npcs.values()) {
+        // Level of detail: people far from the camera are neither animated nor drawn,
+        // and only nearby people cast real-time shadows (each character is ~60 meshes).
+        const camDist = Math.hypot(npc.x - camera.position.x, npc.z - camera.position.z);
+        const guardian = npc.model.group.userData.guardian as CreatureModelHandle | undefined;
+        const inRange = camDist < NPC_DRAW_RANGE && !(guardian && storeState.storyComplete);
+        npc.model.group.visible = inRange;
+        if (!inRange) continue;
+        setShadowDetail(npc.model.group, camDist < NPC_SHADOW_RANGE);
+        npc.model.update(dt, elapsed);
+        if (guardian) guardian.update(dt, elapsed);
+        if (npc.indicator) {
+          const isDefeated = storeState.defeatedTrainers.includes(npc.def.id);
+          let showBeacon = true;
+          if (npc.def.role === 'trainer' || npc.def.role === 'gym-leader') {
+            showBeacon = !isDefeated;
+          } else if (npc.def.role === 'professor') {
+            showBeacon = !storeState.starterChosen;
+          } else if (npc.def.role === 'rival') {
+            showBeacon = !storeState.rivalDefeated;
+          } else if (npc.def.role === 'legend') {
+            showBeacon = !storeState.storyComplete && storeState.defeatedTrainers.includes('kai-summit');
+          }
+          if (npc.alertActive) {
+            showBeacon = false;
+          }
+          npc.indicator.visible = showBeacon;
+          if (showBeacon) {
+            npc.indicator.position.y = 2.4 + Math.sin(elapsed * 3.0 + npc.x) * 0.14;
+            npc.indicator.rotation.y = elapsed * 2.0;
+          }
+        }
+      }
+
+      if (inputEnabled && !titleFlyover && !activeHop && !activeNpcWalk) {
+        // No forced Handheld trainer ambushes: player chooses when to challenge via E or Bond Seed throw [F]!
+        currentInteractTarget = findClosestInteractable();
+        emitHint(currentInteractTarget ? currentInteractTarget.hint : null);
+      } else {
+        currentInteractTarget = null;
+        emitHint(null);
+      }
+
+      // --- E. Update Animated Environment & Buildings ---
+      buildings.update(dt, elapsed);
+      environment.update(dt, elapsed, field.focus?.x ?? playerX, field.focus?.z ?? playerZ, playerMoving, field.focus, camera.position, wildlife.positions());
+
+      // --- F. Update Camera (Title Flyover / Diorama / Third-Person / Free Orbit) & Sun Shadows ---
+      const focusX = field.focus?.x ?? playerX, focusZ = field.focus?.z ?? playerZ;
+      const extra = field.focus ? Math.max(0,field.spread-3)*0.55 : 0;
+      const playerGroundY = getGroundHeight(focusX, focusZ);
+      const targetFov = titleFlyover
+        ? 46
+        : field.focus
+          ? 50
+          : (cameraMode === 'third-person' ? 54 : cameraMode === 'orbit' ? 48 : 45) +
+            (playerSprinting ? 5 : 0);
+      if (Math.abs(camera.fov - targetFov) > 0.02) {
+        camera.fov += (targetFov - camera.fov) * (1 - Math.exp(-7.5 * dt));
+        camera.updateProjectionMatrix();
+      }
+
+      if (titleFlyover) {
+        const angle = elapsed * 0.16;
+        const focusX = 0;
+        const focusY = 2.2;
+        const focusZ = 5.5;
+        const radius = 26.5;
+        const camX = focusX + Math.sin(angle) * radius;
+        const camZ = focusZ + Math.cos(angle) * radius;
+        const camY = 14.8 + Math.sin(elapsed * 0.45) * 2.2;
+        camera.position.set(camX, camY, camZ);
+        camera.lookAt(focusX, focusY, focusZ);
+        updateSunShadowFrustum(focusX, 0, focusZ);
+      } else if (field.focus) {
+        // --- Lock-on action camera: sits behind the partner you control, framing the opponent ---
+        if (field.target) battleAnchor.copy(field.target);
+        if (!battleCamActive) {
+          battleCamActive = true;
+          if (!field.target) battleAnchor.copy(field.focus);
+          battleYaw = Math.atan2(camera.position.x - battleAnchor.x, camera.position.z - battleAnchor.z);
+          battleYawOffset = 0.42; // over-the-shoulder: partner and opponent never hide each other
+          battlePitch = 0.6;
+          battleZoom = 0;
+        }
+        let centerX = battleAnchor.x;
+        let centerZ = battleAnchor.z;
+        let separation = 4;
+        const foePos = field.lookAt;
+        if (foePos) {
+          const lx = foePos.x - battleAnchor.x;
+          const lz = foePos.z - battleAnchor.z;
+          separation = Math.hypot(lx, lz);
+          if (separation > 1.3) {
+            battleYaw = lerpAngle(battleYaw, Math.atan2(-lx, -lz), 1 - Math.exp(-2.3 * dt));
+          }
+          const lead = Math.min(0.45, 3.6 / Math.max(separation, 0.01));
+          centerX += lx * lead;
+          centerZ += lz * lead;
+        }
+        const centerY = getGroundHeight(centerX, centerZ);
+        const yaw = battleYaw + battleYawOffset;
+        const dist = Math.max(4.8, Math.min(15, 5.4 + separation * 0.5 + battleZoom));
+        const horiz = Math.cos(battlePitch) * dist;
+        const vert = Math.sin(battlePitch) * dist;
+        clampCameraPosition(
+          centerX,
+          centerY + 1.3,
+          centerZ,
+          centerX + Math.sin(yaw) * horiz,
+          centerY + 1.1 + vert,
+          centerZ + Math.cos(yaw) * horiz,
+          0.65,
+          camGoalPos
+        );
+        camDesiredTarget.set(centerX, centerY + 0.85, centerZ);
+        // The trainer steps out of frame whenever they would stand between the lens and the action
+        {
+          const cx = camera.position.x;
+          const cz = camera.position.z;
+          const ax = centerX - cx;
+          const az = centerZ - cz;
+          const u = THREE.MathUtils.clamp(((playerX - cx) * ax + (playerZ - cz) * az) / (ax * ax + az * az + 0.001), 0, 1);
+          const off = Math.hypot(playerX - cx - ax * u, playerZ - cz - az * u);
+          const nearLens = Math.hypot(playerX - cx, playerZ - cz) < 3.2;
+          if (playerModel.group.visible) {
+            if ((off < 1.25 && u > 0.02 && u < 0.98) || nearLens) playerModel.group.visible = false;
+          } else if (off > 1.9 && !nearLens) {
+            playerModel.group.visible = true;
+          }
+        }
+        camera.position.lerp(camGoalPos, 1 - Math.exp(-6.5 * dt));
+        camTarget.lerp(camDesiredTarget, 1 - Math.exp(-9 * dt));
+        camera.lookAt(camTarget);
+        updateSunShadowFrustum(centerX, centerY, centerZ);
+      } else if (cameraMode === 'diorama') {
+        const lookAheadX = field.focus ? focusX : focusX + Math.sin(playerFacing) * 0.9;
+        const lookAheadZ = field.focus ? focusZ : focusZ + Math.cos(playerFacing) * 0.9;
+        const damp = 1 - Math.exp(-7.5 * dt);
+        camGoalPos.set(focusX, playerGroundY + 13.5 + extra, focusZ + 13.5 + extra);
+        camDesiredTarget.set(lookAheadX, playerGroundY + 0.9, lookAheadZ);
+        camera.position.lerp(camGoalPos, damp);
+        camTarget.lerp(camDesiredTarget, damp);
+        camera.lookAt(camTarget);
+        updateSunShadowFrustum(focusX, playerGroundY, focusZ);
+      } else if (cameraMode === 'third-person') {
+        // True Behind-the-Shoulder Third-Person Adventure Camera (preserved cleanly during live combat!)
+        const tpExtra = field.focus ? Math.min(3.2, extra * 0.48) : 0;
+        // Backed against a wall? Rise up and look over the hero instead of zooming into their hat.
+        const blocked = tpClearance(tpYaw, tpPitch) < 0.62;
+        tpAutoPitch += ((blocked ? 0.62 : 0) - tpAutoPitch) * (1 - Math.exp(-3.5 * dt));
+        const livePitch = Math.min(1.2, tpPitch + tpAutoPitch);
+        const horiz = Math.cos(livePitch) * (tpDist + tpExtra);
+        const vert = Math.sin(livePitch) * (tpDist + tpExtra);
+        const rawCamX = focusX + Math.sin(tpYaw) * horiz;
+        const rawCamZ = focusZ + Math.cos(tpYaw) * horiz;
+        const rawCamY = playerGroundY + 1.45 + vert;
+
+        clampCameraPosition(
+          focusX,
+          playerGroundY + 1.4,
+          focusZ,
+          rawCamX,
+          rawCamY,
+          rawCamZ,
+          0.65,
+          camGoalPos
+        );
+
+        // Faster pull-in if colliding with a wall, silky glide-out when unobstructed
+        const goalDistSq =
+          (camGoalPos.x - focusX) ** 2 + (camGoalPos.z - focusZ) ** 2;
+        const curDistSq =
+          (camera.position.x - focusX) ** 2 + (camera.position.z - focusZ) ** 2;
+        const posDamp = 1 - Math.exp(-(goalDistSq < curDistSq ? 16.0 : 9.5) * dt);
+        const targetDamp = 1 - Math.exp(-11.5 * dt);
+
+        const leadX = Math.sin(playerFacing) * 0.55;
+        const leadZ = Math.cos(playerFacing) * 0.55;
+        camDesiredTarget.set(field.focus ? focusX : focusX + leadX, playerGroundY + 1.45 + jumpHeight * 0.55, field.focus ? focusZ : focusZ + leadZ);
+
+        camera.position.lerp(camGoalPos, posDamp);
+        camTarget.lerp(camDesiredTarget, targetDamp);
+        camera.lookAt(camTarget);
+        updateSunShadowFrustum(focusX, playerGroundY, focusZ);
+      } else {
+        // Free 3rd-person orbit camera clamped safely above ground & outside buildings
+        const horiz = Math.cos(orbitPitch) * (orbitDist + extra);
+        const vert = Math.sin(orbitPitch) * (orbitDist + extra);
+        const rawCamX = focusX + Math.sin(orbitYaw) * horiz;
+        const rawCamZ = focusZ + Math.cos(orbitYaw) * horiz;
+        const rawCamY = playerGroundY + 1.2 + vert;
+
+        clampCameraPosition(
+          focusX,
+          playerGroundY + 1.2,
+          focusZ,
+          rawCamX,
+          rawCamY,
+          rawCamZ,
+          1.4,
+          camGoalPos
+        );
+
+        const damp = 1 - Math.exp(-10.0 * dt);
+        camDesiredTarget.set(focusX, playerGroundY + 1.15, focusZ);
+        camera.position.lerp(camGoalPos, damp);
+        camTarget.lerp(camDesiredTarget, damp);
+        camera.lookAt(camTarget);
+        updateSunShadowFrustum(focusX, playerGroundY, focusZ);
+      }
+      if (!field.focus && battleCamActive) {
+        battleCamActive = false;
+        playerModel.group.visible = true;
+      }
+
+      // Impact camera shake (battle hits, heavy landings)
+      if (cameraShake > 0.002) {
+        const amp = cameraShake * cameraShake * 0.42;
+        camera.position.x += (Math.random() - 0.5) * amp;
+        camera.position.y += (Math.random() - 0.5) * amp;
+        camera.position.z += (Math.random() - 0.5) * amp;
+        cameraShake *= Math.exp(-7.5 * dt);
+      }
+    },
+
+    resize(width: number, height: number): void {
+      if (height <= 0) return;
+      camera.aspect = width / height;
+      camera.updateProjectionMatrix();
+    },
+
+    dispose(): void {
+      if (disposed) return;
+      disposed = true;
+
+      if (activeNpcWalk) {
+        activeNpcWalk.resolve();
+        activeNpcWalk = null;
+      }
+
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onWindowBlur);
+      canvas.removeEventListener('pointerdown', onPointerDown);
+      canvas.removeEventListener('contextmenu', onContextMenu);
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerUp);
+      canvas.removeEventListener('wheel', onWheel);
+
+      heldOrb.removeFromParent();
+      targetLockRing.removeFromParent();
+      aimArcGroup.removeFromParent();
+      lockRingGeo.dispose();
+      lockRingMat.dispose();
+      aimDotGeo.dispose();
+      aimDotMat.dispose();
+      aimLandGeo.dispose();
+      aimLandMat.dispose();
+
+      playerModel.dispose();
+      companion.dispose();
+      wildlife.dispose();
+      for (const npc of npcs.values()) {
+        npc.model.dispose();
+      }
+      npcs.clear();
+      indicatorGeo.dispose();
+      for (const m of indicatorMats) {
+        m.dispose();
+      }
+
+      buildings.dispose();
+      environment.dispose();
+      regions.dispose();
+      textures.dispose();
+    },
+  };
+}

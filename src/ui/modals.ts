@@ -1,0 +1,1005 @@
+import { CREATURE_LIST, getSpecies, STARTER_IDS } from '../data/creatures';
+import { ITEM_LIST } from '../data/items';
+import { getMove } from '../data/moves';
+import { habitat } from '../systems/fieldGuide';
+import { TYPE_COLORS } from '../data/typesChart';
+import type { AudioEngineAPI, CreatureSpecies, GameState } from '../types/game';
+import type { ModelsAndVfxContract, UiCallbacks } from '../types/modules';
+import {
+  createHpBarWidget,
+  createSpeciesMedallion,
+  createTypePill,
+  createTypePillsRow,
+  createXpBarWidget,
+  el,
+  formatDexNumber,
+  formatPlayTime,
+  svgBadge,
+  svgCaptureOrb,
+  svgCoin,
+  svgItemIcon,
+} from './helpers';
+import {
+  createBadgePreview3D,
+  createStarterPreview3D,
+  type BadgePreviewController,
+  type StarterPreviewController,
+} from './preview3d';
+
+export type ActiveModalKind =
+  | null
+  | 'starter'
+  | 'party'
+  | 'dex'
+  | 'mart'
+  | 'victory';
+
+export interface ModalsController {
+  readonly element: HTMLDivElement;
+  getActiveModal(): ActiveModalKind;
+  openStarterSelector(initialSpeciesId?: string): void;
+  closeStarterSelector(): void;
+  openParty(): void;
+  openDex(): void;
+  openMart(): void;
+  showGymVictory(badgeName: string): void;
+  closeCurrent(notifyCallback: boolean): void;
+  refresh(state: GameState): void;
+  handleKeyDown(e: KeyboardEvent): boolean;
+  dispose(): void;
+}
+
+function buildStatBars(sp: CreatureSpecies): HTMLDivElement {
+  const wrap = el('div', 'stat-bars-grid');
+  const accent = TYPE_COLORS[sp.type];
+  const entries: Array<[string, number]> = [
+    ['HP', sp.baseStats.hp],
+    ['ATK', sp.baseStats.atk],
+    ['DEF', sp.baseStats.def],
+    ['SPD', sp.baseStats.spd],
+  ];
+  for (const [label, val] of entries) {
+    const line = el('div', 'stat-bar-line');
+    const track = el('div', 'stat-bar-track');
+    const fill = el('div', 'stat-bar-fill');
+    fill.style.width = `${Math.min(100, Math.round((val / 100) * 100))}%`;
+    fill.style.backgroundColor = accent;
+    track.appendChild(fill);
+    line.append(el('span', '', label), track, el('span', '', String(val)));
+    wrap.appendChild(line);
+  }
+  return wrap;
+}
+
+export function createModalsController(
+  callbacks: UiCallbacks,
+  audio: AudioEngineAPI,
+  models: ModelsAndVfxContract,
+  getState: () => GameState
+): ModalsController {
+  const host = el('div', 'modal-backdrop hidden');
+
+  let activeModal: ActiveModalKind = null;
+  let starterPreview: StarterPreviewController | null = null;
+  let badgePreview: BadgePreviewController | null = null;
+
+  let selectedStarterId: string = STARTER_IDS[0];
+  let selectedDexId: string = CREATURE_LIST[0].id;
+  let martFeedbackText = 'Welcome! Stock up on Bond Seeds and Berry Tonics.';
+  let martFeedbackError = false;
+  let victoryBadgeName = 'Stone Crest';
+
+  const cleanup3D = () => {
+    if (starterPreview) {
+      starterPreview.dispose();
+      starterPreview = null;
+    }
+    if (badgePreview) {
+      badgePreview.dispose();
+      badgePreview = null;
+    }
+  };
+
+  const hideAll = () => {
+    cleanup3D();
+    activeModal = null;
+    host.classList.add('hidden');
+    host.replaceChildren();
+  };
+
+  const closeAndNotify = (notifyCallback: boolean) => {
+    const wasVictory = activeModal === 'victory';
+    hideAll();
+    if (notifyCallback) {
+      if (wasVictory) {
+        callbacks.onContinueAfterVictory();
+      } else {
+        callbacks.onCloseOverlay();
+      }
+    }
+  };
+
+  // Click on dark backdrop closes Party/Dex/Mart/Starter (not Victory, so user sees button)
+  host.addEventListener('click', (e) => {
+    if (e.target === host && activeModal && activeModal !== 'victory') {
+      audio.playSfx('ui-cancel');
+      closeAndNotify(true);
+    }
+  });
+
+  /* ======================================================================
+     1. INTERACTIVE 3D STARTER SELECTOR MODAL
+     ====================================================================== */
+  let starterTabsContainer: HTMLDivElement | null = null;
+  let starterInfoContainer: HTMLDivElement | null = null;
+  let starterConfirmBtn: HTMLButtonElement | null = null;
+
+  const updateStarterView = () => {
+    const sp = getSpecies(selectedStarterId);
+    starterPreview?.setSpecies(sp.id);
+
+    if (starterTabsContainer) {
+      const buttons = starterTabsContainer.querySelectorAll<HTMLButtonElement>('button[data-species]');
+      buttons.forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.species === sp.id);
+      });
+    }
+
+    if (starterInfoContainer) {
+      starterInfoContainer.replaceChildren();
+
+      const nameRow = el('div', 'starter-name-row');
+      const leftIdent = el('div');
+      leftIdent.append(
+        el('h2', 'starter-name', sp.name),
+        el('div', 'starter-species-title', `${formatDexNumber(sp.dexNumber)} • ${sp.title}`)
+      );
+      nameRow.append(leftIdent, createTypePillsRow(sp.type, sp.secondaryType));
+
+      const lore = el('p', 'starter-lore', sp.description);
+      const stats = buildStatBars(sp);
+
+      const movesRow = el('div', 'starter-moves-row');
+      const lv5Moves = sp.learnset.filter((entry) => entry.level <= 5);
+      for (const entry of lv5Moves) {
+        const m = getMove(entry.moveId);
+        const chip = el('span', 'move-chip');
+        const dot = el('span', 'move-dot');
+        dot.style.backgroundColor = TYPE_COLORS[m.type];
+        chip.append(dot, el('span', '', m.name));
+        movesRow.appendChild(chip);
+      }
+
+      starterInfoContainer.append(nameRow, lore, stats, movesRow);
+
+      if (sp.evolvesTo && sp.evolveLevel) {
+        const evoTarget = getSpecies(sp.evolvesTo);
+        starterInfoContainer.appendChild(
+          el(
+            'div',
+            'evo-note',
+            `EVOLUTION: Evolves into ${evoTarget.name} at Level ${sp.evolveLevel}!`
+          )
+        );
+      }
+    }
+
+    if (starterConfirmBtn) {
+      starterConfirmBtn.textContent = `CHOOSE ${sp.name.toUpperCase()}!`;
+      starterConfirmBtn.style.background = TYPE_COLORS[sp.type];
+      starterConfirmBtn.style.color = '#ffffff';
+    }
+  };
+
+  const renderStarterModal = (initialSpeciesId?: string) => {
+    cleanup3D();
+    activeModal = 'starter';
+    if (
+      initialSpeciesId &&
+      (STARTER_IDS as readonly string[]).includes(initialSpeciesId)
+    ) {
+      selectedStarterId = initialSpeciesId;
+    } else if (!(STARTER_IDS as readonly string[]).includes(selectedStarterId)) {
+      selectedStarterId = STARTER_IDS[0];
+    }
+
+    host.classList.remove('hidden');
+    host.replaceChildren();
+
+    const card = el('div', 'gb-panel modal-card');
+
+    // Header
+    const header = el('div', 'modal-header theme-gold');
+    const titleGroup = el('div', 'modal-title-group');
+    const orbSpan = el('span');
+    orbSpan.innerHTML = svgCaptureOrb('#52d68a', 22);
+    const titleWrap = el('div');
+    titleWrap.append(
+      el('h2', 'modal-title', "DR. MAREN'S STARTER TABLE"),
+      el('div', 'modal-subtitle', 'Inspect each partner in 3D before making your choice!')
+    );
+    titleGroup.append(orbSpan, titleWrap);
+
+    const closeBtn = el('button', 'gb-btn gb-close-btn', '✕');
+    closeBtn.type = 'button';
+    closeBtn.title = 'Close [ESC]';
+    closeBtn.addEventListener('click', () => {
+      audio.playSfx('ui-cancel');
+      closeAndNotify(true);
+    });
+    header.append(titleGroup, closeBtn);
+
+    // Body
+    const body = el('div', 'modal-body');
+
+    const tabs = el('div', 'starter-tabs');
+    for (const id of STARTER_IDS) {
+      const sp = getSpecies(id);
+      const tabBtn = el('button', 'gb-btn starter-tab');
+      tabBtn.type = 'button';
+      tabBtn.dataset.species = id;
+      tabBtn.append(el('span', '', sp.name), createTypePill(sp.type));
+      tabBtn.addEventListener('click', () => {
+        if (selectedStarterId !== id) {
+          selectedStarterId = id;
+          audio.playSfx('ui-select');
+          updateStarterView();
+        }
+      });
+      tabs.appendChild(tabBtn);
+    }
+    starterTabsContainer = tabs;
+
+    const layout = el('div', 'starter-layout');
+
+    const stageBox = el('div', 'starter-stage-box');
+    const canvas = el('canvas', 'starter-preview-canvas');
+    const caption = el('div', 'starter-stage-caption', 'DRAG TO ROTATE 3D MODEL');
+    stageBox.append(canvas, caption);
+
+    const infoPane = el('div', 'starter-info-pane');
+    starterInfoContainer = infoPane;
+
+    layout.append(stageBox, infoPane);
+    body.append(tabs, layout);
+
+    // Footer
+    const footer = el('div', 'modal-footer');
+    const backBtn = el('button', 'gb-btn', 'STEP BACK');
+    backBtn.type = 'button';
+    backBtn.addEventListener('click', () => {
+      audio.playSfx('ui-cancel');
+      closeAndNotify(true);
+    });
+
+    const chooseBtn = el('button', 'gb-btn');
+    chooseBtn.type = 'button';
+    chooseBtn.addEventListener('click', () => {
+      const chosen = selectedStarterId;
+      audio.playSfx('ui-confirm');
+      hideAll();
+      callbacks.onChooseStarter(chosen);
+    });
+    starterConfirmBtn = chooseBtn;
+
+    footer.append(backBtn, chooseBtn);
+    card.append(header, body, footer);
+    host.appendChild(card);
+
+    // Mount live 3D WebGL preview AFTER canvas is in DOM so clientWidth/Height are ready
+    starterPreview = createStarterPreview3D(canvas, models);
+    updateStarterView();
+  };
+
+  /* ======================================================================
+     2. PARTY SCREEN MODAL
+     ====================================================================== */
+  const renderPartyModal = (state: GameState) => {
+    cleanup3D();
+    activeModal = 'party';
+    host.classList.remove('hidden');
+    host.replaceChildren();
+
+    const card = el('div', 'gb-panel modal-card');
+
+    const header = el('div', 'modal-header');
+    const titleGroup = el('div', 'modal-title-group');
+    const iconSpan = el('span');
+    iconSpan.innerHTML = svgCaptureOrb('#38b864', 22);
+    const titleWrap = el('div');
+    titleWrap.append(
+      el('h2', 'modal-title', `PARTY ROSTER (${state.party.length} / 6)`),
+      el('div', 'modal-subtitle', 'Your first healthy partner walks with you and starts battles.')
+    );
+    titleGroup.append(iconSpan, titleWrap);
+
+    const closeBtn = el('button', 'gb-btn gb-close-btn', '✕');
+    closeBtn.type = 'button';
+    closeBtn.addEventListener('click', () => {
+      audio.playSfx('ui-cancel');
+      closeAndNotify(true);
+    });
+    header.append(titleGroup, closeBtn);
+
+    const body = el('div', 'modal-body');
+
+    const bagStrip = el('div', 'party-bag-strip');
+    const potionsCount = state.inventory.potion ?? 0;
+    const superPotionsCount = state.inventory['super-potion'] ?? 0;
+    const leftBag = el(
+      'span',
+      '',
+      `FIELD MEDICINE: Berry Tonic ×${potionsCount}  •  Grand Tonic ×${superPotionsCount}`
+    );
+    const rightBox = el('button', 'gb-btn gb-btn-sm gb-btn-blue', `BOX (${state.storage.length})`);
+    const box = el('section', 'storage-list');
+    box.append(el('strong', '', 'STORAGE BOX'));
+    if (!state.storage.length) box.append(el('span', '', 'Use STORE on a party member. New catches also come here when your party is full.'));
+    state.storage.forEach((mon, index) => {
+      const sp = getSpecies(mon.speciesId);
+      const row = el('div', 'storage-row');
+      row.append(createSpeciesMedallion(sp), el('strong', '', `${mon.nickname ?? sp.name} · Lv.${mon.level} · HP ${mon.currentHp}/${mon.maxHp}`));
+      const slot = el('select');
+      slot.setAttribute('aria-label', `Party slot for ${sp.name}`);
+      if (state.party.length < 6) slot.add(new Option('Add to party', 'add'));
+      state.party.forEach((other, i) => {
+        const option = new Option(`Swap with #${i + 1} ${other.nickname ?? getSpecies(other.speciesId).name}`, String(i));
+        option.disabled = !mon.currentHp && !state.party.some((p, j) => j !== i && p.currentHp > 0);
+        slot.add(option);
+      });
+      const move = el('button', 'gb-btn gb-btn-sm gb-btn-green', 'MOVE');
+      move.onclick = () => callbacks.onTransfer(slot.value === 'add' ? null : Number(slot.value), index);
+      row.append(slot, move);
+      box.append(row);
+    });
+    rightBox.onclick = () => box.scrollIntoView({ block: 'start' });
+    bagStrip.append(leftBag, rightBox);
+    body.appendChild(bagStrip);
+
+    if (state.party.length === 0) {
+      body.appendChild(
+        el(
+          'div',
+          'empty-state-box',
+          "Your party is empty! Visit Dr. Maren's Lab table in Willowbrook to pick your first partner!"
+        )
+      );
+    } else {
+      const grid = el('div', 'party-grid');
+
+      state.party.forEach((mon, idx) => {
+        const sp = getSpecies(mon.speciesId);
+        const isLead = idx === 0;
+        const isFainted = mon.currentHp <= 0;
+        const needsHeal = mon.currentHp > 0 && mon.currentHp < mon.maxHp;
+
+        const monCard = el(
+          'div',
+          `party-card ${isLead ? 'is-lead' : ''} ${isFainted ? 'is-fainted' : ''}`.trim()
+        );
+
+        const top = el('div', 'party-card-top');
+        top.appendChild(createSpeciesMedallion(sp));
+
+        const ident = el('div', 'party-card-ident');
+        const nameRow = el('div', 'party-card-name-row');
+        nameRow.append(
+          el('span', 'party-card-name', mon.nickname ?? sp.name),
+          isLead
+            ? el('span', 'lead-ribbon', 'LEAD')
+            : el('span', 'battle-mon-lv', `#${idx + 1}`)
+        );
+
+        const subRow = el('div', 'party-card-name-row');
+        subRow.style.marginTop = '4px';
+        subRow.append(
+          createTypePillsRow(sp.type, sp.secondaryType),
+          el('span', 'battle-mon-lv', `Lv.${mon.level}`)
+        );
+        ident.append(nameRow, subRow);
+        top.appendChild(ident);
+
+        const hpBar = createHpBarWidget();
+        hpBar.set(mon.currentHp, mon.maxHp);
+
+        const xpBar = createXpBarWidget();
+        xpBar.set(mon.xp, mon.nextLevelXp);
+
+        const statsLine = el('div', 'party-stats-mini');
+        statsLine.append(
+          el('span', '', `HP ${mon.currentHp}/${mon.maxHp}`),
+          el('span', '', `ATK ${mon.stats.atk}`),
+          el('span', '', `DEF ${mon.stats.def}`),
+          el('span', '', `SPD ${mon.stats.spd}`)
+        );
+
+        const movesRow = el('div', 'starter-moves-row');
+        for (const slot of mon.moves) {
+          const def = getMove(slot.moveId);
+          const chip = el('span', 'move-chip');
+          const dot = el('span', 'move-dot');
+          dot.style.backgroundColor = TYPE_COLORS[def.type];
+          chip.append(dot, el('span', '', def.name));
+          movesRow.appendChild(chip);
+        }
+
+        const actions = el('div', 'party-card-actions');
+
+        if (!isLead) {
+          const leadBtn = el('button', 'gb-btn gb-btn-sm gb-btn-primary', 'SET LEAD');
+          leadBtn.type = 'button';
+          leadBtn.addEventListener('click', () => {
+            audio.playSfx('ui-confirm');
+            callbacks.onSwapParty(0, idx);
+          });
+          actions.appendChild(leadBtn);
+        }
+
+        const potBtn = el(
+          'button',
+          'gb-btn gb-btn-sm gb-btn-green',
+          'USE BERRY TONIC (+25)'
+        );
+        potBtn.type = 'button';
+        potBtn.disabled = !(potionsCount > 0 && needsHeal);
+        potBtn.addEventListener('click', () => {
+          audio.playSfx('ui-confirm');
+          callbacks.onUseFieldPotion('potion', idx);
+        });
+        actions.appendChild(potBtn);
+
+        const superBtn = el(
+          'button',
+          'gb-btn gb-btn-sm gb-btn-blue',
+          'USE GRAND TONIC (+60)'
+        );
+        superBtn.type = 'button';
+        superBtn.disabled = !(superPotionsCount > 0 && needsHeal);
+        superBtn.addEventListener('click', () => {
+          audio.playSfx('ui-confirm');
+          callbacks.onUseFieldPotion('super-potion', idx);
+        });
+        actions.appendChild(superBtn);
+        const store = el('button', 'gb-btn gb-btn-sm', 'STORE');
+        store.disabled = !state.party.some((p, j) => j !== idx && p.currentHp > 0);
+        store.title = store.disabled ? 'Keep one healthy partner in your party' : 'Move to the storage box';
+        store.onclick = () => callbacks.onTransfer(idx, null);
+        actions.appendChild(store);
+
+        monCard.append(top, hpBar.root, xpBar.root, statsLine, movesRow, actions);
+        grid.appendChild(monCard);
+      });
+
+      body.appendChild(grid);
+    }
+    body.append(box);
+
+    const footer = el('div', 'modal-footer');
+    footer.appendChild(
+      el('span', 'modal-subtitle', 'Press [ESC] or [P] to return to the valley')
+    );
+    const doneBtn = el('button', 'gb-btn', 'CLOSE');
+    doneBtn.type = 'button';
+    doneBtn.addEventListener('click', () => {
+      audio.playSfx('ui-cancel');
+      closeAndNotify(true);
+    });
+    footer.appendChild(doneBtn);
+
+    card.append(header, body, footer);
+    host.appendChild(card);
+  };
+
+  /* ======================================================================
+     3. CREATURE-DEX MODAL (All 14 Species #001–#014)
+     ====================================================================== */
+  const renderDexModal = (state: GameState) => {
+    cleanup3D();
+    activeModal = 'dex';
+    host.classList.remove('hidden');
+    host.replaceChildren();
+
+    const seenSet = new Set(state.seenSpecies);
+    const caughtSet = new Set(state.caughtSpecies);
+    const total = CREATURE_LIST.length;
+
+    const card = el('div', 'gb-panel modal-card');
+
+    const header = el('div', 'modal-header theme-green');
+    const titleGroup = el('div', 'modal-title-group');
+    const orbSpan = el('span');
+    orbSpan.innerHTML = svgCaptureOrb('#ffffff', 22);
+    const titleWrap = el('div');
+    titleWrap.append(
+      el('h2', 'modal-title', 'FIELD GUIDE'),
+      el('div', 'modal-subtitle', caughtSet.size === total ? 'Collection complete! Every species recorded.' : 'Select any entry for a field hint.')
+    );
+    titleGroup.append(orbSpan, titleWrap);
+
+    const closeBtn = el('button', 'gb-btn gb-close-btn', '✕');
+    closeBtn.type = 'button';
+    closeBtn.addEventListener('click', () => {
+      audio.playSfx('ui-cancel');
+      closeAndNotify(true);
+    });
+    header.append(titleGroup, closeBtn);
+
+    const body = el('div', 'modal-body');
+
+    const progressWrap = el('div', 'dex-progress-bar-wrap');
+    const track = el('div', 'dex-progress-track');
+    const fill = el('div', 'dex-progress-fill');
+    fill.style.width = `${Math.round((caughtSet.size / total) * 100)}%`;
+    track.appendChild(fill);
+    progressWrap.append(
+      el('span', '', `SEEN: ${seenSet.size}/${total}`),
+      track,
+      el('span', '', `CAUGHT: ${caughtSet.size}/${total}`)
+    );
+    body.appendChild(progressWrap);
+
+    const layout = el('div', 'dex-layout');
+    const grid = el('div', 'dex-grid');
+    const detailPanel = el('div', 'dex-detail-panel');
+
+    const renderDetail = (sp: CreatureSpecies) => {
+      detailPanel.replaceChildren();
+      const caught = caughtSet.has(sp.id);
+      const seen = seenSet.has(sp.id) || caught;
+
+      const head = el('div', 'dex-detail-head');
+      head.appendChild(createSpeciesMedallion(sp, 'dex-detail-medallion', !seen));
+
+      const headInfo = el('div');
+      const statusCls = caught ? 'caught' : seen ? 'seen' : 'unseen';
+      const statusTxt = caught ? 'CAUGHT' : seen ? 'SEEN' : 'UNSEEN';
+      const statusBadge = el('span', `dex-status-tag ${statusCls}`);
+      if (caught) {
+        const icon = el('span');
+        icon.innerHTML = svgCaptureOrb('#52d68a', 12);
+        statusBadge.append(icon, el('span', '', statusTxt));
+      } else {
+        statusBadge.textContent = statusTxt;
+      }
+
+      headInfo.append(
+        el('div', 'dex-num', formatDexNumber(sp.dexNumber)),
+        el('div', 'starter-name', seen ? sp.name : '???'),
+        statusBadge
+      );
+      head.appendChild(headInfo);
+      detailPanel.appendChild(head);
+      detailPanel.appendChild(el('div', 'evo-note', habitat(sp.id)));
+      if (!seen) return;
+
+      const metaRow = el('div', 'starter-name-row');
+      metaRow.append(
+        el('span', 'starter-species-title', sp.title),
+        createTypePillsRow(sp.type, sp.secondaryType)
+      );
+      detailPanel.appendChild(metaRow);
+      detailPanel.appendChild(el('p', 'starter-lore', sp.description));
+      detailPanel.appendChild(buildStatBars(sp));
+
+      if (sp.evolvesTo && sp.evolveLevel) {
+        const target = getSpecies(sp.evolvesTo);
+        detailPanel.appendChild(
+          el(
+            'div',
+            'evo-note',
+            `Evolves into ${target.name} at Level ${sp.evolveLevel}`
+          )
+        );
+      }
+    };
+
+    for (const sp of CREATURE_LIST) {
+      const caught = caughtSet.has(sp.id);
+      const seen = seenSet.has(sp.id) || caught;
+
+      const cell = el(
+        'button',
+        `dex-cell ${!seen ? 'unseen' : ''} ${sp.id === selectedDexId ? 'selected' : ''}`.trim()
+      );
+      cell.type = 'button';
+
+      cell.appendChild(createSpeciesMedallion(sp, 'dex-cell-orb', !seen));
+
+      const info = el('div', 'dex-cell-info');
+      info.append(
+        el('div', 'dex-num', formatDexNumber(sp.dexNumber)),
+        el('div', 'dex-name', seen ? sp.name : '???')
+      );
+      cell.appendChild(info);
+
+      if (caught) {
+        const caughtIcon = el('span', 'caught-orb-badge');
+        caughtIcon.innerHTML = svgCaptureOrb('#52d68a', 16);
+        caughtIcon.title = 'Caught';
+        cell.appendChild(caughtIcon);
+      }
+
+      cell.addEventListener('click', () => {
+        selectedDexId = sp.id;
+        audio.playSfx('ui-select');
+        grid.querySelectorAll('.dex-cell').forEach((n) => n.classList.remove('selected'));
+        cell.classList.add('selected');
+        renderDetail(sp);
+      });
+
+      grid.appendChild(cell);
+    }
+
+    renderDetail(getSpecies(selectedDexId));
+    layout.append(grid, detailPanel);
+    body.appendChild(layout);
+
+    const footer = el('div', 'modal-footer');
+    footer.appendChild(
+      el('span', 'modal-subtitle', `Bond with all ${CREATURE_LIST.length} creatures to complete the Field Guide!`)
+    );
+    const doneBtn = el('button', 'gb-btn', 'CLOSE');
+    doneBtn.type = 'button';
+    doneBtn.addEventListener('click', () => {
+      audio.playSfx('ui-cancel');
+      closeAndNotify(true);
+    });
+    footer.appendChild(doneBtn);
+
+    card.append(header, body, footer);
+    host.appendChild(card);
+  };
+
+  /* ======================================================================
+     4. POCKET MART MODAL
+     ====================================================================== */
+  const renderMartModal = (state: GameState) => {
+    cleanup3D();
+    activeModal = 'mart';
+    host.classList.remove('hidden');
+    host.replaceChildren();
+
+    const card = el('div', 'gb-panel modal-card mart-card');
+
+    const header = el('div', 'modal-header theme-blue');
+    const titleGroup = el('div', 'modal-title-group');
+    const titleWrap = el('div');
+    titleWrap.append(
+      el('h2', 'modal-title', 'TRAIL SHOP'),
+      el('div', 'modal-subtitle', 'Crossroads Town Supply Counter')
+    );
+    titleGroup.appendChild(titleWrap);
+
+    const rightHead = el('div', 'modal-title-group');
+    const coinsPill = el('div', 'mart-coins-pill');
+    const coinSvg = el('span');
+    coinSvg.innerHTML = svgCoin(16);
+    coinsPill.append(coinSvg, el('span', '', `${state.coins} G`));
+
+    const closeBtn = el('button', 'gb-btn gb-close-btn', '✕');
+    closeBtn.type = 'button';
+    closeBtn.addEventListener('click', () => {
+      audio.playSfx('ui-cancel');
+      closeAndNotify(true);
+    });
+    rightHead.append(coinsPill, closeBtn);
+    header.append(titleGroup, rightHead);
+
+    const body = el('div', 'modal-body');
+
+    const feedback = el(
+      'div',
+      `mart-feedback ${martFeedbackError ? 'is-error' : ''}`.trim(),
+      martFeedbackText
+    );
+    body.appendChild(feedback);
+
+    const list = el('div', 'mart-list');
+    for (const item of ITEM_LIST) {
+      const owned = state.inventory[item.id] ?? 0;
+      const canAfford = state.coins >= item.price;
+
+      const row = el('div', 'mart-row');
+
+      const iconBox = el('div', 'mart-icon-box');
+      iconBox.innerHTML = svgItemIcon(item, 26);
+
+      const infoCol = el('div');
+      const headLine = el('div', 'mart-item-head');
+      headLine.append(
+        el('span', 'mart-item-name', item.name),
+        el('span', 'mart-owned-badge', `OWNED: ${owned}`)
+      );
+      infoCol.append(headLine, el('p', 'mart-item-desc', item.description));
+
+      const buyCol = el('div', 'mart-buy-col');
+      buyCol.appendChild(el('span', 'mart-price', `${item.price} G`));
+
+      const buyBtn = el('button', 'gb-btn gb-btn-sm gb-btn-blue', 'BUY');
+      buyBtn.type = 'button';
+      buyBtn.disabled = !canAfford;
+      buyBtn.addEventListener('click', () => {
+        const ok = callbacks.onBuyItem(item.id);
+        if (ok) {
+          audio.playSfx('coin');
+          martFeedbackText = `Purchased 1x ${item.name}! Thank you!`;
+          martFeedbackError = false;
+        } else {
+          audio.playSfx('ui-cancel');
+          martFeedbackText = `Not enough coins for ${item.name}!`;
+          martFeedbackError = true;
+        }
+        if (activeModal === 'mart') {
+          renderMartModal(getState());
+        }
+      });
+      buyCol.appendChild(buyBtn);
+
+      row.append(iconBox, infoCol, buyCol);
+      list.appendChild(row);
+    }
+
+    body.appendChild(list);
+
+    const footer = el('div', 'modal-footer');
+    footer.appendChild(
+      el('span', 'modal-subtitle', 'Tip: Earn extra Coins by defeating Trainers!')
+    );
+    const leaveBtn = el('button', 'gb-btn', 'LEAVE SHOP');
+    leaveBtn.type = 'button';
+    leaveBtn.addEventListener('click', () => {
+      audio.playSfx('ui-cancel');
+      closeAndNotify(true);
+    });
+    footer.appendChild(leaveBtn);
+
+    card.append(header, body, footer);
+    host.appendChild(card);
+  };
+
+  /* ======================================================================
+     5. GYM BADGE VICTORY MODAL (Live Spinning 3D Stone Crest!)
+     ====================================================================== */
+  const renderVictoryModal = (badgeName: string, state: GameState) => {
+    cleanup3D();
+    activeModal = 'victory';
+    victoryBadgeName = badgeName;
+    host.classList.remove('hidden');
+    host.replaceChildren();
+
+    const card = el('div', 'gb-panel modal-card victory-card');
+
+    const header = el('div', 'modal-header theme-gold');
+    const titleGroup = el('div', 'modal-title-group');
+    const badgeSvg = el('span');
+    badgeSvg.innerHTML = svgBadge(true, 24);
+    const titleWrap = el('div');
+    const isEnding = badgeName === 'Valley Champion';
+    const crestText: Record<string, { warden: string; next: string }> = {
+      'Stone Crest': { warden: 'Warden Tessa', next: 'Starters now roam Sunlit Forest, and the Lakeshore Trail east of Crossroads is open!' },
+      'Tide Crest': { warden: 'Warden Nilo', next: 'Ember Pass, north of Tidewater Town, is open!' },
+      'Ember Crest': { warden: 'Warden Sol', next: 'All three crests! Climb the stairs north of Ember Hall to Cloud Summit.' },
+    };
+    const info = crestText[badgeName] ?? { warden: 'the Warden', next: 'Keep exploring the valley!' };
+    titleWrap.append(
+      el('h2', 'modal-title', isEnding ? 'THE END' : 'TRIAL CLEARED!'),
+      el('div', 'modal-subtitle', 'Pocket Valley Hall of Fame')
+    );
+    titleGroup.append(badgeSvg, titleWrap);
+    header.appendChild(titleGroup);
+
+    const body = el('div', 'modal-body');
+
+    const hero = el('div', 'victory-hero');
+    const stageBox = el('div', 'badge-stage-box');
+    const canvas = el('canvas', 'badge-preview-canvas');
+    stageBox.appendChild(canvas);
+
+    const rightCol = el('div');
+    rightCol.append(
+      el('h3', 'victory-headline', isEnding ? 'VALLEY CHAMPION!' : `EARNED THE ${badgeName.toUpperCase()}!`),
+      el(
+        'p',
+        'victory-sub',
+        isEnding
+          ? 'You earned all three crests, won your final battle with Kai, and met Nimbuluma, the guardian of Pocket Valley. Thank you for playing!'
+          : `You overcame ${info.warden} and proved the strength of your bond with your team!`
+      )
+    );
+
+    const statsGrid = el('div', 'victory-stats-grid');
+    const addTile = (label: string, val: string) => {
+      const tile = el('div', 'victory-stat-tile');
+      tile.append(
+        el('div', 'victory-stat-label', label),
+        el('div', 'victory-stat-val', val)
+      );
+      statsGrid.appendChild(tile);
+    };
+    addTile('CRESTS', `${state.badges.length} / 3`);
+    addTile('GUIDE BONDED', `${state.caughtSpecies.length} / ${CREATURE_LIST.length}`);
+    addTile('TRAINERS WON', String(state.defeatedTrainers.length));
+    addTile('PLAY TIME', formatPlayTime(state.playTimeSeconds));
+    rightCol.appendChild(statsGrid);
+
+    hero.append(stageBox, rightCol);
+    body.appendChild(hero);
+
+    body.appendChild(el('div', 'victory-team-title', 'CHAMPION TEAM'));
+    const teamRow = el('div', 'victory-team-row');
+    for (const mon of state.party) {
+      const sp = getSpecies(mon.speciesId);
+      const chip = el('div', 'victory-mon-chip');
+      chip.appendChild(createSpeciesMedallion(sp, 'dex-cell-orb'));
+      const info = el('div');
+      info.append(
+        el('div', 'dex-name', mon.nickname ?? sp.name),
+        el('div', 'dex-num', `Lv.${mon.level}`)
+      );
+      chip.appendChild(info);
+      teamRow.appendChild(chip);
+    }
+    body.appendChild(teamRow);
+
+    const footer = el('div', 'modal-footer');
+    footer.appendChild(
+      el('span', 'modal-subtitle', isEnding ? 'Your save is kept. Keep exploring to complete the Field Guide!' : info.next)
+    );
+    const keepBtn = el('button', 'gb-btn gb-btn-primary', 'KEEP EXPLORING');
+    keepBtn.type = 'button';
+    keepBtn.addEventListener('click', () => {
+      audio.playSfx('ui-confirm');
+      closeAndNotify(true);
+    });
+    footer.appendChild(keepBtn);
+
+    card.append(header, body, footer);
+    host.appendChild(card);
+
+    badgePreview = createBadgePreview3D(canvas, models);
+  };
+
+  return {
+    element: host,
+
+    getActiveModal() {
+      return activeModal;
+    },
+
+    openStarterSelector(initialSpeciesId?: string) {
+      renderStarterModal(initialSpeciesId);
+    },
+
+    closeStarterSelector() {
+      if (activeModal === 'starter') {
+        hideAll();
+      }
+    },
+
+    openParty() {
+      renderPartyModal(getState());
+    },
+
+    openDex() {
+      const st = getState();
+      // Default selection to first caught/seen creature if current selection is unseen
+      if (
+        !st.seenSpecies.includes(selectedDexId) &&
+        !st.caughtSpecies.includes(selectedDexId)
+      ) {
+        const firstKnown = st.caughtSpecies[0] ?? st.seenSpecies[0];
+        if (firstKnown) selectedDexId = firstKnown;
+      }
+      renderDexModal(st);
+    },
+
+    openMart() {
+      martFeedbackText = 'Welcome! Stock up on Bond Seeds and Berry Tonics.';
+      martFeedbackError = false;
+      renderMartModal(getState());
+    },
+
+    showGymVictory(badgeName: string) {
+      renderVictoryModal(badgeName, getState());
+    },
+
+    closeCurrent(notifyCallback: boolean) {
+      if (activeModal !== null) {
+        closeAndNotify(notifyCallback);
+      }
+    },
+
+    refresh(state: GameState) {
+      if (activeModal === 'party') {
+        renderPartyModal(state);
+      } else if (activeModal === 'dex') {
+        renderDexModal(state);
+      } else if (activeModal === 'mart') {
+        renderMartModal(state);
+      } else if (activeModal === 'victory' && victoryBadgeName) {
+        // Avoid re-creating 3D badge WebGL renderer on incidental state ticks
+      }
+    },
+
+    handleKeyDown(e: KeyboardEvent): boolean {
+      if (!activeModal) return false;
+
+      if (activeModal === 'starter') {
+        if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+          e.preventDefault();
+          const idx = STARTER_IDS.indexOf(
+            selectedStarterId as (typeof STARTER_IDS)[number]
+          );
+          selectedStarterId =
+            STARTER_IDS[(idx - 1 + STARTER_IDS.length) % STARTER_IDS.length];
+          audio.playSfx('ui-select');
+          updateStarterView();
+          return true;
+        }
+        if (e.code === 'ArrowRight' || e.code === 'KeyD') {
+          e.preventDefault();
+          const idx = STARTER_IDS.indexOf(
+            selectedStarterId as (typeof STARTER_IDS)[number]
+          );
+          selectedStarterId = STARTER_IDS[(idx + 1) % STARTER_IDS.length];
+          audio.playSfx('ui-select');
+          updateStarterView();
+          return true;
+        }
+        if (e.code === 'Enter') {
+          e.preventDefault();
+          const chosen = selectedStarterId;
+          audio.playSfx('ui-confirm');
+          hideAll();
+          callbacks.onChooseStarter(chosen);
+          return true;
+        }
+        if (e.code === 'Escape') {
+          e.preventDefault();
+          audio.playSfx('ui-cancel');
+          closeAndNotify(true);
+          return true;
+        }
+        return false;
+      }
+
+      if (activeModal === 'victory') {
+        if (e.code === 'Enter' || e.code === 'Space' || e.code === 'Escape') {
+          e.preventDefault();
+          audio.playSfx('ui-confirm');
+          closeAndNotify(true);
+          return true;
+        }
+        return false;
+      }
+
+      if (e.code === 'Escape') {
+        e.preventDefault();
+        audio.playSfx('ui-cancel');
+        closeAndNotify(true);
+        return true;
+      }
+
+      if (activeModal === 'party' && e.code === 'KeyP') {
+        e.preventDefault();
+        audio.playSfx('ui-cancel');
+        closeAndNotify(true);
+        return true;
+      }
+
+      if (activeModal === 'dex' && e.code === 'KeyX') {
+        e.preventDefault();
+        audio.playSfx('ui-cancel');
+        closeAndNotify(true);
+        return true;
+      }
+
+      return false;
+    },
+
+    dispose() {
+      hideAll();
+      host.remove();
+    },
+  };
+}

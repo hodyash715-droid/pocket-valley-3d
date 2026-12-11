@@ -1,0 +1,77 @@
+import * as THREE from 'three';
+import type { CreatureModelHandle } from '../types/game';
+import type { ModelsAndVfxContract } from '../types/modules';
+import { getGroundHeight } from './terrain';
+
+// Follow the trainer's actual path around corners and over ledges.
+// The queue contains only the last stride, sampled by distance, not frame count.
+export function createCompanion(scene: THREE.Scene, models: ModelsAndVfxContract,
+  free: (x: number, z: number) => boolean) {
+  const gap = 1.85;
+  const path: THREE.Vector3[] = [];
+  let model: CreatureModelHandle | null = null;
+  let size = 1;
+  const target = new THREE.Vector3();
+  const reset = () => { path.length = 0; };
+  const dispose = () => {
+    model?.group.removeFromParent();
+    model?.dispose();
+    model = null;
+    reset();
+  };
+  return {
+    reset, dispose,
+    take() { const lead = model; model = null; reset(); return lead; },
+    update(species: string | undefined, player: THREE.Vector3, facing: number, dt: number, time: number) {
+      if (species !== model?.speciesId) {
+        dispose();
+        if (species) {
+          model = models.createCreatureModel(species);
+          const bounds = new THREE.Box3().setFromObject(model.group).getSize(new THREE.Vector3());
+          size = Math.min(1, 1.55 / Math.max(bounds.x, bounds.y, bounds.z, 0.01));
+          scene.add(model.group);
+        }
+      }
+      if (!model) return;
+      const g = model.group;
+      if (!path.length) {
+        g.position.copy(player);
+        for (const offset of [2.15, -2.15, Math.PI, 1.57, -1.57, 0]) {
+          const x = player.x + gap * Math.sin(facing + offset);
+          const z = player.z + gap * Math.cos(facing + offset);
+          if (!free(x, z) || !free((x + player.x) / 2, (z + player.z) / 2)) continue;
+          g.position.set(x, getGroundHeight(x, z), z);
+          break;
+        }
+        g.rotation.y = facing;
+        path.push(g.position.clone(), player.clone());
+      }
+      if (path[path.length - 1].distanceToSquared(player) > 0.0064) path.push(player.clone());
+      let remaining = gap;
+      target.copy(player);
+      for (let i = path.length - 1; i >= 0; i--) {
+        const length = target.distanceTo(path[i]);
+        if (length >= remaining && length > 0) {
+          target.lerp(path[i], remaining / length);
+          if (i > 0) path.splice(0, i);
+          break;
+        }
+        remaining -= length;
+        target.copy(path[i]);
+      }
+      const dx = target.x - g.position.x, dz = target.z - g.position.z;
+      const walking = Math.hypot(dx, dz) > 0.015;
+      if (walking) {
+        const turn = Math.atan2(dx, dz) - g.rotation.y;
+        g.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-18 * dt));
+      }
+      g.position.copy(target);
+      // Tuck away on tight reversals so the trainer remains visible.
+      const separation = Math.hypot(player.x - target.x, player.z - target.z);
+      g.scale.setScalar(size * THREE.MathUtils.smoothstep(separation, 0.38, 1.32));
+      g.visible = g.scale.x > 0.01;
+      model.setAnim(walking ? 'walk' : 'idle');
+      model.update(dt, time);
+    },
+  };
+}

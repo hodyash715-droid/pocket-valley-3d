@@ -1,0 +1,455 @@
+import type * as THREE from 'three';
+import { WORLD_LAYOUT } from '../data/worldLayout';
+import type { BuildingKind, LedgeDefinition, Rect2D, Vec2 } from '../types/game';
+
+export interface CircleCollider {
+  id: string;
+  x: number;
+  z: number;
+  radius: number;
+}
+
+export interface LedgeHopPlan {
+  ledge: LedgeDefinition;
+  startX: number;
+  startZ: number;
+  endX: number;
+  endZ: number;
+}
+
+/** Smooth continuous elevation across Willowbrook up to the elevated Stonecrest Hall Summit. */
+export function getGroundHeight(x: number, z: number): number {
+  // Stonecrest Hall occupies x in [-18, 18], z < -68
+  if (x >= -18.5 && x <= 18.5 && z < -68.5) {
+    // Grand stone staircase ascending from y=0 to y=1.2
+    if (z >= -72.5) {
+      const t = (-68.5 - z) / 4.0;
+      return Math.max(0, Math.min(1, t)) * 1.2;
+    }
+    // Main arena courtyard at y=1.2
+    if (z >= -89.5) {
+      return 1.2;
+    }
+    // Ceremonial steps ascending to Warden Tessa's northern stone dais (y=1.2 -> 1.8)
+    if (z >= -91.2) {
+      const t = (-89.5 - z) / 1.7;
+      return 1.2 + Math.max(0, Math.min(1, t)) * 0.6;
+    }
+    return 1.8;
+  }
+  return 0;
+}
+
+/**
+ * Walkable zone union rectangles. Interior seams between connected zones meet seamlessly
+ * while exterior edges stay inset inside perimeter trees and cliff faces.
+ */
+const WALKABLE_RECTS: readonly { minX: number; maxX: number; minZ: number; maxZ: number }[] = [
+  // Starter Town (south capped safely before shoreline lake at z=20.5)
+  { minX: -22.2, maxX: 22.2, minZ: -6.0, maxZ: 20.0 },
+  // Meadow Trail
+  { minX: -16.2, maxX: 16.2, minZ: -44.0, maxZ: -6.0 },
+  // Crossroads Town (west edge seamlessly joins Sunlit Forest at x=-24)
+  { minX: -24.0, maxX: 22.2, minZ: -68.0, maxZ: -44.0 },
+  // Sunlit Forest
+  { minX: -52.0, maxX: -24.0, minZ: -66.2, maxZ: -45.8 },
+  // Stonecrest Hall Summit
+  { minX: -14.2, maxX: 14.2, minZ: -95.0, maxZ: -68.0 },
+  // Lakeshore Trail (east of the Stone Crest gate)
+  { minX: 26.0, maxX: 64.5, minZ: -63.0, maxZ: -48.0 },
+  // Tidewater Town
+  { minX: 64.0, maxX: 100.0, minZ: -72.0, maxZ: -40.0 },
+  // Ember Pass
+  { minX: 70.0, maxX: 94.0, minZ: -100.5, maxZ: -76.0 },
+  // Ember Hall
+  { minX: 68.0, maxX: 96.0, minZ: -124.0, maxZ: -100.0 },
+  // Cloud Summit
+  { minX: 72.0, maxX: 92.0, minZ: -146.0, maxZ: -128.0 },
+];
+
+/** Story gates: narrow connectors that only open once the named crest is held. */
+export const STORY_GATES: readonly { id: string; crest: string; minX: number; maxX: number; minZ: number; maxZ: number }[] = [
+  { id: 'gate-lakeshore', crest: 'Stone Crest', minX: 22.0, maxX: 26.2, minZ: -60.0, maxZ: -52.0 },
+  { id: 'gate-ember', crest: 'Tide Crest', minX: 78.0, maxX: 86.0, minZ: -76.2, maxZ: -71.8 },
+  { id: 'gate-summit', crest: 'Ember Crest', minX: 78.0, maxX: 86.0, minZ: -128.2, maxZ: -123.8 },
+];
+
+const openGates = new Set<string>();
+
+/** Called with the player's crests; opens every story gate they have earned. */
+export function setHeldCrests(crests: readonly string[]): void {
+  openGates.clear();
+  for (const g of STORY_GATES) if (crests.includes(g.crest)) openGates.add(g.id);
+}
+
+export function isInsideStoryGate(x: number, z: number, margin = 0): boolean {
+  return STORY_GATES.some((g) => x >= g.minX - margin && x <= g.maxX + margin && z >= g.minZ - margin && z <= g.maxZ + margin);
+}
+
+export function isGateOpen(id: string): boolean {
+  return openGates.has(id);
+}
+
+/** Zone gateway framing colliders that match visual border trees/canyon cliffs cleanly. */
+export const GATEWAY_COLLIDERS: readonly Rect2D[] = [
+  // Willowbrook <-> Meadow Trail tree gate (opening x in [-6.0, 6.0])
+  { x: -15.2, z: -6.0, w: 17.6, d: 1.6 },
+  { x: 15.2, z: -6.0, w: 17.6, d: 1.6 },
+  // Meadow Trail <-> Crossroads Town edge hedges (opening x in [-7.6, 7.6], positioned cleanly south of heal/mart)
+  { x: -15.8, z: -43.6, w: 15.4, d: 1.2 },
+  { x: 15.8, z: -43.6, w: 15.4, d: 1.2 },
+  // Crossroads Town <-> Sunlit Forest canopy gateway (opening z in [-60.2, -50.8])
+  { x: -24.0, z: -64.4, w: 1.8, d: 7.4 },
+  { x: -24.0, z: -47.2, w: 1.8, d: 6.4 },
+  // Crossroads Town <-> Stonecrest Hall canyon cliff gate (opening x in [-5.8, 5.8] for grand stairs)
+  { x: -15.0, z: -68.0, w: 17.6, d: 2.0 },
+  { x: 15.0, z: -68.0, w: 17.6, d: 2.0 },
+];
+
+/** Returns true if a point lies inside the connected playable world zones. */
+export function isWithinWalkableZones(x: number, z: number): boolean {
+  for (const r of WALKABLE_RECTS) {
+    if (x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ) {
+      return true;
+    }
+  }
+  for (const g of STORY_GATES) {
+    if (openGates.has(g.id) && x >= g.minX && x <= g.maxX && z >= g.minZ && z <= g.maxZ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** Collects all static AABB colliders (buildings, layout colliders, ponds, gateway frames, ledges). */
+export function buildStaticAabbColliders(): Rect2D[] {
+  const list: Rect2D[] = [];
+  for (const b of WORLD_LAYOUT.buildings) {
+    list.push(b.collider);
+  }
+  for (const c of WORLD_LAYOUT.colliders) {
+    list.push(c);
+  }
+  for (const p of WORLD_LAYOUT.ponds) {
+    list.push(p);
+  }
+  for (const g of GATEWAY_COLLIDERS) {
+    list.push(g);
+  }
+  for (const ledge of WORLD_LAYOUT.ledges) {
+    list.push({
+      x: ledge.x,
+      z: ledge.z,
+      w: ledge.width,
+      d: 1.1,
+    });
+  }
+  return list;
+}
+
+/** Tests whether a circle (x, z, radius) overlaps an axis-aligned rectangle. */
+function circleOverlapsRect(x: number, z: number, radius: number, rect: Rect2D): boolean {
+  const halfW = rect.w * 0.5;
+  const halfD = rect.d * 0.5;
+  const closestX = Math.max(rect.x - halfW, Math.min(x, rect.x + halfW));
+  const closestZ = Math.max(rect.z - halfD, Math.min(z, rect.z + halfD));
+  const dx = x - closestX;
+  const dz = z - closestZ;
+  return dx * dx + dz * dz < radius * radius;
+}
+
+/** Checks if a candidate position is completely unobstructed. */
+export function isPositionFree(
+  x: number,
+  z: number,
+  playerRadius: number,
+  aabbColliders: readonly Rect2D[],
+  circleColliders: readonly CircleCollider[]
+): boolean {
+  if (!isWithinWalkableZones(x, z)) {
+    return false;
+  }
+  for (const rect of aabbColliders) {
+    if (circleOverlapsRect(x, z, playerRadius, rect)) {
+      return false;
+    }
+  }
+  for (const circle of circleColliders) {
+    const dx = x - circle.x;
+    const dz = z - circle.z;
+    const minDist = playerRadius + circle.radius;
+    if (dx * dx + dz * dz < minDist * minDist) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Smooth axis-separated collision resolution so walking diagonally against buildings,
+ * fences, ponds, trees, or ledges slides cleanly without snagging.
+ */
+export function resolvePlayerMovement(
+  curX: number,
+  curZ: number,
+  targetX: number,
+  targetZ: number,
+  playerRadius: number,
+  aabbColliders: readonly Rect2D[],
+  circleColliders: readonly CircleCollider[]
+): Vec2 {
+  // Fast path: full movement is valid
+  if (isPositionFree(targetX, targetZ, playerRadius, aabbColliders, circleColliders)) {
+    return { x: targetX, z: targetZ };
+  }
+
+  // Try X-only slide
+  let outX = curX;
+  let outZ = curZ;
+  if (isPositionFree(targetX, curZ, playerRadius, aabbColliders, circleColliders)) {
+    outX = targetX;
+  }
+  // Try Z-only slide from updated outX
+  if (isPositionFree(outX, targetZ, playerRadius, aabbColliders, circleColliders)) {
+    outZ = targetZ;
+  }
+  return { x: outX, z: outZ };
+}
+
+/**
+ * Checks whether the player is stepping across a one-way jumping ledge in its allowed direction.
+ * Returns a safe LedgeHopPlan if triggered, or null otherwise.
+ */
+export function detectLedgeHop(
+  playerX: number,
+  playerZ: number,
+  moveDirX: number,
+  moveDirZ: number,
+  playerRadius: number,
+  aabbColliders: readonly Rect2D[],
+  circleColliders: readonly CircleCollider[]
+): LedgeHopPlan | null {
+  for (const ledge of WORLD_LAYOUT.ledges) {
+    const halfW = ledge.width * 0.5 - 0.15;
+    if (ledge.jumpDir === '+z') {
+      // Approaching from North (-Z side) pressing South (+Z)
+      const withinX = playerX >= ledge.x - halfW && playerX <= ledge.x + halfW;
+      const onNorthLip = playerZ >= ledge.z - 1.25 && playerZ <= ledge.z - 0.25;
+      if (withinX && onNorthLip && moveDirZ > 0.35) {
+        let landX = playerX;
+        const landZ = ledge.z + 1.45;
+        // Nudge landing slightly along ledge if an NPC stands right next to the south edge
+        if (!isPositionFree(landX, landZ, playerRadius, aabbColliders, circleColliders)) {
+          for (const offset of [-0.9, 0.9, -1.6, 1.6]) {
+            const candidateX = Math.max(
+              ledge.x - halfW,
+              Math.min(ledge.x + halfW, playerX + offset)
+            );
+            if (isPositionFree(candidateX, landZ, playerRadius, aabbColliders, circleColliders)) {
+              landX = candidateX;
+              break;
+            }
+          }
+        }
+        return {
+          ledge,
+          startX: playerX,
+          startZ: playerZ,
+          endX: landX,
+          endZ: landZ,
+        };
+      }
+    } else if (ledge.jumpDir === '-z') {
+      const withinX = playerX >= ledge.x - halfW && playerX <= ledge.x + halfW;
+      const onSouthLip = playerZ <= ledge.z + 1.25 && playerZ >= ledge.z + 0.25;
+      if (withinX && onSouthLip && moveDirZ < -0.35) {
+        return {
+          ledge,
+          startX: playerX,
+          startZ: playerZ,
+          endX: playerX,
+          endZ: ledge.z - 1.45,
+        };
+      }
+    } else if (ledge.jumpDir === '+x') {
+      const withinZ = playerZ >= ledge.z - halfW && playerZ <= ledge.z + halfW;
+      const onWestLip = playerX >= ledge.x - 1.25 && playerX <= ledge.x - 0.25;
+      if (withinZ && onWestLip && moveDirX > 0.35) {
+        return {
+          ledge,
+          startX: playerX,
+          startZ: playerZ,
+          endX: ledge.x + 1.45,
+          endZ: playerZ,
+        };
+      }
+    } else if (ledge.jumpDir === '-x') {
+      const withinZ = playerZ >= ledge.z - halfW && playerZ <= ledge.z + halfW;
+      const onEastLip = playerX <= ledge.x + 1.25 && playerX >= ledge.x + 0.25;
+      if (withinZ && onEastLip && moveDirX < -0.35) {
+        return {
+          ledge,
+          startX: playerX,
+          startZ: playerZ,
+          endX: ledge.x - 1.45,
+          endZ: playerZ,
+        };
+      }
+    }
+  }
+  return null;
+}
+
+interface Box3Bounds {
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
+  minZ: number;
+  maxZ: number;
+}
+
+function getBuildingBoxHeight(kind: BuildingKind): number {
+  switch (kind) {
+    case 'gym-arena':
+      return 9.2;
+    case 'prof-lab':
+      return 6.4;
+    case 'healing-center':
+    case 'item-mart':
+      return 5.8;
+    default:
+      return 5.6;
+  }
+}
+
+const CAMERA_OBSTACLE_BOXES: readonly Box3Bounds[] = [
+  // All buildings expanded slightly for camera near-plane safety
+  ...WORLD_LAYOUT.buildings.map((b) => {
+    const pad = 0.45;
+    const baseY = getGroundHeight(b.x, b.z);
+    return {
+      minX: b.collider.x - b.collider.w * 0.5 - pad,
+      maxX: b.collider.x + b.collider.w * 0.5 + pad,
+      minY: baseY - 0.5,
+      maxY: baseY + getBuildingBoxHeight(b.kind),
+      minZ: b.collider.z - b.collider.d * 0.5 - pad,
+      maxZ: b.collider.z + b.collider.d * 0.5 + pad,
+    };
+  }),
+  // Stonecrest Hall rocky canyon cliff walls
+  { minX: -24, maxX: -15.4, minY: 0, maxY: 11, minZ: -106, maxZ: -67.5 },
+  { minX: 15.4, maxX: 24, minY: 0, maxY: 11, minZ: -106, maxZ: -67.5 },
+  { minX: -24, maxX: 24, minY: 0, maxY: 12, minZ: -110, maxZ: -100.2 },
+];
+
+/** Exact ray-segment vs 3D AABB slab test; returns entry t in [0, 1] or null if no hit. */
+function segmentIntersectsBox(
+  ox: number,
+  oy: number,
+  oz: number,
+  dx: number,
+  dy: number,
+  dz: number,
+  box: Box3Bounds
+): number | null {
+  let tMin = 0;
+  let tMax = 1;
+
+  // X slab
+  if (Math.abs(dx) < 1e-6) {
+    if (ox < box.minX || ox > box.maxX) return null;
+  } else {
+    const inv = 1 / dx;
+    let t1 = (box.minX - ox) * inv;
+    let t2 = (box.maxX - ox) * inv;
+    if (t1 > t2) {
+      const tmp = t1;
+      t1 = t2;
+      t2 = tmp;
+    }
+    tMin = Math.max(tMin, t1);
+    tMax = Math.min(tMax, t2);
+    if (tMin > tMax) return null;
+  }
+
+  // Y slab
+  if (Math.abs(dy) < 1e-6) {
+    if (oy < box.minY || oy > box.maxY) return null;
+  } else {
+    const inv = 1 / dy;
+    let t1 = (box.minY - oy) * inv;
+    let t2 = (box.maxY - oy) * inv;
+    if (t1 > t2) {
+      const tmp = t1;
+      t1 = t2;
+      t2 = tmp;
+    }
+    tMin = Math.max(tMin, t1);
+    tMax = Math.min(tMax, t2);
+    if (tMin > tMax) return null;
+  }
+
+  // Z slab
+  if (Math.abs(dz) < 1e-6) {
+    if (oz < box.minZ || oz > box.maxZ) return null;
+  } else {
+    const inv = 1 / dz;
+    let t1 = (box.minZ - oz) * inv;
+    let t2 = (box.maxZ - oz) * inv;
+    if (t1 > t2) {
+      const tmp = t1;
+      t1 = t2;
+      t2 = tmp;
+    }
+    tMin = Math.max(tMin, t1);
+    tMax = Math.min(tMax, t2);
+    if (tMin > tMax) return null;
+  }
+
+  return tMin;
+}
+
+/**
+ * Pulls the third-person or orbit camera smoothly forward along the hero-to-camera ray
+ * whenever it would intersect a building or canyon cliff, and clamps safely above ground.
+ */
+export function clampCameraPosition(
+  originX: number,
+  originY: number,
+  originZ: number,
+  desiredX: number,
+  desiredY: number,
+  desiredZ: number,
+  minGroundClearance: number,
+  out: THREE.Vector3
+): THREE.Vector3 {
+  const dx = desiredX - originX;
+  const dy = desiredY - originY;
+  const dz = desiredZ - originZ;
+  const fullLen = Math.hypot(dx, dy, dz);
+
+  let bestT = 1.0;
+  if (fullLen > 0.01) {
+    for (const box of CAMERA_OBSTACLE_BOXES) {
+      const hitT = segmentIntersectsBox(originX, originY, originZ, dx, dy, dz, box);
+      if (hitT !== null && hitT > 0.04 && hitT < bestT) {
+        bestT = hitT;
+      }
+    }
+    // Pull slightly ahead of the hit surface while respecting a safe minimum hero clearance
+    if (bestT < 1.0) {
+      const pullBackT = Math.min(0.35 / fullLen, bestT * 0.4);
+      const minT = Math.min(1.0, 1.45 / fullLen);
+      bestT = Math.max(minT, bestT - pullBackT);
+    }
+  }
+
+  const finalX = originX + dx * bestT;
+  const finalZ = originZ + dz * bestT;
+  const minY = getGroundHeight(finalX, finalZ) + minGroundClearance;
+  const finalY = Math.max(minY, originY + dy * bestT);
+
+  out.set(finalX, finalY, finalZ);
+  return out;
+}

@@ -1,0 +1,99 @@
+import * as THREE from 'three';
+import { WORLD_LAYOUT } from '../data/worldLayout';
+import { gameStore } from '../state/gameStore';
+import { encountersFor } from '../systems/fieldGuide';
+import type { CreatureModelHandle, GrassPatchDefinition } from '../types/game';
+import type { ModelsAndVfxContract } from '../types/modules';
+import { getGroundHeight } from './terrain';
+
+export function fitFieldModel(model: CreatureModelHandle) {
+  const size = new THREE.Box3().setFromObject(model.group).getSize(new THREE.Vector3());
+  model.group.scale.setScalar(Math.min(1, 1.65 / Math.max(size.x, size.y, size.z, 0.01)));
+}
+
+export function rollWild(patch: GrassPatchDefinition, badge: boolean) {
+  const choices = encountersFor(patch, badge);
+  let roll = Math.random() * choices.reduce((sum, e) => sum + e.weight, 0);
+  const entry = choices.find(e => (roll -= e.weight) < 0) ?? choices[0];
+  return { speciesId: entry.speciesId, level: entry.minLevel + Math.floor(Math.random() * (entry.maxLevel - entry.minLevel + 1)) };
+}
+
+export interface Roamer {
+  model: CreatureModelHandle;
+  level: number;
+  angle: number;
+  turn: number;
+  age: number;
+}
+
+export function createWildlife(scene: THREE.Scene, models: ModelsAndVfxContract, free: (x:number,z:number)=>boolean) {
+  const habitats = WORLD_LAYOUT.grassPatches.map(patch => ({patch, wait: 0, animal: null as Roamer | null}));
+  function release(h: typeof habitats[number]) {
+    if (!h.animal) return;
+    h.animal.model.group.removeFromParent();
+    h.animal.model.dispose();
+    h.animal = null;
+  }
+  return {
+    update(dt:number, time:number, player:THREE.Vector3) {
+      const st = gameStore.getState();
+      for (const h of habitats) {
+        const p = h.patch;
+        const distance = Math.hypot(p.x-player.x, p.z-player.z);
+        h.wait = Math.max(0,h.wait-dt);
+        if (!st.starterChosen || distance > 38 || (h.animal && h.animal.age > 55 && distance > 14)) {
+          release(h);
+          continue;
+        }
+        if (!h.animal && distance < 32 && !h.wait) {
+          const x = p.x + (Math.random() - 0.5) * p.w * 0.78;
+          const z = p.z + (Math.random() - 0.5) * p.d * 0.78;
+          if (!free(x, z) || Math.hypot(x - player.x, z - player.z) < 2) continue;
+          const roll = rollWild(p, st.badges.length > 0);
+          const model = models.createCreatureModel(roll.speciesId);
+          fitFieldModel(model);
+          scene.add(model.group);
+          model.group.position.set(x, getGroundHeight(x, z), z);
+          h.animal = { model, level: roll.level, turn: 0, angle: 0, age: 0 };
+        }
+        const a = h.animal;
+        if (!a) continue;
+        a.age += dt;
+        const g = a.model.group, pos = g.position;
+        const watching = pos.distanceTo(player) < 5.5;
+        if ((a.turn-=dt)<=0) {
+          a.angle = Math.random()*Math.PI*2;
+          a.turn = 1.2+Math.random()*2;
+        }
+        const x = pos.x+Math.sin(a.angle)*dt*.86, z = pos.z+Math.cos(a.angle)*dt*.86;
+        if (!watching) {
+          if (Math.abs(x-p.x)<p.w*.43 && Math.abs(z-p.z)<p.d*.43 && free(x,z)) pos.set(x,getGroundHeight(x,z),z);
+          else a.turn=0;
+        }
+        const heading = watching ? Math.atan2(player.x-pos.x,player.z-pos.z) : a.angle;
+        const turn = heading-g.rotation.y;
+        g.rotation.y += Math.atan2(Math.sin(turn),Math.cos(turn))*Math.min(1,dt*8);
+        a.model.setAnim(watching?'idle':'walk');
+        a.model.update(dt,time);
+      }
+    },
+    positions: () => habitats.flatMap(h => h.animal ? [h.animal.model.group.position] : []),
+    nearest(player:THREE.Vector3, limit:number) {
+      let best:Roamer|null=null;
+      for (const {animal} of habitats) {
+        if (!animal) continue;
+        const d=animal.model.group.position.distanceTo(player);
+        if (d<limit) { best=animal; limit=d; }
+      }
+      return best;
+    },
+    take(animal:Roamer) {
+      const h=habitats.find(h=>h.animal===animal);
+      if (!h) return null;
+      h.animal=null;
+      h.wait=7;
+      return animal.model;
+    },
+    dispose(){ habitats.forEach(release); },
+  };
+}

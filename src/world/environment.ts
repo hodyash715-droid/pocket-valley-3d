@@ -1,0 +1,2150 @@
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { WORLD_LAYOUT } from '../data/worldLayout';
+import type { WorldTextureSet } from '../textures/proceduralTextures';
+import { getGroundHeight, isInsideStoryGate, isWithinWalkableZones } from './terrain';
+
+export interface EnvironmentHandle {
+  group: THREE.Group;
+  emitGrassRustleBurst(x: number, z: number): void;
+  update(dt: number, elapsed: number, playerX: number, playerZ: number, playerMoving: boolean, battle?: THREE.Vector3 | null, camera?: THREE.Vector3, roamers?: THREE.Vector3[]): void;
+  dispose(): void;
+}
+
+interface GrassClumpRecord {
+  x: number;
+  y: number;
+  z: number;
+  rotY: number;
+  scale: number;
+  phase: number;
+  rustle: number;
+  pushX: number;
+  pushZ: number;
+}
+
+interface LeafBurstParticle {
+  mesh: THREE.Mesh;
+  vx: number;
+  vy: number;
+  vz: number;
+  vrx: number;
+  vry: number;
+  life: number;
+  maxLife: number;
+}
+
+interface CloudRecord {
+  group: THREE.Group;
+  speed: number;
+  baseY: number;
+  phase: number;
+}
+
+interface FlowerRecord {
+  x: number;
+  y: number;
+  z: number;
+  scale: number;
+  phase: number;
+}
+
+interface ButterflyRecord {
+  group: THREE.Group;
+  leftWing: THREE.Mesh;
+  rightWing: THREE.Mesh;
+  centerX: number;
+  centerY: number;
+  centerZ: number;
+  radiusX: number;
+  radiusZ: number;
+  speed: number;
+  phase: number;
+  flapSpeed: number;
+}
+
+export const OVERWORLD_SUN_DIR = new THREE.Vector3(18, 32, 20).normalize();
+export const OVERWORLD_FOG_COLOR = 0xb7e4ff;
+export const OVERWORLD_FOG_NEAR = 52;
+export const OVERWORLD_FOG_FAR = 155;
+
+function seededRand(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function cloneTex(tex: THREE.CanvasTexture, rx: number, ry: number): THREE.CanvasTexture {
+  const c = tex.clone();
+  c.repeat.set(rx, ry);
+  c.needsUpdate = true;
+  return c;
+}
+
+/** Creates a custom GLSL Atmospheric Sky Dome with cerulean zenith, warm golden horizon & HDR bloom sun disc. */
+function createAtmosphericSkyMaterial(sunDir: THREE.Vector3): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    fog: false,
+    uniforms: {
+      uSunDir: { value: sunDir.clone().normalize() },
+      uTime: { value: 0 },
+    },
+    vertexShader: /* glsl */ `
+      varying vec3 vDir;
+      void main() {
+        vDir = normalize(position);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uSunDir;
+      uniform float uTime;
+      varying vec3 vDir;
+
+      void main() {
+        vec3 dir = normalize(vDir);
+        float h = dir.y;
+        float sunDot = max(dot(dir, uSunDir), 0.0001);
+
+        // Rich Studio-Ghibli sunlit daytime atmospheric gradient
+        vec3 zenithCol = vec3(0.08, 0.36, 0.84);
+        vec3 midSkyCol = vec3(0.28, 0.66, 0.96);
+        vec3 horizonCol = vec3(0.68, 0.88, 0.99);
+        vec3 warmHorizonCol = vec3(0.98, 0.89, 0.72);
+        vec3 groundHazeCol = vec3(0.56, 0.78, 0.72);
+
+        vec3 col = mix(horizonCol, midSkyCol, smoothstep(0.0, 0.28, h));
+        col = mix(col, zenithCol, smoothstep(0.24, 0.82, h));
+
+        // Warm golden sunlit horizon scatter (stronger toward the sun azimuth)
+        float horizonBand = exp(-abs(h) * 8.5);
+        float sunAzimuth = pow(sunDot, 2.2);
+        col = mix(col, warmHorizonCol, horizonBand * (0.28 + 0.42 * sunAzimuth));
+
+        // Soft wispy sunlit high-altitude cirrus bands
+        if (h > 0.08) {
+          vec2 skyUv = dir.xz / (h + 0.35);
+          float wisp = sin(skyUv.x * 2.1 + uTime * 0.025) * cos(skyUv.y * 1.7 - uTime * 0.018);
+          float wisp2 = sin((skyUv.x + skyUv.y) * 3.4 + uTime * 0.03);
+          float cirrus = smoothstep(0.32, 0.85, wisp * 0.55 + wisp2 * 0.45) * smoothstep(0.08, 0.32, h) * (1.0 - smoothstep(0.58, 0.9, h));
+          col = mix(col, vec3(0.92, 0.94, 0.96), cirrus * 0.22);
+        }
+
+        // Below horizon soft misty transition
+        col = mix(groundHazeCol, col, smoothstep(-0.18, 0.02, h));
+
+        // Soft Mie solar glow + HDR bloom-ready sun disc (exceeds bloom threshold 0.94 cleanly!)
+        float wideHalo = pow(sunDot, 8.0) * 0.24;
+        float innerHalo = pow(sunDot, 52.0) * 0.52;
+        float sunDisc = smoothstep(0.9964, 0.9986, sunDot);
+        col += vec3(1.0, 0.9, 0.65) * wideHalo;
+        col += vec3(1.15, 1.0, 0.72) * innerHalo;
+        col += vec3(2.35, 2.05, 1.42) * sunDisc;
+
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `,
+  });
+}
+
+/** Creates a stylized two-tone sunlit cloud material (warm sunlit tops, cool periwinkle undersides). */
+function createStorybookCloudMaterial(sunDir: THREE.Vector3): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uSunDir: { value: sunDir.clone().normalize() },
+    },
+    vertexShader: /* glsl */ `
+      varying vec3 vWorldNormal;
+      varying vec3 vWorldPos;
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorldPos = wp.xyz;
+        vWorldNormal = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uSunDir;
+      varying vec3 vWorldNormal;
+      varying vec3 vWorldPos;
+      void main() {
+        vec3 n = normalize(vWorldNormal);
+        float sunLit = dot(n, uSunDir) * 0.5 + 0.5;
+        float topFactor = clamp(n.y * 0.5 + 0.5, 0.0, 1.0);
+        float blend = smoothstep(0.22, 0.86, sunLit * 0.65 + topFactor * 0.35);
+
+        vec3 underCol = vec3(0.56, 0.72, 0.90);
+        vec3 topCol = vec3(0.90, 0.89, 0.85);
+        vec3 col = mix(underCol, topCol, blend);
+
+        // Subtle golden silver-lining when looking near the sun
+        vec3 viewDir = normalize(cameraPosition - vWorldPos);
+        float backLight = pow(max(dot(-viewDir, uSunDir), 0.0001), 4.0) * (1.0 - topFactor * 0.4);
+        col += vec3(0.14, 0.11, 0.06) * backLight;
+
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `,
+  });
+}
+
+/** Creates a custom GLSL stylized animated water shader with dual-wave sparkles, depth shading & shore foam! */
+function createStylizedWaterMaterial(
+  sunDir: THREE.Vector3,
+  mode: 'lake' | 'pond' | 'fountain'
+): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    uniforms: {
+      uTime: { value: 0 },
+      uSunDir: { value: sunDir.clone().normalize() },
+      uFogColor: { value: new THREE.Color(OVERWORLD_FOG_COLOR) },
+      uFogNear: { value: OVERWORLD_FOG_NEAR },
+      uFogFar: { value: OVERWORLD_FOG_FAR },
+      uMode: { value: mode === 'lake' ? 0 : mode === 'pond' ? 1 : 2 },
+    },
+    vertexShader: /* glsl */ `
+      uniform float uTime;
+      uniform float uMode;
+      varying vec3 vWorldPos;
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        // Subtle vertical wave breathing on lake & pond
+        float amp = uMode < 1.5 ? 0.035 : 0.015;
+        wp.y += sin(wp.x * 0.85 + uTime * 1.6) * cos(wp.z * 0.75 + uTime * 1.2) * amp;
+        vWorldPos = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      uniform vec3 uSunDir;
+      uniform vec3 uFogColor;
+      uniform float uFogNear;
+      uniform float uFogFar;
+      uniform float uMode;
+      varying vec3 vWorldPos;
+      varying vec2 vUv;
+
+      void main() {
+        vec2 p = vWorldPos.xz;
+
+        // Dual-direction scrolling stylized wave ripples
+        float w1 = sin(p.x * 1.45 + p.y * 0.95 + uTime * 1.9);
+        float w2 = cos(p.x * 1.1 - p.y * 1.65 - uTime * 1.45);
+        float w3 = sin(p.x * 2.75 - p.y * 2.3 + uTime * 2.6);
+        float wave = (w1 + w2) * 0.5;
+        float caustic = smoothstep(0.45, 0.95, sin(p.x * 1.9 + w2 * 0.7 + uTime * 1.4) * cos(p.y * 2.1 + w1 * 0.7 - uTime * 1.1));
+
+        // Perturbed stylized water normal for sky fresnel & crisp specular sun sparkles
+        vec3 n = normalize(vec3(
+          (w1 * 0.09 + w3 * 0.05),
+          1.0,
+          (w2 * 0.09 - w3 * 0.05)
+        ));
+        vec3 viewDir = normalize(cameraPosition - vWorldPos);
+        float fresnel = pow(clamp(1.0 - max(dot(n, viewDir), 0.0), 0.0001, 1.0), 3.0);
+
+        // Compute shoreline proximity & depth factor per water body
+        float shoreDist = 10.0;
+        if (uMode < 0.5) {
+          // South Lake: visible beach edge ends at z ~= 21.95 (plus pier at x in [-10.2, -5.8], z <= 25.0)
+          shoreDist = max(0.0, vWorldPos.z - 21.85);
+          float pierMask = step(-10.6, vWorldPos.x) * step(vWorldPos.x, -5.4) * step(vWorldPos.z, 25.4);
+          if (pierMask > 0.5) {
+            float dxPier = min(abs(vWorldPos.x + 10.2), abs(vWorldPos.x + 5.8));
+            float dzPier = max(0.0, 25.1 - vWorldPos.z);
+            shoreDist = min(shoreDist, min(dxPier, dzPier));
+          }
+        } else if (uMode < 1.5) {
+          // Meadow Trail circular pond (UV centered at 0.5, 0.5, radius 0.5 -> ~3.25u)
+          float rNorm = length(vUv - vec2(0.5)) * 2.0;
+          shoreDist = max(0.0, (1.0 - rNorm) * 3.25);
+        } else {
+          // Crossroads Fountain circular basin
+          float rNorm = length(vUv - vec2(0.5)) * 2.0;
+          shoreDist = max(0.0, (1.0 - rNorm) * 1.25);
+        }
+
+        float depthT = smoothstep(0.0, 5.5, shoreDist);
+        vec3 shallowAqua = vec3(0.24, 0.78, 0.80);
+        vec3 deepTurquoise = vec3(0.10, 0.44, 0.78);
+        vec3 skyReflect = vec3(0.54, 0.82, 0.98);
+
+        vec3 col = mix(shallowAqua, deepTurquoise, depthT);
+        col += vec3(0.10, 0.22, 0.24) * caustic * (1.0 - depthT * 0.45);
+        col = mix(col, skyReflect, clamp(fresnel * 0.52, 0.0, 0.55));
+
+        // Animated scalloped white shoreline foam bands
+        float foamWave = sin(p.x * 2.4 + p.y * 2.1 + uTime * 2.4) * 0.22 + 0.22;
+        float foamEdge = 1.0 - smoothstep(0.15, 0.82 + foamWave, shoreDist);
+        float foamRipple = smoothstep(0.55, 0.92, sin(shoreDist * 5.2 - uTime * 2.8 + wave)) * (1.0 - smoothstep(0.6, 2.1, shoreDist));
+        float foamMask = clamp(foamEdge * 0.88 + foamRipple * 0.42, 0.0, 1.0);
+        col = mix(col, vec3(0.88, 0.94, 0.96), foamMask);
+
+        // Crisp HDR sunlit specular wave sparkles (soft selective bloom glints!)
+        vec3 halfVec = normalize(uSunDir + viewDir);
+        float spec = pow(max(dot(n, halfVec), 0.0001), 72.0);
+        float sparkleGrid = smoothstep(0.76, 0.96, sin(p.x * 4.2 + uTime * 2.5) * cos(p.y * 4.4 - uTime * 2.1));
+        col += vec3(1.55, 1.45, 1.15) * (spec * 1.35 + sparkleGrid * (0.14 + spec * 1.1));
+
+        // Distance atmospheric fog blend (matching scene.fog seamlessly!)
+        float camDist = length(cameraPosition - vWorldPos);
+        float fogFactor = smoothstep(uFogNear, uFogFar, camDist);
+        col = mix(col, uFogColor, fogFactor);
+
+        gl_FragColor = vec4(col, 0.95);
+      }
+    `,
+  });
+}
+
+/**
+ * Builds an organically feathered dirt trail ribbon with soft vertex-alpha edges
+ * so paths blend seamlessly into sunlit grass instead of hard rectangular strips.
+ */
+function buildFeatheredPathRibbon(
+  points: [number, number][],
+  halfWidth: number,
+  featherWidth: number,
+  y: number,
+  segments = 48
+): THREE.BufferGeometry {
+  const vec3s = points.map(([px, pz]) => new THREE.Vector3(px, y, pz));
+  const curve = new THREE.CatmullRomCurve3(vec3s);
+  const sampled = curve.getPoints(segments);
+
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const colors: number[] = [];
+  const indices: number[] = [];
+  let dist = 0;
+
+  const offsets = [
+    -(halfWidth + featherWidth),
+    -halfWidth,
+    halfWidth,
+    halfWidth + featherWidth,
+  ];
+  const uVals = [0, 0.16, 0.84, 1.0];
+  const alphas = [0.0, 1.0, 1.0, 0.0];
+
+  for (let i = 0; i < sampled.length; i++) {
+    const p = sampled[i];
+    if (i > 0) dist += p.distanceTo(sampled[i - 1]);
+    const prev = sampled[Math.max(0, i - 1)];
+    const next = sampled[Math.min(sampled.length - 1, i + 1)];
+    const tx = next.x - prev.x;
+    const tz = next.z - prev.z;
+    const len = Math.hypot(tx, tz) || 1;
+    const nx = -tz / len;
+    const nz = tx / len;
+
+    const vCoord = dist * 0.24;
+    for (let k = 0; k < 4; k++) {
+      positions.push(p.x + nx * offsets[k], y, p.z + nz * offsets[k]);
+      uvs.push(uVals[k] * 1.4, vCoord);
+      colors.push(1.0, 1.0, 1.0, alphas[k]);
+    }
+
+    if (i < sampled.length - 1) {
+      const row0 = i * 4;
+      const row1 = (i + 1) * 4;
+      for (let strip = 0; strip < 3; strip++) {
+        indices.push(row0 + strip, row0 + strip + 1, row1 + strip);
+        indices.push(row0 + strip + 1, row1 + strip + 1, row1 + strip);
+      }
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 4));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/** Merges multiple non-indexed or indexed BufferGeometries sharing position/normal/uv into one BufferGeometry. */
+function mergeSimpleGeometries(geos: THREE.BufferGeometry[]): THREE.BufferGeometry {
+  const nonIndexed = geos.map((g) => (g.index ? g.toNonIndexed() : g));
+  let totalVerts = 0;
+  for (const g of nonIndexed) {
+    totalVerts += g.getAttribute('position').count;
+  }
+
+  const positions = new Float32Array(totalVerts * 3);
+  const normals = new Float32Array(totalVerts * 3);
+  const uvs = new Float32Array(totalVerts * 2);
+
+  let offset = 0;
+  for (const g of nonIndexed) {
+    const pos = g.getAttribute('position') as THREE.BufferAttribute;
+    const norm = g.getAttribute('normal') as THREE.BufferAttribute;
+    const uv = g.getAttribute('uv') as THREE.BufferAttribute | undefined;
+    const count = pos.count;
+
+    positions.set(pos.array as Float32Array, offset * 3);
+    if (norm) {
+      normals.set(norm.array as Float32Array, offset * 3);
+    }
+    if (uv) {
+      uvs.set(uv.array as Float32Array, offset * 2);
+    }
+    offset += count;
+    if (!geos.includes(g)) g.dispose();
+  }
+
+  const merged = new THREE.BufferGeometry();
+  merged.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  merged.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+  merged.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+  return merged;
+}
+
+/** Builds a flared sculpted tree trunk with organic spreading root buttresses. */
+function buildSculptedTrunkGeometry(): THREE.BufferGeometry {
+  const profile: THREE.Vector2[] = [
+    new THREE.Vector2(0.66, 0.0),
+    new THREE.Vector2(0.50, 0.24),
+    new THREE.Vector2(0.38, 0.65),
+    new THREE.Vector2(0.32, 1.35),
+    new THREE.Vector2(0.28, 1.95),
+    new THREE.Vector2(0.38, 2.32),
+  ];
+  const trunk = new THREE.LatheGeometry(profile, 9);
+
+  // Add 3 spreading root ridges around base
+  const parts: THREE.BufferGeometry[] = [trunk];
+  for (let i = 0; i < 3; i++) {
+    const a = (i * Math.PI * 2) / 3 + 0.35;
+    const rootCone = new THREE.ConeGeometry(0.24, 0.72, 6);
+    rootCone.rotateZ(Math.PI * 0.36);
+    rootCone.rotateY(a);
+    rootCone.translate(Math.cos(a) * 0.42, 0.14, -Math.sin(a) * 0.42);
+    parts.push(rootCone);
+  }
+  const merged = mergeSimpleGeometries(parts);
+  for (const p of parts) p.dispose();
+  return merged;
+}
+
+/** Builds a rich 3-cluster lower shaded foliage canopy geometry. */
+function buildLowerCanopyGeometry(): THREE.BufferGeometry {
+  const clusters: [number, number, number, number, number, number][] = [
+    [0.0, 2.48, 0.0, 1.48, 0.92, 1.48],
+    [-0.78, 2.25, 0.56, 1.05, 0.76, 1.05],
+    [0.82, 2.30, -0.45, 1.12, 0.78, 1.08],
+  ];
+  const parts: THREE.BufferGeometry[] = [];
+  for (const [x, y, z, sx, sy, sz] of clusters) {
+    const g = new THREE.IcosahedronGeometry(1, 1);
+    g.scale(sx, sy, sz);
+    g.translate(x, y, z);
+    parts.push(g);
+  }
+  const merged = mergeSimpleGeometries(parts);
+  for (const p of parts) p.dispose();
+  return merged;
+}
+
+/** Builds a rich 2-cluster upper sunlit crown foliage geometry. */
+function buildUpperCanopyGeometry(): THREE.BufferGeometry {
+  const clusters: [number, number, number, number, number, number][] = [
+    [0.24, 3.45, 0.22, 1.14, 0.86, 1.12],
+    [-0.45, 3.22, -0.35, 0.96, 0.76, 0.95],
+  ];
+  const parts: THREE.BufferGeometry[] = [];
+  for (const [x, y, z, sx, sy, sz] of clusters) {
+    const g = new THREE.IcosahedronGeometry(1, 1);
+    g.scale(sx, sy, sz);
+    g.translate(x, y, z);
+    parts.push(g);
+  }
+  const merged = mergeSimpleGeometries(parts);
+  for (const p of parts) p.dispose();
+  return merged;
+}
+
+export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHandle {
+  const root = new THREE.Group();
+  root.name = 'WorldEnvironment';
+
+  const rand = seededRand(4242);
+  const ownedTextures: THREE.Texture[] = [];
+  const shaderMaterials: THREE.ShaderMaterial[] = [];
+  const windTimeUniform = { value: 0 };
+
+  const trackTex = (tex: THREE.CanvasTexture, rx: number, ry: number): THREE.CanvasTexture => {
+    const c = cloneTex(tex, rx, ry);
+    ownedTextures.push(c);
+    return c;
+  };
+
+  // --- 1. GLSL Atmospheric Sky Dome & Two-Tone Storybook Clouds ---
+  const skyMat = createAtmosphericSkyMaterial(OVERWORLD_SUN_DIR);
+  shaderMaterials.push(skyMat);
+  const skyDome = new THREE.Mesh(new THREE.SphereGeometry(245, 32, 20), skyMat);
+  skyDome.position.set(-12, 0, -35);
+  root.add(skyDome);
+
+  const clouds: CloudRecord[] = [];
+  const cloudMat = createStorybookCloudMaterial(OVERWORLD_SUN_DIR);
+  shaderMaterials.push(cloudMat);
+  const cloudPuffGeo = new THREE.SphereGeometry(1, 12, 10);
+  for (let i = 0; i < 22; i++) {
+    const cg = new THREE.Group();
+    const puffs = 4 + Math.floor(rand() * 3);
+    // Each cloud is baked into ONE mesh (its puffs never move relative to each other).
+    const puffParts: THREE.BufferGeometry[] = [];
+    const puffMatrix = new THREE.Matrix4();
+    for (let p = 0; p < puffs; p++) {
+      const tNorm = puffs > 1 ? p / (puffs - 1) : 0.5;
+      const arch = 1.0 - Math.abs(tNorm - 0.5) * 1.1;
+      const r = (1.9 + rand() * 2.1) * (0.7 + arch * 0.45);
+      puffMatrix.compose(
+        new THREE.Vector3(
+          (p - (puffs - 1) * 0.5) * 2.35,
+          arch * 1.2 + (rand() - 0.5) * 0.5,
+          (rand() - 0.5) * 1.8
+        ),
+        new THREE.Quaternion(),
+        new THREE.Vector3(r * 1.5, r * 0.78, r * 1.15)
+      );
+      puffParts.push(cloudPuffGeo.clone().applyMatrix4(puffMatrix));
+    }
+    const cloudGeo = mergeGeometries(puffParts, false);
+    for (const part of puffParts) part.dispose();
+    cg.add(new THREE.Mesh(cloudGeo, cloudMat));
+    const baseY = 27 + rand() * 14;
+    cg.position.set(-105 + rand() * 195, baseY, -145 + rand() * 215);
+    root.add(cg);
+    clouds.push({
+      group: cg,
+      speed: 0.55 + rand() * 0.85,
+      baseY,
+      phase: rand() * Math.PI * 2,
+    });
+  }
+
+  // --- 2. Distant Mountain Ranges, Rolling Emerald Foothills & Misty Pine Horizon ---
+  const horizonGroup = new THREE.Group();
+  horizonGroup.name = 'DistantHorizon';
+
+  // Inner rolling emerald sunlit hills encircling the playable valley (zero flat map edges!)
+  const hillGeo = new THREE.SphereGeometry(1, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.52);
+  const hillColors = [0x4c9e44, 0x56a84a, 0x438e42, 0x5fb04f];
+  const hillMats = hillColors.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.94 }));
+
+  const hillSpecs: [number, number, number, number, number][] = [
+    // East rolling foothills (pushed past Tidewater Town and Ember Pass)
+    [44, 4, 22, 10, 22],
+    [40, -28, 16, 9, 12],
+    [128, -30, 30, 15, 28],
+    [130, -80, 30, 18, 28],
+    [124, -128, 28, 20, 26],
+    [44, -96, 18, 13, 18],
+    [52, -132, 20, 16, 20],
+    // West & South-West hills (framing Meadow Trail & Sunlit Forest)
+    [-44, 6, 22, 11, 20],
+    [-46, -24, 24, 14, 22],
+    [-76, -42, 26, 16, 24],
+    [-78, -68, 28, 18, 26],
+    [-50, -90, 26, 17, 24],
+    // North-East & North-West shoulders behind Crossroads / Stonecrest Hall
+    [-32, -102, 24, 15, 22],
+    [32, -104, 24, 16, 22],
+    // Distant scenic bay headlands across the far South Lake
+    [-68, 74, 34, 13, 24],
+    [58, 72, 32, 12, 22],
+    [-10, 96, 42, 10, 20],
+  ];
+  for (let i = 0; i < hillSpecs.length; i++) {
+    const [hx, hz, rx, ry, rz] = hillSpecs[i];
+    const hill = new THREE.Mesh(hillGeo, hillMats[i % hillMats.length]);
+    hill.position.set(hx, -0.4, hz);
+    hill.scale.set(rx, ry, rz);
+    hill.receiveShadow = false;
+    horizonGroup.add(hill);
+  }
+
+  // Outer towering misty mountain ring + dramatic rocky snow-dusted peaks behind Stonecrest Hall!
+  const peakGeo = new THREE.ConeGeometry(1, 1, 7);
+  peakGeo.translate(0, 0.5, 0);
+  const snowCapGeo = new THREE.ConeGeometry(0.42, 0.36, 7);
+  snowCapGeo.translate(0, 0.83, 0);
+
+  const mistyMountainMat = new THREE.MeshStandardMaterial({ color: 0x67839c, roughness: 0.94 });
+  const gymMountainMat = new THREE.MeshStandardMaterial({ color: 0x7a7066, roughness: 0.92 });
+  const snowMat = new THREE.MeshStandardMaterial({ color: 0xdfe8f0, roughness: 0.85 });
+
+  // 360-degree outer alpine mountain ring
+  const ringCenterX = 22;
+  const ringCenterZ = -58;
+  for (let i = 0; i < 34; i++) {
+    const angle = (i / 34) * Math.PI * 2;
+    const isNorthSector = Math.sin(angle) < -0.35; // Behind Stonecrest Hall!
+    const isSouthBay = Math.sin(angle) > 0.55; // Far across South Lake!
+    const dist = isSouthBay ? 150 + rand() * 24 : 136 + rand() * 30;
+    const mx = ringCenterX + Math.cos(angle) * dist;
+    const mz = ringCenterZ + Math.sin(angle) * dist;
+    const radius = 22 + rand() * 22;
+    const height = isNorthSector
+      ? 42 + rand() * 28
+      : isSouthBay
+        ? 20 + rand() * 14
+        : 28 + rand() * 22;
+
+    const peak = new THREE.Mesh(peakGeo, isNorthSector ? gymMountainMat : mistyMountainMat);
+    peak.position.set(mx, -2, mz);
+    peak.scale.set(radius, height, radius * (0.85 + rand() * 0.3));
+    peak.rotation.y = rand() * Math.PI;
+    horizonGroup.add(peak);
+
+    if (height > 38) {
+      const cap = new THREE.Mesh(snowCapGeo, snowMat);
+      cap.position.set(mx, -2, mz);
+      cap.scale.copy(peak.scale);
+      cap.rotation.y = peak.rotation.y;
+      horizonGroup.add(cap);
+    }
+  }
+
+  // Dramatic signature mountain crags rising directly behind Stonecrest Hall Summit!
+  const northPeaks: [number, number, number, number][] = [
+    [-26, -124, 24, 48],
+    [0, -132, 30, 62],
+    [24, -126, 20, 46],
+    [-46, -116, 22, 38],
+    [70, -176, 30, 70],
+    [100, -170, 26, 58],
+    [118, -150, 22, 44],
+  ];
+  for (const [px, pz, r, h] of northPeaks) {
+    const p = new THREE.Mesh(peakGeo, gymMountainMat);
+    p.position.set(px, -1, pz);
+    p.scale.set(r, h, r * 0.9);
+    p.rotation.y = rand() * Math.PI;
+    horizonGroup.add(p);
+
+    const cap = new THREE.Mesh(snowCapGeo, snowMat);
+    cap.position.set(px, -1, pz);
+    cap.scale.copy(p.scale);
+    cap.rotation.y = p.rotation.y;
+    horizonGroup.add(cap);
+  }
+
+  // Instanced distant misty pine silhouettes lining the rolling foothills!
+  const pinePositions: { x: number; y: number; z: number; s: number }[] = [];
+  for (let i = 0; i < 150; i++) {
+    const angle = rand() * Math.PI * 2;
+    if (Math.sin(angle) > 0.42 && Math.abs(Math.cos(angle)) < 0.72) continue; // Keep South Lake open!
+    const dist = 96 + rand() * 30;
+    const px = ringCenterX + Math.cos(angle) * dist;
+    const pz = ringCenterZ + Math.sin(angle) * dist;
+    if (pz > 22) continue;
+    if (px > 20 && px < 112 && pz < -30 && pz > -160) continue; // keep the eastern regions clear
+    pinePositions.push({ x: px, y: 0, z: pz, s: 1.4 + rand() * 1.6 });
+  }
+  const pineGeo = new THREE.ConeGeometry(1.15, 4.6, 6);
+  pineGeo.translate(0, 2.3, 0);
+  const pineMat = new THREE.MeshStandardMaterial({ color: 0x2f6c47, roughness: 0.92 });
+  const pineInst = new THREE.InstancedMesh(pineGeo, pineMat, pinePositions.length);
+  const pineDummy = new THREE.Object3D();
+  for (let i = 0; i < pinePositions.length; i++) {
+    const pt = pinePositions[i];
+    pineDummy.position.set(pt.x, pt.y, pt.z);
+    pineDummy.rotation.set(0, rand() * Math.PI, 0);
+    pineDummy.scale.setScalar(pt.s);
+    pineDummy.updateMatrix();
+    pineInst.setMatrixAt(i, pineDummy.matrix);
+  }
+  pineInst.instanceMatrix.needsUpdate = true;
+  horizonGroup.add(pineInst);
+  root.add(horizonGroup);
+
+  // --- 3. Connected Ground Terrain, Forest Floor, Organic Blended Trails & Plazas ---
+  const meadowTex = trackTex(textures.grass, 38, 46);
+  const meadowBump = trackTex(textures.grassBump, 38, 46);
+  const mainGround = new THREE.Mesh(
+    new THREE.PlaneGeometry(240, 280),
+    new THREE.MeshStandardMaterial({
+      map: meadowTex,
+      bumpMap: meadowBump,
+      bumpScale: 0.035,
+      roughness: 0.92,
+    })
+  );
+  mainGround.rotation.x = -Math.PI / 2;
+  mainGround.position.set(-14, 0, -40);
+  mainGround.receiveShadow = true;
+  root.add(mainGround);
+
+  // Sunlit Forest emerald woodland floor
+  const forestFloorTex = trackTex(textures.forestGrass, 9, 7);
+  const forestFloor = new THREE.Mesh(
+    new THREE.PlaneGeometry(36, 28),
+    new THREE.MeshStandardMaterial({
+      map: forestFloorTex,
+      bumpMap: trackTex(textures.grassBump, 9, 7),
+      bumpScale: 0.04,
+      roughness: 0.94,
+    })
+  );
+  forestFloor.rotation.x = -Math.PI / 2;
+  forestFloor.position.set(-41, 0.024, -56);
+  forestFloor.receiveShadow = true;
+  root.add(forestFloor);
+
+  // Organically feathered 512px pebbled dirt trails with bump relief!
+  const dirtMat = new THREE.MeshStandardMaterial({
+    map: trackTex(textures.dirtTrail, 1, 1),
+    bumpMap: trackTex(textures.dirtBump, 1, 1),
+    bumpScale: 0.065,
+    vertexColors: true,
+    transparent: true,
+    roughness: 0.9,
+    depthWrite: false,
+  });
+
+  const addFeatheredTrail = (pts: [number, number][], halfW: number, y: number, segs: number) => {
+    const mesh = new THREE.Mesh(buildFeatheredPathRibbon(pts, halfW, 0.72, y, segs), dirtMat);
+    mesh.receiveShadow = true;
+    root.add(mesh);
+  };
+
+  addFeatheredTrail(
+    [
+      [0, 19.6],
+      [0, 12],
+      [0, 7.5],
+      [0, 0],
+      [0, -6.5],
+    ],
+    2.1,
+    0.032,
+    24
+  );
+  addFeatheredTrail(
+    [
+      [-11.5, 7.8],
+      [-5, 7.8],
+      [0, 7.8],
+      [5, 7.8],
+      [11.5, 7.8],
+    ],
+    1.6,
+    0.03,
+    20
+  );
+  addFeatheredTrail(
+    [
+      [0, 18.4],
+      [4.5, 18.6],
+      [10, 18.6],
+    ],
+    1.45,
+    0.031,
+    14
+  );
+  addFeatheredTrail(
+    [
+      [0, 18.6],
+      [-4.5, 18.9],
+      [-8, 19.5],
+    ],
+    1.3,
+    0.031,
+    12
+  );
+  addFeatheredTrail(
+    [
+      [0, -6],
+      [0.4, -12.5],
+      [-0.3, -19.5],
+      [0.5, -26.5],
+      [-0.4, -33.5],
+      [0.2, -39.5],
+      [0, -45.5],
+    ],
+    1.85,
+    0.034,
+    46
+  );
+  addFeatheredTrail(
+    [
+      [-20, -56],
+      [-26, -55.4],
+      [-32, -56.1],
+      [-37.5, -56.4],
+    ],
+    1.5,
+    0.036,
+    22
+  );
+
+  // Rounded trail-border curb stones & wooden trail guideposts so paths feel handcrafted!
+  const trailStoneCoords: [number, number][] = [
+    // Willowbrook lane bends
+    [-2.5, 10.5], [2.5, 10.5], [-2.5, 4.2], [2.5, 4.2], [-2.5, -2.5], [2.5, -2.5],
+    [-6.2, 9.7], [6.2, 9.7], [-2.2, 16.5], [3.0, 19.9],
+    // Meadow Trail winding trail edges
+    [-2.2, -9.8], [2.5, -13.0], [-2.4, -16.5], [2.4, -22.2], [-2.1, -24.0],
+    [2.6, -28.0], [-2.3, -31.5], [2.2, -36.5], [-2.2, -41.0], [2.4, -41.5],
+    // Sunlit Forest trail edges
+    [-25.2, -57.8], [-28.5, -53.8], [-31.5, -58.2], [-34.5, -54.0],
+  ];
+  const curbRockGeo = new THREE.DodecahedronGeometry(0.28, 1);
+  curbRockGeo.scale(1.25, 0.56, 1.05);
+  const curbRockMat = new THREE.MeshStandardMaterial({
+    color: 0x9b9485,
+    bumpMap: textures.stoneBump,
+    bumpScale: 0.04,
+    roughness: 0.9,
+  });
+  const trailRockInst = new THREE.InstancedMesh(curbRockGeo, curbRockMat, trailStoneCoords.length);
+  trailRockInst.castShadow = true;
+  trailRockInst.receiveShadow = true;
+  const rockDummy = new THREE.Object3D();
+  for (let i = 0; i < trailStoneCoords.length; i++) {
+    const [rx, rz] = trailStoneCoords[i];
+    rockDummy.position.set(rx, 0.08, rz);
+    rockDummy.rotation.set(0, rand() * Math.PI, 0);
+    rockDummy.scale.setScalar(0.75 + rand() * 0.55);
+    rockDummy.updateMatrix();
+    trailRockInst.setMatrixAt(i, rockDummy.matrix);
+  }
+  trailRockInst.instanceMatrix.needsUpdate = true;
+  root.add(trailRockInst);
+
+  // Charming wooden trail guideposts with tiny warm glowing trail lanterns along key bends
+  const trailPostMat = new THREE.MeshStandardMaterial({
+    color: 0x7b512c,
+    bumpMap: textures.woodBump,
+    bumpScale: 0.04,
+    roughness: 0.85,
+  });
+  const warmTrailLampMat = new THREE.MeshStandardMaterial({
+    color: 0xfff3c8,
+    emissive: 0xffba42,
+    emissiveIntensity: 1.95,
+    roughness: 0.25,
+  });
+  const trailPostCoords: [number, number][] = [
+    [-2.7, -5.0],
+    [2.7, -5.0],
+    [-2.4, -22.2],
+    [2.5, -39.5],
+    [-25.4, -58.0],
+  ];
+  for (const [px, pz] of trailPostCoords) {
+    const pg = new THREE.Group();
+    pg.position.set(px, getGroundHeight(px, pz), pz);
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 1.55, 7), trailPostMat);
+    post.position.y = 0.78;
+    post.castShadow = true;
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.08, 0.08), trailPostMat);
+    arm.position.set(px < 0 ? 0.16 : -0.16, 1.44, 0);
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 8), warmTrailLampMat);
+    lamp.position.set(px < 0 ? 0.32 : -0.32, 1.32, 0);
+    pg.add(post, arm, lamp);
+    root.add(pg);
+  }
+
+  // Crossroads Town Cobblestone Plaza with 512px bump map!
+  const cobbleTex = trackTex(textures.cobblestone, 9, 5.5);
+  const cobbleBump = trackTex(textures.cobbleBump, 9, 5.5);
+  const plazaMat = new THREE.MeshStandardMaterial({
+    map: cobbleTex,
+    bumpMap: cobbleBump,
+    bumpScale: 0.08,
+    roughness: 0.84,
+  });
+  const plaza = new THREE.Mesh(new THREE.BoxGeometry(36, 0.09, 20), plazaMat);
+  plaza.position.set(0, 0.02, -55.5);
+  plaza.receiveShadow = true;
+  root.add(plaza);
+
+  const curbMat = new THREE.MeshStandardMaterial({
+    color: 0xb8ae9c,
+    bumpMap: textures.stoneBump,
+    bumpScale: 0.05,
+    roughness: 0.85,
+  });
+  const northRoadCobble = new THREE.Mesh(new THREE.BoxGeometry(8.5, 0.09, 4.5), plazaMat);
+  northRoadCobble.position.set(0, 0.02, -66.5);
+  northRoadCobble.receiveShadow = true;
+  root.add(northRoadCobble);
+
+  // Plaza benches
+  const benchWoodMat = new THREE.MeshStandardMaterial({
+    color: 0x9e6636,
+    bumpMap: textures.woodBump,
+    bumpScale: 0.04,
+    roughness: 0.78,
+  });
+  const ironMat = new THREE.MeshStandardMaterial({ color: 0x3a424d, roughness: 0.45, metalness: 0.65 });
+  const benchSpots: [number, number, number][] = [
+    [-6.2, -62.5, 0],
+    [6.2, -62.5, 0],
+  ];
+  for (const [bx, bz, rot] of benchSpots) {
+    const bg = new THREE.Group();
+    bg.position.set(bx, 0.06, bz);
+    bg.rotation.y = rot;
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.1, 0.52), benchWoodMat);
+    seat.position.y = 0.44;
+    const back = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.36, 0.08), benchWoodMat);
+    back.position.set(0, 0.72, -0.22);
+    back.rotation.x = -0.15;
+    for (const lx of [-0.75, 0.75]) {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.44, 0.46), ironMat);
+      leg.position.set(lx, 0.22, 0);
+      bg.add(leg);
+    }
+    bg.add(seat, back);
+    bg.traverse((c) => {
+      if (c instanceof THREE.Mesh) {
+        c.castShadow = true;
+        c.receiveShadow = true;
+      }
+    });
+    root.add(bg);
+  }
+
+  // --- 4. Custom GLSL Stylized Animated Water (South Lake & Meadow Trail Pond) ---
+  const lakeWaterMat = createStylizedWaterMaterial(OVERWORLD_SUN_DIR, 'lake');
+  const pondWaterMat = createStylizedWaterMaterial(OVERWORLD_SUN_DIR, 'pond');
+  const fountainWaterMat = createStylizedWaterMaterial(OVERWORLD_SUN_DIR, 'fountain');
+  shaderMaterials.push(lakeWaterMat, pondWaterMat, fountainWaterMat);
+
+  // Expansive sunlit South Bay Lake stretching out toward the misty southern bay headlands!
+  const southLakeGeo = new THREE.PlaneGeometry(190, 96, 48, 32);
+  const southLake = new THREE.Mesh(southLakeGeo, lakeWaterMat);
+  southLake.rotation.x = -Math.PI / 2;
+  southLake.position.set(-10, -0.02, 68.5);
+  root.add(southLake);
+
+  // Warm sandy shoreline beach
+  const sandMat = new THREE.MeshStandardMaterial({
+    color: 0xe0cc9b,
+    bumpMap: trackTex(textures.dirtBump, 10, 1),
+    bumpScale: 0.03,
+    roughness: 0.92,
+  });
+  const southBeach = new THREE.Mesh(new THREE.BoxGeometry(72, 0.12, 2.3), sandMat);
+  southBeach.position.set(0, -0.02, 20.8);
+  southBeach.receiveShadow = true;
+  root.add(southBeach);
+
+  // White picket fence bordering the south shoreline
+  const fenceMat = new THREE.MeshStandardMaterial({
+    map: trackTex(textures.whiteFence, 2, 1),
+    roughness: 0.68,
+  });
+  const addFenceRun = (xStart: number, xEnd: number, z: number) => {
+    const length = xEnd - xStart;
+    if (length <= 0.4) return;
+    const midX = (xStart + xEnd) * 0.5;
+    const railTop = new THREE.Mesh(new THREE.BoxGeometry(length, 0.1, 0.08), fenceMat);
+    railTop.position.set(midX, 0.72, z);
+    const railBot = new THREE.Mesh(new THREE.BoxGeometry(length, 0.1, 0.08), fenceMat);
+    railBot.position.set(midX, 0.32, z);
+    railTop.castShadow = true;
+    railBot.castShadow = true;
+    root.add(railTop, railBot);
+
+    const picketCount = Math.max(2, Math.floor(length / 0.45));
+    const picketGeo = new THREE.BoxGeometry(0.14, 0.92, 0.09);
+    const picketTipGeo = new THREE.ConeGeometry(0.1, 0.16, 4);
+    for (let i = 0; i <= picketCount; i++) {
+      const px = xStart + (i / picketCount) * length;
+      const picket = new THREE.Mesh(picketGeo, fenceMat);
+      picket.position.set(px, 0.46, z);
+      picket.castShadow = true;
+      picket.receiveShadow = true;
+      const tip = new THREE.Mesh(picketTipGeo, fenceMat);
+      tip.rotation.y = Math.PI / 4;
+      tip.position.set(px, 0.99, z);
+      root.add(picket, tip);
+    }
+  };
+  addFenceRun(-22.4, -10.3, 20.15);
+  addFenceRun(-5.7, 22.4, 20.15);
+
+  // Warm planked Wooden Pier with bump relief & twin glowing HDR pier lanterns!
+  const pierGroup = new THREE.Group();
+  const pierDeckMat = new THREE.MeshStandardMaterial({
+    map: trackTex(textures.woodPlanks, 1.8, 2.5),
+    bumpMap: trackTex(textures.woodBump, 1.8, 2.5),
+    bumpScale: 0.065,
+    roughness: 0.76,
+  });
+  const pilingMat = new THREE.MeshStandardMaterial({
+    map: textures.treeBark,
+    bumpMap: textures.barkBump,
+    bumpScale: 0.06,
+    color: 0x7c5534,
+    roughness: 0.85,
+  });
+  const pierDeck = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.18, 5.8), pierDeckMat);
+  pierDeck.position.set(-8, 0.09, 22.1);
+  pierDeck.castShadow = true;
+  pierDeck.receiveShadow = true;
+  pierGroup.add(pierDeck);
+
+  for (const px of [-9.9, -6.1]) {
+    for (const pz of [20.3, 22.4, 24.7]) {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 1.48, 8), pilingMat);
+      post.position.set(px, 0.44, pz);
+      post.castShadow = true;
+      pierGroup.add(post);
+    }
+    const sideBeam = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 4.4), pilingMat);
+    sideBeam.position.set(px, 0.88, 22.5);
+    pierGroup.add(sideBeam);
+
+    // Twin warm glowing HDR pier lanterns at the end of the dock!
+    const lanternCap = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.16, 6), ironMat);
+    lanternCap.position.set(px, 1.44, 24.7);
+    const pierLantern = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.12, 0.28, 8), warmTrailLampMat);
+    pierLantern.position.set(px, 1.25, 24.7);
+    pierGroup.add(lanternCap, pierLantern);
+  }
+  const pierLight = new THREE.PointLight(0xffc966, 2.2, 9.5);
+  pierLight.position.set(-8, 1.8, 24.7);
+  pierGroup.add(pierLight);
+  root.add(pierGroup);
+
+  // Meadow Trail Western Pond (WORLD_LAYOUT.ponds[1]) with GLSL water, lotus flowers & cattails!
+  const pondDef = WORLD_LAYOUT.ponds[1];
+  const pondGroup = new THREE.Group();
+  pondGroup.position.set(pondDef.x, 0, pondDef.z);
+
+  const pondWater = new THREE.Mesh(new THREE.CircleGeometry(3.25, 28), pondWaterMat);
+  pondWater.rotation.x = -Math.PI / 2;
+  pondWater.position.y = 0.04;
+  pondGroup.add(pondWater);
+
+  const rimRockMat = new THREE.MeshStandardMaterial({
+    color: 0x8a8578,
+    bumpMap: textures.stoneBump,
+    bumpScale: 0.05,
+    roughness: 0.9,
+  });
+  for (let i = 0; i < 18; i++) {
+    const a = (i / 18) * Math.PI * 2;
+    const r = 3.25 + (rand() - 0.5) * 0.25;
+    const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.38 + rand() * 0.24, 0), rimRockMat);
+    rock.scale.set(1.2, 0.52, 1.1);
+    rock.position.set(Math.cos(a) * r, 0.12, Math.sin(a) * r);
+    rock.rotation.y = rand() * Math.PI;
+    rock.castShadow = true;
+    rock.receiveShadow = true;
+    pondGroup.add(rock);
+  }
+
+  // Sculpted floating lily pads + multi-petal pink lotus blossoms
+  const lilyMat = new THREE.MeshStandardMaterial({ color: 0x42a44c, roughness: 0.62 });
+  const lotusPetalMat = new THREE.MeshStandardMaterial({ color: 0xff86a8, roughness: 0.45 });
+  const lotusCenterMat = new THREE.MeshStandardMaterial({
+    color: 0xffdf6b,
+    emissive: 0xffc436,
+    emissiveIntensity: 0.5,
+  });
+  const lilyCoords: [number, number, boolean][] = [
+    [-1.1, -0.8, true],
+    [1.3, 0.9, false],
+    [-0.4, 1.4, true],
+    [0.9, -1.2, true],
+  ];
+  for (const [lx, lz, hasFlower] of lilyCoords) {
+    const pad = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.45, 0.45, 0.04, 14, 1, false, 0.32, Math.PI * 1.82),
+      lilyMat
+    );
+    pad.position.set(lx, 0.075, lz);
+    pad.rotation.y = rand() * Math.PI * 2;
+    pondGroup.add(pad);
+    if (hasFlower) {
+      const lotusG = new THREE.Group();
+      lotusG.position.set(lx, 0.12, lz);
+      for (let p = 0; p < 6; p++) {
+        const pa = (p / 6) * Math.PI * 2;
+        const pet = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.22, 5), lotusPetalMat);
+        pet.position.set(Math.cos(pa) * 0.1, 0.05, Math.sin(pa) * 0.1);
+        pet.rotation.z = -Math.cos(pa) * 0.55;
+        pet.rotation.x = Math.sin(pa) * 0.55;
+        lotusG.add(pet);
+      }
+      const stamen = new THREE.Mesh(new THREE.SphereGeometry(0.065, 7, 7), lotusCenterMat);
+      stamen.position.y = 0.06;
+      lotusG.add(stamen);
+      pondGroup.add(lotusG);
+    }
+  }
+
+  // Lakeside cattail reeds framing the western rim
+  const reedStemMat = new THREE.MeshStandardMaterial({ color: 0x458b3c, roughness: 0.85 });
+  const cattailTopMat = new THREE.MeshStandardMaterial({ color: 0x6b4322, roughness: 0.9 });
+  for (const a of [2.1, 2.5, 2.9, 3.6, 4.1]) {
+    const rx = Math.cos(a) * 3.05;
+    const rz = Math.sin(a) * 3.05;
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.035, 1.35, 5), reedStemMat);
+    stem.position.set(rx, 0.68, rz);
+    stem.rotation.z = (rand() - 0.5) * 0.18;
+    const top = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.22, 4, 6), cattailTopMat);
+    top.position.set(rx, 1.25, rz);
+    pondGroup.add(stem, top);
+  }
+  root.add(pondGroup);
+
+  // --- 5. Crossroads Town Central Flower Fountain (0, -56) ---
+  const fountainGroup = new THREE.Group();
+  fountainGroup.position.set(0, 0.06, -56);
+  const fStoneMat = new THREE.MeshStandardMaterial({
+    color: 0xd4cdc0,
+    bumpMap: textures.stoneBump,
+    bumpScale: 0.045,
+    roughness: 0.72,
+  });
+
+  const outerBasin = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.5, 0.54, 14), fStoneMat);
+  outerBasin.position.y = 0.27;
+  outerBasin.castShadow = true;
+  outerBasin.receiveShadow = true;
+  fountainGroup.add(outerBasin);
+
+  const basinWater = new THREE.Mesh(new THREE.CircleGeometry(1.24, 20), fountainWaterMat);
+  basinWater.rotation.x = -Math.PI / 2;
+  basinWater.position.y = 0.5;
+  fountainGroup.add(basinWater);
+
+  const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.38, 1.3, 12), fStoneMat);
+  pedestal.position.y = 0.74;
+  pedestal.castShadow = true;
+  fountainGroup.add(pedestal);
+
+  const upperBowl = new THREE.Mesh(new THREE.CylinderGeometry(0.74, 0.32, 0.28, 14), fStoneMat);
+  upperBowl.position.y = 1.28;
+  upperBowl.castShadow = true;
+  fountainGroup.add(upperBowl);
+
+  const finial = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), fStoneMat);
+  finial.position.y = 1.6;
+  fountainGroup.add(finial);
+
+  const fountainDrops: { mesh: THREE.Mesh; angle: number; phase: number }[] = [];
+  const dropMat = new THREE.MeshBasicMaterial({ color: 0xcdf4ff, transparent: true, opacity: 0.85 });
+  const dropGeo = new THREE.SphereGeometry(0.065, 6, 6);
+  for (let i = 0; i < 16; i++) {
+    const drop = new THREE.Mesh(dropGeo, dropMat);
+    fountainGroup.add(drop);
+    fountainDrops.push({
+      mesh: drop,
+      angle: (i / 16) * Math.PI * 2,
+      phase: (i % 4) * 0.25,
+    });
+  }
+
+  const fRingColors = [0xf26382, 0xf2c94c, 0x62dfd2, 0xf4f2e8, 0xf59624];
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2;
+    const petal = new THREE.Mesh(
+      new THREE.DodecahedronGeometry(0.14, 0),
+      new THREE.MeshStandardMaterial({ color: fRingColors[i % fRingColors.length], roughness: 0.58 })
+    );
+    petal.position.set(Math.cos(a) * 1.58, 0.14, Math.sin(a) * 1.58);
+    fountainGroup.add(petal);
+  }
+  root.add(fountainGroup);
+
+  // --- 6. Animated Swaying Wind-Wave Tall Grass Patches (All 8 Patches) ---
+  const grassClumps: GrassClumpRecord[] = [];
+  const grassPadMat = new THREE.MeshStandardMaterial({ color: 0x226630, roughness: 0.95 });
+
+  for (const patch of WORLD_LAYOUT.grassPatches) {
+    const pad = new THREE.Mesh(new THREE.PlaneGeometry(patch.w + 0.4, patch.d + 0.4), grassPadMat);
+    pad.rotation.x = -Math.PI / 2;
+    pad.position.set(patch.x, 0.04, patch.z);
+    pad.receiveShadow = true;
+    root.add(pad);
+
+    // Denser lush clumps for third-person immersion!
+    const spacing = 0.72;
+    const cols = Math.max(4, Math.floor(patch.w / spacing));
+    const rows = Math.max(4, Math.floor(patch.d / spacing));
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const fx = patch.x - patch.w * 0.5 + (c + 0.5) * (patch.w / cols) + (rand() - 0.5) * 0.34;
+        const fz = patch.z - patch.d * 0.5 + (r + 0.5) * (patch.d / rows) + (rand() - 0.5) * 0.34;
+        grassClumps.push({
+          x: fx,
+          y: getGroundHeight(fx, fz) + 0.02,
+          z: fz,
+          rotY: rand() * Math.PI,
+          scale: 0.88 + rand() * 0.38,
+          phase: fx * 0.28 + fz * 0.22 + rand() * 0.8,
+          rustle: 0,
+          pushX: 0,
+          pushZ: 0,
+        });
+      }
+    }
+  }
+
+  // Also sprinkle decorative non-encounter meadow grass tufts hugging dirt trail bends!
+  const trailTuftSpots: [number, number][] = [
+    [-2.6, 13.5], [2.6, 13.5], [-2.8, 1.2], [2.8, 1.2], [-2.5, -8.2],
+    [2.6, -15.5], [-2.5, -25.0], [2.7, -33.5], [-2.6, -42.2], [-26.2, -57.2],
+  ];
+  for (const [tx, tz] of trailTuftSpots) {
+    for (let k = 0; k < 3; k++) {
+      const fx = tx + (rand() - 0.5) * 0.8;
+      const fz = tz + (rand() - 0.5) * 0.8;
+      grassClumps.push({
+        x: fx,
+        y: getGroundHeight(fx, fz) + 0.02,
+        z: fz,
+        rotY: rand() * Math.PI,
+        scale: 0.58 + rand() * 0.22,
+        phase: fx * 0.3 + fz * 0.2,
+        rustle: 0,
+        pushX: 0,
+        pushZ: 0,
+      });
+    }
+  }
+
+  const bladeH = 0.96;
+  const bladeW = 0.98;
+  const planeA = new THREE.PlaneGeometry(bladeW, bladeH);
+  planeA.translate(0, bladeH * 0.5, 0);
+  const planeB = new THREE.PlaneGeometry(bladeW, bladeH);
+  planeB.rotateY(Math.PI / 2);
+  planeB.translate(0, bladeH * 0.5, 0);
+  const crossedGrassGeo = mergeTwoPlaneGeos(planeA, planeB);
+  planeA.dispose();
+  planeB.dispose();
+
+  const tallGrassMat = new THREE.MeshStandardMaterial({
+    map: textures.tallGrassBlade,
+    alphaTest: 0.42,
+    side: THREE.DoubleSide,
+    roughness: 0.78,
+  });
+
+  const tallGrassMesh = new THREE.InstancedMesh(crossedGrassGeo, tallGrassMat, grassClumps.length);
+  tallGrassMesh.castShadow = false;
+  tallGrassMesh.receiveShadow = true;
+  root.add(tallGrassMesh);
+
+  const leafParticles: LeafBurstParticle[] = [];
+  const leafGeo = new THREE.PlaneGeometry(0.24, 0.14);
+  const leafMat = new THREE.MeshStandardMaterial({
+    color: 0x62d64c,
+    side: THREE.DoubleSide,
+    roughness: 0.6,
+  });
+
+  // --- 7. Three One-Way South Jumping Ledges (Meadow Trail) ---
+  const ledgeDirtMat = new THREE.MeshStandardMaterial({
+    color: 0x8a5e34,
+    map: trackTex(textures.dirtTrail, 2.5, 0.8),
+    bumpMap: trackTex(textures.dirtBump, 2.5, 0.8),
+    bumpScale: 0.07,
+    roughness: 0.92,
+  });
+  const ledgeCapMat = new THREE.MeshStandardMaterial({
+    color: 0x5eb447,
+    map: trackTex(textures.grass, 2.5, 0.8),
+    bumpMap: trackTex(textures.grassBump, 2.5, 0.8),
+    bumpScale: 0.04,
+    roughness: 0.85,
+  });
+  const ledgeShadowMat = new THREE.MeshBasicMaterial({
+    color: 0x281e10,
+    transparent: true,
+    opacity: 0.34,
+    depthWrite: false,
+  });
+
+  for (const ledge of WORLD_LAYOUT.ledges) {
+    const lg = new THREE.Group();
+    lg.position.set(ledge.x, 0, ledge.z);
+
+    const dropShadow = new THREE.Mesh(new THREE.PlaneGeometry(ledge.width + 0.25, 0.72), ledgeShadowMat);
+    dropShadow.rotation.x = -Math.PI / 2;
+    dropShadow.position.set(0, 0.025, 0.46);
+    lg.add(dropShadow);
+
+    const ridgeShape = new THREE.Shape();
+    ridgeShape.moveTo(-0.56, 0);
+    ridgeShape.quadraticCurveTo(-0.22, 0.56, 0.28, 0.56);
+    ridgeShape.quadraticCurveTo(0.56, 0.52, 0.52, 0);
+    ridgeShape.closePath();
+
+    const ridgeGeo = new THREE.ExtrudeGeometry(ridgeShape, {
+      depth: ledge.width - 0.16,
+      bevelEnabled: true,
+      bevelSize: 0.08,
+      bevelThickness: 0.08,
+      bevelSegments: 2,
+    });
+    ridgeGeo.rotateY(-Math.PI / 2);
+    ridgeGeo.translate((ledge.width - 0.16) * 0.5, 0, 0);
+    const dirtMesh = new THREE.Mesh(ridgeGeo, ledgeDirtMat);
+    dirtMesh.castShadow = true;
+    dirtMesh.receiveShadow = true;
+    lg.add(dirtMesh);
+
+    const capMesh = new THREE.Mesh(new THREE.BoxGeometry(ledge.width, 0.15, 0.68), ledgeCapMat);
+    capMesh.position.set(0, 0.56, -0.06);
+    capMesh.castShadow = true;
+    capMesh.receiveShadow = true;
+    lg.add(capMesh);
+
+    for (const sx of [-1, 1]) {
+      const endBoulder = new THREE.Mesh(new THREE.SphereGeometry(0.42, 8, 7), ledgeDirtMat);
+      endBoulder.scale.set(0.85, 0.68, 1.15);
+      endBoulder.position.set(sx * (ledge.width * 0.5), 0.22, 0.02);
+      endBoulder.castShadow = true;
+      lg.add(endBoulder);
+    }
+
+    root.add(lg);
+  }
+
+  // --- 8. Sunlit Forest: Diagonal Golden Sunbeams & HDR Glowing Moss Rocks ---
+  const sunbeams: { mesh: THREE.Mesh; baseOpacity: number; phase: number }[] = [];
+  const sunbeamSpots: [number, number, number][] = [
+    [-29.5, -55.2, 2.2],
+    [-35.0, -51.5, 2.4],
+    [-40.5, -56.0, 2.8],
+    [-45.5, -54.5, 2.5],
+    [-34.2, -61.0, 2.3],
+  ];
+  for (let i = 0; i < sunbeamSpots.length; i++) {
+    const [sx, sz, radius] = sunbeamSpots[i];
+    const baseOpacity = 0.11 + rand() * 0.05;
+    const beamMat = new THREE.MeshBasicMaterial({
+      color: 0xffe48c,
+      transparent: true,
+      opacity: baseOpacity,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const beam = new THREE.Mesh(
+      new THREE.CylinderGeometry(radius * 0.45, radius * 1.18, 17, 12, 1, true),
+      beamMat
+    );
+    beam.position.set(sx + 1.8, 7.6, sz - 1.2);
+    beam.rotation.z = -0.26;
+    beam.rotation.x = 0.14;
+    root.add(beam);
+    sunbeams.push({ mesh: beam, baseOpacity, phase: i * 1.4 });
+  }
+
+  const mossRockMat = new THREE.MeshStandardMaterial({
+    color: 0x566456,
+    bumpMap: textures.stoneBump,
+    bumpScale: 0.07,
+    roughness: 0.92,
+  });
+  const glowMossMat = new THREE.MeshStandardMaterial({
+    color: 0x8ef774,
+    emissive: 0x4be06a,
+    emissiveIntensity: 1.42,
+    roughness: 0.45,
+  });
+  const mossRockCoords: [number, number, number][] = [
+    [-27.8, -50.2, 0.9],
+    [-31.2, -57.2, 0.72],
+    [-40.5, -48.5, 1.05],
+    [-49.8, -51.2, 1.15],
+    [-49.5, -62.5, 1.1],
+    [-29.0, -64.0, 0.85],
+    [-42.2, -64.2, 0.95],
+  ];
+  for (const [rx, rz, sc] of mossRockCoords) {
+    const rg = new THREE.Group();
+    rg.position.set(rx, 0, rz);
+    const boulder = new THREE.Mesh(new THREE.DodecahedronGeometry(0.75 * sc, 0), mossRockMat);
+    boulder.scale.set(1.2, 0.72, 1.0);
+    boulder.position.y = 0.34 * sc;
+    boulder.rotation.y = rand() * Math.PI;
+    boulder.castShadow = true;
+    boulder.receiveShadow = true;
+    rg.add(boulder);
+
+    const mossCap = new THREE.Mesh(new THREE.SphereGeometry(0.55 * sc, 9, 7), glowMossMat);
+    mossCap.scale.set(1.15, 0.38, 0.95);
+    mossCap.position.set(0.06, 0.68 * sc, -0.05);
+    rg.add(mossCap);
+    root.add(rg);
+  }
+
+  // --- 9. Stonecrest Hall Summit: Grand Staircase, Canyon Cliffs, Emblem Arena, Dais & HDR Stone Lanterns ---
+  const gymStoneMat = new THREE.MeshStandardMaterial({
+    map: trackTex(textures.gymStone, 6, 5),
+    bumpMap: trackTex(textures.stoneBump, 6, 5),
+    bumpScale: 0.08,
+    roughness: 0.86,
+  });
+  const gymStepMat = new THREE.MeshStandardMaterial({
+    map: trackTex(textures.gymStone, 3, 1),
+    bumpMap: trackTex(textures.stoneBump, 3, 1),
+    bumpScale: 0.07,
+    color: 0xc2b59e,
+    roughness: 0.82,
+  });
+  const cliffMat = new THREE.MeshStandardMaterial({
+    color: 0x89745b,
+    map: trackTex(textures.gymBrick, 2.5, 2.5),
+    bumpMap: trackTex(textures.brickBump, 2.5, 2.5),
+    bumpScale: 0.1,
+    roughness: 0.94,
+  });
+
+  const stairSteps = 8;
+  for (let i = 0; i < stairSteps; i++) {
+    const t = (i + 1) / stairSteps;
+    const stepH = t * 1.2;
+    const stepZ = -68.5 - (i + 0.5) * (4.0 / stairSteps);
+    const stepMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(11.4, stepH, 4.0 / stairSteps + 0.08),
+      gymStepMat
+    );
+    stepMesh.position.set(0, stepH * 0.5, stepZ);
+    stepMesh.castShadow = true;
+    stepMesh.receiveShadow = true;
+    root.add(stepMesh);
+  }
+  for (const sx of [-6.0, 6.0]) {
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.9, 4.4), gymStepMat);
+    wall.position.set(sx, 0.95, -70.5);
+    wall.castShadow = true;
+    wall.receiveShadow = true;
+    root.add(wall);
+  }
+
+  const courtyard = new THREE.Mesh(new THREE.BoxGeometry(31.6, 1.2, 17.5), gymStoneMat);
+  courtyard.position.set(0, 0.6, -81.0);
+  courtyard.receiveShadow = true;
+  root.add(courtyard);
+
+  const emblemFloor = new THREE.Mesh(
+    new THREE.CircleGeometry(5.6, 36),
+    new THREE.MeshStandardMaterial({
+      map: textures.gymEmblem,
+      roughness: 0.78,
+      transparent: true,
+    })
+  );
+  emblemFloor.rotation.x = -Math.PI / 2;
+  emblemFloor.position.set(0, 1.225, -81.8);
+  emblemFloor.receiveShadow = true;
+  root.add(emblemFloor);
+
+  const daisSteps = 4;
+  for (let i = 0; i < daisSteps; i++) {
+    const t = (i + 1) / daisSteps;
+    const h = 1.2 + t * 0.6;
+    const sz = -89.5 - (i + 0.5) * (1.7 / daisSteps);
+    const sm = new THREE.Mesh(new THREE.BoxGeometry(30.0, h, 1.7 / daisSteps + 0.08), gymStepMat);
+    sm.position.set(0, h * 0.5, sz);
+    sm.receiveShadow = true;
+    root.add(sm);
+  }
+
+  const dais = new THREE.Mesh(new THREE.BoxGeometry(31.6, 1.8, 11.2), gymStoneMat);
+  dais.position.set(0, 0.9, -96.8);
+  dais.receiveShadow = true;
+  root.add(dais);
+
+  const runnerMat = new THREE.MeshStandardMaterial({ color: 0xb29052, roughness: 0.72 });
+  const daisRunner = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.03, 4.2), runnerMat);
+  daisRunner.position.set(0, 1.82, -93.1);
+  daisRunner.receiveShadow = true;
+  root.add(daisRunner);
+
+  // Towering Rocky Canyon Cliff Walls framing Stonecrest Hall Summit
+  const canyonRockGeo = new THREE.DodecahedronGeometry(1, 0);
+  const placeCliffMass = (cx: number, cz: number, sx: number, sy: number, sz: number) => {
+    const crag = new THREE.Mesh(canyonRockGeo, cliffMat);
+    crag.scale.set(sx, sy, sz);
+    crag.position.set(cx, sy * 0.65, cz);
+    crag.rotation.set((rand() - 0.5) * 0.2, rand() * Math.PI, (rand() - 0.5) * 0.2);
+    crag.castShadow = true;
+    crag.receiveShadow = true;
+    root.add(crag);
+  };
+  for (let z = -68; z >= -104; z -= 4.2) {
+    placeCliffMass(-18.2 - rand() * 2.2, z, 3.8 + rand() * 1.4, 5.4 + rand() * 3.6, 3.8 + rand() * 1.2);
+    placeCliffMass(18.2 + rand() * 2.2, z, 3.8 + rand() * 1.4, 5.4 + rand() * 3.6, 3.8 + rand() * 1.2);
+  }
+  for (let x = -20; x <= 20; x += 4.5) {
+    placeCliffMass(x, -104.5 - rand() * 2.0, 4.2 + rand() * 1.5, 7.2 + rand() * 4.5, 4.2 + rand() * 1.5);
+  }
+  for (const sx of [-9.5, -13.5, 9.5, 13.5]) {
+    placeCliffMass(sx, -68.2, 2.8, 3.2 + rand() * 1.4, 2.2);
+  }
+
+  // HDR Glowing Stone Lanterns lining Stonecrest Hall Summit & Crossroads Town plaza
+  const lanternCoreMat = new THREE.MeshStandardMaterial({
+    color: 0xfff2bd,
+    emissive: 0xffb338,
+    emissiveIntensity: 2.0,
+    roughness: 0.22,
+  });
+  const lanternCoords: [number, number][] = [
+    [-6.0, -67.6],
+    [6.0, -67.6],
+    [-6.0, -73.0],
+    [6.0, -73.0],
+    [-8.5, -78.5],
+    [8.5, -78.5],
+    [-8.5, -86.5],
+    [8.5, -86.5],
+    [-6.2, -91.8],
+    [6.2, -91.8],
+    [-6.8, -50.2],
+    [6.8, -50.2],
+    [-6.8, -61.2],
+    [6.8, -61.2],
+  ];
+  for (const [lx, lz] of lanternCoords) {
+    const gy = getGroundHeight(lx, lz);
+    const lGroup = new THREE.Group();
+    lGroup.position.set(lx, gy, lz);
+
+    const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.34, 1.15, 6), curbMat);
+    ped.position.y = 0.58;
+    ped.castShadow = true;
+    const core = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.42, 0.36), lanternCoreMat);
+    core.position.y = 1.36;
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(0.5, 0.38, 6), curbMat);
+    cap.position.y = 1.74;
+    cap.castShadow = true;
+
+    lGroup.add(ped, core, cap);
+    root.add(lGroup);
+  }
+
+  // --- 10. Wooden Signposts at EVERY WORLD_LAYOUT.signs Position ---
+  const signPostMat = new THREE.MeshStandardMaterial({
+    color: 0x764c26,
+    bumpMap: textures.woodBump,
+    bumpScale: 0.04,
+    roughness: 0.85,
+  });
+  const signFaceMat = new THREE.MeshStandardMaterial({ map: textures.woodSign, roughness: 0.72 });
+  for (const sign of WORLD_LAYOUT.signs) {
+    const sy = getGroundHeight(sign.x, sign.z);
+    const sg = new THREE.Group();
+    sg.position.set(sign.x, sy, sign.z);
+
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 1.35, 8), signPostMat);
+    post.position.y = 0.68;
+    post.castShadow = true;
+    sg.add(post);
+
+    const boardBack = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.78, 0.14), signPostMat);
+    boardBack.position.set(0, 1.32, 0);
+    boardBack.castShadow = true;
+    sg.add(boardBack);
+
+    const boardFront = new THREE.Mesh(new THREE.PlaneGeometry(1.28, 0.68), signFaceMat);
+    boardFront.position.set(0, 1.32, 0.08);
+    sg.add(boardFront);
+
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.1, 0.32), signPostMat);
+    cap.position.set(0, 1.75, 0.02);
+    cap.rotation.x = 0.15;
+    cap.castShadow = true;
+    sg.add(cap);
+
+    root.add(sg);
+  }
+
+  // --- 11. Sculpted Storybook Trees (Flared Bark Trunks + 5-Cluster Wind-Swaying Foliage!) ---
+  const treePositions: { x: number; y: number; z: number; scale: number; tint: THREE.Color }[] = [];
+
+  const isTooCloseToFeature = (tx: number, tz: number): boolean => {
+    for (const b of WORLD_LAYOUT.buildings) {
+      if (Math.abs(tx - b.x) < b.w * 0.5 + 2.4 && Math.abs(tz - b.z) < b.d * 0.5 + 2.4) return true;
+    }
+    for (const g of WORLD_LAYOUT.grassPatches) {
+      if (Math.abs(tx - g.x) < g.w * 0.5 + 1.5 && Math.abs(tz - g.z) < g.d * 0.5 + 1.5) return true;
+    }
+    for (const n of WORLD_LAYOUT.npcs) {
+      if (Math.hypot(tx - n.x, tz - n.z) < 2.6) return true;
+    }
+    for (const s of WORLD_LAYOUT.signs) {
+      if (Math.hypot(tx - s.x, tz - s.z) < 2.2) return true;
+    }
+    for (const l of WORLD_LAYOUT.ledges) {
+      if (Math.abs(tx - l.x) < l.width * 0.5 + 1.4 && Math.abs(tz - l.z) < 2.2) return true;
+    }
+    if (tz > 20.5) return true;
+    if (tz < -68.5 && tx > -22 && tx < 22) return true;
+    return false;
+  };
+
+  const addTree = (x: number, z: number, scaleBase = 1.0, forestStyle = false) => {
+    const shadeRoll = rand();
+    const tint = forestStyle
+      ? new THREE.Color().setHSL(0.36 + (rand() - 0.5) * 0.04, 0.52, 0.30 + shadeRoll * 0.09)
+      : new THREE.Color().setHSL(0.31 + (rand() - 0.5) * 0.05, 0.54, 0.38 + shadeRoll * 0.1);
+    treePositions.push({
+      x,
+      y: getGroundHeight(x, z),
+      z,
+      scale: scaleBase * (0.88 + rand() * 0.32),
+      tint,
+    });
+  };
+
+  for (let x = -23; x <= -7.2; x += 2.8) addTree(x, -6.0, 1.08);
+  for (let x = 7.2; x <= 23; x += 2.8) addTree(x, -6.0, 1.08);
+  for (let x = -23; x <= -9.2; x += 3.0) addTree(x, -43.6, 0.94);
+  for (let x = 9.2; x <= 23; x += 3.0) addTree(x, -43.6, 0.94);
+  for (let z = -67; z <= -61.2; z += 2.6) addTree(-24.0, z, 1.2, true);
+  for (let z = -49.8; z <= -44.8; z += 2.6) addTree(-24.0, z, 1.2, true);
+
+  for (let gx = -66; gx <= 112; gx += 3.8) {
+    for (let gz = -112; gz <= 20; gz += 3.8) {
+      const x = gx + (rand() - 0.5) * 1.8;
+      const z = gz + (rand() - 0.5) * 1.8;
+      if (isWithinWalkableZones(x, z)) continue;
+      if (isInsideStoryGate(x, z, 1.2)) continue;
+      if (isTooCloseToFeature(x, z)) continue;
+      if (x < -64 || x > 110 || z < -108 || z > 20) continue;
+      if (x > 38 && z > -36) continue; // open meadow south of the lake trail
+      if (x > 30 && x < 62 && z < -63.5 && z > -80) continue; // Lakeshore lake
+      if (x > 62 && z < -74) continue; // volcanic pass & summit use rocks instead of trees
+      const isForest = x < -23 && z < -40 && z > -74;
+      addTree(x, z, isForest ? 1.28 : 1.08, isForest);
+    }
+  }
+
+  const forestAccentTrees: [number, number][] = [
+    [-27.5, -46.2],
+    [-39.8, -46.5],
+    [-46.8, -47.2],
+    [-51.8, -50.0],
+    [-51.8, -56.5],
+    [-51.5, -63.0],
+    [-44.8, -65.4],
+    [-28.2, -65.4],
+    [-39.6, -53.2],
+  ];
+  for (const [fx, fz] of forestAccentTrees) {
+    if (!isTooCloseToFeature(fx, fz)) {
+      addTree(fx, fz, 1.34, true);
+    }
+  }
+
+  const treeCount = treePositions.length;
+  const trunkGeo = buildSculptedTrunkGeometry();
+  const trunkMat = new THREE.MeshStandardMaterial({
+    map: trackTex(textures.treeBark, 1.4, 1.4),
+    bumpMap: trackTex(textures.barkBump, 1.4, 1.4),
+    bumpScale: 0.08,
+    roughness: 0.92,
+  });
+
+  const crownBotGeo = buildLowerCanopyGeometry();
+  const crownTopGeo = buildUpperCanopyGeometry();
+
+  // Inject gentle zero-CPU GPU wind sway into foliage canopy shaders!
+  const applyCanopyWindSway = (mat: THREE.MeshStandardMaterial, amp: number): void => {
+    mat.onBeforeCompile = (shader) => {
+      shader.uniforms.uWindTime = windTimeUniform;
+      shader.vertexShader = shader.vertexShader
+        .replace(
+          '#include <common>',
+          `#include <common>\nuniform float uWindTime;`
+        )
+        .replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
+           vec4 instOrigin = vec4(0.0, 0.0, 0.0, 1.0);
+           #ifdef USE_INSTANCING
+             instOrigin = instanceMatrix * instOrigin;
+           #endif
+           float swayPhase = uWindTime * 1.45 + instOrigin.x * 0.22 + instOrigin.z * 0.19;
+           float swayWeight = smoothstep(1.4, 4.2, transformed.y);
+           transformed.x += sin(swayPhase) * ${amp.toFixed(3)} * swayWeight;
+           transformed.z += cos(swayPhase * 0.85) * ${(amp * 0.7).toFixed(3)} * swayWeight;`
+        );
+    };
+  };
+
+  // Cool emerald shaded lower canopy vs warm sunlit olive-green upper crown!
+  const crownBotMat = new THREE.MeshStandardMaterial({ color: 0xe6f2e8, roughness: 0.86 });
+  const crownTopMat = new THREE.MeshStandardMaterial({ color: 0xf7fae2, roughness: 0.8 });
+  applyCanopyWindSway(crownBotMat, 0.11);
+  applyCanopyWindSway(crownTopMat, 0.16);
+
+  const trunkInst = new THREE.InstancedMesh(trunkGeo, trunkMat, treeCount);
+  const crownBotInst = new THREE.InstancedMesh(crownBotGeo, crownBotMat, treeCount);
+  const crownTopInst = new THREE.InstancedMesh(crownTopGeo, crownTopMat, treeCount);
+  trunkInst.castShadow = true;
+  trunkInst.receiveShadow = true;
+  crownBotInst.castShadow = true;
+  crownBotInst.receiveShadow = true;
+  crownTopInst.castShadow = true;
+  crownTopInst.receiveShadow = true;
+
+  const dummy = new THREE.Object3D();
+  for (let i = 0; i < treeCount; i++) {
+    const t = treePositions[i];
+    dummy.position.set(t.x, t.y, t.z);
+    dummy.rotation.set(0, rand() * Math.PI * 2, 0);
+    dummy.scale.setScalar(t.scale);
+    dummy.updateMatrix();
+    trunkInst.setMatrixAt(i, dummy.matrix);
+    crownBotInst.setMatrixAt(i, dummy.matrix);
+    crownTopInst.setMatrixAt(i, dummy.matrix);
+
+    // Deeper cool emerald underside vs warm sunlit golden-green top crown!
+    crownBotInst.setColorAt(i, t.tint.clone().offsetHSL(0.025, 0.04, -0.05));
+    crownTopInst.setColorAt(i, t.tint.clone().offsetHSL(-0.028, 0.08, 0.11));
+  }
+  trunkInst.instanceMatrix.needsUpdate = true;
+  crownBotInst.instanceMatrix.needsUpdate = true;
+  crownTopInst.instanceMatrix.needsUpdate = true;
+  if (crownBotInst.instanceColor) crownBotInst.instanceColor.needsUpdate = true;
+  if (crownTopInst.instanceColor) crownTopInst.instanceColor.needsUpdate = true;
+  root.add(trunkInst, crownBotInst, crownTopInst);
+
+  const treeHeights = treePositions.map(() => 1);
+  const treeMatrix = new THREE.Matrix4();
+  let clearing = 0;
+
+  // --- 12. Blooming Animated Flower Beds ---
+  const flowers: FlowerRecord[] = [];
+  const flowerBedCenters: [number, number, number][] = [
+    [-15.4, 4.8, 13],
+    [-4.8, 4.5, 11],
+    [4.8, 4.5, 11],
+    [15.4, 4.8, 13],
+    [-16.0, 14.5, 14],
+    [-4.5, 14.0, 11],
+    [16.8, 16.5, 11],
+    [-12.5, -8.5, 11],
+    [13.5, -22.5, 12],
+    [-12.5, -34.0, 11],
+    [13.0, -40.5, 11],
+    [-19.2, -58.5, 13],
+    [19.2, -58.5, 13],
+    [-28.8, -58.0, 11],
+    [-38.2, -59.5, 11],
+    [-47.5, -49.5, 11],
+    // Extra roadside trail wildflower sprays
+    [-3.1, 12.2],
+    [3.1, -11.5],
+    [-3.0, -28.0],
+    [3.2, -41.5],
+  ].map((entry) => (entry.length === 2 ? [entry[0], entry[1], 7] : entry) as [number, number, number]);
+
+  for (const [cx, cz, count] of flowerBedCenters) {
+    for (let i = 0; i < count; i++) {
+      const a = rand() * Math.PI * 2;
+      const r = 0.25 + rand() * 1.45;
+      const fx = cx + Math.cos(a) * r;
+      const fz = cz + Math.sin(a) * r;
+      flowers.push({
+        x: fx,
+        y: getGroundHeight(fx, fz),
+        z: fz,
+        scale: 0.78 + rand() * 0.45,
+        phase: rand() * Math.PI * 2,
+      });
+    }
+  }
+
+  const flowerStemGeo = new THREE.CylinderGeometry(0.03, 0.035, 0.34, 5);
+  flowerStemGeo.translate(0, 0.17, 0);
+  const flowerHeadGeo = new THREE.DodecahedronGeometry(0.135, 0);
+  flowerHeadGeo.translate(0, 0.36, 0);
+
+  const flowerStemInst = new THREE.InstancedMesh(
+    flowerStemGeo,
+    new THREE.MeshStandardMaterial({ color: 0x459e44, roughness: 0.8 }),
+    flowers.length
+  );
+  const flowerHeadInst = new THREE.InstancedMesh(
+    flowerHeadGeo,
+    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.55 }),
+    flowers.length
+  );
+  const bloomColors = [
+    new THREE.Color(0xf26382),
+    new THREE.Color(0xf2c94c),
+    new THREE.Color(0xf4f2e8),
+    new THREE.Color(0x7ad5e8),
+    new THREE.Color(0xc286e8),
+  ];
+  for (let i = 0; i < flowers.length; i++) {
+    flowerHeadInst.setColorAt(i, bloomColors[i % bloomColors.length]);
+  }
+  if (flowerHeadInst.instanceColor) flowerHeadInst.instanceColor.needsUpdate = true;
+  root.add(flowerStemInst, flowerHeadInst);
+
+  // --- 13. Fluttering Painted Butterflies Dancing Across Meadows & Glades! ---
+  const butterflies: ButterflyRecord[] = [];
+  const wingGeo = new THREE.PlaneGeometry(0.22, 0.18);
+  wingGeo.translate(0.11, 0, 0); // Pivot along butterfly spine!
+  const butterflyColors = [0xffa938, 0x62d4ff, 0xffe45e, 0xff82b2];
+  const butterflySpots: [number, number][] = [
+    [-8.5, 9.5],
+    [4.5, 11.0],
+    [-14.5, 14.2],
+    [0.5, -12.5],
+    [-6.5, -14.5],
+    [7.2, -17.5],
+    [-5.8, -26.8],
+    [7.5, -29.2],
+    [-6.2, -38.0],
+    [-1.5, -55.0],
+    [2.2, -57.2],
+    [-32.5, -49.5],
+    [-43.5, -55.8],
+    [-35.0, -61.8],
+    [-29.5, -55.2],
+    [13.2, -59.0],
+  ];
+
+  for (let i = 0; i < butterflySpots.length; i++) {
+    const [bx, bz] = butterflySpots[i];
+    const col = butterflyColors[i % butterflyColors.length];
+    const wingMat = new THREE.MeshStandardMaterial({
+      color: col,
+      emissive: col,
+      emissiveIntensity: 0.45,
+      side: THREE.DoubleSide,
+      roughness: 0.4,
+    });
+    const bg = new THREE.Group();
+    const leftWing = new THREE.Mesh(wingGeo, wingMat);
+    const rightWing = new THREE.Mesh(wingGeo, wingMat);
+    rightWing.rotation.y = Math.PI;
+    bg.add(leftWing, rightWing);
+    const by = getGroundHeight(bx, bz) + 1.15 + rand() * 1.1;
+    bg.position.set(bx, by, bz);
+    root.add(bg);
+
+    butterflies.push({
+      group: bg,
+      leftWing,
+      rightWing,
+      centerX: bx,
+      centerY: by,
+      centerZ: bz,
+      radiusX: 1.4 + rand() * 1.6,
+      radiusZ: 1.4 + rand() * 1.6,
+      speed: 0.55 + rand() * 0.45,
+      phase: rand() * Math.PI * 2,
+      flapSpeed: 12.0 + rand() * 5.0,
+    });
+  }
+
+  // --- 14. Floating HDR Golden Pollen / Firefly Atmospheric Particles ---
+  const pollenCount = 220;
+  const pollenPositions = new Float32Array(pollenCount * 3);
+  const pollenBase = new Float32Array(pollenCount * 3);
+  const pollenPhases = new Float32Array(pollenCount);
+
+  for (let i = 0; i < pollenCount; i++) {
+    let px: number;
+    let pz: number;
+    if (i < 85) {
+      px = -52 + rand() * 28;
+      pz = -66 + rand() * 20;
+    } else if (i < 155) {
+      px = -18 + rand() * 36;
+      pz = -66 + rand() * 60;
+    } else {
+      px = -22 + rand() * 44;
+      pz = i < 192 ? -6 + rand() * 26 : -95 + rand() * 26;
+    }
+    const py = getGroundHeight(px, pz) + 0.7 + rand() * 4.4;
+    pollenBase[i * 3] = px;
+    pollenBase[i * 3 + 1] = py;
+    pollenBase[i * 3 + 2] = pz;
+    pollenPositions[i * 3] = px;
+    pollenPositions[i * 3 + 1] = py;
+    pollenPositions[i * 3 + 2] = pz;
+    pollenPhases[i] = rand() * Math.PI * 2;
+  }
+
+  const pollenGeo = new THREE.BufferGeometry();
+  pollenGeo.setAttribute('position', new THREE.BufferAttribute(pollenPositions, 3));
+  const pollenMat = new THREE.PointsMaterial({
+    map: textures.pollenSprite,
+    size: 0.44,
+    transparent: true,
+    opacity: 0.86,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    color: new THREE.Color(1.45, 1.24, 0.7),
+  });
+  const pollenPoints = new THREE.Points(pollenGeo, pollenMat);
+  root.add(pollenPoints);
+
+  const matrixDummy = new THREE.Object3D();
+
+  return {
+    group: root,
+
+    emitGrassRustleBurst(x: number, z: number): void {
+      const gy = getGroundHeight(x, z);
+      for (let i = 0; i < 6; i++) {
+        const mesh = new THREE.Mesh(leafGeo, leafMat);
+        mesh.position.set(
+          x + (Math.random() - 0.5) * 0.6,
+          gy + 0.35 + Math.random() * 0.25,
+          z + (Math.random() - 0.5) * 0.6
+        );
+        mesh.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
+        root.add(mesh);
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 1.1 + Math.random() * 1.4;
+        leafParticles.push({
+          mesh,
+          vx: Math.cos(angle) * speed,
+          vy: 1.8 + Math.random() * 1.5,
+          vz: Math.sin(angle) * speed,
+          vrx: (Math.random() - 0.5) * 9,
+          vry: (Math.random() - 0.5) * 9,
+          life: 0,
+          maxLife: 0.45 + Math.random() * 0.25,
+        });
+      }
+    },
+
+    update(dt: number, elapsed: number, playerX: number, playerZ: number, playerMoving: boolean, battle?: THREE.Vector3 | null, camera?: THREE.Vector3, roamers: THREE.Vector3[] = []): void {
+      // Lower only trees between the lens and the action. Restore the original
+      // scale smoothly as the camera moves or the player returns to exploration.
+      clearing += ((battle ? 1 : 0) - clearing) * Math.min(1,dt*10);
+      let changed = false;
+      for (let i=0;i<treeCount;i++) {
+        const t=treePositions[i];
+        let goal=1;
+        if (battle && camera) {
+          const dx=camera.x-battle.x, dz=camera.z-battle.z;
+          const u=THREE.MathUtils.clamp(((t.x-battle.x)*dx+(t.z-battle.z)*dz)/(dx*dx+dz*dz+.001),0,1);
+          const d=Math.hypot(t.x-battle.x-u*dx,t.z-battle.z-u*dz);
+          if (d<5 && camera.y*u<6) goal=.12;
+        }
+        if(Math.abs(goal-treeHeights[i])<.001) continue;
+        treeHeights[i]+=(goal-treeHeights[i])*Math.min(1,dt*12);
+        trunkInst.getMatrixAt(i,treeMatrix);
+        treeMatrix.elements[5]=t.scale*treeHeights[i];
+        for(const mesh of [trunkInst,crownBotInst,crownTopInst]) mesh.setMatrixAt(i,treeMatrix);
+        changed=true;
+      }
+      if(changed) for(const mesh of [trunkInst,crownBotInst,crownTopInst]) mesh.instanceMatrix.needsUpdate=true;
+      // 1. Drive GLSL sky, water & tree-wind shaders
+      windTimeUniform.value = elapsed;
+      skyMat.uniforms.uTime.value = elapsed;
+      lakeWaterMat.uniforms.uTime.value = elapsed;
+      pondWaterMat.uniforms.uTime.value = elapsed;
+      fountainWaterMat.uniforms.uTime.value = elapsed;
+
+      // 2. Drift sculpted two-tone clouds across the valley sky
+      for (const c of clouds) {
+        c.group.position.x += c.speed * dt;
+        if (c.group.position.x > 95) c.group.position.x = -110;
+        c.group.position.y = c.baseY + Math.sin(elapsed * 0.38 + c.phase) * 0.38;
+      }
+
+      // 3. Animate Crossroads Town sparkling fountain spray arcs
+      for (const d of fountainDrops) {
+        const t = (elapsed * 1.15 + d.phase) % 1;
+        const r = t * 0.92;
+        const h = 1.62 + t * 0.72 - t * t * 1.85;
+        d.mesh.position.set(Math.cos(d.angle) * r, Math.max(0.52, h), Math.sin(d.angle) * r);
+        const s = 0.7 + Math.sin(t * Math.PI) * 0.6;
+        d.mesh.scale.setScalar(s);
+      }
+
+      // 4. Shimmer Sunlit Forest diagonal golden sunbeam shafts
+      for (const sb of sunbeams) {
+        const mat = sb.mesh.material as THREE.MeshBasicMaterial;
+        mat.opacity = sb.baseOpacity * (0.78 + Math.sin(elapsed * 0.9 + sb.phase) * 0.22);
+      }
+
+      // 5. Sway & rustle instanced tall grass clumps with travelling wind waves
+      for (let i = 0; i < grassClumps.length; i++) {
+        const cl = grassClumps[i];
+        const dx = cl.x - playerX;
+        const dz = cl.z - playerZ;
+        const distSq = dx * dx + dz * dz;
+        if (distSq < 2.0) {
+          const dist = Math.sqrt(distSq) || 0.001;
+          const strength = (1 - dist / 1.42) * (playerMoving ? 0.6 : 0.34);
+          cl.pushX += ((dx / dist) * strength - cl.pushX) * Math.min(1, dt * 12);
+          cl.pushZ += ((dz / dist) * strength - cl.pushZ) * Math.min(1, dt * 12);
+          if (playerMoving) cl.rustle = Math.min(1, cl.rustle + dt * 5.5);
+        } else {
+          cl.pushX *= Math.max(0, 1 - dt * 5.0);
+          cl.pushZ *= Math.max(0, 1 - dt * 5.0);
+          cl.rustle = Math.max(0, cl.rustle - dt * 2.8);
+        }
+
+        const gust = Math.sin(elapsed * 2.15 + cl.phase) * 0.13 + Math.sin(elapsed * 0.9 + cl.x * 0.14) * 0.06;
+        const flutter = cl.rustle * Math.sin(elapsed * 24 + cl.phase * 3) * 0.15;
+        matrixDummy.position.set(cl.x, cl.y, cl.z);
+        matrixDummy.rotation.set(gust + cl.pushZ + flutter, cl.rotY, -cl.pushX + gust * 0.55);
+        matrixDummy.scale.setScalar(cl.scale);
+        if (distSq<42) matrixDummy.scale.y *= 1-.8*clearing*(1-THREE.MathUtils.smoothstep(distSq,14,42));
+        for(const p of roamers) {
+          const d=(cl.x-p.x)**2+(cl.z-p.z)**2;
+          if(d<2.56) matrixDummy.scale.y *= .24+.76*THREE.MathUtils.smoothstep(d,.45,2.56);
+        }
+        matrixDummy.updateMatrix();
+        tallGrassMesh.setMatrixAt(i, matrixDummy.matrix);
+      }
+      tallGrassMesh.instanceMatrix.needsUpdate = true;
+
+      // 6. Update leaf rustle burst particles
+      for (let i = leafParticles.length - 1; i >= 0; i--) {
+        const p = leafParticles[i];
+        p.life += dt;
+        if (p.life >= p.maxLife) {
+          root.remove(p.mesh);
+          leafParticles.splice(i, 1);
+          continue;
+        }
+        p.vy -= 5.8 * dt;
+        p.mesh.position.x += p.vx * dt;
+        p.mesh.position.y += p.vy * dt;
+        p.mesh.position.z += p.vz * dt;
+        p.mesh.rotation.x += p.vrx * dt;
+        p.mesh.rotation.y += p.vry * dt;
+        const fade = 1 - p.life / p.maxLife;
+        p.mesh.scale.setScalar(fade);
+      }
+
+      // 7. Gentle breeze sway on blooming flower beds
+      for (let i = 0; i < flowers.length; i++) {
+        const fl = flowers[i];
+        const swayX = Math.sin(elapsed * 2.2 + fl.phase) * 0.12;
+        const swayZ = Math.cos(elapsed * 1.8 + fl.phase) * 0.08;
+        matrixDummy.position.set(fl.x, fl.y, fl.z);
+        matrixDummy.rotation.set(swayX, fl.phase, swayZ);
+        matrixDummy.scale.setScalar(fl.scale);
+        matrixDummy.updateMatrix();
+        flowerStemInst.setMatrixAt(i, matrixDummy.matrix);
+        flowerHeadInst.setMatrixAt(i, matrixDummy.matrix);
+      }
+      flowerStemInst.instanceMatrix.needsUpdate = true;
+      flowerHeadInst.instanceMatrix.needsUpdate = true;
+
+      // 8. Animate fluttering painted butterflies along playful figure-eight paths
+      for (const b of butterflies) {
+        const t = elapsed * b.speed + b.phase;
+        const nx = b.centerX + Math.sin(t) * b.radiusX;
+        const nz = b.centerZ + Math.sin(t * 2) * 0.5 * b.radiusZ;
+        const ny = b.centerY + Math.sin(t * 2.7) * 0.34;
+        const dx = Math.cos(t) * b.radiusX;
+        const dz = Math.cos(t * 2) * b.radiusZ;
+        b.group.position.set(nx, ny, nz);
+        b.group.rotation.y = Math.atan2(dx, dz);
+
+        const flap = Math.sin(elapsed * b.flapSpeed + b.phase * 5) * 0.85;
+        b.leftWing.rotation.z = flap;
+        b.rightWing.rotation.z = flap;
+      }
+
+      // 9. Float golden pollen & firefly motes
+      const posAttr = pollenGeo.getAttribute('position') as THREE.BufferAttribute;
+      for (let i = 0; i < pollenCount; i++) {
+        const ph = pollenPhases[i];
+        posAttr.setXYZ(
+          i,
+          pollenBase[i * 3] + Math.sin(elapsed * 0.55 + ph) * 0.85,
+          pollenBase[i * 3 + 1] + Math.sin(elapsed * 0.9 + ph * 1.7) * 0.45,
+          pollenBase[i * 3 + 2] + Math.cos(elapsed * 0.5 + ph * 1.3) * 0.85
+        );
+      }
+      posAttr.needsUpdate = true;
+    },
+
+    dispose(): void {
+      for (const p of leafParticles) {
+        root.remove(p.mesh);
+      }
+      leafParticles.length = 0;
+      leafGeo.dispose();
+      leafMat.dispose();
+
+      for (const tex of ownedTextures) {
+        tex.dispose();
+      }
+      for (const sm of shaderMaterials) {
+        sm.dispose();
+      }
+      root.traverse((obj) => {
+        if (obj instanceof THREE.Mesh || obj instanceof THREE.Points) {
+          obj.geometry.dispose();
+          if (Array.isArray(obj.material)) {
+            for (const m of obj.material) m.dispose();
+          } else {
+            obj.material.dispose();
+          }
+        }
+      });
+    },
+  };
+}
+
+/** Merges two simple indexed PlaneGeometries into a single crossed-quad geometry for instancing. */
+function mergeTwoPlaneGeos(a: THREE.BufferGeometry, b: THREE.BufferGeometry): THREE.BufferGeometry {
+  const posA = a.getAttribute('position') as THREE.BufferAttribute;
+  const posB = b.getAttribute('position') as THREE.BufferAttribute;
+  const normA = a.getAttribute('normal') as THREE.BufferAttribute;
+  const normB = b.getAttribute('normal') as THREE.BufferAttribute;
+  const uvA = a.getAttribute('uv') as THREE.BufferAttribute;
+  const uvB = b.getAttribute('uv') as THREE.BufferAttribute;
+  const idxA = a.getIndex()!;
+  const idxB = b.getIndex()!;
+
+  const vertCountA = posA.count;
+  const totalVerts = vertCountA + posB.count;
+  const positions = new Float32Array(totalVerts * 3);
+  const normals = new Float32Array(totalVerts * 3);
+  const uvs = new Float32Array(totalVerts * 2);
+
+  positions.set(posA.array as Float32Array, 0);
+  positions.set(posB.array as Float32Array, vertCountA * 3);
+  normals.set(normA.array as Float32Array, 0);
+  normals.set(normB.array as Float32Array, vertCountA * 3);
+  uvs.set(uvA.array as Float32Array, 0);
+  uvs.set(uvB.array as Float32Array, vertCountA * 2);
+
+  const indices = new Uint16Array(idxA.count + idxB.count);
+  for (let i = 0; i < idxA.count; i++) indices[i] = idxA.getX(i);
+  for (let i = 0; i < idxB.count; i++) indices[idxA.count + i] = idxB.getX(i) + vertCountA;
+
+  const merged = new THREE.BufferGeometry();
+  merged.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  merged.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+  merged.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+  merged.setIndex(new THREE.BufferAttribute(indices, 1));
+  return merged;
+}

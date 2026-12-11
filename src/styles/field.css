@@ -1,0 +1,500 @@
+/* ==========================================================================
+   Live field battle HUD: slim, readable, out of the way of the action.
+   ========================================================================== */
+.field-hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 45;
+  color: #fff;
+  font: 700 14px/1.25 'Trebuchet MS', 'Segoe UI', sans-serif;
+  --night: rgba(16, 24, 38, 0.82);
+  --line: rgba(255, 255, 255, 0.16);
+  --gold: #ffd84d;
+  --cyan: #4fd8f5;
+  --red: #ff5d55;
+}
+.field-hud.hidden {
+  display: none;
+}
+.field-hud button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.field-hud button[hidden] {
+  display: none !important;
+}
+.field-hud kbd {
+  font: 800 11px/1 'Trebuchet MS', sans-serif;
+  padding: 3px 6px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+}
+
+/* ---------- shared HP bar ---------- */
+.field-hp {
+  height: 6px;
+  border-radius: 99px;
+  background: rgba(0, 0, 0, 0.55);
+  overflow: hidden;
+}
+.field-hp i {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  transition: width 0.25s ease-out;
+}
+.field-hp-big {
+  height: 12px;
+  border: 2px solid rgba(255, 255, 255, 0.22);
+}
+
+/* ---------- overhead tags ---------- */
+.field-tags-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.field-unit-tag {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  width: 84px;
+  text-align: center;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.field-unit-name {
+  display: block;
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  margin-bottom: 3px;
+  text-shadow: 0 1px 0 #000, 0 0 6px rgba(0, 0, 0, 0.9);
+  color: #dff6ff;
+}
+.field-unit-tag .field-hp {
+  height: 6px;
+  border: 1px solid rgba(0, 0, 0, 0.7);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+}
+.field-unit-tag[data-role='you'] .field-unit-name {
+  color: var(--gold);
+  font-size: 12px;
+}
+.field-unit-tag[data-role='wild'],
+.field-unit-tag[data-role='trainer'] {
+  width: 120px;
+}
+.field-unit-tag[data-role='wild'] .field-unit-name,
+.field-unit-tag[data-role='trainer'] .field-unit-name {
+  color: #ffd0cb;
+  font-size: 12px;
+}
+.field-unit-tag[data-role='wild'] .field-hp,
+.field-unit-tag[data-role='trainer'] .field-hp {
+  height: 8px;
+}
+
+/* ---------- top: opponent plate ---------- */
+.field-top {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  right: 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+.field-enemy {
+  width: min(340px, 42vw);
+  padding: 10px 14px 10px;
+  border-radius: 14px;
+  background: var(--night);
+  border: 1px solid var(--line);
+  border-left: 5px solid var(--red);
+  backdrop-filter: blur(6px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+}
+.field-enemy-owner {
+  display: block;
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #ffb3ac;
+  margin-bottom: 2px;
+}
+.field-enemy-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 6px;
+}
+.field-enemy-row strong {
+  font-size: 19px;
+  letter-spacing: 0.01em;
+}
+.field-enemy-level {
+  font-size: 13px;
+  color: #cfd8e6;
+}
+.field-enemy-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 5px;
+  font-size: 11px;
+  color: #b8c4d6;
+}
+.field-pips {
+  display: inline-flex;
+  gap: 4px;
+}
+.field-pips i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.18);
+}
+.field-pips i.on {
+  background: var(--red);
+  box-shadow: 0 0 6px rgba(255, 93, 85, 0.7);
+}
+.field-top-controls button {
+  padding: 9px 14px;
+  border-radius: 12px;
+  background: var(--night);
+  border: 1px solid var(--line);
+  backdrop-filter: blur(6px);
+}
+.field-top-controls button:hover {
+  background: rgba(40, 56, 82, 0.92);
+}
+
+/* ---------- message ---------- */
+.field-message {
+  position: absolute;
+  top: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(520px, 40vw);
+  padding: 8px 18px;
+  border-radius: 99px;
+  background: var(--night);
+  border: 1px solid var(--line);
+  backdrop-filter: blur(6px);
+  font-size: 14px;
+  text-align: center;
+}
+.field-message:empty {
+  display: none;
+}
+
+/* ---------- bottom left: team ---------- */
+.field-team {
+  position: absolute;
+  left: 16px;
+  bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 196px;
+}
+.field-team button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 9px;
+  border-radius: 11px;
+  background: var(--night);
+  border: 1px solid var(--line);
+  border-left: 4px solid rgba(255, 255, 255, 0.25);
+  text-align: left;
+  backdrop-filter: blur(6px);
+  transition: transform 0.12s, background 0.12s;
+}
+.field-team button:hover:not(:disabled) {
+  transform: translateX(3px);
+  background: rgba(40, 56, 82, 0.92);
+}
+.field-slot-body {
+  flex: 1;
+  min-width: 0;
+}
+.field-slot-body strong {
+  display: block;
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-bottom: 4px;
+}
+.field-team small {
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  color: #9fb0c8;
+  min-width: 32px;
+  text-align: right;
+}
+.field-team button.auto {
+  border-left-color: var(--cyan);
+}
+.field-team button.auto small {
+  color: var(--cyan);
+}
+.field-team button.manual {
+  border-left-color: var(--gold);
+  background: rgba(58, 48, 14, 0.9);
+  box-shadow: 0 0 0 1px rgba(255, 216, 77, 0.55), 0 0 18px rgba(255, 216, 77, 0.25);
+}
+.field-team button.manual small {
+  color: var(--gold);
+}
+.field-team button.fainted {
+  opacity: 0.45;
+}
+.field-team button:disabled {
+  cursor: default;
+}
+
+/* ---------- bottom centre: dodge + moves ---------- */
+.field-dock {
+  position: absolute;
+  left: 50%;
+  bottom: 34px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+}
+.field-dodge {
+  position: relative;
+  overflow: hidden;
+  width: 76px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 14px;
+  background: var(--night);
+  border: 1px solid var(--line);
+  backdrop-filter: blur(6px);
+  font-size: 12px;
+}
+.field-dodge i {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.6);
+}
+.field-dodge kbd,
+.field-dodge strong {
+  position: relative;
+}
+.field-dodge.is-cooling strong {
+  opacity: 0.5;
+}
+.field-dodge.is-charged {
+  border-color: var(--gold);
+  box-shadow: 0 0 18px rgba(255, 216, 77, 0.6);
+  color: var(--gold);
+}
+.field-moves {
+  display: grid;
+  grid-template-columns: repeat(4, 132px);
+  gap: 8px;
+}
+.field-moves button {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto auto;
+  column-gap: 8px;
+  row-gap: 3px;
+  align-items: center;
+  padding: 10px 12px 12px;
+  border-radius: 14px;
+  background: var(--night);
+  border: 1px solid var(--line);
+  border-bottom: 4px solid var(--element, #8894a8);
+  text-align: left;
+  backdrop-filter: blur(6px);
+  transition: transform 0.1s, box-shadow 0.1s;
+}
+.field-moves button:hover:not(:disabled) {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.35);
+}
+.field-moves button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.field-moves kbd {
+  grid-row: 1 / span 2;
+  font-size: 14px;
+  padding: 6px 9px;
+  background: var(--element, #8894a8);
+  color: #10141c;
+  position: relative;
+}
+.field-moves strong {
+  position: relative;
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.field-moves small {
+  position: relative;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: #b8c4d6;
+}
+.field-cd-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 0;
+  background: rgba(0, 0, 0, 0.62);
+  pointer-events: none;
+}
+.field-moves button:disabled {
+  cursor: default;
+}
+.field-moves button:disabled strong {
+  opacity: 0.55;
+}
+.field-moves button.is-queued {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 1px var(--gold), 0 0 20px rgba(255, 216, 77, 0.45);
+}
+.field-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  transform: translateX(-50%);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: rgba(255, 255, 255, 0.92);
+  text-shadow: 0 1px 2px #000, 0 0 8px rgba(0, 0, 0, 0.9);
+  white-space: nowrap;
+}
+
+/* ---------- bottom right: tools ---------- */
+.field-tools {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  width: 176px;
+}
+.field-tools button {
+  padding: 8px 12px;
+  border-radius: 11px;
+  background: var(--night);
+  border: 1px solid var(--line);
+  text-align: left;
+  font-size: 13px;
+  backdrop-filter: blur(6px);
+  transition: transform 0.12s, background 0.12s;
+}
+.field-tools button:hover:not(:disabled) {
+  transform: translateX(-3px);
+  background: rgba(40, 56, 82, 0.92);
+}
+.field-tools button.is-seed {
+  border-left: 4px solid #52d68a;
+}
+.field-tools button.is-tonic {
+  border-left: 4px solid #ff8fb1;
+}
+.field-tools button.is-run {
+  color: #ffc9c4;
+}
+.field-tools button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* ---------- floating numbers ---------- */
+.field-damage {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  font: 900 26px/1 'Trebuchet MS', sans-serif;
+  color: #fff;
+  text-shadow: 0 2px 0 #000, 0 0 10px rgba(0, 0, 0, 0.8);
+  pointer-events: none;
+  animation: field-float 0.9s cubic-bezier(0.2, 0.9, 0.3, 1) forwards;
+}
+.field-damage[data-kind='strong'] {
+  font-size: 36px;
+  color: var(--gold);
+}
+.field-damage[data-kind='dodge'] {
+  font-size: 18px;
+  color: #bfe9ff;
+}
+.field-damage[data-kind='perfect'] {
+  font-size: 24px;
+  color: var(--gold);
+}
+.field-damage[data-kind='buff'] {
+  font-size: 18px;
+  color: #8df0a8;
+}
+.field-damage[data-kind='debuff'] {
+  font-size: 18px;
+  color: #ff9d96;
+}
+@keyframes field-float {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -20%) scale(0.5);
+  }
+  18% {
+    opacity: 1;
+    transform: translate(-50%, -70%) scale(1.25);
+  }
+  40% {
+    transform: translate(-50%, -100%) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -190%) scale(0.95);
+  }
+}
+
+@media (max-width: 1100px) {
+  .field-moves {
+    grid-template-columns: repeat(4, 104px);
+  }
+  .field-team {
+    width: 160px;
+  }
+  .field-tools {
+    width: 150px;
+  }
+}
+@media (max-width: 860px) {
+  .field-moves {
+    grid-template-columns: repeat(2, 120px);
+  }
+  .field-dock {
+    bottom: 30px;
+  }
+  .field-message {
+    top: 120px;
+    max-width: 90vw;
+  }
+}

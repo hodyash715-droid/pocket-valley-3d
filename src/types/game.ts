@@ -1,0 +1,399 @@
+import type * as THREE from 'three';
+
+export type ElementType =
+  | 'fire'
+  | 'water'
+  | 'grass'
+  | 'electric'
+  | 'rock'
+  | 'wind'
+  | 'normal';
+
+export type MoveCategory = 'physical' | 'special' | 'status';
+
+export type VfxType =
+  | 'fireball'
+  | 'waterjet'
+  | 'leafstorm'
+  | 'lightning'
+  | 'rocksmash'
+  | 'windslash'
+  | 'tackle'
+  | 'buff'
+  | 'debuff';
+
+export interface StatBlock {
+  hp: number;
+  atk: number;
+  def: number;
+  spd: number;
+}
+
+export interface MoveDefinition {
+  id: string;
+  name: string;
+  type: ElementType;
+  category: MoveCategory;
+  power: number;
+  accuracy: number;
+  maxPp: number;
+  vfx: VfxType;
+  description: string;
+  statusEffect?: {
+    target: 'self' | 'enemy';
+    stat: 'atk' | 'def' | 'spd';
+    stages: number;
+  };
+}
+
+export interface MoveSlot {
+  moveId: string;
+  pp: number;
+  maxPp: number;
+}
+
+export interface CreatureSpecies {
+  id: string;
+  dexNumber: number;
+  name: string;
+  type: ElementType;
+  secondaryType?: ElementType;
+  title: string;
+  description: string;
+  baseStats: StatBlock;
+  catchRate: number; // 0.15 (hard) to 0.75 (easy)
+  baseXpYield: number;
+  learnset: { level: number; moveId: string }[];
+  evolvesTo?: string;
+  evolveLevel?: number;
+  palette: {
+    primary: number;
+    secondary: number;
+    accent: number;
+    eye: number;
+  };
+  scale: number;
+  isStarter?: boolean;
+}
+
+export interface CreatureInstance {
+  uid: string;
+  speciesId: string;
+  nickname?: string;
+  level: number;
+  xp: number;
+  nextLevelXp: number;
+  currentHp: number;
+  maxHp: number;
+  stats: StatBlock;
+  moves: MoveSlot[];
+}
+
+export type ItemId = 'capture-orb' | 'super-orb' | 'potion' | 'super-potion';
+
+export interface ItemDefinition {
+  id: ItemId;
+  name: string;
+  description: string;
+  price: number;
+  kind: 'orb' | 'heal';
+  catchMultiplier?: number;
+  healAmount?: number;
+  color: string;
+}
+
+export type Inventory = Record<ItemId, number>;
+
+export type ZoneId =
+  | 'starter-town'
+  | 'route-1'
+  | 'crossroads-town'
+  | 'sunlit-forest'
+  | 'boulder-gym'
+  | 'lakeshore-trail'
+  | 'tidewater-town'
+  | 'ember-pass'
+  | 'ember-hall'
+  | 'cloud-summit';
+
+export interface Vec2 {
+  x: number;
+  z: number;
+}
+
+export interface Rect2D {
+  x: number; // center x
+  z: number; // center z
+  w: number; // full width
+  d: number; // full depth
+}
+
+export interface LedgeDefinition {
+  id: string;
+  x: number;
+  z: number;
+  width: number;
+  /** Direction allowed to jump across: currently '+z' (South) */
+  jumpDir: '+z' | '-z' | '+x' | '-x';
+}
+
+export interface GrassPatchDefinition {
+  id: string;
+  zone: ZoneId;
+  x: number;
+  z: number;
+  w: number;
+  d: number;
+  encounters: { speciesId: string; minLevel: number; maxLevel: number; weight: number }[];
+}
+
+export type BuildingKind =
+  | 'player-home'
+  | 'rival-home'
+  | 'prof-lab'
+  | 'healing-center'
+  | 'item-mart'
+  | 'gym-arena';
+
+export interface BuildingDefinition {
+  id: string;
+  kind: BuildingKind;
+  name: string;
+  x: number;
+  z: number;
+  w: number;
+  d: number;
+  roofColor: number;
+  wallColor: number;
+  collider: Rect2D;
+}
+
+export type NpcRole =
+  | 'professor'
+  | 'rival'
+  | 'nurse'
+  | 'merchant'
+  | 'villager'
+  | 'trainer'
+  | 'gym-leader'
+  | 'legend';
+
+export interface TrainerPartySpec {
+  speciesId: string;
+  level: number;
+}
+
+export interface NpcDefinition {
+  id: string;
+  name: string;
+  role: NpcRole;
+  zone: ZoneId;
+  x: number;
+  z: number;
+  facing: number; // radians, 0 = +Z (South), Math.PI = -Z (North), Math.PI/2 = +X (East), -Math.PI/2 = -X (West)
+  sightRange?: number;
+  shirtColor: number;
+  hatColor?: number;
+  hairColor: number;
+  dialogueBefore: string[];
+  dialogueAfter?: string[];
+  party?: TrainerPartySpec[];
+  rewardCoins?: number;
+  badgeReward?: string;
+  /** Trainer only reacts once the player holds this many crests (story gating). */
+  requiresBadges?: number;
+}
+
+export interface SignDefinition {
+  id: string;
+  x: number;
+  z: number;
+  title: string;
+  lines: string[];
+}
+
+export interface StarterOrbPedestal {
+  index: number;
+  speciesId: string;
+  x: number;
+  z: number;
+}
+
+export interface ZoneBounds {
+  id: ZoneId;
+  name: string;
+  subtitle: string;
+  music: MusicTrackId;
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+}
+
+export interface WorldLayout {
+  worldBounds: { minX: number; maxX: number; minZ: number; maxZ: number };
+  playerSpawn: Vec2;
+  zones: ZoneBounds[];
+  buildings: BuildingDefinition[];
+  grassPatches: GrassPatchDefinition[];
+  ledges: LedgeDefinition[];
+  ponds: Rect2D[];
+  colliders: Rect2D[];
+  npcs: NpcDefinition[];
+  signs: SignDefinition[];
+  starterOrbs: StarterOrbPedestal[];
+  healStationPos: Vec2;
+  martCounterPos: Vec2;
+}
+
+export type GameMode =
+  | 'title'
+  | 'overworld'
+  | 'dialogue'
+  | 'starter-select'
+  | 'battle'
+  | 'evolution'
+  | 'mart'
+  | 'party'
+  | 'dex'
+  | 'victory';
+
+export type CameraMode = 'diorama' | 'third-person' | 'orbit';
+
+export type MusicTrackId =
+  | 'title'
+  | 'town'
+  | 'route'
+  | 'wild-battle'
+  | 'trainer-battle'
+  | 'victory'
+  | 'evolution';
+
+export type SfxId =
+  | 'ui-select'
+  | 'ui-confirm'
+  | 'ui-cancel'
+  | 'text-blip'
+  | 'ledge-hop'
+  | 'grass-rustle'
+  | 'alert-bang'
+  | 'battle-start'
+  | 'orb-throw'
+  | 'orb-absorb'
+  | 'orb-shake'
+  | 'catch-success'
+  | 'catch-fail'
+  | 'hit-normal'
+  | 'hit-super'
+  | 'hit-weak'
+  | 'faint'
+  | 'level-up'
+  | 'heal-jingle'
+  | 'coin'
+  | 'run-away'
+  | 'badge-fanfare';
+
+export interface AudioEngineAPI {
+  unlock(): void;
+  playMusic(track: MusicTrackId): void;
+  stopMusic(): void;
+  playSfx(sfx: SfxId): void;
+  setMuted(muted: boolean): void;
+  isMuted(): boolean;
+  setVolume(vol: number): void;
+  getVolume(): number;
+}
+
+export type CreatureAnimState =
+  | 'idle'
+  | 'walk'
+  | 'attack'
+  | 'hit'
+  | 'faint'
+  | 'celebrate'
+  | 'evolve';
+
+export interface CreatureModelHandle {
+  group: THREE.Group;
+  speciesId: string;
+  setAnim(state: CreatureAnimState): void;
+  triggerAttack(): void;
+  triggerHit(): void;
+  setGlowWhite(amount: number): void; // 0..1 for evolution morph & hit flash
+  update(dt: number, elapsed: number): void;
+  dispose(): void;
+}
+
+export interface CharacterModelHandle {
+  group: THREE.Group;
+  setMoving(moving: boolean, running?: boolean): void;
+  setAlert(visible: boolean): void;
+  triggerHop(): void;
+  update(dt: number, elapsed: number): void;
+  dispose(): void;
+}
+
+export interface BattleContext {
+  kind: 'wild' | 'rival' | 'trainer' | 'gym-leader';
+  trainerId?: string;
+  trainerName?: string;
+  trainerDialogueAfter?: string[];
+  rewardCoins: number;
+  badgeReward?: string;
+  enemyParty: CreatureInstance[];
+  enemyActiveIndex: number;
+  playerActiveIndex: number;
+  canRun: boolean;
+  canCatch: boolean;
+}
+
+export interface StatGainSummary {
+  creatureName: string;
+  oldLevel: number;
+  newLevel: number;
+  hpGain: number;
+  atkGain: number;
+  defGain: number;
+  spdGain: number;
+  learnedMoveName?: string;
+}
+
+export interface EvolutionEvent {
+  creatureUid: string;
+  fromSpeciesId: string;
+  toSpeciesId: string;
+}
+
+export interface SaveData {
+  version: number;
+  playerPos: Vec2;
+  playerFacing: number;
+  currentZone: ZoneId;
+  starterChosen: boolean;
+  starterSpeciesId: string | null;
+  rivalDefeated: boolean;
+  defeatedTrainers: string[];
+  badges: string[];
+  coins: number;
+  party: CreatureInstance[];
+  storage: CreatureInstance[];
+  inventory: Inventory;
+  seenSpecies: string[];
+  caughtSpecies: string[];
+  retroFilter: boolean;
+  cameraMode: CameraMode;
+  playTimeSeconds: number;
+  /** Set once the valley's story has been finished (Nimbuluma met at Cloud Summit). */
+  storyComplete?: boolean;
+}
+
+export interface GameState extends SaveData {
+  mode: GameMode;
+  activeBattle: BattleContext | null;
+  pendingEvolution: EvolutionEvent | null;
+}
+
+export interface InteractableHint {
+  label: string;
+  actionText: string;
+}
