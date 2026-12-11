@@ -476,6 +476,7 @@ export function createFieldBattle(
   function end(result: BattleResult['outcome'], message: string) {
     phase = 'end';
     outcome = result;
+    if (result === 'win' || result === 'caught') field.heroEmote?.('cheer');
     until = clock + 1.65;
     say(message, 2);
     for (const f of all()) {
@@ -622,6 +623,7 @@ export function createFieldBattle(
     ({ caught, shakes } = calculateCatchChecks(foe.mon, ITEMS[item]));
     shakeIndex = 0;
     phase = 'capture';
+    field.heroEmote?.('throw');
     until = clock + 0.55 + shakes * 0.46;
     for (const f of all()) {
       f.cast = null;

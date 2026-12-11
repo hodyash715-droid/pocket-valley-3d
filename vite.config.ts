@@ -19,5 +19,7 @@ export default defineConfig({
   build: {
     target: 'es2022',
     sourcemap: false,
+    // Models are inlined so the game can ship as one self-contained HTML file.
+    assetsInlineLimit: 64 * 1024 * 1024,
   },
 });

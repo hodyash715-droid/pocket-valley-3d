@@ -2658,3 +2658,16 @@ body.retro-gb #retro-filter-overlay {
 .modal-header.theme-green {
   background: linear-gradient(180deg, #3fae6c 0%, #2b8752 100%);
 }
+
+/* Shown for a moment while the 3D models load */
+#boot-note {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #10202b;
+  color: #e9f4ee;
+  font: 600 18px/1.4 system-ui, sans-serif;
+  letter-spacing: 0.04em;
+  z-index: 9999;
+}

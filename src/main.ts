@@ -5,6 +5,7 @@ import { createAudioEngine } from './audio';
 import { createFieldBattle } from './battle/fieldBattle';
 import { getRivalStarterId, getSpecies } from './data/creatures';
 import { getZoneAt, getZoneById, WORLD_LAYOUT } from './data/worldLayout';
+import { loadModelLibrary } from './assets/library';
 import { modelsAndVfx } from './models';
 import { createSunlitEnvironmentMap } from './rendering/environment';
 import { createPostFxPipeline } from './rendering/postfx';
@@ -804,4 +805,17 @@ function initGame(): void {
   requestAnimationFrame(tick);
 }
 
-initGame();
+// Real 3D models are loaded once up front, then the world is built synchronously.
+const bootNote = document.createElement('div');
+bootNote.id = 'boot-note';
+bootNote.textContent = 'Loading Pocket Valley...';
+document.body.appendChild(bootNote);
+loadModelLibrary()
+  .then(() => {
+    bootNote.remove();
+    initGame();
+  })
+  .catch((error: unknown) => {
+    bootNote.textContent = 'Pocket Valley could not load its 3D models. Please reload the page.';
+    console.error(error);
+  });

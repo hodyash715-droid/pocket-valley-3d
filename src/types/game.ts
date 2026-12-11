@@ -327,6 +327,10 @@ export interface CreatureModelHandle {
 export interface CharacterModelHandle {
   group: THREE.Group;
   setMoving(moving: boolean, running?: boolean): void;
+  /** Mid-air pose while jumping (optional: not every model has one). */
+  setAirborne?(on: boolean): void;
+  /** Plays a short one-off gesture, then returns to idle. */
+  emote?(kind: 'interact' | 'cheer' | 'throw' | 'land'): void;
   setAlert(visible: boolean): void;
   triggerHop(): void;
   update(dt: number, elapsed: number): void;

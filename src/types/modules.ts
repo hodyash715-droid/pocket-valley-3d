@@ -1,5 +1,6 @@
 import type * as THREE from 'three';
 import type {
+  NpcRole,
   AudioEngineAPI,
   BattleContext,
   CameraMode,
@@ -23,6 +24,8 @@ export interface ModelsAndVfxContract {
   createCreatureModel(speciesId: string): CreatureModelHandle;
   createCharacterModel(options: {
     isPlayer?: boolean;
+    id?: string;
+    role?: NpcRole;
     shirtColor: number;
     hatColor?: number;
     hairColor: number;
@@ -77,6 +80,8 @@ export interface FieldAccess {
   shake?(amount: number): void;
   /** Ground dust puff. */
   dust?(x: number, z: number, count: number, power: number): void;
+  /** Short gesture on the hero (throwing a seed, cheering a win). */
+  heroEmote?(kind: 'interact' | 'cheer' | 'throw'): void;
 }
 export interface OverworldController {
   readonly field: FieldAccess;

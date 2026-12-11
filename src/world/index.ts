@@ -205,6 +205,8 @@ export function createOverworld(
   for (const def of WORLD_LAYOUT.npcs) {
     const model = models.createCharacterModel({
       isPlayer: false,
+      id: def.id,
+      role: def.role,
       shirtColor: def.shirtColor,
       hatColor: def.hatColor,
       hairColor: def.hairColor,
@@ -287,8 +289,8 @@ export function createOverworld(
   let orbitPitch = 0.62;
   let orbitDist = 14.5;
   let tpYaw = playerFacing + Math.PI;
-  let tpPitch = 0.28;
-  let tpDist = 6.2;
+  let tpPitch = 0.36;
+  let tpDist = 7.4;
   let timeSinceManualLook = 4.0;
   let pointerDownActive = false;
   let pointerDownX = 0;
@@ -581,6 +583,7 @@ export function createOverworld(
       return animal ? wildlife.take(animal) : null;
     },
     getThrowOrigin: getPlayerThrowOrigin,
+    heroEmote: (kind) => playerModel.emote?.(kind),
     getNpcPos(npcId: string) {
       const npc = npcs.get(npcId);
       if (!npc) return null;
@@ -729,6 +732,7 @@ export function createOverworld(
         callbacks.onWildEncounter(target.animal.model.speciesId,target.animal.level,getZoneAt(playerX,playerZ).name);
         return true;
       case 'starter-orb':
+        playerModel.emote?.('interact');
         callbacks.onInteractStarterOrb(target.pedestal);
         return true;
       case 'heal-station':
@@ -752,11 +756,13 @@ export function createOverworld(
         } else if (target.npc.def.role === 'merchant') {
           callbacks.onInteractMart();
         } else {
+          playerModel.emote?.('interact');
           callbacks.onInteractNpc(target.npc.def);
         }
         return true;
       }
       case 'sign':
+        playerModel.emote?.('interact');
         callbacks.onInteractSign(target.sign);
         return true;
     }
@@ -843,8 +849,8 @@ export function createOverworld(
       if (cameraMode !== nextMode) {
         if (nextMode === 'third-person') {
           tpYaw = clearTpYaw();
-          tpPitch = 0.28;
-          tpDist = 6.2;
+          tpPitch = 0.36;
+          tpDist = 7.4;
           timeSinceManualLook = 0;
         } else if (nextMode === 'orbit') {
           orbitYaw = 0;
@@ -1028,7 +1034,7 @@ export function createOverworld(
     }
     if (cameraMode === 'third-person') {
       e.preventDefault();
-      tpDist = Math.max(4.0, Math.min(9.5, tpDist + e.deltaY * 0.006));
+      tpDist = Math.max(4.0, Math.min(11, tpDist + e.deltaY * 0.006));
     } else if (cameraMode === 'orbit') {
       e.preventDefault();
       orbitDist = Math.max(7.5, Math.min(24.0, orbitDist + e.deltaY * 0.012));
@@ -1110,8 +1116,8 @@ export function createOverworld(
       cameraMode = mode;
       if (mode === 'third-person') {
         tpYaw = clearTpYaw();
-        tpPitch = 0.28;
-        tpDist = 6.2;
+        tpPitch = 0.36;
+        tpDist = 7.4;
         timeSinceManualLook = 0;
       } else if (mode === 'orbit') {
         orbitYaw = 0;
@@ -1539,6 +1545,7 @@ export function createOverworld(
       updateDust(dt);
 
       playerModel.setMoving(playerMoving && !activeHop && jumpHeight < 0.05, playerSprinting);
+      playerModel.setAirborne?.(jumpHeight > 0.05);
       playerModel.update(dt, elapsed);
 
       // --- D. Update NPCs, Floating Role Beacons, Wildlife & Live Bond Seed Aiming ---
