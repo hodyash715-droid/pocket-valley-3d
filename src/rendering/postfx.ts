@@ -15,6 +15,7 @@ const SunlitGradeShader = {
     uSaturation: { value: 1.11 },
     uWarmth: { value: 0.025 },
     uVignette: { value: 0.16 },
+    uTint: { value: new THREE.Color(1, 1, 1) },
   },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
@@ -28,6 +29,7 @@ const SunlitGradeShader = {
     uniform float uSaturation;
     uniform float uWarmth;
     uniform float uVignette;
+    uniform vec3 uTint;
     varying vec2 vUv;
 
     void main() {
@@ -41,6 +43,9 @@ const SunlitGradeShader = {
       // Subtle warm sunlight lift in midtones/highlights, crisp cool balance in shadows
       float hiMask = smoothstep(0.15, 0.85, luma);
       col += vec3(uWarmth, uWarmth * 0.55, -uWarmth * 0.45) * hiMask;
+
+      // Time-of-day colour grade (warm at sunset, cool under the moon)
+      col *= uTint;
 
       // Very gentle edge vignette for diorama & third-person cinematic framing
       vec2 centered = vUv - 0.5;
@@ -56,6 +61,8 @@ export interface PostFxPipeline {
   render(scene: THREE.Scene, camera: THREE.Camera): void;
   resize(width: number, height: number, pixelRatio?: number): void;
   setBloomStrength(strength: number): void;
+  /** Colour grade multiplier for the time of day. */
+  setTint(tint: THREE.Color): void;
   dispose(): void;
 }
 
@@ -114,6 +121,9 @@ export function createPostFxPipeline(
       setBloomStrength(strength: number): void {
         bloomPass.strength = strength;
       },
+      setTint(tint: THREE.Color): void {
+        (gradePass.uniforms.uTint.value as THREE.Color).copy(tint);
+      },
       dispose(): void {
         bloomPass.dispose();
         composer.dispose();
@@ -130,6 +140,9 @@ export function createPostFxPipeline(
         // renderer already resized by caller
       },
       setBloomStrength(): void {
+        // no-op
+      },
+      setTint(): void {
         // no-op
       },
       dispose(): void {

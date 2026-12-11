@@ -288,3 +288,85 @@ test("Champions' Cup: five rounds of final forms in order, and a win starts a st
   assert.equal(cup.cupLevelBonus(40),10);
   assert.equal(JSON.parse(saved).cupWins,1);
 });
+
+test('street lamps stand clear of buildings, people and signs, and block nobody',async()=>{
+  const terrain=await load('world/terrain');
+  const {LAMP_POSTS:posts,LAMP_POST_HALF:half}=await load('data/lamps');
+  assert.ok(posts.length>=20);
+  terrain.setHeldCrests(terrain.gateTokens({badges:['Stone Crest','Tide Crest','Ember Crest'],storyComplete:true}));
+  const boxes=terrain.buildStaticAabbColliders();
+  const own=b=>b.w===half*2&&posts.some(([x,z])=>x===b.x&&z===b.z);
+  const others=boxes.filter(b=>!own(b));
+  assert.equal(boxes.length-others.length,posts.length);
+  for(const [x,z] of posts){
+    const at=x+','+z;
+    assert.ok(terrain.isPositionFree(x,z,.5,others,[]),'lamp '+at+' touches a wall or stands off the map');
+    for(const s of [...map.npcs,...map.signs])assert.ok(Math.hypot(s.x-x,s.z-z)>1.3,'lamp '+at+' crowds '+s.id);
+    for(const p of map.grassPatches)assert.ok(Math.abs(p.x-x)>p.w/2||Math.abs(p.z-z)>p.d/2,'lamp '+at+' stands in '+p.id);
+  }
+  // with the lamps in place a player can still walk up to every person and sign in the valley
+  const people=map.npcs.map(n=>({id:n.id,x:n.x,z:n.z,radius:.55}));
+  const step=.4,key=(x,z)=>Math.round(x/step)+','+Math.round(z/step);
+  const seen=new Set([key(0,12)]),queue=[[0,12]];
+  while(queue.length){
+    const [x,z]=queue.pop();
+    for(const [dx,dz] of [[step,0],[-step,0],[0,step],[0,-step]]){
+      const nx=x+dx,nz=z+dz,k=key(nx,nz);
+      if(seen.has(k)||!terrain.isPositionFree(nx,nz,.42,boxes,people))continue;
+      seen.add(k);queue.push([nx,nz]);
+    }
+  }
+  const near=(x,z,r)=>{for(let a=0;a<6.3;a+=.3)for(let d=.9;d<=r;d+=.3)if(seen.has(key(x+Math.cos(a)*d,z+Math.sin(a)*d)))return true;return false;};
+  for(const s of [...map.npcs,...map.signs])assert.ok(near(s.x,s.z,2.8),s.id+' cannot be reached'); // 2.9 is the talk range
+  terrain.setHeldCrests([]);
+});
+
+test('the sky runs a full day without a jump: bright noon, starry midnight, lamps only in the dark',async()=>{
+  const {createAtmosphere,isNightHour,DAY_SECONDS}=await load('world/atmosphere');
+  const sky=createAtmosphere(12);
+  sky.setWeather('clear',true);
+  sky.update(0,'starter-town');
+  assert.equal(sky.state.lamps,0);assert.equal(sky.state.stars,0);assert.ok(sky.state.sunIntensity>1.2);
+  const fields=['fogColor','zenith','horizon','sunColor','hemiSky'];
+  let last=fields.map(f=>sky.state[f].clone()),lastLight=sky.state.sunIntensity,minLight=9;
+  const dt=DAY_SECONDS/24/60; // one game minute
+  for(let i=0;i<24*60;i++){
+    sky.update(dt,'starter-town');
+    const s=sky.state;
+    fields.forEach((f,k)=>{const c=s[f],p=last[k];assert.ok(Math.abs(c.r-p.r)+Math.abs(c.g-p.g)+Math.abs(c.b-p.b)<.05,f+' jumps at '+s.hour.toFixed(2));p.copy(c)});
+    assert.ok(Math.abs(s.sunIntensity-lastLight)<.12,'light jumps at '+s.hour.toFixed(2));lastLight=s.sunIntensity;
+    assert.ok(s.lightDir.y>=.3&&s.exposure>.9&&s.exposure<1.2);
+    assert.ok(s.hemiIntensity>=.38,'the valley must stay readable at '+s.hour.toFixed(2));
+    if(isNightHour(s.hour)){assert.ok(s.lamps>.5,'lamps off at '+s.hour.toFixed(2));minLight=Math.min(minLight,s.sunIntensity)}
+    if(s.hour>9&&s.hour<16)assert.equal(s.lamps,0);
+  }
+  assert.ok(Math.abs(sky.state.hour-12)<.01);
+  assert.ok(minLight>.3,'moonlight is too weak');
+  sky.setHour(0);sky.update(0,'starter-town');
+  assert.ok(sky.state.stars>.99&&sky.state.moonGlow>.5);
+  // weather: a forced storm darkens the day, lights the lamps and rains in town, snows on the heights, and ash falls at the pass
+  sky.setHour(13);sky.setWeather('storm',true);sky.update(.1,'starter-town');
+  assert.equal(sky.state.precipitation,'rain');assert.ok(sky.state.fall>.9&&sky.state.lamps>.5&&sky.state.sunIntensity<.7);
+  sky.update(.1,'cloud-summit');assert.equal(sky.state.precipitation,'snow');
+  sky.setWeather('clear',true);sky.update(.1,'ember-pass');
+  assert.equal(sky.state.precipitation,'ash');assert.ok(sky.state.fall>.3);
+});
+
+test('night and rain change who lives in the tall grass',async()=>{
+  const {encountersFor,isNocturnal,habitat}=await load('systems/fieldGuide');
+  const share=(list,pick)=>list.filter(pick).reduce((n,e)=>n+e.weight,0)/list.reduce((n,e)=>n+e.weight,0);
+  const species=id=>CREATURE_LIST.find(c=>c.id===id);
+  for(const patch of map.grassPatches){
+    assert.deepEqual(encountersFor(patch,false,{}),patch.encounters);
+    const night=encountersFor(patch,false,{night:true}),noct=e=>isNocturnal(e.speciesId);
+    for(const e of night){assert.ok(species(e.speciesId),e.speciesId);assert.ok(e.weight>0&&e.minLevel<=e.maxLevel)}
+    if(night.some(noct))assert.ok(share(night,noct)>share(patch.encounters,noct)+.1,patch.id);
+    const wet=encountersFor(patch,false,{wet:true}),water=e=>species(e.speciesId).type==='water';
+    if(patch.encounters.some(water)&&!patch.encounters.every(water))assert.ok(share(wet,water)>share(patch.encounters,water),patch.id);
+  }
+  // quiet daytime grass gets a visitor after dark, already grown to fit the local levels
+  const meadow=map.grassPatches.find(p=>p.id==='grass-r1-1'),peak=map.grassPatches.find(p=>p.id==='grass-sf-1'&&p.zone==='starfall-plateau');
+  assert.ok(encountersFor(meadow,false,{night:true}).some(e=>e.speciesId==='hushlet'));
+  assert.ok(encountersFor(peak,false,{night:true}).some(e=>e.speciesId==='flaperor'||e.speciesId==='flapking'));
+  assert.match(habitat('hushlet'),/night/);
+});

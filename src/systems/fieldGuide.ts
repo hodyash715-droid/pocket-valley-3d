@@ -1,14 +1,52 @@
-import { CREATURE_LIST, STARTER_IDS } from '../data/creatures';
+import { CREATURE_LIST, STARTER_IDS, getEvolutionFamily, getFormAtLevel, getSpecies } from '../data/creatures';
 import { CUP_ROUND_TITLES, cupOpponent, cupRound } from '../data/cup';
 import { getZoneById, WORLD_LAYOUT } from '../data/worldLayout';
-import type { GameState, GrassPatchDefinition } from '../types/game';
+import type { GameState, GrassPatchDefinition, ZoneId } from '../types/game';
 
 const rare = [
   ...STARTER_IDS.map(speciesId => ({ speciesId, minLevel: 5, maxLevel: 7, weight: 20 })),
 ];
 
-export function encountersFor(patch: GrassPatchDefinition, hasBadge: boolean) {
-  return hasBadge && patch.zone === 'sunlit-forest' ? [...patch.encounters, ...rare] : patch.encounters;
+/** What the sky is doing over a patch of grass right now. */
+export interface WildSky {
+  night?: boolean;
+  /** Rain is falling here. */
+  wet?: boolean;
+}
+
+/** Families that sleep through the day: far more common after dark. */
+const NOCTURNAL_ROOTS = ['hushlet', 'flapkin', 'wispflame', 'cinderpup'];
+
+export function isNocturnal(speciesId: string): boolean {
+  return NOCTURNAL_ROOTS.includes(getEvolutionFamily(speciesId)[0].id);
+}
+
+/** A night creature that wanders into grass where none lives by day. */
+const NIGHT_VISITOR: Partial<Record<ZoneId, string>> = {
+  'route-1': 'hushlet',
+  'sunlit-forest': 'flapkin',
+  'lakeshore-trail': 'wispflame',
+  'cloud-summit': 'wispflame',
+  'starfall-plateau': 'flapkin',
+};
+
+export function encountersFor(patch: GrassPatchDefinition, hasBadge: boolean, sky?: WildSky) {
+  const base = hasBadge && patch.zone === 'sunlit-forest' ? [...patch.encounters, ...rare] : patch.encounters;
+  if (!sky?.night && !sky?.wet) return base;
+  const list = base.map(e => {
+    let weight = e.weight;
+    if (sky.night) weight *= isNocturnal(e.speciesId) ? 3 : 0.75;
+    if (sky.wet && getSpecies(e.speciesId).type === 'water') weight *= 2;
+    return { ...e, weight };
+  });
+  const visitor = NIGHT_VISITOR[patch.zone];
+  if (sky.night && visitor && !patch.encounters.some(e => isNocturnal(e.speciesId))) {
+    const minLevel = Math.min(...patch.encounters.map(e => e.minLevel));
+    const maxLevel = Math.max(minLevel, Math.round(patch.encounters.reduce((sum, e) => sum + e.maxLevel, 0) / patch.encounters.length));
+    const total = list.reduce((sum, e) => sum + e.weight, 0);
+    list.push({ speciesId: getFormAtLevel(visitor, minLevel), minLevel, maxLevel, weight: total * 0.22 });
+  }
+  return list;
 }
 
 export function habitat(id: string): string {
@@ -20,7 +58,9 @@ export function habitat(id: string): string {
   }
   const zones = WORLD_LAYOUT.grassPatches.filter(p => p.encounters.some(e => e.speciesId === id))
     .map(p => getZoneById(p.zone).name);
-  return 'Tall grass in ' + [...new Set(zones)].join(' or ') + '.';
+  const night = isNocturnal(id) ? ' Comes out far more often at night.' : '';
+  if (!zones.length && night) return 'Wanders into tall grass after dark.';
+  return 'Tall grass in ' + [...new Set(zones)].join(' or ') + '.' + night;
 }
 
 export function objective(state: GameState) {

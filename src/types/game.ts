@@ -401,6 +401,8 @@ export interface SaveData {
   storyComplete?: boolean;
   /** How many times the Champions' Cup has been won (each win starts a harder season). */
   cupWins?: number;
+  /** Hour of the valley's clock (0..24) when the game was saved. */
+  timeOfDay?: number;
 }
 
 export interface GameState extends SaveData {

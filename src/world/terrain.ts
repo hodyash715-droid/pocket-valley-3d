@@ -1,5 +1,6 @@
 import type * as THREE from 'three';
 import { WORLD_LAYOUT } from '../data/worldLayout';
+import { LAMP_POSTS, LAMP_POST_HALF } from '../data/lamps';
 import type { BuildingKind, LedgeDefinition, Rect2D, Vec2 } from '../types/game';
 
 export interface CircleCollider {
@@ -151,6 +152,9 @@ export function buildStaticAabbColliders(): Rect2D[] {
   }
   for (const g of GATEWAY_COLLIDERS) {
     list.push(g);
+  }
+  for (const [x, z] of LAMP_POSTS) {
+    list.push({ x, z, w: LAMP_POST_HALF * 2, d: LAMP_POST_HALF * 2 });
   }
   for (const ledge of WORLD_LAYOUT.ledges) {
     list.push({

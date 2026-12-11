@@ -3,12 +3,17 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { WORLD_LAYOUT } from '../data/worldLayout';
 import type { WorldTextureSet } from '../textures/proceduralTextures';
 import { getKitBounds, getKitPiece } from '../assets/library';
+import type { AtmosphereState } from './atmosphere';
 import { getGroundHeight, isInsideStoryGate, isWithinWalkableZones } from './terrain';
 
 export interface EnvironmentHandle {
   group: THREE.Group;
   emitGrassRustleBurst(x: number, z: number): void;
   update(dt: number, elapsed: number, playerX: number, playerZ: number, playerMoving: boolean, battle?: THREE.Vector3 | null, camera?: THREE.Vector3, roamers?: THREE.Vector3[]): void;
+  /** Recolours sky, clouds, water, lamps and fireflies for the current time of day and weather. */
+  applyAtmosphere(a: AtmosphereState): void;
+  /** Where the lanterns of the old valley stand: the world lights the nearest ones at night. */
+  lampSpots: THREE.Vector3[];
   dispose(): void;
 }
 
@@ -87,7 +92,10 @@ function cloneTex(tex: THREE.CanvasTexture, rx: number, ry: number): THREE.Canva
   return c;
 }
 
-/** Creates a custom GLSL Atmospheric Sky Dome with cerulean zenith, warm golden horizon & HDR bloom sun disc. */
+/**
+ * GLSL sky dome. Every colour comes from world/atmosphere.ts, so the same shader draws a blue
+ * noon, a burning sunset and a starry night with a crescent moon.
+ */
 function createAtmosphericSkyMaterial(sunDir: THREE.Vector3): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     side: THREE.BackSide,
@@ -95,7 +103,16 @@ function createAtmosphericSkyMaterial(sunDir: THREE.Vector3): THREE.ShaderMateri
     fog: false,
     uniforms: {
       uSunDir: { value: sunDir.clone().normalize() },
+      uMoonDir: { value: new THREE.Vector3(-0.4, 0.8, -0.3).normalize() },
       uTime: { value: 0 },
+      uZenith: { value: new THREE.Color(0.08, 0.36, 0.84) },
+      uMid: { value: new THREE.Color(0.28, 0.66, 0.96) },
+      uHorizon: { value: new THREE.Color(0.68, 0.88, 0.99) },
+      uWarm: { value: new THREE.Color(0.98, 0.89, 0.72) },
+      uHaze: { value: new THREE.Color(0.56, 0.78, 0.72) },
+      uSunGlow: { value: 1 },
+      uMoonGlow: { value: 0 },
+      uStars: { value: 0 },
     },
     vertexShader: /* glsl */ `
       varying vec3 vDir;
@@ -106,48 +123,79 @@ function createAtmosphericSkyMaterial(sunDir: THREE.Vector3): THREE.ShaderMateri
     `,
     fragmentShader: /* glsl */ `
       uniform vec3 uSunDir;
+      uniform vec3 uMoonDir;
       uniform float uTime;
+      uniform vec3 uZenith;
+      uniform vec3 uMid;
+      uniform vec3 uHorizon;
+      uniform vec3 uWarm;
+      uniform vec3 uHaze;
+      uniform float uSunGlow;
+      uniform float uMoonGlow;
+      uniform float uStars;
       varying vec3 vDir;
+
+      float hash3(vec3 p) {
+        p = fract(p * vec3(0.1031, 0.1030, 0.0973));
+        p += dot(p, p.yxz + 33.33);
+        return fract((p.x + p.y) * p.z);
+      }
 
       void main() {
         vec3 dir = normalize(vDir);
         float h = dir.y;
         float sunDot = max(dot(dir, uSunDir), 0.0001);
 
-        // Rich Studio-Ghibli sunlit daytime atmospheric gradient
-        vec3 zenithCol = vec3(0.08, 0.36, 0.84);
-        vec3 midSkyCol = vec3(0.28, 0.66, 0.96);
-        vec3 horizonCol = vec3(0.68, 0.88, 0.99);
-        vec3 warmHorizonCol = vec3(0.98, 0.89, 0.72);
-        vec3 groundHazeCol = vec3(0.56, 0.78, 0.72);
+        vec3 col = mix(uHorizon, uMid, smoothstep(0.0, 0.28, h));
+        col = mix(col, uZenith, smoothstep(0.24, 0.82, h));
 
-        vec3 col = mix(horizonCol, midSkyCol, smoothstep(0.0, 0.28, h));
-        col = mix(col, zenithCol, smoothstep(0.24, 0.82, h));
-
-        // Warm golden sunlit horizon scatter (stronger toward the sun azimuth)
+        // Warm horizon scatter, stronger toward the sun's side of the sky
         float horizonBand = exp(-abs(h) * 8.5);
         float sunAzimuth = pow(sunDot, 2.2);
-        col = mix(col, warmHorizonCol, horizonBand * (0.28 + 0.42 * sunAzimuth));
+        col = mix(col, uWarm, horizonBand * (0.28 + 0.42 * sunAzimuth));
 
-        // Soft wispy sunlit high-altitude cirrus bands
+        // Soft high cirrus bands, tinted by whatever light is left
         if (h > 0.08) {
           vec2 skyUv = dir.xz / (h + 0.35);
           float wisp = sin(skyUv.x * 2.1 + uTime * 0.025) * cos(skyUv.y * 1.7 - uTime * 0.018);
           float wisp2 = sin((skyUv.x + skyUv.y) * 3.4 + uTime * 0.03);
           float cirrus = smoothstep(0.32, 0.85, wisp * 0.55 + wisp2 * 0.45) * smoothstep(0.08, 0.32, h) * (1.0 - smoothstep(0.58, 0.9, h));
-          col = mix(col, vec3(0.92, 0.94, 0.96), cirrus * 0.22);
+          vec3 cirrusCol = mix(uWarm, vec3(0.92, 0.94, 0.96), 0.45) * (0.35 + 0.65 * uSunGlow) + uHorizon * 0.25;
+          col = mix(col, cirrusCol, cirrus * 0.22);
         }
 
-        // Below horizon soft misty transition
-        col = mix(groundHazeCol, col, smoothstep(-0.18, 0.02, h));
+        // Stars: one per cell of a grid wrapped on the dome, each with its own twinkle
+        if (uStars > 0.01 && h > -0.02) {
+          vec3 sp = dir * 120.0;
+          vec3 cell = floor(sp);
+          float rnd = hash3(cell);
+          float d = length(fract(sp) - 0.5);
+          float star = step(0.989, rnd) * smoothstep(0.3, 0.02, d);
+          float twinkle = 0.65 + 0.35 * sin(uTime * (1.2 + rnd * 37.0) + rnd * 90.0);
+          vec3 starCol = mix(vec3(0.75, 0.85, 1.3), vec3(1.25, 1.1, 0.85), fract(rnd * 57.0));
+          col += starCol * star * twinkle * uStars * smoothstep(-0.02, 0.22, h) * 1.9;
+        }
 
-        // Soft Mie solar glow + HDR bloom-ready sun disc (exceeds bloom threshold 0.94 cleanly!)
+        // Crescent moon with a soft halo
+        if (uMoonGlow > 0.01) {
+          float moonDot = max(dot(dir, uMoonDir), 0.0);
+          float disc = smoothstep(0.99905, 0.99935, moonDot);
+          float bite = smoothstep(0.99900, 0.99945, dot(dir, normalize(uMoonDir + vec3(0.016, 0.009, 0.004))));
+          col += vec3(1.7, 1.75, 1.6) * disc * (1.0 - bite * 0.93) * uMoonGlow;
+          col += vec3(0.32, 0.42, 0.7) * (pow(moonDot, 90.0) * 0.5 + pow(moonDot, 12.0) * 0.1) * uMoonGlow;
+        }
+
+        // Below the horizon: soft misty transition
+        col = mix(uHaze, col, smoothstep(-0.18, 0.02, h));
+
+        // Solar glow and a bloom-ready sun disc
         float wideHalo = pow(sunDot, 8.0) * 0.24;
         float innerHalo = pow(sunDot, 52.0) * 0.52;
         float sunDisc = smoothstep(0.9964, 0.9986, sunDot);
-        col += vec3(1.0, 0.9, 0.65) * wideHalo;
-        col += vec3(1.15, 1.0, 0.72) * innerHalo;
-        col += vec3(2.35, 2.05, 1.42) * sunDisc;
+        vec3 sunTint = mix(uWarm, vec3(1.0, 0.92, 0.7), 0.55);
+        col += sunTint * wideHalo * uSunGlow;
+        col += sunTint * 1.15 * innerHalo * uSunGlow;
+        col += sunTint * 2.3 * sunDisc * step(0.03, uSunGlow) * smoothstep(-0.06, 0.02, uSunDir.y);
 
         gl_FragColor = vec4(col, 1.0);
       }
@@ -155,11 +203,14 @@ function createAtmosphericSkyMaterial(sunDir: THREE.Vector3): THREE.ShaderMateri
   });
 }
 
-/** Creates a stylized two-tone sunlit cloud material (warm sunlit tops, cool periwinkle undersides). */
+/** Two-tone cloud material: lit tops and shaded undersides, both coloured by the time of day. */
 function createStorybookCloudMaterial(sunDir: THREE.Vector3): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms: {
       uSunDir: { value: sunDir.clone().normalize() },
+      uTop: { value: new THREE.Color(0.9, 0.89, 0.85) },
+      uUnder: { value: new THREE.Color(0.56, 0.72, 0.9) },
+      uLining: { value: 1 },
     },
     vertexShader: /* glsl */ `
       varying vec3 vWorldNormal;
@@ -173,6 +224,9 @@ function createStorybookCloudMaterial(sunDir: THREE.Vector3): THREE.ShaderMateri
     `,
     fragmentShader: /* glsl */ `
       uniform vec3 uSunDir;
+      uniform vec3 uTop;
+      uniform vec3 uUnder;
+      uniform float uLining;
       varying vec3 vWorldNormal;
       varying vec3 vWorldPos;
       void main() {
@@ -180,15 +234,12 @@ function createStorybookCloudMaterial(sunDir: THREE.Vector3): THREE.ShaderMateri
         float sunLit = dot(n, uSunDir) * 0.5 + 0.5;
         float topFactor = clamp(n.y * 0.5 + 0.5, 0.0, 1.0);
         float blend = smoothstep(0.22, 0.86, sunLit * 0.65 + topFactor * 0.35);
+        vec3 col = mix(uUnder, uTop, blend);
 
-        vec3 underCol = vec3(0.56, 0.72, 0.90);
-        vec3 topCol = vec3(0.90, 0.89, 0.85);
-        vec3 col = mix(underCol, topCol, blend);
-
-        // Subtle golden silver-lining when looking near the sun
+        // Silver lining when looking toward the light
         vec3 viewDir = normalize(cameraPosition - vWorldPos);
         float backLight = pow(max(dot(-viewDir, uSunDir), 0.0001), 4.0) * (1.0 - topFactor * 0.4);
-        col += vec3(0.14, 0.11, 0.06) * backLight;
+        col += uTop * 0.16 * backLight * uLining;
 
         gl_FragColor = vec4(col, 1.0);
       }
@@ -210,6 +261,7 @@ function createStylizedWaterMaterial(
       uFogNear: { value: OVERWORLD_FOG_NEAR },
       uFogFar: { value: OVERWORLD_FOG_FAR },
       uMode: { value: mode === 'lake' ? 0 : mode === 'pond' ? 1 : 2 },
+      uLight: { value: new THREE.Color(1, 1, 1) },
     },
     vertexShader: /* glsl */ `
       uniform float uTime;
@@ -233,6 +285,7 @@ function createStylizedWaterMaterial(
       uniform float uFogNear;
       uniform float uFogFar;
       uniform float uMode;
+      uniform vec3 uLight;
       varying vec3 vWorldPos;
       varying vec2 vUv;
 
@@ -297,6 +350,9 @@ function createStylizedWaterMaterial(
         float spec = pow(max(dot(n, halfVec), 0.0001), 72.0);
         float sparkleGrid = smoothstep(0.76, 0.96, sin(p.x * 4.2 + uTime * 2.5) * cos(p.y * 4.4 - uTime * 2.1));
         col += vec3(1.55, 1.45, 1.15) * (spec * 1.35 + sparkleGrid * (0.14 + spec * 1.1));
+
+        // Time of day: the unlit water follows the light that is left in the sky
+        col *= uLight;
 
         // Distance atmospheric fog blend (matching scene.fog seamlessly!)
         float camDist = length(cameraPosition - vWorldPos);
@@ -518,6 +574,9 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
     ownedTextures.push(c);
     return c;
   };
+
+  const lampSpots: THREE.Vector3[] = [];
+  let beamStrength = 1;
 
   // --- 1. GLSL Atmospheric Sky Dome & Two-Tone Storybook Clouds ---
   const skyMat = createAtmosphericSkyMaterial(OVERWORLD_SUN_DIR);
@@ -876,6 +935,7 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
     [-25.4, -58.0],
   ];
   for (const [px, pz] of trailPostCoords) {
+    lampSpots.push(new THREE.Vector3(px, getGroundHeight(px, pz) + 1.5, pz));
     const pg = new THREE.Group();
     pg.position.set(px, getGroundHeight(px, pz), pz);
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 1.55, 7), trailPostMat);
@@ -1569,6 +1629,7 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
   ];
   for (const [lx, lz] of lanternCoords) {
     const gy = getGroundHeight(lx, lz);
+    lampSpots.push(new THREE.Vector3(lx, gy + 1.6, lz));
     const lGroup = new THREE.Group();
     lGroup.position.set(lx, gy, lz);
 
@@ -2025,8 +2086,46 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
 
   const matrixDummy = new THREE.Object3D();
 
+  const waterMats = [lakeWaterMat, pondWaterMat, fountainWaterMat];
+  const pollenDay = new THREE.Color(1.45, 1.24, 0.7);
+  const pollenNight = new THREE.Color(1.5, 2.1, 0.75);
+
   return {
     group: root,
+    lampSpots,
+
+    applyAtmosphere(a) {
+      const sky = skyMat.uniforms;
+      sky.uSunDir.value.copy(a.sunDir);
+      sky.uMoonDir.value.copy(a.moonDir);
+      sky.uZenith.value.copy(a.zenith);
+      sky.uMid.value.copy(a.mid);
+      sky.uHorizon.value.copy(a.horizon);
+      sky.uWarm.value.copy(a.warm);
+      sky.uHaze.value.copy(a.haze);
+      sky.uSunGlow.value = a.sunGlow;
+      sky.uMoonGlow.value = a.moonGlow;
+      sky.uStars.value = a.stars;
+      cloudMat.uniforms.uSunDir.value.copy(a.lightDir);
+      cloudMat.uniforms.uTop.value.copy(a.cloudTop);
+      cloudMat.uniforms.uUnder.value.copy(a.cloudUnder);
+      cloudMat.uniforms.uLining.value = 0.3 + a.sunGlow * 0.7;
+      for (const mat of waterMats) {
+        mat.uniforms.uSunDir.value.copy(a.lightDir);
+        mat.uniforms.uFogColor.value.copy(a.fogColor);
+        mat.uniforms.uFogNear.value = a.fogNear;
+        mat.uniforms.uFogFar.value = a.fogFar;
+        mat.uniforms.uLight.value.copy(a.waterLight);
+      }
+      // Lanterns smoulder by day and burn bright at night; fireflies take over from pollen.
+      warmTrailLampMat.emissiveIntensity = 0.7 + a.lamps * 2.3;
+      lanternCoreMat.emissiveIntensity = 0.7 + a.lamps * 2.4;
+      glowMossMat.emissiveIntensity = 1.0 + a.lamps * 1.3;
+      pollenMat.color.copy(pollenDay).lerp(pollenNight, a.lamps);
+      pollenMat.size = 0.44 + a.lamps * 0.22;
+      beamStrength = Math.max(0, a.sunGlow - 0.25) / 0.75;
+      for (const sb of sunbeams) sb.mesh.visible = beamStrength > 0.02;
+    },
 
     emitGrassRustleBurst(x: number, z: number): void {
       const gy = getGroundHeight(x, z);
@@ -2103,7 +2202,7 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
       // 4. Shimmer Sunlit Forest diagonal golden sunbeam shafts
       for (const sb of sunbeams) {
         const mat = sb.mesh.material as THREE.MeshBasicMaterial;
-        mat.opacity = sb.baseOpacity * (0.78 + Math.sin(elapsed * 0.9 + sb.phase) * 0.22);
+        mat.opacity = sb.baseOpacity * beamStrength * (0.78 + Math.sin(elapsed * 0.9 + sb.phase) * 0.22);
       }
 
       // 5. Sway & rustle instanced tall grass clumps with travelling wind waves

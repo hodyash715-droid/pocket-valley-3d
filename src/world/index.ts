@@ -40,7 +40,11 @@ import {
   resolvePlayerMovement,
 } from './terrain';
 import { gateTokens, setHeldCrests } from './terrain';
+import { type Atmosphere, createAtmosphere, isNightHour } from './atmosphere';
+import { createLamps } from './lamps';
+import { STICK_RUN, touchStick } from '../input/touch';
 import { buildEasternRegions } from './regions';
+import { createWeatherFx } from './weatherFx';
 import { beginStaticBatch } from './staticBatch';
 
 export { createWorldTextures } from '../textures/proceduralTextures';
@@ -160,6 +164,33 @@ export function createOverworld(
   scene.add(buildings.group);
   const regions = buildEasternRegions(textures);
   scene.add(regions.group);
+
+  // Time of day and weather. The save keeps the hour, so the valley wakes up where it left off.
+  const atmosphere: Atmosphere = createAtmosphere(gameStore.getState().timeOfDay ?? 9);
+  const lamps = createLamps(environment.lampSpots);
+  scene.add(lamps.group);
+  const weatherFx = createWeatherFx();
+  scene.add(weatherFx.group);
+  const lightOffset = new THREE.Vector3(18, 32, 20);
+  let clockOnHold = false;
+  const applyAtmosphere = (): void => {
+    const a = atmosphere.state;
+    sunLight.color.copy(a.sunColor);
+    sunLight.intensity = a.sunIntensity;
+    hemiLight.color.copy(a.hemiSky);
+    hemiLight.groundColor.copy(a.hemiGround);
+    hemiLight.intensity = a.hemiIntensity;
+    skyRimLight.color.copy(a.rimColor);
+    skyRimLight.intensity = a.rimIntensity;
+    lightOffset.copy(a.lightDir).multiplyScalar(42);
+    const fog = scene.fog as THREE.Fog;
+    fog.color.copy(a.fogColor);
+    fog.near = a.fogNear;
+    fog.far = a.fogFar;
+    (scene.background as THREE.Color).copy(a.fogColor);
+    scene.environmentIntensity = a.envIntensity;
+    environment.applyAtmosphere(a);
+  };
   setHeldCrests(gateTokens(gameStore.getState()));
 
   // Sync taken starter orb if resuming a saved game
@@ -293,6 +324,7 @@ export function createOverworld(
   let tpDist = 7.4;
   let timeSinceManualLook = 4.0;
   let pointerDownActive = false;
+  let cameraPointerId = -1;
   let pointerDownX = 0;
   let pointerDownY = 0;
   let isDraggingCamera = false;
@@ -828,7 +860,7 @@ export function createOverworld(
     const sx = Math.round(focusX / snap) * snap;
     const sz = Math.round(focusZ / snap) * snap;
     sunLight.target.position.set(sx, focusY, sz);
-    sunLight.position.set(sx + 18, focusY + 32, sz + 20);
+    sunLight.position.set(sx + lightOffset.x, focusY + lightOffset.y, sz + lightOffset.z);
     sunLight.target.updateMatrixWorld();
   };
 
@@ -970,8 +1002,9 @@ export function createOverworld(
         return;
       }
     }
-    if (e.button !== 0) return;
+    if (e.button !== 0 || pointerDownActive) return;
     pointerDownActive = true;
+    cameraPointerId = e.pointerId;
     pointerDownX = e.clientX;
     pointerDownY = e.clientY;
     lastPointerX = e.clientX;
@@ -980,7 +1013,7 @@ export function createOverworld(
   };
 
   const onPointerMove = (e: PointerEvent): void => {
-    if (!pointerDownActive || disposed || titleFlyover || (!inputEnabled && !field.focus)) return;
+    if (!pointerDownActive || e.pointerId !== cameraPointerId || disposed || titleFlyover || (!inputEnabled && !field.focus)) return;
 
     if (field.focus) {
       // Lock-on battle camera: dragging swings the view around the fight
@@ -1022,6 +1055,7 @@ export function createOverworld(
     if (e.button === 2 && aimingBall && inputEnabled && !titleFlyover) {
       executeLiveSeedThrow();
     }
+    if (pointerDownActive && e.pointerId !== cameraPointerId) return; // another finger lifted
     pointerDownActive = false;
     isDraggingCamera = false;
   };
@@ -1187,6 +1221,8 @@ export function createOverworld(
       updateSunShadowFrustum(playerX, py, playerZ);
     },
 
+    atmosphere,
+
     getPlayerPosition(): { x: number; z: number; facing: number } {
       return { x: playerX, z: playerZ, facing: playerFacing };
     },
@@ -1346,6 +1382,10 @@ export function createOverworld(
         if (keys.has('KeyS') || keys.has('ArrowDown')) inZ += 1;
         if (keys.has('KeyA') || keys.has('ArrowLeft')) inX -= 1;
         if (keys.has('KeyD') || keys.has('ArrowRight')) inX += 1;
+        // thumb stick (touch screens): analog direction, a full push runs
+        inX += touchStick.x;
+        inZ += touchStick.y;
+        const stickPush = Math.hypot(touchStick.x, touchStick.y);
 
         const inLen = Math.hypot(inX, inZ);
         const hasInput = inLen > 0.01;
@@ -1369,7 +1409,7 @@ export function createOverworld(
 
         // Momentum: the hero accelerates into a run and eases to a stop instead of snapping
         // between 0 and full speed. Less control in the air, snappier on the ground.
-        playerSprinting = hasInput && (keys.has('ShiftLeft') || keys.has('ShiftRight'));
+        playerSprinting = hasInput && (keys.has('ShiftLeft') || keys.has('ShiftRight') || stickPush > STICK_RUN);
         const targetSpeed = hasInput ? (playerSprinting ? SPRINT_SPEED : WALK_SPEED) : 0;
         const grounded = jumpHeight <= 0.0001 && jumpVelocity <= 0;
         const response = !grounded ? AIR_CONTROL : hasInput ? GROUND_ACCEL : GROUND_BRAKE;
@@ -1554,7 +1594,11 @@ export function createOverworld(
       const lead = storeState.party.find((mon) => mon.currentHp > 0);
       if (!field.focus) {
         companion.update(companionOut ? lead?.speciesId : undefined, field.player, playerFacing, dt, elapsed);
-        wildlife.update(dt, elapsed, field.player);
+        const air = atmosphere.state;
+        wildlife.update(dt, elapsed, field.player, {
+          night: isNightHour(air.hour),
+          wet: air.precipitation === 'rain' && air.fall > 0.3,
+        });
       }
 
       // Live battle: Q/E swing the camera, WASD steer the selected partner relative to the view
@@ -1567,6 +1611,8 @@ export function createOverworld(
         if (keys.has('KeyS') || keys.has('ArrowDown')) bz += 1;
         if (keys.has('KeyA') || keys.has('ArrowLeft')) bx -= 1;
         if (keys.has('KeyD') || keys.has('ArrowRight')) bx += 1;
+        bx += touchStick.x;
+        bz += touchStick.y;
         const bl = Math.hypot(bx, bz);
         if (bl > 0.01) {
           bx /= bl;
@@ -1701,6 +1747,20 @@ export function createOverworld(
       }
 
       // --- E. Update Animated Environment & Buildings ---
+      // The title screen holds a bright morning; once the adventure runs, so does the clock.
+      atmosphere.setPaused(titleFlyover);
+      if (titleFlyover) {
+        atmosphere.setHour(9.5);
+        clockOnHold = true;
+      } else if (clockOnHold) {
+        atmosphere.setHour(storeState.timeOfDay ?? 9);
+        clockOnHold = false;
+      }
+      atmosphere.update(dt, currentZoneId);
+      if (!titleFlyover) storeState.timeOfDay = atmosphere.state.hour;
+      applyAtmosphere();
+      lamps.update(field.focus?.x ?? playerX, field.focus?.z ?? playerZ, atmosphere.state.lamps);
+      weatherFx.update(elapsed, camera, atmosphere.state);
       buildings.update(dt, elapsed);
       environment.update(dt, elapsed, field.focus?.x ?? playerX, field.focus?.z ?? playerZ, playerMoving, field.focus, camera.position, wildlife.positions());
 
@@ -1939,6 +1999,8 @@ export function createOverworld(
       buildings.dispose();
       environment.dispose();
       regions.dispose();
+      lamps.dispose();
+      weatherFx.dispose();
       textures.dispose();
     },
   };

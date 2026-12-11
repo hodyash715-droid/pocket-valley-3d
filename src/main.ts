@@ -29,7 +29,9 @@ import type {
 } from './types/game';
 import type { BattleResult, UiCallbacks, WorldCallbacks } from './types/modules';
 import { createUiController } from './ui';
+import { isTouchDevice } from './input/touch';
 import { createOverworld } from './world';
+import './styles/touch.css'; // last, so its phone rules win over the HUD stylesheets
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => window.setTimeout(resolve, ms));
@@ -48,7 +50,7 @@ function initGame(): void {
     antialias: true,
     powerPreference: 'high-performance',
   });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isTouchDevice() ? 1.5 : 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -329,6 +331,8 @@ function initGame(): void {
     (window as unknown as Record<string, unknown>).__pv = {
       renderer, overworld, battle, gameStore, audio, ui,
       fightWild: (id: string, level: number) => runBattleSequence(createWildBattleContext(id, level)),
+      setHour: (hour: number) => overworld.atmosphere.setHour(hour),
+      setWeather: (kind: 'clear' | 'cloudy' | 'rain' | 'storm' | null) => overworld.atmosphere.setWeather(kind, true),
       talkTo: (npcId: string) => {
         const npc = WORLD_LAYOUT.npcs.find((n) => n.id === npcId);
         return npc && handleNpcInteraction(npc);
@@ -782,7 +786,8 @@ function initGame(): void {
   // --- Responsive Window Resize ---
   // Adaptive resolution: if the machine cannot hold a smooth frame rate the internal render
   // resolution steps down (and back up when there is headroom) instead of the game stuttering.
-  const maxPixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+  // phones pack far more pixels than their graphics chips enjoy filling: cap them lower
+  const maxPixelRatio = Math.min(window.devicePixelRatio || 1, isTouchDevice() ? 1.5 : 2);
   let pixelRatio = maxPixelRatio;
   let frameEma = 1 / 60;
   let slowFor = 0;
@@ -848,7 +853,21 @@ function initGame(): void {
     const st = gameStore.getState();
     battle.update(dt, elapsed);
     overworld.update(dt, elapsed);
-    postFx.setBloomStrength(st.mode === 'battle' ? 0.34 : 0.28);
+    const air = overworld.atmosphere.state;
+    renderer.toneMappingExposure = air.exposure;
+    postFx.setBloomStrength((st.mode === 'battle' ? 0.34 : 0.28) + air.bloomBoost);
+    postFx.setTint(air.grade);
+    if (st.mode !== 'title' && st.mode !== 'battle') {
+      const falling = air.fall > 0.25;
+      const night = air.daylight < 0.35;
+      const icon = falling
+        ? air.precipitation === 'rain' ? (air.weather === 'storm' ? 'storm' : 'rain') : air.precipitation
+        : air.overcast > 0.55 ? 'cloud' : night ? 'moon' : 'sun';
+      const label = falling
+        ? { rain: 'Rain', storm: 'Thunderstorm', snow: 'Snowfall', ash: 'Falling ash' }[icon as 'rain' | 'storm' | 'snow' | 'ash']
+        : icon === 'cloud' ? 'Cloudy' : night ? 'Clear night' : 'Clear skies';
+      ui.setSky(air.hour, icon, label);
+    }
     postFx.render(overworld.scene, overworld.camera);
     if (st.mode !== 'battle') {
       if (st.mode !== 'title') {

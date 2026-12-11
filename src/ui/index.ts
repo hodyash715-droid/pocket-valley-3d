@@ -21,11 +21,14 @@ import {
   svgBadge,
   svgCaptureOrb,
   svgCoin,
+  svgSky,
+  type SkyIcon,
   type TypewriterSession,
 } from './helpers';
 import { createMinimapRenderer } from './minimap';
 import { objective } from '../systems/fieldGuide';
 import { createModalsController } from './modals';
+import { createTouchControls, enableTouchPage, isTouchDevice, pressKey, releaseKey, toggleFullscreen, type TouchControls } from '../input/touch';
 
 function formatInteractHint(hint: InteractableHint): string {
   const action = hint.actionText.trim();
@@ -143,7 +146,14 @@ export function createUiController(
   const dexValEl = el('span', '', `0/${CREATURE_LIST.length}`);
   dexChip.append(dexIcon, dexValEl);
 
-  statusStrip.append(zonePillEl, coinsChip, badgesChip, dexChip);
+  const skyChip = el('span', 'hud-stat-chip hud-sky-chip');
+  const skyIcon = el('span');
+  skyIcon.innerHTML = svgSky('sun', 15);
+  const skyValEl = el('span', '', '09:00');
+  skyChip.append(skyIcon, skyValEl);
+  let skyShown = '';
+
+  statusStrip.append(zonePillEl, skyChip, coinsChip, badgesChip, dexChip);
 
   // Quick-access buttons
   const quickBar = el('div', 'hud-quick-bar');
@@ -226,6 +236,13 @@ export function createUiController(
   }
   camSwitcher.append(camCycleBadge, camSegGroup);
 
+  const fullQuickBtn = el('button', 'gb-btn hud-quick-btn hud-full-btn', 'Full screen');
+  fullQuickBtn.type = 'button';
+  fullQuickBtn.addEventListener('click', () => {
+    void toggleFullscreen();
+  });
+  if (document.fullscreenEnabled) quickBar.append(fullQuickBtn);
+
   topLeft.append(statusStrip, quickBar, camSwitcher);
 
   // Top-center Zone Entry Banner
@@ -285,6 +302,40 @@ export function createUiController(
     }
   });
 
+  // Touch controls: built the moment a finger is seen (straight away on phones and tablets)
+  let touch: TouchControls | null = null;
+  const refreshTouch = () => {
+    if (!touch) return;
+    const mode = currentState.mode;
+    const modalOpen = modals.getActiveModal() !== null;
+    touch.setMode(
+      mode === 'battle' ? 'battle' : dialogueActive ? 'talk' : mode === 'overworld' && !modalOpen ? 'world' : 'hidden'
+    );
+    const seedHint = currentHint?.actionText.includes('[F]') ?? false;
+    touch.setAction(dialogueActive ? 'Next' : currentHint && !seedHint ? currentHint.actionText.split(' ')[0] : null);
+    touch.setSeedReady(currentState.starterChosen && currentState.party.some((mon) => mon.currentHp > 0));
+    touch.element.classList.toggle('seed-target', seedHint);
+  };
+  const activateTouch = () => {
+    if (touch) return;
+    enableTouchPage();
+    touch = createTouchControls();
+    root.append(touch.element);
+    interactKeyEl.textContent = 'A';
+    camCycleBadge.textContent = 'Camera';
+    interactHintEl.addEventListener('click', () => {
+      if (currentHint?.actionText.includes('[F]')) return;
+      pressKey('Space');
+      releaseKey('Space');
+    });
+    dialogueHintEl.textContent = 'Tap to continue';
+    controlsLegend.innerHTML = [
+      '<span><strong>Explore</strong>: left thumb moves (push far to run) • drag the view to look around • <strong>A</strong> talks and jumps • hold <strong>Seed</strong> to aim, let go to throw</span>',
+      '<span class="ctrl-sep">•</span>',
+      '<span><strong>Battle</strong>: left thumb steers your partner • tap an attack • <strong>Dodge</strong> rolls clear • tap a team face to switch</span>',
+    ].join('');
+    refreshTouch();
+  };
   const updateInteractHintVisibility = () => {
     const blocked =
       dialogueActive ||
@@ -294,9 +345,10 @@ export function createUiController(
     if (!currentHint || blocked) {
       interactHintEl.classList.remove('visible');
     } else {
-      interactTextEl.textContent = formatInteractHint(currentHint);
+      interactTextEl.textContent = formatInteractHint(currentHint).replace('Hold/Tap [F] Throw', touch ? 'Hold Seed to throw a' : 'Hold/Tap [F] Throw');
       interactHintEl.classList.add('visible');
     }
+    refreshTouch();
   };
 
   /* ========================================================================
@@ -318,6 +370,9 @@ export function createUiController(
     modals.element,
     toastContainer
   );
+
+  if (isTouchDevice()) activateTouch();
+  else window.addEventListener('touchstart', activateTouch, { once: true, passive: true });
 
   /* ========================================================================
      5. GLOBAL KEYBOARD DISPATCHER (Capture Phase for Active UI Surfaces)
@@ -386,6 +441,7 @@ export function createUiController(
       });
       gbQuickBtn.classList.toggle('is-active', Boolean(state.retroFilter));
       refreshMuteButton();
+      refreshTouch();
 
       // Close modal cleanly if state externally transitioned out of that modal's mode
       const activeModal = modals.getActiveModal();
@@ -465,7 +521,7 @@ export function createUiController(
       } else {
         dialogueSpeakerEl.classList.add('hidden');
       }
-      dialogueHintEl.textContent = 'Space / Enter / Click to continue';
+      dialogueHintEl.textContent = touch ? 'Tap to continue' : 'Space / Enter / Click to continue';
       dialogueWrap.classList.remove('hidden');
 
       try {
@@ -521,6 +577,21 @@ export function createUiController(
       updateInteractHintVisibility();
     },
 
+    setSky(hour: number, icon: SkyIcon, label: string) {
+      // the clock steps in ten-minute ticks so the text is not rewritten every frame
+      const minutes = Math.floor((hour * 60) / 10) * 10;
+      const text = `${String(Math.floor(minutes / 60) % 24).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+      const shown = icon + text;
+      if (shown === skyShown) return;
+      if (!skyShown.startsWith(icon)) {
+        skyIcon.innerHTML = svgSky(icon, 15);
+        skyChip.title = label;
+        skyChip.setAttribute('aria-label', label);
+      }
+      skyShown = shown;
+      skyValEl.textContent = text;
+    },
+
     showToast(message: string) {
       const pill = el('div', 'toast-pill', message);
       toastContainer.appendChild(pill);
@@ -561,6 +632,7 @@ export function createUiController(
       dialogueActive = false;
 
 
+      touch?.dispose();
       modals.dispose();
       minimap.dispose();
       document.body.classList.remove('retro-gb');

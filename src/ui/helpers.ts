@@ -374,3 +374,20 @@ export function createFamilyRow(
   });
   return row;
 }
+
+export type SkyIcon = 'sun' | 'moon' | 'cloud' | 'rain' | 'storm' | 'snow' | 'ash';
+
+/** Small weather glyph for the HUD clock. */
+export function svgSky(kind: SkyIcon, size = 15): string {
+  const cloud = '<path d="M5 17h11a4 4 0 0 0 .6-7.95A5.5 5.5 0 0 0 6.1 9.6 3.75 3.75 0 0 0 5 17z" fill="#e8eef8"/>';
+  const body: Record<SkyIcon, string> = {
+    sun: '<circle cx="11" cy="11" r="4.6" fill="#ffd166"/><g stroke="#ffd166" stroke-width="2" stroke-linecap="round"><path d="M11 1.5v2.4M11 18.1v2.4M1.5 11h2.4M18.1 11h2.4M4.3 4.3l1.7 1.7M16 16l1.7 1.7M4.3 17.7 6 16M16 6l1.7-1.7"/></g>',
+    moon: '<path d="M15.5 14.6A7.6 7.6 0 0 1 8 3.2a8 8 0 1 0 10.6 9.6 7.5 7.5 0 0 1-3.1 1.8z" fill="#cfe0ff"/>',
+    cloud,
+    rain: cloud.replace('17h11', '14h11').replace('z"', 'z" transform="translate(0 -1)"') + '<g stroke="#7cc4ff" stroke-width="2" stroke-linecap="round"><path d="M7 16.5l-1 3M11 16.5l-1 3M15 16.5l-1 3"/></g>',
+    storm: cloud.replace('17h11', '14h11').replace('z"', 'z" transform="translate(0 -1)"') + '<path d="M11.5 13.5 8.5 18h2.6l-1 3.5 3.6-5h-2.6l1.2-3z" fill="#ffd166"/>',
+    snow: cloud.replace('17h11', '14h11').replace('z"', 'z" transform="translate(0 -1)"') + '<g fill="#ffffff"><circle cx="7" cy="18" r="1.3"/><circle cx="11" cy="19.4" r="1.3"/><circle cx="15" cy="18" r="1.3"/></g>',
+    ash: cloud.replace('#e8eef8', '#a79a94').replace('17h11', '14h11').replace('z"', 'z" transform="translate(0 -1)"') + '<g fill="#ff9d4d"><circle cx="7" cy="18.4" r="1.2"/><circle cx="11" cy="17.2" r="1.2"/><circle cx="15" cy="19" r="1.2"/></g>',
+  };
+  return `<svg width="${size}" height="${size}" viewBox="0 0 22 22" aria-hidden="true">${body[kind]}</svg>`;
+}

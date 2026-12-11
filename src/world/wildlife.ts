@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { WORLD_LAYOUT } from '../data/worldLayout';
 import { gameStore } from '../state/gameStore';
-import { encountersFor } from '../systems/fieldGuide';
+import { encountersFor, type WildSky } from '../systems/fieldGuide';
 import type { CreatureModelHandle, GrassPatchDefinition } from '../types/game';
 import type { ModelsAndVfxContract } from '../types/modules';
 import { getGroundHeight } from './terrain';
@@ -12,8 +12,8 @@ export function fitFieldModel(model: CreatureModelHandle) {
   model.group.scale.setScalar(Math.min(1, 1.65 / Math.max(size.x, size.y, size.z, 0.01)));
 }
 
-export function rollWild(patch: GrassPatchDefinition, badge: boolean) {
-  const choices = encountersFor(patch, badge);
+export function rollWild(patch: GrassPatchDefinition, badge: boolean, sky?: WildSky) {
+  const choices = encountersFor(patch, badge, sky);
   let roll = Math.random() * choices.reduce((sum, e) => sum + e.weight, 0);
   const entry = choices.find(e => (roll -= e.weight) < 0) ?? choices[0];
   return { speciesId: entry.speciesId, level: entry.minLevel + Math.floor(Math.random() * (entry.maxLevel - entry.minLevel + 1)) };
@@ -36,7 +36,7 @@ export function createWildlife(scene: THREE.Scene, models: ModelsAndVfxContract,
     h.animal = null;
   }
   return {
-    update(dt:number, time:number, player:THREE.Vector3) {
+    update(dt:number, time:number, player:THREE.Vector3, sky?: WildSky) {
       const st = gameStore.getState();
       for (const h of habitats) {
         const p = h.patch;
@@ -50,7 +50,7 @@ export function createWildlife(scene: THREE.Scene, models: ModelsAndVfxContract,
           const x = p.x + (Math.random() - 0.5) * p.w * 0.78;
           const z = p.z + (Math.random() - 0.5) * p.d * 0.78;
           if (!free(x, z) || Math.hypot(x - player.x, z - player.z) < 2) continue;
-          const roll = rollWild(p, st.badges.length > 0);
+          const roll = rollWild(p, st.badges.length > 0, sky);
           const model = models.createCreatureModel(roll.speciesId);
           fitFieldModel(model);
           scene.add(model.group);

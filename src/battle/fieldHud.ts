@@ -5,6 +5,7 @@ import type { BattleContext, CreatureInstance, Inventory, MoveDefinition } from 
 import { creaturePortrait } from '../assets/portraits';
 import { el } from '../ui/helpers';
 import '../styles/field.css';
+import { bindKeyButton } from '../input/touch';
 
 export interface FieldTagView {
   id: string;
@@ -44,8 +45,11 @@ interface View {
 }
 
 const title = (m: CreatureInstance) => m.nickname ?? getSpecies(m.speciesId).name;
+const KEY_HINT = / \[[^\]]+\]/g;
 function label(node: HTMLElement, value: string) {
-  if (node.textContent !== value) node.textContent = value;
+  // on a touch screen the keyboard hints ("[F]") only take up room
+  const text = document.body.classList.contains('is-touch') ? value.replace(KEY_HINT, '') : value;
+  if (node.textContent !== text) node.textContent = text;
 }
 
 export interface EvolutionCard {
@@ -138,6 +142,7 @@ export function createCommandBar(root: HTMLElement, command: (key: string) => vo
   const dodgeKey = el('kbd', '', 'Space');
   const dodgeText = el('strong', '', 'Dodge');
   dodge.append(dodgeFill, dodgeKey, dodgeText);
+  bindKeyButton(dodge, 'Space'); // tap or click to dodge, same as the key
   const moves = el('div', 'field-moves');
   const actions = Array.from({ length: 4 }, (_, i) => {
     const b = button(moves, 'move:' + i, '');
@@ -270,7 +275,9 @@ export function createCommandBar(root: HTMLElement, command: (key: string) => vo
           );
         }
       }
-      label(message, v.message);
+      // keyboard help means nothing on a touch screen: the buttons explain themselves there
+      const touch = document.body.classList.contains('is-touch');
+      label(message, !touch ? v.message : v.message.startsWith('WASD') ? '' : v.message.replace(' · Esc to resume', ''));
 
       slots.forEach(({ b, name: nameEl, status, fill, faceImg }, i) => {
         const m = v.party[i];
@@ -331,6 +338,8 @@ export function createCommandBar(root: HTMLElement, command: (key: string) => vo
       label(burstName, v.burstName ?? 'Signature');
       label(burstInfo, ready ? 'Ready!' : `${Math.round(charge * 100)}%`);
 
+      label(send, 'Send all [F]');
+      label(recall, 'Recall [R]');
       send.disabled = locked || !v.party.some((m) => m.currentHp > 0 && !v.active.includes(m));
       send.hidden = v.party.length < 2;
       recall.disabled = locked || v.active.length < 2;

@@ -18,3 +18,5 @@ Vite + TypeScript + three.js
 - Move: WASD / arrows, Shift to sprint, Space to jump
 - Interact: E / Enter
 - Battle: move your partner with WASD, Space to dodge, 1-4 for moves, Tab to switch partner
+- Phone or tablet (landscape): left thumb stick moves, drag the view to look, **A** talks or jumps, hold **Seed** to aim and let go to throw; in battle the attacks, Dodge and the signature move sit under the right thumb
+- The valley has a 10-minute day (clock in the HUD), weather, and creatures that only come out at night or in the rain

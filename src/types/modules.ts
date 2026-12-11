@@ -1,3 +1,4 @@
+import type { Atmosphere } from '../world/atmosphere';
 import type * as THREE from 'three';
 import type {
   NpcRole,
@@ -98,6 +99,8 @@ export interface OverworldController {
   readonly field: FieldAccess;
   readonly scene: THREE.Scene;
   readonly camera: THREE.PerspectiveCamera;
+  /** Clock and weather of the valley (see world/atmosphere.ts). */
+  readonly atmosphere: Atmosphere;
   setTitleFlyover(active: boolean): void;
   setInputEnabled(enabled: boolean): void;
   setCameraMode(mode: CameraMode): void;
@@ -180,6 +183,8 @@ export interface UiController {
   openDex(): void;
   showGymVictory(badgeName: string): void;
   showToast(message: string): void;
+  /** Clock and weather chip of the overworld HUD. */
+  setSky(hour: number, icon: 'sun' | 'moon' | 'cloud' | 'rain' | 'storm' | 'snow' | 'ash', label: string): void;
 
   dispose(): void;
 }

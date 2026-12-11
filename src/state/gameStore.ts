@@ -449,6 +449,7 @@ class GameStore {
         playTimeSeconds: this.state.playTimeSeconds,
         storyComplete: this.state.storyComplete ?? false,
         cupWins: this.state.cupWins ?? 0,
+        timeOfDay: this.state.timeOfDay ?? 9,
       };
       localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
     } catch {
