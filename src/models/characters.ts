@@ -189,13 +189,15 @@ function createAlertBubble(): THREE.Group {
   return bubble;
 }
 
-type OneShot = 'interact' | 'cheer' | 'throw' | 'land';
+type OneShot = 'interact' | 'cheer' | 'throw' | 'land' | 'use' | 'flinch';
 
 const ONE_SHOT_CLIPS: Record<OneShot, { clip: string; speed: number }> = {
   interact: { clip: 'Interact', speed: 1.5 },
   cheer: { clip: 'Cheer', speed: 1.1 },
   throw: { clip: 'Throw', speed: 1.7 },
   land: { clip: 'Jump_Land', speed: 1.8 },
+  use: { clip: 'Use_Item', speed: 1.5 },
+  flinch: { clip: 'Hit_A', speed: 1.1 },
 };
 
 export function createCharacterModel(options: CharacterModelOptions): CharacterModelHandle {

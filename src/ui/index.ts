@@ -1,3 +1,4 @@
+import { speakerPortrait } from '../assets/portraits';
 import { CREATURE_LIST } from '../data/creatures';
 import { getZoneById } from '../data/worldLayout';
 import { gameStore } from '../state/gameStore';
@@ -268,7 +269,12 @@ export function createUiController(
   const dialogueHintEl = el('div', 'dialogue-hint', 'Space / Enter / Click to continue');
   const dialogueCaretEl = el('span', 'gb-caret', '▼');
   dialogueBoxEl.append(dialogueTextEl, dialogueHintEl, dialogueCaretEl);
-  dialogueWrap.append(dialogueSpeakerEl, dialogueBoxEl);
+  const dialoguePortraitEl = el('div', 'dialogue-portrait hidden');
+  const dialoguePortraitImg = document.createElement('img');
+  dialoguePortraitImg.alt = '';
+  dialoguePortraitImg.draggable = false;
+  dialoguePortraitEl.appendChild(dialoguePortraitImg);
+  dialogueWrap.append(dialoguePortraitEl, dialogueSpeakerEl, dialogueBoxEl);
 
   let activeDialogueSession: TypewriterSession | null = null;
   let dialogueActive = false;
@@ -449,6 +455,10 @@ export function createUiController(
       dialogueActive = true;
       updateInteractHintVisibility();
 
+      const face = speakerPortrait(speaker);
+      if (face) dialoguePortraitImg.src = face;
+      dialoguePortraitEl.classList.toggle('hidden', !face);
+      dialogueWrap.classList.toggle('has-portrait', !!face);
       if (speaker && speaker.trim().length > 0) {
         dialogueSpeakerEl.textContent = speaker;
         dialogueSpeakerEl.classList.remove('hidden');

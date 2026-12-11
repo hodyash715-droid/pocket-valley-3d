@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { findClip, getModelAsset, instantiateModel } from '../assets/library';
 import { getSpecies } from '../data/creatures';
-import type { CreatureAnimState, CreatureModelHandle } from '../types/game';
+import type { CreatureAnimState, CreatureAttackStyle, CreatureModelHandle } from '../types/game';
 import { applyGlowWhite, collectGlowMaterials, createContactShadow } from './materials';
 
 /**
@@ -49,11 +49,28 @@ const LOOKS: Record<string, CreatureLook> = {
   nimbuluma: { asset: 'mon-flying-tribal', rig: 'flying' },
 };
 
-const RIG_CLIPS: Record<RigKind, { idle: string; walk: string; attack: string[]; hit: string; faint: string; celebrate: string[] }> = {
-  blob: { idle: 'Idle', walk: 'Walk', attack: ['Bite_Front'], hit: 'HitRecieve', faint: 'Death', celebrate: ['Dance', 'Jump'] },
-  big: { idle: 'Idle', walk: 'Run', attack: ['Punch'], hit: 'HitReact', faint: 'Death', celebrate: ['Wave', 'Yes'] },
-  flying: { idle: 'Flying_Idle', walk: 'Fast_Flying', attack: ['Headbutt', 'Punch'], hit: 'HitReact', faint: 'Death', celebrate: ['Yes'] },
+interface RigClips {
+  idle: string;
+  walk: string;
+  /** Close-range strike. */
+  attack: string[];
+  /** Thrown, spat or cast attacks: the body stays put and the pose sells the launch. */
+  ranged: string[];
+  /** Self-boosts and taunts. */
+  boost: string[];
+  hit: string;
+  faint: string;
+  celebrate: string[];
+}
+
+const RIG_CLIPS: Record<RigKind, RigClips> = {
+  blob: { idle: 'Idle', walk: 'Walk', attack: ['Bite_Front'], ranged: ['Spit', 'Bite_Front'], boost: ['Jump', 'Yes'], hit: 'HitRecieve', faint: 'Death', celebrate: ['Dance', 'Jump'] },
+  big: { idle: 'Idle', walk: 'Run', attack: ['Punch'], ranged: ['Cast', 'Punch'], boost: ['Yes', 'Wave'], hit: 'HitReact', faint: 'Death', celebrate: ['Wave', 'Yes'] },
+  flying: { idle: 'Flying_Idle', walk: 'Fast_Flying', attack: ['Headbutt', 'Punch'], ranged: ['Punch', 'Headbutt'], boost: ['Yes'], hit: 'HitReact', faint: 'Death', celebrate: ['Yes'] },
 };
+
+/** How far the quick procedural lunge carries the body for each kind of attack. */
+const LUNGE: Record<CreatureAttackStyle, number> = { melee: 1, ranged: 0.3, boost: 0.08 };
 
 const ATTACK_DURATION = 0.46;
 const HIT_DURATION = 0.42;
@@ -151,6 +168,8 @@ export function createCreatureModel(speciesId: string): CreatureModelHandle {
   const walk = action(names.walk) ?? idle;
   const celebrate = action(...names.celebrate) ?? idle;
   const attack = once(action(...(look.weapon ? ['Weapon', ...names.attack] : names.attack)));
+  const ranged = once(action(...names.ranged)) ?? attack;
+  const boost = once(action(...names.boost)) ?? attack;
   const hit = once(action(names.hit));
   const faint = once(action(names.faint));
 
@@ -172,6 +191,7 @@ export function createCreatureModel(speciesId: string): CreatureModelHandle {
 
   let animState: CreatureAnimState = 'idle';
   let attackTimer = 0;
+  let attackLunge = 1;
   let hitTimer = 0;
   let faintProgress = 0;
   let evolveTime = 0;
@@ -184,9 +204,11 @@ export function createCreatureModel(speciesId: string): CreatureModelHandle {
   fadeTo(idle, 0);
   if (idle) idle.time = (phase % 1) * idle.getClip().duration;
 
-  const triggerAttack = (): void => {
+  const triggerAttack = (style: CreatureAttackStyle = 'melee'): void => {
     attackTimer = ATTACK_DURATION;
-    fadeTo(attack, 0.06, fitSpeed(attack, ATTACK_DURATION + 0.16), true);
+    attackLunge = LUNGE[style];
+    const clip = style === 'ranged' ? ranged : style === 'boost' ? boost : attack;
+    fadeTo(clip, 0.06, fitSpeed(clip, ATTACK_DURATION + 0.16), true);
   };
 
   const triggerHit = (): void => {
@@ -278,19 +300,20 @@ export function createCreatureModel(speciesId: string): CreatureModelHandle {
     }
 
     if (attackProgress > 0 && animState !== 'faint') {
+      const reach = attackLunge;
       if (attackProgress < 0.26) {
         const t = attackProgress / 0.26;
-        posZ -= t * 0.2 * k;
-        rotX -= t * 0.1;
+        posZ -= t * 0.2 * k * reach;
+        rotX -= t * 0.1 * reach;
       } else if (attackProgress < 0.62) {
         const t = (attackProgress - 0.26) / 0.36;
         const burst = Math.sin(t * Math.PI);
-        posZ += (-0.2 * (1 - t) + burst * 0.72) * k;
-        posY += burst * 0.14 * k;
-        rotX += burst * 0.16;
+        posZ += (-0.2 * (1 - t) + burst * 0.72) * k * reach;
+        posY += burst * 0.14 * k * reach;
+        rotX += burst * 0.16 * reach;
       } else {
         const t = (attackProgress - 0.62) / 0.38;
-        posZ -= Math.sin(t * Math.PI) * (1 - t) * 0.1 * k;
+        posZ -= Math.sin(t * Math.PI) * (1 - t) * 0.1 * k * reach;
       }
     }
 

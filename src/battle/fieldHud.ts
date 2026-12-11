@@ -2,6 +2,7 @@ import { Vector3, type Camera } from 'three';
 import { getSpecies } from '../data/creatures';
 import { TYPE_COLORS } from '../data/typesChart';
 import type { BattleContext, CreatureInstance, Inventory, MoveDefinition } from '../types/game';
+import { creaturePortrait } from '../assets/portraits';
 import { el } from '../ui/helpers';
 import '../styles/field.css';
 
@@ -75,7 +76,14 @@ export function createCommandBar(root: HTMLElement, command: (key: string) => vo
   const enemyHpText = el('span');
   const enemyPips = el('span', 'field-pips');
   enemyFoot.append(enemyHpText, enemyPips);
-  enemy.append(enemyOwner, enemyRow, hp, enemyFoot);
+  const enemyFace = el('div', 'field-face field-face-enemy');
+  const enemyFaceImg = document.createElement('img');
+  enemyFaceImg.alt = '';
+  enemyFaceImg.draggable = false;
+  enemyFace.append(enemyFaceImg);
+  const enemyInfo = el('div', 'field-enemy-info');
+  enemyInfo.append(enemyOwner, enemyRow, hp, enemyFoot);
+  enemy.append(enemyFace, enemyInfo);
 
   const topControls = el('div', 'field-top-controls');
   const pause = button(topControls, 'pause', 'Pause [Esc]');
@@ -88,6 +96,11 @@ export function createCommandBar(root: HTMLElement, command: (key: string) => vo
   const slots = Array.from({ length: 6 }, (_, i) => {
     const b = button(team, 'party:' + i, '');
     const key = el('kbd', '', String(i + 1));
+    const face = el('span', 'field-face');
+    const faceImg = document.createElement('img');
+    faceImg.alt = '';
+    faceImg.draggable = false;
+    face.append(faceImg);
     const body = el('span', 'field-slot-body');
     const nameEl = el('strong');
     const status = el('small');
@@ -95,8 +108,8 @@ export function createCommandBar(root: HTMLElement, command: (key: string) => vo
     const fill = el('i');
     barEl.append(fill);
     body.append(nameEl, barEl);
-    b.append(key, body, status);
-    return { b, status, name: nameEl, fill };
+    b.append(face, key, body, status);
+    return { b, status, name: nameEl, fill, faceImg };
   });
 
   // --- Bottom centre: dodge + four moves ---
@@ -131,6 +144,14 @@ export function createCommandBar(root: HTMLElement, command: (key: string) => vo
   const run = button(tools, 'run', 'Leave battle', 'is-run');
 
   panel.append(tagsLayer, top, message, team, dock, hint, tools);
+
+  function setFace(img: HTMLImageElement, speciesId: string) {
+    if (img.dataset.species === speciesId) return;
+    img.dataset.species = speciesId;
+    const url = creaturePortrait(speciesId);
+    if (url) img.src = url;
+    (img.parentElement as HTMLElement).hidden = !url;
+  }
 
   function setBar(fill: HTMLElement, cur: number, max: number) {
     const ratio = max > 0 ? Math.max(0, Math.min(1, cur / max)) : 0;
@@ -203,6 +224,7 @@ export function createCommandBar(root: HTMLElement, command: (key: string) => vo
       label(pause, v.paused ? 'Resume [Esc]' : 'Pause [Esc]');
       if (v.enemy) {
         label(enemyOwner, v.ctx.kind === 'wild' ? 'Wild creature' : (v.ctx.trainerName ?? 'Opponent'));
+        setFace(enemyFaceImg, v.enemy.speciesId);
         label(enemyName, title(v.enemy));
         label(enemyLevel, `Lv ${v.enemy.level}`);
         label(enemyHpText, `${v.enemy.currentHp} / ${v.enemy.maxHp}`);
@@ -219,10 +241,11 @@ export function createCommandBar(root: HTMLElement, command: (key: string) => vo
       }
       label(message, v.message);
 
-      slots.forEach(({ b, name: nameEl, status, fill }, i) => {
+      slots.forEach(({ b, name: nameEl, status, fill, faceImg }, i) => {
         const m = v.party[i];
         b.hidden = !m;
         if (!m) return;
+        setFace(faceImg, m.speciesId);
         const active = v.active.includes(m);
         const manual = m === v.selected && active;
         b.disabled = locked || !m.currentHp;

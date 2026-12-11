@@ -1,0 +1,103 @@
+import bpy, math
+from mathutils import Vector, Euler
+
+LOOKS = {
+ 'sproutling':('mon-blob-cactoro','blob'),'floradon':('mon-big-cactoro','big'),'emberkit':('mon-flying-dragon','flying'),
+ 'pyrodrake':('mon-flying-dragon-evolved','flying'),'aquashell':('mon-blob-fish','blob'),'tidaltort':('mon-big-fish','big'),
+ 'breezeling':('mon-blob-pigeon','blob'),'galeplume':('mon-flying-pigeon','flying'),'acornip':('mon-blob-orc','blob'),
+ 'oakquill':('mon-big-orc','big'),'mossbug':('mon-blob-mushnub','blob'),'shroomshell':('mon-blob-mushnub-evolved','blob'),
+ 'sparkmouse':('mon-flying-armabee','flying'),'lumimoth':('mon-flying-armabee-evolved','flying'),'ripploon':('mon-blob-yeti','blob'),
+ 'brinewal':('mon-big-yeti','big'),'cinderpup':('mon-flying-demon','flying'),'magmaboar':('mon-big-demon','big'),
+ 'pebblor':('mon-blob-greenblob','blob'),'bouldillo':('mon-blob-greenspikyblob','blob'),'granitox':('mon-big-orc-skull','big'),
+ 'voltpaca':('mon-flying-alpaking-evolved','flying'),'zephyray':('mon-flying-squidle','flying'),'cactoad':('mon-big-frog','big'),
+ 'wispflame':('mon-flying-ghost','flying'),'shockeel':('mon-big-birb','big'),'crystalynx':('mon-flying-hywirl','flying'),
+ 'nimbuluma':('mon-flying-tribal','flying'),
+}
+MODELS = '/home/user/pv/src/assets/models/'
+
+def reset():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+
+def import_glb(path):
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=path)
+    new = [o for o in bpy.data.objects if o not in before]
+    for o in list(new):
+        if o.type == 'MESH' and o.name.startswith('Icosphere'):
+            bpy.data.objects.remove(o, do_unlink=True); new.remove(o)
+    return new
+
+def armature(objs):
+    return next(o for o in objs if o.type == 'ARMATURE')
+
+def set_action(arm, name, frame):
+    act = bpy.data.actions.get(name)
+    if act is None: return None
+    if arm.animation_data is None: arm.animation_data_create()
+    arm.animation_data.action = act
+    try:
+        if act.slots: arm.animation_data.action_slot = act.slots[0]
+    except Exception: pass
+    bpy.context.scene.frame_set(int(frame))
+    return act
+
+def world_coords(objs):
+    dg = bpy.context.evaluated_depsgraph_get()
+    pts = []
+    for o in objs:
+        if o.type != 'MESH' or o.hide_render: continue
+        ev = o.evaluated_get(dg); me = ev.to_mesh()
+        mw = ev.matrix_world
+        pts += [mw @ v.co for v in me.vertices]
+        ev.to_mesh_clear()
+    return pts
+
+def setup_render(size=320, samples=96):
+    sc = bpy.context.scene
+    sc.render.engine = 'CYCLES'; sc.cycles.device = 'CPU'; sc.cycles.samples = samples
+    sc.cycles.use_denoising = True
+    sc.render.resolution_x = sc.render.resolution_y = size
+    sc.render.resolution_percentage = 100
+    sc.render.film_transparent = True
+    sc.view_settings.view_transform = 'Standard'
+    try: sc.view_settings.look = 'None'
+    except Exception: pass
+    sc.render.image_settings.file_format = 'PNG'; sc.render.image_settings.color_mode = 'RGBA'
+    return sc
+
+def add_sun(name, energy, color, rot, angle=0.35):
+    l = bpy.data.lights.new(name, 'SUN'); l.energy = energy; l.color = color; l.angle = angle
+    o = bpy.data.objects.new(name, l); bpy.context.scene.collection.objects.link(o)
+    o.rotation_euler = Euler(rot); return o
+
+def aim_light(name, energy, color, direction_from, angle=0.4):
+    """Sun whose light comes FROM the given direction (vector from subject towards the light)."""
+    l = bpy.data.lights.new(name, 'SUN'); l.energy = energy; l.color = color; l.angle = angle
+    o = bpy.data.objects.new(name, l); bpy.context.scene.collection.objects.link(o)
+    d = Vector(direction_from).normalized()
+    o.rotation_euler = d.to_track_quat('Z', 'Y').to_euler()
+    return o
+
+def set_world(color=(0.75,0.82,1.0), strength=0.55):
+    w = bpy.data.worlds.new('w'); bpy.context.scene.world = w; w.use_nodes = True
+    bg = w.node_tree.nodes.get('Background')
+    bg.inputs[0].default_value = (*color, 1); bg.inputs[1].default_value = strength
+
+def add_camera(lens=70):
+    cam = bpy.data.cameras.new('cam'); cam.lens = lens
+    o = bpy.data.objects.new('cam', cam); bpy.context.scene.collection.objects.link(o)
+    bpy.context.scene.camera = o; return o
+
+def frame_camera(cam, pts, az_deg, el_deg, margin=1.08):
+    """Look at subject from azimuth (0 = straight in front, model faces -Y) and elevation; fit all points."""
+    az = math.radians(az_deg); el = math.radians(el_deg)
+    d = Vector((math.sin(az)*math.cos(el), -math.cos(az)*math.cos(el), math.sin(el)))  # subject -> camera
+    cam.rotation_euler = d.to_track_quat('Z', 'Y').to_euler()
+    bpy.context.view_layer.update()
+    dg = bpy.context.evaluated_depsgraph_get()
+    flat = [c for p in pts for c in p]
+    loc, _ = cam.camera_fit_coords(dg, flat)
+    c = sum(pts, Vector()) / len(pts)
+    # pull back by margin along view dir
+    cam.location = Vector(loc) + d * ((Vector(loc) - c).length * (margin - 1))
+    bpy.context.view_layer.update()

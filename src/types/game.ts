@@ -313,11 +313,14 @@ export type CreatureAnimState =
   | 'celebrate'
   | 'evolve';
 
+/** Picks the attack animation: a lunge, a launch from where it stands, or a self-boost. */
+export type CreatureAttackStyle = 'melee' | 'ranged' | 'boost';
+
 export interface CreatureModelHandle {
   group: THREE.Group;
   speciesId: string;
   setAnim(state: CreatureAnimState): void;
-  triggerAttack(): void;
+  triggerAttack(style?: CreatureAttackStyle): void;
   triggerHit(): void;
   setGlowWhite(amount: number): void; // 0..1 for evolution morph & hit flash
   update(dt: number, elapsed: number): void;
@@ -330,7 +333,7 @@ export interface CharacterModelHandle {
   /** Mid-air pose while jumping (optional: not every model has one). */
   setAirborne?(on: boolean): void;
   /** Plays a short one-off gesture, then returns to idle. */
-  emote?(kind: 'interact' | 'cheer' | 'throw' | 'land'): void;
+  emote?(kind: 'interact' | 'cheer' | 'throw' | 'land' | 'use' | 'flinch'): void;
   setAlert(visible: boolean): void;
   triggerHop(): void;
   update(dt: number, elapsed: number): void;

@@ -8,3 +8,10 @@ Pocket Valley 3D uses free 3D models released into the public domain (CC0 1.0).
   Source: https://quaternius.com/packs/ultimatemonsters.html
 
 CC0 means the assets may be used, modified and redistributed freely, including commercially. Thank you to the artists.
+
+## Made for this game in Blender
+
+- **Portraits** (`src/assets/portraits/`): rendered in Blender (Cycles) from the models above, one per creature and per person.
+- **Extra animation clips**: Impkin's attack, hit, faint, dash and cheer clips were baked onto its rig from its sibling rigs;
+  the `Spit` (round creatures) and `Cast` (two-legged creatures) ranged-attack clips were keyed by hand.
+  The scripts are in `tools/blender/`, and the `.blend` sources in `blender/` open in Blender 5.

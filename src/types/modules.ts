@@ -81,7 +81,7 @@ export interface FieldAccess {
   /** Ground dust puff. */
   dust?(x: number, z: number, count: number, power: number): void;
   /** Short gesture on the hero (throwing a seed, cheering a win). */
-  heroEmote?(kind: 'interact' | 'cheer' | 'throw'): void;
+  heroEmote?(kind: 'interact' | 'cheer' | 'throw' | 'use' | 'flinch'): void;
 }
 export interface OverworldController {
   readonly field: FieldAccess;

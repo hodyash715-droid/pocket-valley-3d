@@ -1,4 +1,5 @@
 import { TYPE_COLORS, TYPE_LABELS } from '../data/typesChart';
+import { creaturePortrait } from '../assets/portraits';
 import type {
   AudioEngineAPI,
   CreatureSpecies,
@@ -62,7 +63,7 @@ export function createTypePillsRow(
   return row;
 }
 
-/** Crisp species color medallion showing initials and species palette gradient */
+/** Round species badge: the creature's rendered portrait on a soft tint of its own colour. */
 export function createSpeciesMedallion(
   species: CreatureSpecies,
   extraClass = '',
@@ -72,13 +73,19 @@ export function createSpeciesMedallion(
     'div',
     `species-medallion ${extraClass} ${silhouette ? 'silhouette' : ''}`.trim()
   );
-  if (silhouette) {
-    node.textContent = '???';
-  } else {
+  const portrait = creaturePortrait(species.id);
+  if (!silhouette) {
     const p1 = hexNumToCss(species.palette.primary);
-    const p2 = hexNumToCss(species.palette.secondary);
-    node.style.background = `radial-gradient(circle at 32% 30%, ${p2} 0%, ${p1} 65%)`;
-    node.textContent = species.name.slice(0, 2).toUpperCase();
+    node.style.background = `radial-gradient(circle at 50% 30%, #ffffff 0%, color-mix(in srgb, ${p1} 34%, #ffffff) 62%, color-mix(in srgb, ${p1} 62%, #c9d3e2) 100%)`;
+  }
+  if (portrait) {
+    const img = document.createElement('img');
+    img.src = portrait;
+    img.alt = silhouette ? 'Unknown creature' : species.name;
+    img.draggable = false;
+    node.appendChild(img);
+  } else {
+    node.textContent = silhouette ? '???' : species.name.slice(0, 2).toUpperCase();
   }
   return node;
 }

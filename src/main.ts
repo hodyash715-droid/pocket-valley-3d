@@ -326,7 +326,7 @@ function initGame(): void {
 
   if (import.meta.env.DEV) {
     (window as unknown as Record<string, unknown>).__pv = {
-      renderer, overworld, battle, gameStore, audio,
+      renderer, overworld, battle, gameStore, audio, ui,
       fightWild: (id: string, level: number) => runBattleSequence(createWildBattleContext(id, level)),
     };
   }

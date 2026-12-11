@@ -566,6 +566,7 @@ export function createFieldBattle(
     }
     warning.visible = false;
     f.model.setAnim('faint');
+    if (f !== foe) field.heroEmote?.('flinch');
     audio.playSfx('faint');
     say(`${name(f.mon)} fainted!`);
   }
@@ -769,6 +770,7 @@ export function createFieldBattle(
         const result = useFieldHealingItem(id, party().indexOf(selected.mon));
         say(result.message);
         if (result.ok) {
+          field.heroEmote?.('use');
           audio.playSfx('heal-jingle');
           itemReady = clock + 2;
         }
@@ -1117,7 +1119,9 @@ export function createFieldBattle(
       turn(f, Math.atan2(cast.aim.x - f.pos.x, cast.aim.z - f.pos.z) || toTarget, dt, 18);
       if (!cast.fired && cast.hit - clock <= 0.38) {
         cast.fired = true;
-        f.model.triggerAttack();
+        f.model.triggerAttack(
+          cast.move.category === 'status' ? 'boost' : cast.move.category === 'special' ? 'ranged' : 'melee'
+        );
         void fx.spawnMoveVfx(cast.move.vfx, center(f.pos), center(cast.aim));
       }
       if (clock >= cast.hit) impact(f);
