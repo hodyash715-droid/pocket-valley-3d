@@ -201,7 +201,7 @@ export function createTouchControls(): TouchControls {
 export function enableTouchPage(): void {
   document.body.classList.add('is-touch');
   const meta = document.querySelector('meta[name="viewport"]');
-  meta?.setAttribute('content', 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover');
+  meta?.setAttribute('content', 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no');
   window.addEventListener('contextmenu', (e) => e.preventDefault());
   // iOS ignores user-scalable=no: stop the pinch zoom by hand (double-tap zoom is off through touch-action)
   document.addEventListener('gesturestart', (e) => e.preventDefault());
