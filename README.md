@@ -1,7 +1,8 @@
 # Pocket Valley 3D
 
 An original real-time creature adventure for the browser.
-Explore an open 3D valley, befriend 28 animated creatures, earn three crests and reach the Cloud Summit.
+Explore an open 3D valley, befriend 61 animated creatures in 20 three-stage families, earn three crests and reach the Cloud Summit.
+After the ending, the west road opens to Starfall Plateau (wild creatures at levels 26 to 36) and Crown Arena, home of the five-round Champions' Cup.
 
 ## Stack
 Vite + TypeScript + three.js

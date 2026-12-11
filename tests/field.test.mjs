@@ -227,3 +227,64 @@ test('signature move: the meter fills from landed hits, then the finisher lands 
   b.advance(2.6);
   assert.ok(b.v.enemy.currentHp<hp);assert.ok(!b.v.locked);
 });
+
+test('the west road opens only once the story is finished, and every new place can be walked to',async()=>{
+  const terrain=await load('world/terrain');
+  const crests=['Stone Crest','Tide Crest','Ember Crest'];
+  terrain.setHeldCrests(terrain.gateTokens({badges:crests,storyComplete:false}));
+  assert.equal(terrain.isWithinWalkableZones(69,-137),false);
+  assert.equal(terrain.isWithinWalkableZones(80,-126),true); // the crest gate to the summit is not affected
+  terrain.setHeldCrests(terrain.gateTokens({badges:crests,storyComplete:true}));
+  assert.equal(terrain.isWithinWalkableZones(69,-137),true);
+  // flood fill from the summit, stepping like a player around every static collider and standing person
+  const boxes=terrain.buildStaticAabbColliders();
+  const people=map.npcs.map(n=>({id:n.id,x:n.x,z:n.z,radius:.55}));
+  const step=.4,key=(x,z)=>Math.round(x/step)+','+Math.round(z/step);
+  const seen=new Set([key(82,-135)]),queue=[[82,-135]];
+  while(queue.length){
+    const [x,z]=queue.pop();
+    for(const [dx,dz] of [[step,0],[-step,0],[0,step],[0,-step]]){
+      const nx=x+dx,nz=z+dz,k=key(nx,nz);
+      if(seen.has(k)||!terrain.isPositionFree(nx,nz,.42,boxes,people))continue;
+      seen.add(k);queue.push([nx,nz]);
+    }
+  }
+  const near=(x,z,r)=>{for(let a=0;a<6.3;a+=.3)for(let d=.9;d<=r;d+=.3)if(seen.has(key(x+Math.cos(a)*d,z+Math.sin(a)*d)))return true;return false;};
+  const zones=['starfall-plateau','crown-arena'];
+  const spots=[...map.npcs.filter(n=>zones.includes(n.zone)),...map.signs.filter(s=>/starfall|arena/.test(s.id)),...map.grassPatches.filter(p=>zones.includes(p.zone))];
+  assert.ok(spots.length>=18);
+  for(const s of spots)assert.ok(near(s.x,s.z,2.2),s.id+' cannot be reached');
+  for(const p of map.grassPatches.filter(p=>p.zone==='starfall-plateau'))for(const e of p.encounters)assert.ok(e.minLevel>=26&&e.maxLevel<=36,p.id);
+  terrain.setHeldCrests([]);
+});
+
+test("Champions' Cup: five rounds of final forms in order, and a win starts a stronger season",async()=>{
+  const cup=await load('data/cup');
+  reset();
+  const rounds=cup.CUP_ROUND_IDS.map(id=>map.npcs.find(n=>n.id===id));
+  assert.equal(rounds.filter(Boolean).length,5);
+  rounds.forEach((npc,i)=>{
+    assert.equal(npc.requiresDefeated,i?cup.CUP_ROUND_IDS[i-1]:undefined);
+    assert.ok(!npc.sightRange);
+    for(const spec of npc.party)if(spec.speciesId!=='RIVAL_STARTER')assert.equal(CREATURE_LIST.find(sp=>sp.id===spec.speciesId).evolvesTo,undefined,spec.speciesId);
+    if(i)assert.ok(Math.min(...npc.party.map(p=>p.level))>=Math.min(...rounds[i-1].party.map(p=>p.level)),npc.id);
+  });
+  assert.equal(rounds[4].party.length,6);
+  const levels=ctx=>ctx.enemyParty.map(m=>m.level);
+  const first=trainer(rounds[0]);
+  assert.deepEqual(levels(first),rounds[0].party.map(p=>p.level));
+  const kai=trainer(rounds[3]);
+  assert.equal(CREATURE_LIST.find(sp=>sp.id===kai.enemyParty.at(-1).speciesId).evolvesTo,undefined);
+  assert.equal(cup.cupRound([]),0);
+  assert.equal(cup.cupRound(['cup-tessa','cup-nilo']),2);
+  for(const id of cup.CUP_ROUND_IDS)store.markTrainerDefeated(id);
+  const seeds=store.getState().inventory['super-orb']??0;
+  store.winCup(cup.CUP_ROUND_IDS,{'super-orb':5,'super-potion':5});
+  const st=store.getState();
+  assert.equal(st.cupWins,1);
+  assert.equal(st.inventory['super-orb'],seeds+5);
+  assert.equal(st.defeatedTrainers.some(id=>cup.isCupOpponent(id)),false);
+  assert.deepEqual(levels(trainer(rounds[0])),rounds[0].party.map(p=>p.level+2));
+  assert.equal(cup.cupLevelBonus(40),10);
+  assert.equal(JSON.parse(saved).cupWins,1);
+});

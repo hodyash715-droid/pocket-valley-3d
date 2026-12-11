@@ -13,9 +13,12 @@ def hash_id(s):
 def pick(n):
     i = n['id']; role = n['role']
     if n.get('player'): return ('rogue',0,0,True)
-    if i == 'leader-brockton': return ('barbarian',1,1,False)
-    if i == 'warden-nilo': return ('mage',1,1,False)
-    if i == 'warden-sol': return ('knight',0,1,False)
+    if i in ('leader-brockton','cup-tessa'): return ('barbarian',1,1,False)
+    if i in ('warden-nilo','cup-nilo'): return ('mage',1,1,False)
+    if i in ('warden-sol','cup-sol'): return ('knight',0,1,False)
+    if i == 'cup-kai': return ('rogue-hooded',0,1,False)
+    if i == 'cup-oriel': return ('mage',0,1,False)
+    if i == 'cup-steward': return ('knight',1,1,False)
     if 'guard' in i: return ('knight',1,1,False)
     if role == 'professor': return ('mage',1,1,False)
     if role == 'rival': return ('rogue-hooded',0,1,False)

@@ -1,4 +1,5 @@
 import { getFormAtLevel, getRivalStarterId, getSpecies } from '../data/creatures';
+import { cupLevelBonus, isCupOpponent } from '../data/cup';
 import { getMove } from '../data/moves';
 import { WORLD_LAYOUT } from '../data/worldLayout';
 import { createCreatureInstance, gameStore } from '../state/gameStore';
@@ -68,9 +69,12 @@ export function createTrainerBattleContext(npc: NpcDefinition): BattleContext {
     npc.party && npc.party.length > 0 ? npc.party : [{ speciesId: 'breezeling', level: 4 }];
   // 'RIVAL_STARTER' stands for Kai's partner from the lab, fully grown by the summit.
   const rivalStarter = getRivalStarterId(gameStore.getState().starterSpeciesId ?? 'emberkit');
+  // Champions' Cup opponents return stronger every season the player has already won.
+  const bonus = isCupOpponent(npc.id) ? cupLevelBonus(gameStore.getState().cupWins) : 0;
   const enemyParty = partySpecs.map((spec) => {
-    const id = spec.speciesId === 'RIVAL_STARTER' ? getFormAtLevel(rivalStarter, spec.level) : spec.speciesId;
-    return createCreatureInstance(id, spec.level);
+    const level = spec.level + bonus;
+    const id = spec.speciesId === 'RIVAL_STARTER' ? getFormAtLevel(rivalStarter, level) : spec.speciesId;
+    return createCreatureInstance(id, level);
   });
   const isGymLeader = npc.role === 'gym-leader';
   const firstHealthy = gameStore.getFirstHealthyPartyIndex();

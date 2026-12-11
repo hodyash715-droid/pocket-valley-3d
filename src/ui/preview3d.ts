@@ -1,3 +1,4 @@
+import { createTrophyModel } from '../models/trophy';
 import * as THREE from 'three';
 import { getSpecies } from '../data/creatures';
 import type { CreatureModelHandle, ElementType } from '../types/game';
@@ -427,7 +428,8 @@ export interface BadgePreviewController {
 /** Dedicated mini WebGL jewel-studio viewport that spins the gleaming 3D Stonecrest Hall Badge */
 export function createBadgePreview3D(
   canvas: HTMLCanvasElement,
-  models: ModelsAndVfxContract
+  models: ModelsAndVfxContract,
+  kind: 'crest' | 'cup' = 'crest'
 ): BadgePreviewController {
   let renderer: THREE.WebGLRenderer | null = null;
   try {
@@ -492,7 +494,7 @@ export function createBadgePreview3D(
   scene.add(haloRing);
 
   const holder = new THREE.Group();
-  const badgeGroup = models.createGymBadgeModel();
+  const badgeGroup = kind === 'cup' ? createTrophyModel() : models.createGymBadgeModel();
 
   // Center and scale nicely to fill stage
   badgeGroup.updateMatrixWorld(true);

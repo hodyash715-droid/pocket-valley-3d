@@ -1669,5 +1669,10 @@ export function createFieldBattle(
     for (const f of all()) if (f !== foe || ctx.kind !== 'wild') f.burst = BURST_MAX;
   }
 
-  return { start, update, fillBurst };
+  /** Dev and test helper: leaves every opposing creature on 1 HP. */
+  function weakenFoes() {
+    for (const mon of ctx.enemyParty) if (mon.currentHp > 1) mon.currentHp = 1;
+  }
+
+  return { start, update, fillBurst, weakenFoes };
 }

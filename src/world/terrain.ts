@@ -65,13 +65,26 @@ const WALKABLE_RECTS: readonly { minX: number; maxX: number; minZ: number; maxZ:
   { minX: 68.0, maxX: 96.0, minZ: -124.0, maxZ: -100.0 },
   // Cloud Summit
   { minX: 72.0, maxX: 92.0, minZ: -146.0, maxZ: -128.0 },
+  // Starfall Plateau (west of the summit, opens after the ending)
+  { minX: 38.0, maxX: 66.0, minZ: -146.0, maxZ: -126.0 },
+  // Crown Arena (south of the plateau)
+  { minX: 40.0, maxX: 64.0, minZ: -126.0, maxZ: -101.0 },
 ];
+
+/** Token that opens the road west of Cloud Summit once the story has been finished. */
+export const CHAMPION_TOKEN = 'Valley Champion';
+
+/** Crests plus story tokens: what the story gates are checked against. */
+export function gateTokens(state: { badges: readonly string[]; storyComplete?: boolean }): string[] {
+  return state.storyComplete ? [...state.badges, CHAMPION_TOKEN] : [...state.badges];
+}
 
 /** Story gates: narrow connectors that only open once the named crest is held. */
 export const STORY_GATES: readonly { id: string; crest: string; minX: number; maxX: number; minZ: number; maxZ: number }[] = [
   { id: 'gate-lakeshore', crest: 'Stone Crest', minX: 22.0, maxX: 26.2, minZ: -60.0, maxZ: -52.0 },
   { id: 'gate-ember', crest: 'Tide Crest', minX: 78.0, maxX: 86.0, minZ: -76.2, maxZ: -71.8 },
   { id: 'gate-summit', crest: 'Ember Crest', minX: 78.0, maxX: 86.0, minZ: -128.2, maxZ: -123.8 },
+  { id: 'gate-starfall', crest: CHAMPION_TOKEN, minX: 65.8, maxX: 72.2, minZ: -141.0, maxZ: -133.0 },
 ];
 
 const openGates = new Set<string>();
@@ -104,6 +117,9 @@ export const GATEWAY_COLLIDERS: readonly Rect2D[] = [
   // Crossroads Town <-> Stonecrest Hall canyon cliff gate (opening x in [-5.8, 5.8] for grand stairs)
   { x: -15.0, z: -68.0, w: 17.6, d: 2.0 },
   { x: 15.0, z: -68.0, w: 17.6, d: 2.0 },
+  // Starfall Plateau <-> Crown Arena wall (opening x in [47.5, 56.5])
+  { x: 43.2, z: -126.0, w: 8.6, d: 1.6 },
+  { x: 60.8, z: -126.0, w: 8.6, d: 1.6 },
 ];
 
 /** Returns true if a point lies inside the connected playable world zones. */

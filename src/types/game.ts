@@ -114,7 +114,9 @@ export type ZoneId =
   | 'tidewater-town'
   | 'ember-pass'
   | 'ember-hall'
-  | 'cloud-summit';
+  | 'cloud-summit'
+  | 'starfall-plateau'
+  | 'crown-arena';
 
 export interface Vec2 {
   x: number;
@@ -202,6 +204,8 @@ export interface NpcDefinition {
   badgeReward?: string;
   /** Trainer only reacts once the player holds this many crests (story gating). */
   requiresBadges?: number;
+  /** Champions' Cup: this opponent only battles once the named opponent has been beaten. */
+  requiresDefeated?: string;
 }
 
 export interface SignDefinition {
@@ -395,6 +399,8 @@ export interface SaveData {
   playTimeSeconds: number;
   /** Set once the valley's story has been finished (Nimbuluma met at Cloud Summit). */
   storyComplete?: boolean;
+  /** How many times the Champions' Cup has been won (each win starts a harder season). */
+  cupWins?: number;
 }
 
 export interface GameState extends SaveData {

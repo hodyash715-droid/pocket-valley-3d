@@ -17,6 +17,7 @@ import {
   createWildBattleContext,
   useFieldHealingItem,
 } from './systems';
+import { CUP_FINAL_ID, CUP_NAME, CUP_ROUND_IDS, CUP_ROUND_TITLES, CUP_STEWARD_ID, cupLevelBonus, cupOpponent, cupRound, isCupOpponent } from './data/cup';
 import type {
   BattleContext,
   CameraMode,
@@ -328,6 +329,10 @@ function initGame(): void {
     (window as unknown as Record<string, unknown>).__pv = {
       renderer, overworld, battle, gameStore, audio, ui,
       fightWild: (id: string, level: number) => runBattleSequence(createWildBattleContext(id, level)),
+      talkTo: (npcId: string) => {
+        const npc = WORLD_LAYOUT.npcs.find((n) => n.id === npcId);
+        return npc && handleNpcInteraction(npc);
+      },
       fightTrainer: (npcId: string) => {
         const npc = WORLD_LAYOUT.npcs.find((n) => n.id === npcId);
         return npc && runBattleSequence(createTrainerBattleContext(npc));
@@ -481,6 +486,19 @@ function initGame(): void {
       return;
     }
 
+    if (npc.id === CUP_STEWARD_ID) {
+      await handleCupSteward(npc);
+      return;
+    }
+
+    if (npc.requiresDefeated && !st.defeatedTrainers.includes(npc.requiresDefeated) && !st.defeatedTrainers.includes(npc.id)) {
+      const before = WORLD_LAYOUT.npcs.find((n) => n.id === npc.requiresDefeated);
+      await runDialogue(npc.name, [
+        `The steward has not called our match yet. Win your round against ${before?.name ?? 'your next opponent'} first.`,
+      ]);
+      return;
+    }
+
     if (npc.requiresBadges && st.badges.length < npc.requiresBadges) {
       await runDialogue(npc.name, ['Come back once you hold every crest in the valley.']);
       return;
@@ -503,6 +521,46 @@ function initGame(): void {
     }
 
     await runDialogue(npc.name, npc.dialogueBefore);
+  }
+
+  /** Crown Arena: the steward explains the Champions' Cup and names the next opponent. */
+  async function handleCupSteward(npc: NpcDefinition): Promise<void> {
+    const st = gameStore.getState();
+    const wins = st.cupWins ?? 0;
+    const round = cupRound(st.defeatedTrainers);
+    const next = cupOpponent(round);
+    const lines: string[] = [];
+    if (wins === 0 && round === 0) {
+      lines.push(
+        `Welcome to Crown Arena, home of the ${CUP_NAME}! Only a Valley Champion may enter, and here you are.`,
+        'Five rounds, each harder than the last. Every challenger brings partners in their final forms.',
+        'Our medics heal your team after every round you win. Lose, and you simply try that round again.'
+      );
+    } else if (wins > 0 && round === 0) {
+      lines.push(
+        `The reigning champion returns! You have lifted the Cup ${wins === 1 ? 'once' : `${wins} times`}.`,
+        `A new season has begun, and the whole field trained hard: every team is ${cupLevelBonus(wins)} levels stronger.`
+      );
+    } else {
+      lines.push(`You are ${round} ${round === 1 ? 'round' : 'rounds'} into the ${CUP_NAME}. The crowd is on its feet!`);
+    }
+    if (next) lines.push(`${CUP_ROUND_TITLES[round]}: ${next.name} is waiting for you in the ring.`);
+    await runDialogue(npc.name, lines);
+  }
+
+  /** After the cup final: trophy, prize and a fresh season. */
+  async function runCupVictory(): Promise<void> {
+    gameStore.setMode('dialogue');
+    await ui.showDialogue('Steward Halden', [
+      `Ladies and gentlemen, the ${CUP_NAME} has a new holder!`,
+      'Your prize: 5 Star Seeds and 5 Grand Tonics. The Cup itself stays in the arena, with your name on it.',
+    ]);
+    gameStore.winCup(CUP_ROUND_IDS, { 'super-orb': 5, 'super-potion': 5 });
+    gameStore.healAllParty();
+    audio.playMusic('victory');
+    audio.playSfx('badge-fanfare');
+    gameStore.setMode('victory');
+    ui.showGymVictory(CUP_NAME);
   }
 
   /** Cloud Summit: meet Nimbuluma once Kai has been beaten, then roll the ending. */
@@ -546,6 +604,7 @@ function initGame(): void {
       await ui.showDialogue('Dr. Maren', [
         'I heard everything over the radio! You and your partners did something wonderful today.',
         'The Field Guide still has empty pages. The valley is yours to explore!',
+        "One more thing: the Sky Keepers have opened the old road west of the shrine. Starfall Plateau and the Champions' Cup are waiting for you!",
       ]);
     } finally {
       sequenceBusy = false;
@@ -668,6 +727,16 @@ function initGame(): void {
       ) {
         gameStore.setMode('dialogue');
         await ui.showDialogue(ctx.trainerName ?? null, ctx.trainerDialogueAfter);
+      }
+
+      // Champions' Cup: the final hands over the trophy, every other round ends with a full heal.
+      if (result.outcome === 'win' && isCupOpponent(ctx.trainerId)) {
+        if (ctx.trainerId === CUP_FINAL_ID) {
+          await runCupVictory();
+          return result.outcome;
+        }
+        gameStore.healAllParty();
+        ui.showToast('The arena medics healed your team. Next round!');
       }
 
       gameStore.setMode('overworld');

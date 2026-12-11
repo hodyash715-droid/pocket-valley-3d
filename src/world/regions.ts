@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { WorldTextureSet } from '../textures/proceduralTextures';
+import { createTrophyModel } from '../models/trophy';
 import { isGateOpen, STORY_GATES } from './terrain';
 
 /*
@@ -169,7 +170,9 @@ export function buildEasternRegions(textures: WorldTextureSet): RegionsHandle {
   const rockGeo = track(new THREE.DodecahedronGeometry(1, 0));
   const lavaMat = glowMat(0xff6b1a, 1.6);
   const inPlay = (x: number, z: number) =>
-    (x > 69 && x < 95 && z > -101 && z < -75) || (x > 67 && x < 97 && z > -125 && z < -99) || (x > 71 && x < 93 && z > -147 && z < -127) || (x > 77 && x < 87);
+    (x > 69 && x < 95 && z > -101 && z < -75) || (x > 67 && x < 97 && z > -125 && z < -99) || (x > 71 && x < 93 && z > -147 && z < -127) || (x > 77 && x < 87) ||
+    // Starfall Plateau, its gate from the summit, and Crown Arena
+    (x < 67.4 && z < -124.5) || (x > 65 && x < 73 && z > -142.5 && z < -131.5) || (x < 66.2 && z > -127.5 && z < -98);
   for (let i = 0; i < 160; i++) {
     const x = 60 + rand() * 46;
     const z = -150 + rand() * 76;
@@ -196,7 +199,7 @@ export function buildEasternRegions(textures: WorldTextureSet): RegionsHandle {
   for (const [x, z, w, d, rot] of [
     [66, -90, 2.4, 18, 0.2],
     [98, -86, 2, 14, -0.15],
-    [64, -112, 2.6, 16, 0.1],
+    [66.9, -112, 1.6, 15, 0.04],
     [100, -116, 2.2, 18, -0.1],
   ] as const) {
     flat(w, d, lavaMat, x, 0.05, z, rot);
@@ -291,9 +294,273 @@ export function buildEasternRegions(textures: WorldTextureSet): RegionsHandle {
   animated.push((t) => {
     clouds.forEach((c, i) => {
       const a = c.a + t * 0.02 * (i % 2 ? 1 : -1);
-      c.m.position.set(82 + Math.cos(a) * c.r, c.y, -137 + Math.sin(a) * c.r * 0.75);
+      const lift = Math.max(0, -Math.cos(a) - 0.35) * 14; // clear the road to Starfall Plateau
+      c.m.position.set(82 + Math.cos(a) * c.r, c.y + lift, -137 + Math.sin(a) * c.r * 0.75);
     });
     skyGlow.emissiveIntensity = 1.0 + Math.sin(t * 1.3) * 0.3;
+  });
+
+  // ---------- Starfall Plateau (wild high country west of the summit) ----------
+  const turf = std(0x86c7d6, { map: tex(textures.grass, 9, 6), bumpMap: tex(textures.grassBump, 9, 6), bumpScale: 0.03, roughness: 0.95 });
+  flat(34.5, 24, turf, 52.6, 0.043, -136.5);
+  const plateauPath = std(0xd8cdb8, { map: tex(textures.dirtTrail, 4, 1), transparent: true, opacity: 0.95 });
+  flat(17, 2.8, plateauPath, 60.5, 0.052, -135.2);
+  flat(2.8, 10.6, std(0xd8cdb8, { map: tex(textures.dirtTrail, 1, 3), transparent: true, opacity: 0.95 }), 52, 0.052, -130.6);
+
+  // The fallen star: a dark, cracked stone in a shallow crater, still glowing.
+  const starX = 53.5;
+  const starZ = -139.5;
+  const craterRim = new THREE.Mesh(track(new THREE.TorusGeometry(2.3, 0.42, 8, 28)), std(0x8d8577, { flatShading: true }));
+  craterRim.rotation.x = -Math.PI / 2;
+  craterRim.scale.set(1, 1, 0.55);
+  craterRim.position.set(starX, 0.05, starZ);
+  root.add(craterRim);
+  disc(2.2, std(0x4a4652), starX, 0.055, starZ, 24);
+  const starRock = new THREE.Mesh(track(new THREE.IcosahedronGeometry(1.35, 0)), std(0x2f2b3a, { flatShading: true, roughness: 0.6, metalness: 0.25 }));
+  starRock.position.set(starX, 0.75, starZ);
+  starRock.rotation.set(0.4, 0.7, 0.2);
+  starRock.scale.set(1.1, 0.95, 1);
+  starRock.castShadow = true;
+  root.add(starRock);
+  const starGlow = glowMat(0x8fe9ff, 2.2);
+  const starCore = new THREE.Mesh(track(new THREE.OctahedronGeometry(0.62, 0)), starGlow);
+  starCore.position.set(starX + 0.15, 1.85, starZ + 0.1);
+  starCore.scale.set(0.8, 1.5, 0.8);
+  starCore.userData.dynamic = true;
+  root.add(starCore);
+  const shardGeo = track(new THREE.OctahedronGeometry(0.3, 0));
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * Math.PI * 2 + 0.3;
+    const d = 1.25 + (i % 3) * 0.28;
+    const shard = new THREE.Mesh(shardGeo, starGlow);
+    shard.position.set(starX + Math.cos(a) * d, 0.35 + (i % 2) * 0.35, starZ + Math.sin(a) * d * 0.85);
+    shard.scale.set(0.5, 1.2 + (i % 3) * 0.5, 0.5);
+    shard.rotation.set(Math.cos(a) * 0.5, a, Math.sin(a) * 0.5);
+    root.add(shard);
+  }
+
+  // Star crystals growing along the plateau's rim.
+  const crystalMats = [glowMat(0xb79bff, 1.3), glowMat(0x7fe7ff, 1.3), glowMat(0xffe08a, 1.1)];
+  const crystalGeo = track(new THREE.ConeGeometry(0.34, 1.6, 5));
+  const crystalSpots: [number, number][] = [
+    [39, -147.2], [44.5, -147.6], [51, -147.3], [57, -147.7], [63.5, -147.2], [67.2, -144.6],
+    [36.9, -143], [36.7, -137.5], [36.9, -128.5], [67.4, -130], [67.2, -127.2], [45.5, -127.2], [58.6, -127.3],
+  ];
+  crystalSpots.forEach(([cx, cz], i) => {
+    const n = 3 + (i % 3);
+    for (let k = 0; k < n; k++) {
+      const c = new THREE.Mesh(crystalGeo, crystalMats[(i + k) % 3]);
+      const s = 0.7 + rand() * 1.1;
+      c.scale.set(s, s * (0.9 + rand() * 0.9), s);
+      c.position.set(cx + (rand() - 0.5) * 1.3, c.scale.y * 0.7, cz + (rand() - 0.5) * 1.0);
+      c.rotation.set((rand() - 0.5) * 0.7, rand() * 3, (rand() - 0.5) * 0.7);
+      c.castShadow = true;
+      root.add(c);
+    }
+  });
+
+  // Cloud sea along the plateau's north and west edges.
+  const bankClouds: { m: THREE.Mesh; x: number; y: number; z: number; p: number }[] = [];
+  for (let i = 0; i < 22; i++) {
+    const m = new THREE.Mesh(cloudGeo, cloudMat);
+    const s = 1.8 + rand() * 2.6;
+    m.scale.set(s * 1.7, s * 0.65, s);
+    const north = i % 2 === 0;
+    const x = north ? 34 + rand() * 36 : 30 + rand() * 4;
+    const z = north ? -152.5 - rand() * 4 : -150 + rand() * 24;
+    bankClouds.push({ m, x, y: 0.2 + rand() * 1.6, z, p: rand() * 6 });
+    root.add(m);
+  }
+
+  // Falling stars streaking across the sky above the plateau.
+  const streakMat = track(new THREE.MeshBasicMaterial({ color: 0xdff6ff, transparent: true, opacity: 0.9, fog: false }));
+  const streakGeo = track(new THREE.CylinderGeometry(0.03, 0.14, 5.5, 6));
+  const streaks = [0, 1, 2].map((i) => {
+    const m = new THREE.Mesh(streakGeo, streakMat);
+    m.rotation.set(0, 0, -1.02);
+    m.userData.dynamic = true;
+    m.userData.noShadow = true;
+    root.add(m);
+    return { m, offset: i * 2.9, x: 40 + i * 11, z: -150 - i * 3 };
+  });
+
+  animated.push((t) => {
+    starGlow.emissiveIntensity = 1.9 + Math.sin(t * 1.7) * 0.5;
+    starCore.position.y = 1.85 + Math.sin(t * 1.1) * 0.12;
+    starCore.rotation.y = t * 0.5;
+    crystalMats.forEach((m, i) => (m.emissiveIntensity = 1.15 + Math.sin(t * 1.3 + i * 2.1) * 0.3));
+    for (const c of bankClouds) c.m.position.set(c.x + Math.sin(t * 0.05 + c.p) * 1.6, c.y + Math.sin(t * 0.3 + c.p) * 0.15, c.z);
+    for (const sk of streaks) {
+      const k = ((t + sk.offset) % 8.7) / 1.5; // one fall every 8.7 s, lasting 1.5 s
+      sk.m.visible = k < 1;
+      if (k < 1) sk.m.position.set(sk.x + k * 16, 24 - k * 10, sk.z);
+    }
+  });
+
+  // ---------- Crown Arena (home of the Champions' Cup) ----------
+  const arX = 52;
+  const arZ = -113.5;
+  const plaza = std(0xe9d9b6, { map: tex(textures.cobblestone, 7, 7), bumpMap: tex(textures.cobbleBump, 7, 7), bumpScale: 0.03 });
+  flat(27.4, 28.4, plaza, arX, 0.046, arZ);
+  const ringSand = std(0xf0deb0, { map: tex(textures.dirtTrail, 3, 3), roughness: 1 });
+  disc(8.2, ringSand, arX, 0.058, arZ, 56);
+  const goldStone = std(0xd9a441, { roughness: 0.45, metalness: 0.35 });
+  const ringEdge = new THREE.Mesh(track(new THREE.RingGeometry(8.2, 8.75, 56)), goldStone);
+  ringEdge.rotation.x = -Math.PI / 2;
+  ringEdge.position.set(arX, 0.062, arZ);
+  root.add(ringEdge);
+  const midLine = flat(0.22, 16.2, std(0xffffff, { roughness: 0.9 }), arX, 0.064, arZ, Math.PI / 2);
+  midLine.receiveShadow = false;
+  // Crown emblem in the middle of the ring
+  const crownGlow = glowMat(0xffc94a, 0.9);
+  const crownRing = new THREE.Mesh(track(new THREE.RingGeometry(1.45, 1.8, 40)), crownGlow);
+  crownRing.rotation.x = -Math.PI / 2;
+  crownRing.position.set(arX, 0.066, arZ);
+  root.add(crownRing);
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2 - Math.PI / 2;
+    const point = new THREE.Mesh(track(new THREE.CircleGeometry(0.5, 3)), crownGlow);
+    point.rotation.set(-Math.PI / 2, 0, -a - Math.PI / 2);
+    point.position.set(arX + Math.cos(a) * 2.45, 0.066, arZ + Math.sin(a) * 2.45);
+    root.add(point);
+  }
+
+  // Stepped stands on both sides, with a cheering crowd.
+  const standStone = std(0xcbbd9c, { map: tex(textures.gymStone, 6, 1) });
+  const crowdSpots: { x: number; y: number; z: number; face: number; p: number }[] = [];
+  for (const side of [-1, 1]) {
+    for (let tier = 0; tier < 3; tier++) {
+      const h = 0.55 * (tier + 1);
+      const sx = arX + side * (10.75 + tier * 1.3);
+      const stepBox = new THREE.Mesh(track(new THREE.BoxGeometry(1.3, h, 18.4)), standStone);
+      stepBox.position.set(sx, h / 2, arZ);
+      stepBox.castShadow = true;
+      root.add(stepBox);
+      for (let k = 0; k < 12; k++) {
+        if ((k * 7 + tier * 3 + (side > 0 ? 1 : 0)) % 6 === 0) continue; // a few empty seats
+        crowdSpots.push({ x: sx, y: h, z: arZ - 8.2 + k * 1.49 + (tier % 2) * 0.5, face: side > 0 ? -Math.PI / 2 : Math.PI / 2, p: rand() * 6.28 });
+      }
+    }
+    // Back wall with banners in the colours of the three crests and the Cup
+    const wall = new THREE.Mesh(track(new THREE.BoxGeometry(0.5, 2.6, 18.8)), standStone);
+    wall.position.set(arX + side * 14.3, 1.3, arZ);
+    wall.castShadow = true;
+    root.add(wall);
+    const bannerColors = [0xb08968, 0x48cae4, 0xff6b1a, 0xf2c14e];
+    bannerColors.forEach((color, i) => {
+      const bz = arZ - 6.6 + i * 4.4;
+      const pole = new THREE.Mesh(track(new THREE.CylinderGeometry(0.07, 0.09, 5.2, 6)), std(0x6b4a2f));
+      pole.position.set(arX + side * 14.3, 2.6 + 2.4, bz);
+      root.add(pole);
+      const cloth = new THREE.Mesh(track(new THREE.PlaneGeometry(1.3, 2.3)), std(color, { side: THREE.DoubleSide, roughness: 0.9 }));
+      cloth.position.set(arX + side * 14.3, 6.2, bz + 0.72);
+      cloth.rotation.y = Math.PI / 2;
+      cloth.userData.dynamic = true;
+      root.add(cloth);
+      animated.push((t) => {
+        cloth.rotation.y = Math.PI / 2 + Math.sin(t * 1.8 + i + side) * 0.16;
+      });
+    });
+    // Braziers at both ends of each stand
+    for (const bz of [arZ - 8.75, arZ + 8.75]) {
+      const stand = new THREE.Mesh(track(new THREE.CylinderGeometry(0.22, 0.36, 1.5, 8)), brazierBowl);
+      stand.position.set(arX + side * 10.4, 0.75, bz);
+      root.add(stand);
+      const bowl = new THREE.Mesh(track(new THREE.CylinderGeometry(0.62, 0.36, 0.36, 12)), brazierBowl);
+      bowl.position.set(arX + side * 10.4, 1.66, bz);
+      root.add(bowl);
+      const fire = new THREE.Mesh(track(new THREE.ConeGeometry(0.4, 1.15, 10)), fireMat);
+      fire.position.set(arX + side * 10.4, 2.35, bz);
+      root.add(fire);
+      braziers.push(fire);
+    }
+  }
+  // Crowd: instanced little spectators that bounce in their seats.
+  const crowdBody = new THREE.InstancedMesh(track(new THREE.CapsuleGeometry(0.2, 0.34, 3, 8)), std(0xffffff, { roughness: 0.9 }), crowdSpots.length);
+  const crowdHead = new THREE.InstancedMesh(track(new THREE.SphereGeometry(0.17, 10, 8)), std(0xffffff, { roughness: 0.8 }), crowdSpots.length);
+  const shirtColors = [0xe76f51, 0x2a9d8f, 0xe9c46a, 0x457b9d, 0xb5179e, 0xf4a261, 0x8ecae6, 0x90be6d, 0xffffff, 0xd62828];
+  const skinColors = [0xf2c9a0, 0xd9a273, 0xa9714b, 0x7a4f32, 0xffdfc4];
+  const tint = new THREE.Color();
+  crowdSpots.forEach((_, i) => {
+    crowdBody.setColorAt(i, tint.setHex(shirtColors[Math.floor(rand() * shirtColors.length)]));
+    crowdHead.setColorAt(i, tint.setHex(skinColors[Math.floor(rand() * skinColors.length)]));
+  });
+  crowdBody.frustumCulled = false;
+  crowdHead.frustumCulled = false;
+  crowdBody.castShadow = true;
+  root.add(crowdBody, crowdHead);
+  const seat = new THREE.Object3D();
+  animated.push((t) => {
+    crowdSpots.forEach((c, i) => {
+      const hop = Math.max(0, Math.sin(t * 5.2 + c.p)) ** 3 * 0.22;
+      seat.position.set(c.x, c.y + 0.37 + hop, c.z);
+      seat.rotation.set(0, c.face, 0);
+      seat.updateMatrix();
+      crowdBody.setMatrixAt(i, seat.matrix);
+      seat.position.y += 0.47;
+      seat.updateMatrix();
+      crowdHead.setMatrixAt(i, seat.matrix);
+    });
+    crowdBody.instanceMatrix.needsUpdate = true;
+    crowdHead.instanceMatrix.needsUpdate = true;
+  });
+
+  // Gate wall between the plateau and the arena, with a crowned arch.
+  const wallStone = std(0xbfb49a, { map: tex(textures.gymStone, 3, 1) });
+  for (const wx of [43.2, 60.8]) {
+    const seg = new THREE.Mesh(track(new THREE.BoxGeometry(8.6, 2.6, 1.3)), wallStone);
+    seg.position.set(wx, 1.3, -126);
+    seg.castShadow = true;
+    root.add(seg);
+    for (let i = 0; i < 5; i++) {
+      const merlon = new THREE.Mesh(track(new THREE.BoxGeometry(0.9, 0.55, 1.3)), wallStone);
+      merlon.position.set(wx - 3.5 + i * 1.75, 2.87, -126);
+      root.add(merlon);
+    }
+  }
+  for (const px of [47.9, 56.1]) {
+    const pillar = new THREE.Mesh(track(new THREE.BoxGeometry(1.5, 4.6, 1.7)), wallStone);
+    pillar.position.set(px, 2.3, -126);
+    pillar.castShadow = true;
+    root.add(pillar);
+    const cap = new THREE.Mesh(track(new THREE.ConeGeometry(1.2, 1.1, 4)), goldStone);
+    cap.position.set(px, 5.15, -126);
+    cap.rotation.y = Math.PI / 4;
+    root.add(cap);
+  }
+  const lintel = new THREE.Mesh(track(new THREE.BoxGeometry(9.7, 0.7, 1.2)), wallStone);
+  lintel.position.set(52, 4.45, -126);
+  lintel.castShadow = true;
+  root.add(lintel);
+  const archCrown = new THREE.Mesh(track(new THREE.TorusGeometry(0.7, 0.13, 8, 24)), crownGlow);
+  archCrown.position.set(52, 5.6, -126);
+  root.add(archCrown);
+  for (let i = -1; i <= 1; i++) {
+    const tip = new THREE.Mesh(track(new THREE.ConeGeometry(0.2, 0.6, 4)), crownGlow);
+    tip.position.set(52 + i * 0.55, 6.45 + (i === 0 ? 0.15 : 0), -126);
+    root.add(tip);
+  }
+
+  // The Cup itself, turning slowly on its pedestal inside the gate.
+  const pedestal = new THREE.Mesh(track(new THREE.CylinderGeometry(0.62, 0.75, 1.0, 8)), wallStone);
+  pedestal.position.set(52, 0.5, -121.2);
+  pedestal.castShadow = true;
+  root.add(pedestal);
+  const cupModel = createTrophyModel();
+  cupModel.position.set(52, 1.0, -121.2);
+  cupModel.scale.setScalar(0.95);
+  cupModel.userData.dynamic = true;
+  cupModel.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (mesh.isMesh) {
+      track(mesh.geometry);
+      track(mesh.material as THREE.Material);
+    }
+  });
+  root.add(cupModel);
+  animated.push((t) => {
+    cupModel.rotation.y = t * 0.6;
+    crownGlow.emissiveIntensity = 0.85 + Math.sin(t * 2) * 0.2;
   });
 
   // ---------- Story gate barriers ----------

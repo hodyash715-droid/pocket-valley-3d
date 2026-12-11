@@ -47,9 +47,13 @@ function hashId(id: string): number {
 function pickLook(o: CharacterModelOptions): Look {
   if (o.isPlayer) return { body: 'rogue', hat: false, cape: false, original: true };
   const id = o.id ?? `${o.shirtColor}-${o.hairColor}`;
-  if (id === 'leader-brockton') return { body: 'barbarian', hat: true, cape: true };
-  if (id === 'warden-nilo') return { body: 'mage', hat: true, cape: true };
-  if (id === 'warden-sol') return { body: 'knight', hat: false, cape: true };
+  // The wardens and Kai look the same when they return for the Champions' Cup.
+  if (id === 'leader-brockton' || id === 'cup-tessa') return { body: 'barbarian', hat: true, cape: true };
+  if (id === 'warden-nilo' || id === 'cup-nilo') return { body: 'mage', hat: true, cape: true };
+  if (id === 'warden-sol' || id === 'cup-sol') return { body: 'knight', hat: false, cape: true };
+  if (id === 'cup-kai') return { body: 'rogue-hooded', hat: false, cape: true };
+  if (id === 'cup-oriel') return { body: 'mage', hat: false, cape: true };
+  if (id === 'cup-steward') return { body: 'knight', hat: true, cape: true };
   if (id.includes('guard')) return { body: 'knight', hat: true, cape: true };
   switch (o.role) {
     case 'professor':

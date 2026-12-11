@@ -295,6 +295,17 @@ class GameStore {
     this.notify();
   }
 
+  /** Records a Champions' Cup win, hands out the prize and reopens every round for the next season. */
+  winCup(roundIds: readonly string[], prize: Partial<Record<ItemId, number>>): void {
+    this.state.cupWins = (this.state.cupWins ?? 0) + 1;
+    this.state.defeatedTrainers = this.state.defeatedTrainers.filter((id) => !roundIds.includes(id));
+    for (const [itemId, count] of Object.entries(prize) as [ItemId, number][]) {
+      this.state.inventory[itemId] = (this.state.inventory[itemId] ?? 0) + count;
+    }
+    this.save();
+    this.notify();
+  }
+
   awardBadge(badgeName: string): void {
     if (!this.state.badges.includes(badgeName)) {
       this.state.badges.push(badgeName);
@@ -437,6 +448,7 @@ class GameStore {
         cameraMode: this.state.cameraMode,
         playTimeSeconds: this.state.playTimeSeconds,
         storyComplete: this.state.storyComplete ?? false,
+        cupWins: this.state.cupWins ?? 0,
       };
       localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
     } catch {

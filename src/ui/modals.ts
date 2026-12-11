@@ -1,4 +1,5 @@
 import { CREATURE_LIST, getEvolutionFamily, getSpecies, STARTER_IDS } from '../data/creatures';
+import { CUP_NAME } from '../data/cup';
 import { ITEM_LIST } from '../data/items';
 import { getMove } from '../data/moves';
 import { habitat } from '../systems/fieldGuide';
@@ -790,6 +791,8 @@ export function createModalsController(
     badgeSvg.innerHTML = svgBadge(true, 24);
     const titleWrap = el('div');
     const isEnding = badgeName === 'Valley Champion';
+    const isCup = badgeName === CUP_NAME;
+    const cupWins = state.cupWins ?? 0;
     const crestText: Record<string, { warden: string; next: string }> = {
       'Stone Crest': { warden: 'Warden Tessa', next: 'Starters now roam Sunlit Forest, and the Lakeshore Trail east of Crossroads is open!' },
       'Tide Crest': { warden: 'Warden Nilo', next: 'Ember Pass, north of Tidewater Town, is open!' },
@@ -797,7 +800,7 @@ export function createModalsController(
     };
     const info = crestText[badgeName] ?? { warden: 'the Warden', next: 'Keep exploring the valley!' };
     titleWrap.append(
-      el('h2', 'modal-title', isEnding ? 'THE END' : 'TRIAL CLEARED!'),
+      el('h2', 'modal-title', isEnding ? 'THE END' : isCup ? 'CUP WON!' : 'TRIAL CLEARED!'),
       el('div', 'modal-subtitle', 'Pocket Valley Hall of Fame')
     );
     titleGroup.append(badgeSvg, titleWrap);
@@ -812,13 +815,15 @@ export function createModalsController(
 
     const rightCol = el('div');
     rightCol.append(
-      el('h3', 'victory-headline', isEnding ? 'VALLEY CHAMPION!' : `EARNED THE ${badgeName.toUpperCase()}!`),
+      el('h3', 'victory-headline', isEnding ? 'VALLEY CHAMPION!' : isCup ? `${CUP_NAME.toUpperCase()} WINNER!` : `EARNED THE ${badgeName.toUpperCase()}!`),
       el(
         'p',
         'victory-sub',
         isEnding
           ? 'You earned all three crests, won your final battle with Kai, and met Nimbuluma, the guardian of Pocket Valley. Thank you for playing!'
-          : `You overcame ${info.warden} and proved the strength of your bond with your team!`
+          : isCup
+            ? 'Five rounds, three wardens, your rival and Champion Oriel: you beat them all at Crown Arena. The Cup carries your name!'
+            : `You overcame ${info.warden} and proved the strength of your bond with your team!`
       )
     );
 
@@ -831,7 +836,8 @@ export function createModalsController(
       );
       statsGrid.appendChild(tile);
     };
-    addTile('CRESTS', `${state.badges.length} / 3`);
+    if (isCup) addTile('CUP WINS', String(cupWins));
+    else addTile('CRESTS', `${state.badges.length} / 3`);
     addTile('GUIDE BONDED', `${state.caughtSpecies.length} / ${CREATURE_LIST.length}`);
     addTile('TRAINERS WON', String(state.defeatedTrainers.length));
     addTile('PLAY TIME', formatPlayTime(state.playTimeSeconds));
@@ -858,7 +864,15 @@ export function createModalsController(
 
     const footer = el('div', 'modal-footer');
     footer.appendChild(
-      el('span', 'modal-subtitle', isEnding ? 'Your save is kept. Keep exploring to complete the Field Guide!' : info.next)
+      el(
+        'span',
+        'modal-subtitle',
+        isEnding
+          ? "A new road has opened west of Cloud Summit: Starfall Plateau and the Champions' Cup!"
+          : isCup
+            ? 'A new season begins: every challenger returns 2 levels stronger. Defend your title!'
+            : info.next
+      )
     );
     const keepBtn = el('button', 'gb-btn gb-btn-primary', 'KEEP EXPLORING');
     keepBtn.type = 'button';
@@ -871,7 +885,7 @@ export function createModalsController(
     card.append(header, body, footer);
     host.appendChild(card);
 
-    badgePreview = createBadgePreview3D(canvas, models);
+    badgePreview = createBadgePreview3D(canvas, models, isCup ? 'cup' : 'crest');
   };
 
   return {

@@ -1,4 +1,5 @@
 import { CREATURE_LIST, STARTER_IDS } from '../data/creatures';
+import { CUP_ROUND_TITLES, cupOpponent, cupRound } from '../data/cup';
 import { getZoneById, WORLD_LAYOUT } from '../data/worldLayout';
 import type { GameState, GrassPatchDefinition } from '../types/game';
 
@@ -30,6 +31,10 @@ export function objective(state: GameState) {
   if (!state.badges.includes('Ember Crest')) return { label: 'Earn the Ember Crest', place: 'Ember Hall', point: npc('warden-sol') };
   if (!state.defeatedTrainers.includes('kai-summit')) return { label: 'Meet Kai', place: 'Cloud Summit', point: npc('kai-summit') };
   if (!state.storyComplete) return { label: 'Visit the shrine', place: 'Cloud Summit', point: npc('cloud-shrine') };
+  if (!state.cupWins) {
+    const round = cupRound(state.defeatedTrainers);
+    return { label: round === 0 ? "Enter the Champions' Cup" : `Champions' Cup: ${CUP_ROUND_TITLES[round].toLowerCase()}`, place: 'Crown Arena', point: cupOpponent(round) };
+  }
   if (CREATURE_LIST.every(sp => state.caughtSpecies.includes(sp.id))) {
     return { label: 'Valley Champion', place: 'Field Guide complete!', point: undefined };
   }

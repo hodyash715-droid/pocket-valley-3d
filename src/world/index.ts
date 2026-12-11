@@ -39,7 +39,7 @@ import {
   type LedgeHopPlan,
   resolvePlayerMovement,
 } from './terrain';
-import { setHeldCrests } from './terrain';
+import { gateTokens, setHeldCrests } from './terrain';
 import { buildEasternRegions } from './regions';
 import { beginStaticBatch } from './staticBatch';
 
@@ -160,7 +160,7 @@ export function createOverworld(
   scene.add(buildings.group);
   const regions = buildEasternRegions(textures);
   scene.add(regions.group);
-  setHeldCrests(gameStore.getState().badges);
+  setHeldCrests(gateTokens(gameStore.getState()));
 
   // Sync taken starter orb if resuming a saved game
   const initState = gameStore.getState();
@@ -1655,7 +1655,7 @@ export function createOverworld(
         aimArcGroup.visible = false;
       }
 
-      setHeldCrests(storeState.badges);
+      setHeldCrests(gateTokens(storeState));
       regions.update(dt, elapsed, storeState.badges);
       for (const npc of npcs.values()) {
         // Level of detail: people far from the camera are neither animated nor drawn,

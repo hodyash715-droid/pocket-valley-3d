@@ -581,8 +581,8 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
     [128, -30, 30, 15, 28],
     [130, -80, 30, 18, 28],
     [124, -128, 28, 20, 26],
-    [44, -96, 18, 13, 18],
-    [52, -132, 20, 16, 20],
+    [30, -90, 11, 11, 10],
+    [24, -140, 9, 13, 14],
     // West & South-West hills (framing Meadow Trail & Sunlit Forest)
     [-44, 6, 22, 11, 20],
     [-46, -24, 24, 14, 22],
@@ -591,7 +591,7 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
     [-50, -90, 26, 17, 24],
     // North-East & North-West shoulders behind Crossroads / Stonecrest Hall
     [-32, -102, 24, 15, 22],
-    [32, -104, 24, 16, 22],
+    [22, -106, 14, 16, 18],
     // Distant scenic bay headlands across the far South Lake
     [-68, 74, 34, 13, 24],
     [58, 72, 32, 12, 22],
@@ -652,7 +652,7 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
   const northPeaks: [number, number, number, number][] = [
     [-26, -124, 24, 48],
     [0, -132, 30, 62],
-    [24, -126, 20, 46],
+    [12, -128, 20, 46],
     [-46, -116, 22, 38],
     [70, -176, 30, 70],
     [100, -170, 26, 58],
@@ -1528,6 +1528,22 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
     placeCliffMass(sx, -68.2, 2.8, 3.2 + rand() * 1.4, 2.2);
   }
 
+  // Cliffs closing the west and north sides of Starfall Plateau and the west side of Crown Arena.
+  // They use their own seed so nothing placed later in this file shifts.
+  {
+    const cliffRand = seededRand(7711);
+    const cliff = (cx: number, cz: number, sx: number, sy: number, sz: number) => {
+      const piece = cliffPieces[Math.floor(cliffRand() * cliffPieces.length)];
+      const turn = (Math.floor(cliffRand() * 6) * Math.PI) / 3;
+      addKit(piece, cx, cz, [sx * 1.2, sy * 0.78, sz * 1.2], turn, -0.3);
+    };
+    for (let z = -150; z <= -127; z += 4.4) cliff(32.6 - cliffRand() * 1.4, z, 3.6 + cliffRand(), 5 + cliffRand() * 4, 3.6 + cliffRand());
+    for (let x = 37; x <= 69; x += 4.6) cliff(x, -151.2 - cliffRand() * 1.2, 3.6 + cliffRand(), 6 + cliffRand() * 5, 3.6 + cliffRand());
+    for (let z = -122.5; z <= -101; z += 4.3) cliff(33.4 - cliffRand(), z, 3.0 + cliffRand() * 0.6, 4 + cliffRand() * 3, 3.2 + cliffRand());
+    for (let z = -130.5; z <= -127.5; z += 3) cliff(69.6, z + 0.4, 1.6, 3.2 + cliffRand(), 1.5);
+    for (let z = -146.5; z <= -143.5; z += 3) cliff(69.2, z, 1.6, 3.4 + cliffRand(), 1.5);
+  }
+
   // HDR Glowing Stone Lanterns lining Stonecrest Hall Summit & Crossroads Town plaza
   const lanternCoreMat = new THREE.MeshStandardMaterial({
     color: 0xfff2bd,
@@ -1650,7 +1666,21 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
     ['resource_stone', 103.2, -50.6, 7, 0.5],
     ['tower_A_blue', 104, -69.5, 5.5, -Math.PI / 2],
     ['mine_red', 63.2, -88, 5, Math.PI / 2],
-    ['tower_A_red', 64, -112, 5.5, Math.PI / 2],
+    // Crown Arena: the champion's stage in front of the keep, corner towers, flags and stalls
+    ['castle_red', 52, -91.6, 4.6, 0],
+    ['stage_A', 52, -98.4, 7, 0],
+    ['tower_A_blue', 42.6, -96.6, 4.6, 0],
+    ['tower_A_red', 61.4, -96.6, 4.6, 0],
+    ['tower_A_blue', 36.4, -126.2, 4.4, 0],
+    ['tower_A_red', 67.6, -126.2, 4.4, 0],
+    ['flag_yellow', 47.0, -101.3, 10, 0],
+    ['flag_yellow', 57.0, -101.3, 10, 0],
+    ['crate_A_big', 61.7, -123.9, 7, 0.3],
+    ['barrel', 62.2, -122.7, 7, 0],
+    ['tent', 41.4, -124.0, 5, 0.5],
+    ['flag_green', 43.0, -124.6, 9, 0],
+    ['weaponrack', 44.6, -102.0, 7, 0],
+    ['target', 59.4, -101.9, 7, 0],
   ];
   // Footprint radius of each piece, so trees keep clear of it.
   const dressingClear: [number, number, number][] = [];

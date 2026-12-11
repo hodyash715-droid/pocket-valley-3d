@@ -14,6 +14,8 @@ const ZONE_FILLS: Record<ZoneId, string> = {
   'ember-pass': '#b08a74',
   'ember-hall': '#9c6b58',
   'cloud-summit': '#dfe7f2',
+  'starfall-plateau': '#b9d6cf',
+  'crown-arena': '#e6cf9a',
 };
 
 export interface MinimapRenderer {
