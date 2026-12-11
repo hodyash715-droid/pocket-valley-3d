@@ -34,7 +34,7 @@ function fight(ctx) {
   const models={
     createCreatureModel:()=>({group:new THREE.Group(),setAnim:noop,update:noop,triggerAttack:noop,triggerHit:noop,setGlowWhite:noop,dispose:noop}),
     createCaptureOrbModel:()=>new THREE.Group(),
-    BattleVfxManager:class {update(){} clear(){} spawnMoveVfx(){} spawnCatchSparkles(){} spawnHitBurst(){} spawnEvolutionSparkles(){}},
+    BattleVfxManager:class {update(){} clear(){} spawnMoveVfx(){} spawnCatchSparkles(){} spawnHitBurst(){} spawnEvolutionSparkles(){} spawnCharge(){} spawnTypeImpact(){} spawnSignature(){}},
   };
   const battle=createFieldBattle({scene,field},models,{playSfx:noop,playMusic:noop},null,(_,command)=>{
     send=command;return {render:v=>{view=v},hide:noop,damage:noop};
@@ -163,4 +163,20 @@ test('storage cannot remove the last healthy partner',()=>{
   assert.equal(store.moveBetweenTeams(1,null),true);
   assert.equal(store.moveBetweenTeams(0,0),false);
   assert.equal(store.moveBetweenTeams(null,0),true);
+});
+
+test('signature move: the meter fills from landed hits, then the finisher lands and empties it',()=>{
+  reset();const ctx=wild('pebblor',2);
+  ctx.enemyParty[0].maxHp=ctx.enemyParty[0].currentHp=5000;
+  const b=fight(ctx);b.advance(.5);
+  assert.equal(b.v.burst,0);
+  b.send('burst');b.advance(.2);assert.equal(b.v.burst,0);assert.ok(!b.v.locked);
+  for(let i=0;i<80&&b.v.burst<1;i++){b.send('move:'+(i%2));b.advance(.5);}
+  assert.equal(b.v.burst,1);
+  const hp=b.v.enemy.currentHp;
+  b.send('burst');b.advance(.1);
+  assert.ok(b.v.locked);assert.equal(b.v.burst,0);
+  assert.equal(b.v.enemy.currentHp,hp);
+  b.advance(2.6);
+  assert.ok(b.v.enemy.currentHp<hp);assert.ok(!b.v.locked);
 });

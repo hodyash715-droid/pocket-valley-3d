@@ -37,6 +37,10 @@ interface View {
   dash?: number;
   /** A perfect dodge has charged the next hit */
   counter?: boolean;
+  /** Signature meter of the controlled partner, 0..1, and the move it unleashes */
+  burst?: number;
+  burstName?: string;
+  burstType?: string;
 }
 
 const title = (m: CreatureInstance) => m.nickname ?? getSpecies(m.speciesId).name;
@@ -129,8 +133,20 @@ export function createCommandBar(root: HTMLElement, command: (key: string) => vo
     b.append(cdOverlay, key, nameEl, info);
     return { b, cdOverlay, name: nameEl, info };
   });
-  const hint = el('div', 'field-hint', 'WASD move  ·  Space dodge  ·  1–4 attack  ·  Tab switch');
-  dock.append(dodge, moves);
+  // Signature move: fills as the partner fights, then unleashes a finisher
+  const burst = button(dock, 'burst', '', 'field-burst');
+  const burstFill = el('i');
+  const burstKey = el('kbd', '', '5');
+  const burstName = el('strong');
+  const burstInfo = el('small');
+  burst.append(burstFill, burstKey, burstName, burstInfo);
+  const hint = el('div', 'field-hint', 'WASD move  ·  Space dodge  ·  1–4 attack  ·  5 signature  ·  Tab switch');
+  dock.append(dodge, moves, burst);
+
+  // Full-screen layers for the dramatic beats
+  const flashLayer = el('div', 'field-flash');
+  const bars = el('div', 'field-bars');
+  panel.append(flashLayer, bars);
 
   // --- Bottom right: tools ---
   const tools = el('div', 'field-tools');
@@ -212,7 +228,7 @@ export function createCommandBar(root: HTMLElement, command: (key: string) => vo
     n.style.left = 50 + 50 * pos.x + (Math.random() - 0.5) * 3 + '%';
     n.style.top = 50 - 50 * pos.y + '%';
     panel.append(n);
-    window.setTimeout(() => n.remove(), 900);
+    window.setTimeout(() => n.remove(), kind === 'burst' ? 1250 : 900);
   }
 
   return {
@@ -291,6 +307,15 @@ export function createCommandBar(root: HTMLElement, command: (key: string) => vo
         );
       });
 
+      const charge = Math.max(0, Math.min(1, v.burst ?? 0));
+      const ready = charge >= 1;
+      burst.disabled = locked || !ready;
+      burst.classList.toggle('is-ready', ready);
+      burst.style.setProperty('--element', (v.burstType && TYPE_COLORS[v.burstType as keyof typeof TYPE_COLORS]) || '#ffd84d');
+      burstFill.style.height = `${charge * 100}%`;
+      label(burstName, v.burstName ?? 'Signature');
+      label(burstInfo, ready ? 'Ready!' : `${Math.round(charge * 100)}%`);
+
       send.disabled = locked || !v.party.some((m) => m.currentHp > 0 && !v.active.includes(m));
       send.hidden = v.party.length < 2;
       recall.disabled = locked || v.active.length < 2;
@@ -311,8 +336,51 @@ export function createCommandBar(root: HTMLElement, command: (key: string) => vo
       syncOverheadTags(v.tags, v.camera);
     },
 
-    damage(pos: Vector3, amount: number, strong: boolean, camera: Camera) {
-      float(pos, '−' + amount, strong ? 'strong' : 'hit', camera);
+    damage(pos: Vector3, amount: number, strong: boolean, camera: Camera, signature = false) {
+      float(pos, '−' + amount, signature ? 'burst' : strong ? 'strong' : 'hit', camera);
+    },
+
+    /** Brief full-screen colour flash on the heaviest hits. */
+    flash(color: string, strength = 0.55) {
+      flashLayer.style.setProperty('--flash', color);
+      flashLayer.style.setProperty('--flash-strength', String(strength));
+      flashLayer.classList.remove('on');
+      void flashLayer.offsetWidth; // restart the animation
+      flashLayer.classList.add('on');
+    },
+
+    /** Letterbox bars for cinematic moments. */
+    cinema(on: boolean) {
+      bars.classList.toggle('on', on);
+      panel.classList.toggle('is-cinema', on);
+    },
+
+    /** Signature cut-in: a slanted banner with the creature's portrait and the move name. */
+    cutIn(speciesId: string, who: string, move: string, color: string, foe: boolean) {
+      const banner = el('div', 'field-cutin' + (foe ? ' is-foe' : ''));
+      banner.style.setProperty('--element', color);
+      const url = creaturePortrait(speciesId);
+      if (url) {
+        const img = document.createElement('img');
+        img.src = url;
+        img.alt = '';
+        banner.append(img);
+      }
+      const text = el('div', 'field-cutin-text');
+      text.append(el('small', '', who), el('strong', '', move));
+      banner.append(text);
+      panel.append(banner);
+      window.setTimeout(() => banner.remove(), 1500);
+    },
+
+    /** Title card when an opponent steps in. */
+    title(kicker: string, name: string, color: string) {
+      panel.querySelectorAll('.field-title').forEach((n) => n.remove());
+      const card = el('div', 'field-title');
+      card.style.setProperty('--element', color);
+      card.append(el('small', '', kicker), el('strong', '', name));
+      panel.append(card);
+      window.setTimeout(() => card.remove(), 1700);
     },
 
     popup(pos: Vector3, text: string, kind: 'dodge' | 'perfect' | 'buff' | 'debuff', camera: Camera) {
@@ -321,6 +389,10 @@ export function createCommandBar(root: HTMLElement, command: (key: string) => vo
 
     hide() {
       panel.classList.add('hidden');
+      bars.classList.remove('on');
+      panel.classList.remove('is-cinema');
+      flashLayer.classList.remove('on');
+      panel.querySelectorAll('.field-cutin, .field-title').forEach((n) => n.remove());
       for (const entry of tagPool.values()) {
         entry.wrap.remove();
       }

@@ -605,6 +605,7 @@ export function createOverworld(
     },
     target: null,
     lookAt: null,
+    cine: null,
     shake(amount: number) {
       cameraShake = Math.min(1, Math.max(cameraShake, amount));
     },
@@ -1710,7 +1711,7 @@ export function createOverworld(
       const targetFov = titleFlyover
         ? 46
         : field.focus
-          ? 50
+          ? (field.cine?.fov ?? 50)
           : (cameraMode === 'third-person' ? 54 : cameraMode === 'orbit' ? 48 : 45) +
             (playerSprinting ? 5 : 0);
       if (Math.abs(camera.fov - targetFov) > 0.02) {
@@ -1756,11 +1757,17 @@ export function createOverworld(
           centerX += lx * lead;
           centerZ += lz * lead;
         }
+        const cine = field.cine ?? null;
+        if (cine) {
+          centerX = cine.at.x;
+          centerZ = cine.at.z;
+        }
         const centerY = getGroundHeight(centerX, centerZ);
-        const yaw = battleYaw + battleYawOffset;
-        const dist = Math.max(4.8, Math.min(15, 5.4 + separation * 0.5 + battleZoom));
-        const horiz = Math.cos(battlePitch) * dist;
-        const vert = Math.sin(battlePitch) * dist;
+        const yaw = battleYaw + battleYawOffset + (cine?.yaw ?? 0);
+        const dist = cine ? cine.dist : Math.max(4.8, Math.min(15, 5.4 + separation * 0.5 + battleZoom));
+        const pitch = cine ? cine.pitch : battlePitch;
+        const horiz = Math.cos(pitch) * dist;
+        const vert = Math.sin(pitch) * dist;
         clampCameraPosition(
           centerX,
           centerY + 1.3,
@@ -1787,7 +1794,7 @@ export function createOverworld(
             playerModel.group.visible = true;
           }
         }
-        camera.position.lerp(camGoalPos, 1 - Math.exp(-6.5 * dt));
+        camera.position.lerp(camGoalPos, 1 - Math.exp(-(cine ? 5.2 : 6.5) * dt));
         camTarget.lerp(camDesiredTarget, 1 - Math.exp(-9 * dt));
         camera.lookAt(camTarget);
         updateSunShadowFrustum(centerX, centerY, centerZ);

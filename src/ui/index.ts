@@ -106,7 +106,7 @@ export function createUiController(
     '<span class="ctrl-sep">•</span>',
     '<span><strong>F / Right-Click</strong>: Aim &amp; throw Bond Seed</span>',
     '<span class="ctrl-sep">•</span>',
-    '<span><strong>Battle</strong>: WASD steer your partner • Space dodge • 1–4 attack • Tab switch • F send all • B Bond Seed</span>',
+    '<span><strong>Battle</strong>: WASD steer your partner • Space dodge • 1–4 attack • 5 signature move • Tab switch • F send all • B Bond Seed</span>',
     '<span class="ctrl-sep">•</span>',
     '<span><strong>P</strong> Party • <strong>X</strong> Field Guide • <strong>C</strong> Camera</span>',
   ].join('');

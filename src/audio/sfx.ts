@@ -825,6 +825,98 @@ const SFX_HANDLERS: Record<SfxId, SfxHandler> = {
     }
   },
 
+  // 23. Signature meter is full: a bright rising two-note chime
+  'burst-ready': (synth, dest, now) => {
+    for (const [i, note] of (['E5', 'B5', 'E6'] as const).entries()) {
+      scheduleTone(synth, dest, {
+        wave: '25',
+        freq: noteToFreq(note),
+        startTime: now + i * 0.07,
+        duration: 0.14,
+        peakGain: 0.17,
+        attack: 0.004,
+        decay: 0.06,
+        sustainLevel: 0.5,
+        release: 0.05,
+      });
+    }
+  },
+
+  // 24. Signature wind-up: a rising whoosh under a climbing tone
+  'burst-charge': (synth, dest, now) => {
+    schedulePitchCurve(
+      synth,
+      dest,
+      'triangle',
+      now,
+      [
+        { offsetSec: 0, freq: 110 },
+        { offsetSec: 0.5, freq: 330 },
+        { offsetSec: 0.8, freq: 880 },
+      ],
+      0.2,
+      0.08
+    );
+    scheduleNoise(synth, dest, {
+      startTime: now,
+      duration: 0.82,
+      peakGain: 0.14,
+      filterType: 'bandpass',
+      filterFreq: 400,
+      filterEndFreq: 4200,
+      filterQ: 1.2,
+    });
+    return { duckDurationSec: 1.8 };
+  },
+
+  // 25. Signature impact: deep boom, long crash and a falling tail
+  'burst-hit': (synth, dest, now) => {
+    scheduleTone(synth, dest, {
+      wave: 'gb-bass',
+      freq: 190,
+      endFreq: 32,
+      startTime: now,
+      duration: 0.5,
+      peakGain: 0.42,
+      attack: 0.003,
+      decay: 0.3,
+      sustainLevel: 0.25,
+      release: 0.12,
+    });
+    scheduleNoise(synth, dest, {
+      startTime: now,
+      duration: 0.55,
+      peakGain: 0.32,
+      filterType: 'bandpass',
+      filterFreq: 2600,
+      filterEndFreq: 240,
+      filterQ: 0.7,
+    });
+    scheduleNoise(synth, dest, {
+      startTime: now + 0.09,
+      duration: 0.3,
+      peakGain: 0.2,
+      filterType: 'bandpass',
+      filterFreq: 3400,
+      filterEndFreq: 900,
+      filterQ: 1.0,
+      metallic: true,
+    });
+    scheduleTone(synth, dest, {
+      wave: '12.5',
+      freq: noteToFreq('B6'),
+      endFreq: noteToFreq('E6'),
+      startTime: now + 0.12,
+      duration: 0.3,
+      peakGain: 0.16,
+      attack: 0.004,
+      decay: 0.14,
+      sustainLevel: 0.3,
+      release: 0.1,
+    });
+    return { duckDurationSec: 0.8 };
+  },
+
   // 22. Triumphant crest fanfare
   'badge-fanfare': (synth, dest, now) => {
     // Celebratory pickup + soaring G-Major triumphant brass cadence

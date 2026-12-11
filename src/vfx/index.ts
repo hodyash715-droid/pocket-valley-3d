@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { getCragRockBumpTexture } from '../models/materials';
-import type { VfxType } from '../types/game';
+import type { ElementType, VfxType } from '../types/game';
+import { playCharge, playSignature, playTypeImpact } from './signature';
 import type { BattleVfxController } from '../types/modules';
 
-interface ActiveParticle {
+export interface ActiveParticle {
   mesh: THREE.Mesh;
   mat: THREE.MeshBasicMaterial | THREE.MeshStandardMaterial;
   vel: THREE.Vector3;
@@ -17,6 +18,8 @@ interface ActiveParticle {
   scaleEnd: number;
   baseOpacity: number;
   baseEmissiveIntensity: number;
+  /** Per-axis multiplier applied on top of the uniform scale (tall pillars, flat discs). */
+  stretch?: THREE.Vector3;
   customUpdate?: (p: ActiveParticle, t: number, dt: number, elapsed: number) => void;
 }
 
@@ -141,16 +144,23 @@ export class BattleVfxManager implements BattleVfxController {
   private readonly effects: ActiveEffect[] = [];
 
   // Shared immutable unit geometries (never disposed on clear())
-  private readonly sphereGeo: THREE.SphereGeometry;
-  private readonly octaGeo: THREE.OctahedronGeometry;
-  private readonly boulderGeo: THREE.DodecahedronGeometry;
-  private readonly ringGeo: THREE.TorusGeometry;
-  private readonly streakGeo: THREE.CylinderGeometry;
-  private readonly ribbonGeo: THREE.PlaneGeometry;
-  private readonly starGeo: THREE.ExtrudeGeometry;
-  private readonly leafGeo: THREE.ExtrudeGeometry;
-  private readonly crescentGeo: THREE.ExtrudeGeometry;
-  private readonly chevronGeo: THREE.ExtrudeGeometry;
+  public readonly sphereGeo: THREE.SphereGeometry;
+  public readonly octaGeo: THREE.OctahedronGeometry;
+  public readonly boulderGeo: THREE.DodecahedronGeometry;
+  public readonly ringGeo: THREE.TorusGeometry;
+  public readonly streakGeo: THREE.CylinderGeometry;
+  public readonly ribbonGeo: THREE.PlaneGeometry;
+  public readonly starGeo: THREE.ExtrudeGeometry;
+  public readonly leafGeo: THREE.ExtrudeGeometry;
+  public readonly crescentGeo: THREE.ExtrudeGeometry;
+  public readonly chevronGeo: THREE.ExtrudeGeometry;
+  /** Flat unit disc (lying on the ground) for scorch marks and puddles, and an open unit column for pillars. */
+  public readonly discGeo: THREE.CircleGeometry;
+  public readonly pillarGeo: THREE.CylinderGeometry;
+
+  /** Delayed callbacks on the effect clock, so multi-beat effects follow battle slow motion. */
+  private readonly timers: { at: number; fn: () => void }[] = [];
+  private time = 0;
 
   constructor(scene: THREE.Scene) {
     this.scene = scene;
@@ -168,20 +178,29 @@ export class BattleVfxManager implements BattleVfxController {
     this.leafGeo = createRazorLeafGeometry();
     this.crescentGeo = createCrescentBladeGeometry();
     this.chevronGeo = createChevronGeometry();
+    this.discGeo = new THREE.CircleGeometry(1, 28);
+    this.discGeo.rotateX(-Math.PI / 2);
+    this.pillarGeo = new THREE.CylinderGeometry(1, 1, 1, 20, 1, true);
+    this.pillarGeo.translate(0, 0.5, 0);
+  }
+
+  /** Runs fn after `delay` seconds of effect time. */
+  public later(delay: number, fn: () => void): void {
+    this.timers.push({ at: this.time + Math.max(0, delay), fn });
   }
 
   /** Ensure airborne projectile endpoints sit cleanly at creature torso height even if ground coords passed */
-  private liftAimPoint(v: THREE.Vector3): THREE.Vector3 {
+  public liftAimPoint(v: THREE.Vector3): THREE.Vector3 {
     const out = v.clone();
     if (out.y < 0.25) out.y = 0.8;
     return out;
   }
 
-  private getGroundPos(v: THREE.Vector3, yOffset = 0.08): THREE.Vector3 {
+  public getGroundPos(v: THREE.Vector3, yOffset = 0.08): THREE.Vector3 {
     return new THREE.Vector3(v.x, Math.max(0.05, v.y - 0.78) + yOffset, v.z);
   }
 
-  private spawnParticle(opts: {
+  public spawnParticle(opts: {
     geo: THREE.BufferGeometry;
     color: number;
     pos: THREE.Vector3;
@@ -202,6 +221,9 @@ export class BattleVfxManager implements BattleVfxController {
     flatShading?: boolean;
     bumpMap?: THREE.Texture;
     clearcoat?: number;
+    stretch?: THREE.Vector3;
+    /** Keep a non-additive particle out of the depth buffer (ground marks). */
+    noDepthWrite?: boolean;
     customUpdate?: (p: ActiveParticle, t: number, dt: number, elapsed: number) => void;
   }): ActiveParticle {
     const baseOpacity = opts.opacity ?? 1;
@@ -273,13 +295,16 @@ export class BattleVfxManager implements BattleVfxController {
       scaleEnd: opts.scaleEnd ?? 0.05,
       baseOpacity,
       baseEmissiveIntensity: emissiveIntensity,
+      stretch: opts.stretch,
       customUpdate: opts.customUpdate,
     };
+    if (opts.noDepthWrite) mat.depthWrite = false;
+    if (opts.stretch) mesh.scale.multiply(opts.stretch);
     this.particles.push(p);
     return p;
   }
 
-  private addRingPulse(
+  public addRingPulse(
     pos: THREE.Vector3,
     color: number,
     lifetime: number,
@@ -1546,8 +1571,32 @@ export class BattleVfxManager implements BattleVfxController {
   /* =========================================================================
    * UPDATE & CLEANUP
    * ========================================================================= */
+  /** Gathering motes and a closing ground ring while a creature winds up a move. */
+  public spawnCharge(type: ElementType, pos: THREE.Vector3, duration: number, big = false): void {
+    playCharge(this, type, pos, duration, big);
+  }
+
+  /** Element-coloured extras on a landed hit: flames, splashes, leaves, sparks, pebbles, gusts + a ground mark. */
+  public spawnTypeImpact(type: ElementType, pos: THREE.Vector3, strong: boolean): void {
+    playTypeImpact(this, type, pos, strong);
+  }
+
+  /** A creature's signature move. The big hit lands SIGNATURE_IMPACT_TIME seconds after this call. */
+  public spawnSignature(type: ElementType, from: THREE.Vector3, to: THREE.Vector3): void {
+    playSignature(this, type, this.liftAimPoint(from), this.liftAimPoint(to), to);
+  }
+
   public update(dt: number, elapsed: number): void {
     const safeDt = Math.min(Math.max(dt, 0), 0.1);
+
+    // 0. Delayed beats of multi-part effects
+    this.time += safeDt;
+    for (let i = this.timers.length - 1; i >= 0; i--) {
+      if (this.timers[i].at <= this.time) {
+        const [timer] = this.timers.splice(i, 1);
+        timer.fn();
+      }
+    }
 
     // 1. Update timed choreographed move effects
     for (let i = this.effects.length - 1; i >= 0; i--) {
@@ -1602,6 +1651,7 @@ export class BattleVfxManager implements BattleVfxController {
 
       const s = p.scaleStart + (p.scaleEnd - p.scaleStart) * t;
       p.mesh.scale.setScalar(Math.max(0.001, s));
+      if (p.stretch) p.mesh.scale.multiply(p.stretch);
 
       // Smooth fade-out of BOTH opacity & HDR emissive near end of life so bloom fades cleanly!
       const alpha = t < 0.68 ? 1 : (1 - t) / 0.32;
@@ -1624,6 +1674,7 @@ export class BattleVfxManager implements BattleVfxController {
   }
 
   public clear(): void {
+    this.timers.length = 0;
     for (const eff of this.effects) {
       this.disposeEffect(eff);
     }

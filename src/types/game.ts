@@ -291,7 +291,10 @@ export type SfxId =
   | 'heal-jingle'
   | 'coin'
   | 'run-away'
-  | 'badge-fanfare';
+  | 'badge-fanfare'
+  | 'burst-ready'
+  | 'burst-charge'
+  | 'burst-hit';
 
 export interface AudioEngineAPI {
   unlock(): void;

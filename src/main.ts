@@ -328,6 +328,10 @@ function initGame(): void {
     (window as unknown as Record<string, unknown>).__pv = {
       renderer, overworld, battle, gameStore, audio, ui,
       fightWild: (id: string, level: number) => runBattleSequence(createWildBattleContext(id, level)),
+      fightTrainer: (npcId: string) => {
+        const npc = WORLD_LAYOUT.npcs.find((n) => n.id === npcId);
+        return npc && runBattleSequence(createTrainerBattleContext(npc));
+      },
     };
   }
 
@@ -424,7 +428,7 @@ function initGame(): void {
 
     await ui.showDialogue('Kai', [
       `Hold it! I grabbed ${rivalSp.name} from the table — it has the edge over your ${sp.name}!`,
-      "Choose attacks with 1–4. Your partner moves and dodges. When you have more partners, press F to send them all and Tab to switch control.",
+      "Choose attacks with 1–4. Landing hits fills the signature meter: press 5 when it is full. Your partner moves and dodges. When you have more partners, press F to send them all and Tab to switch control.",
     ]);
 
     sequenceBusy = false;

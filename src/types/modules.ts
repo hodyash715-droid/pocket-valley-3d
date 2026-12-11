@@ -7,6 +7,7 @@ import type {
   CharacterModelHandle,
   CreatureInstance,
   CreatureModelHandle,
+  ElementType,
   EvolutionEvent,
   GameState,
   InteractableHint,
@@ -38,6 +39,9 @@ export interface ModelsAndVfxContract {
 export interface BattleVfxController {
   spawnMoveVfx(vfx: VfxType, from: THREE.Vector3, to: THREE.Vector3): Promise<void>;
   spawnHitBurst(pos: THREE.Vector3, superEffective: boolean): void;
+  spawnCharge(type: ElementType, pos: THREE.Vector3, duration: number, big?: boolean): void;
+  spawnTypeImpact(type: ElementType, pos: THREE.Vector3, strong: boolean): void;
+  spawnSignature(type: ElementType, from: THREE.Vector3, to: THREE.Vector3): void;
   spawnCatchSparkles(pos: THREE.Vector3): void;
   spawnEvolutionSparkles(pos: THREE.Vector3): void;
   update(dt: number, elapsed: number): void;
@@ -76,6 +80,11 @@ export interface FieldAccess {
   /** The partner under direct control and the opponent: drives the lock-on battle camera. */
   target?: THREE.Vector3 | null;
   lookAt?: THREE.Vector3 | null;
+  /**
+   * Cinematic override of the battle camera: orbit `at` from `dist` away at `pitch`,
+   * `yaw` radians round from the usual behind-the-partner angle. Null hands control back.
+   */
+  cine?: { at: THREE.Vector3; dist: number; pitch: number; yaw: number; fov?: number } | null;
   /** Camera shake impulse (0..1). */
   shake?(amount: number): void;
   /** Ground dust puff. */

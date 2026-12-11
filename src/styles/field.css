@@ -460,6 +460,252 @@
   cursor: default;
 }
 
+/* ---------- signature move ---------- */
+.field-burst {
+  position: relative;
+  overflow: hidden;
+  width: 132px;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto auto;
+  column-gap: 8px;
+  row-gap: 3px;
+  align-items: center;
+  padding: 10px 12px 12px;
+  border-radius: 14px;
+  background: var(--night);
+  border: 1px solid var(--line);
+  border-bottom: 4px solid var(--element, #ffd84d);
+  text-align: left;
+  backdrop-filter: blur(6px);
+}
+.field-burst i {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 0;
+  background: linear-gradient(0deg, var(--element, #ffd84d), transparent);
+  opacity: 0.42;
+  transition: height 0.25s ease-out;
+}
+.field-burst kbd {
+  grid-row: 1 / span 2;
+  position: relative;
+  font-size: 14px;
+  padding: 6px 9px;
+  background: var(--element, #ffd84d);
+  color: #10141c;
+}
+.field-burst strong {
+  position: relative;
+  font-size: 12.5px;
+  line-height: 1.1;
+}
+.field-burst small {
+  position: relative;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #b8c4d6;
+}
+.field-burst:disabled {
+  cursor: default;
+}
+.field-burst:disabled strong {
+  opacity: 0.6;
+}
+.field-burst.is-ready {
+  border-color: var(--gold);
+  animation: field-burst-pulse 0.9s ease-in-out infinite;
+}
+.field-burst.is-ready small {
+  color: var(--gold);
+}
+@keyframes field-burst-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 1px var(--gold), 0 0 14px rgba(255, 216, 77, 0.45);
+    transform: translateY(0);
+  }
+  50% {
+    box-shadow: 0 0 0 2px var(--gold), 0 0 30px rgba(255, 216, 77, 0.9);
+    transform: translateY(-3px);
+  }
+}
+
+/* ---------- cinematic layers ---------- */
+.field-flash {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(circle at 50% 46%, var(--flash, #fff) 0%, transparent 72%);
+}
+.field-flash.on {
+  animation: field-flash 0.42s ease-out forwards;
+}
+@keyframes field-flash {
+  0% {
+    opacity: var(--flash-strength, 0.55);
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.field-bars::before,
+.field-bars::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 0;
+  background: #06090f;
+  transition: height 0.22s ease-out;
+}
+.field-bars::before {
+  top: 0;
+}
+.field-bars::after {
+  bottom: 0;
+}
+.field-bars.on::before,
+.field-bars.on::after {
+  height: 8.5vh;
+}
+.field-hud.is-cinema .field-dock,
+.field-hud.is-cinema .field-team,
+.field-hud.is-cinema .field-tools,
+.field-hud.is-cinema .field-hint,
+.field-hud.is-cinema .field-top,
+.field-hud.is-cinema .field-message {
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.field-cutin {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 36%;
+  height: 132px;
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  padding: 0 9vw;
+  background: linear-gradient(90deg, transparent 0%, rgba(8, 12, 20, 0.9) 12%, rgba(8, 12, 20, 0.9) 78%, transparent 100%);
+  border-top: 4px solid var(--element, #ffd84d);
+  border-bottom: 4px solid var(--element, #ffd84d);
+  transform: skewY(-3deg);
+  pointer-events: none;
+  animation: field-cutin 1.5s cubic-bezier(0.2, 0.9, 0.2, 1) forwards;
+}
+.field-cutin.is-foe {
+  flex-direction: row-reverse;
+  text-align: right;
+  transform: skewY(3deg);
+  animation-name: field-cutin-foe;
+}
+.field-cutin img {
+  width: 150px;
+  height: 150px;
+  border-radius: 50%;
+  border: 4px solid var(--element, #ffd84d);
+  background: radial-gradient(circle, #fff 0%, var(--element, #ffd84d) 130%);
+  box-shadow: 0 0 34px var(--element, #ffd84d);
+}
+.field-cutin-text small {
+  display: block;
+  font-size: 15px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--element, #ffd84d);
+}
+.field-cutin-text strong {
+  display: block;
+  font: 900 54px/1.05 'Trebuchet MS', sans-serif;
+  font-style: italic;
+  text-shadow: 0 4px 0 #000, 0 0 26px var(--element, #ffd84d);
+}
+@keyframes field-cutin {
+  0% {
+    opacity: 0;
+    transform: skewY(-3deg) translateX(-60%);
+  }
+  14% {
+    opacity: 1;
+    transform: skewY(-3deg) translateX(0);
+  }
+  66% {
+    opacity: 1;
+    transform: skewY(-3deg) translateX(2%);
+  }
+  100% {
+    opacity: 0;
+    transform: skewY(-3deg) translateX(40%);
+  }
+}
+@keyframes field-cutin-foe {
+  0% {
+    opacity: 0;
+    transform: skewY(3deg) translateX(60%);
+  }
+  14% {
+    opacity: 1;
+    transform: skewY(3deg) translateX(0);
+  }
+  66% {
+    opacity: 1;
+    transform: skewY(3deg) translateX(-2%);
+  }
+  100% {
+    opacity: 0;
+    transform: skewY(3deg) translateX(-40%);
+  }
+}
+.field-title {
+  position: absolute;
+  left: 50%;
+  top: 24%;
+  transform: translateX(-50%);
+  text-align: center;
+  pointer-events: none;
+  animation: field-title 1.7s ease-out forwards;
+}
+.field-title small {
+  display: block;
+  font-size: 15px;
+  letter-spacing: 0.34em;
+  text-transform: uppercase;
+  color: var(--element, #ffd84d);
+  text-shadow: 0 2px 0 #000;
+}
+.field-title strong {
+  display: block;
+  font: 900 62px/1.05 'Trebuchet MS', sans-serif;
+  letter-spacing: 0.04em;
+  text-shadow: 0 4px 0 #000, 0 0 30px rgba(0, 0, 0, 0.7);
+  border-bottom: 5px solid var(--element, #ffd84d);
+  padding: 0 26px 6px;
+}
+@keyframes field-title {
+  0% {
+    opacity: 0;
+    transform: translateX(-50%) scale(1.5);
+    letter-spacing: 0.3em;
+  }
+  16% {
+    opacity: 1;
+    transform: translateX(-50%) scale(1);
+  }
+  74% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(-50%) translateY(-18px);
+  }
+}
+
 /* ---------- floating numbers ---------- */
 .field-damage {
   position: absolute;
@@ -473,6 +719,13 @@
 .field-damage[data-kind='strong'] {
   font-size: 36px;
   color: var(--gold);
+}
+.field-damage[data-kind='burst'] {
+  font-size: 58px;
+  font-style: italic;
+  color: #fff;
+  text-shadow: 0 3px 0 #000, 0 0 22px var(--gold), 0 0 44px #ff7a2f;
+  animation-duration: 1.2s;
 }
 .field-damage[data-kind='dodge'] {
   font-size: 18px;
@@ -508,9 +761,33 @@
   }
 }
 
+@media (max-width: 1560px) {
+  .field-moves {
+    grid-template-columns: repeat(4, 134px);
+  }
+  .field-moves button {
+    padding: 10px 9px 12px;
+  }
+  .field-burst {
+    width: 116px;
+    padding: 10px 9px 12px;
+  }
+  .field-dodge {
+    width: 64px;
+  }
+}
 @media (max-width: 1100px) {
   .field-moves {
     grid-template-columns: repeat(4, 104px);
+  }
+  .field-burst {
+    width: 104px;
+  }
+  .field-cutin-text strong {
+    font-size: 36px;
+  }
+  .field-title strong {
+    font-size: 40px;
   }
   .field-team {
     width: 160px;
