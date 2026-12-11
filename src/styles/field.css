@@ -808,3 +808,218 @@
     max-width: 90vw;
   }
 }
+
+/* ---------------------------------------------------------------- Evolution */
+.field-hud.is-evolving .field-tags-layer {
+  opacity: 0;
+}
+.field-evo-caption {
+  position: absolute;
+  left: 50%;
+  bottom: 17%;
+  transform: translateX(-50%);
+  padding: 10px 30px;
+  font: 900 30px/1.2 'Trebuchet MS', sans-serif;
+  font-style: italic;
+  letter-spacing: 0.02em;
+  color: #fff;
+  text-shadow: 0 3px 0 #000, 0 0 22px var(--element, #ffd84d);
+  border-bottom: 4px solid var(--element, #ffd84d);
+  white-space: nowrap;
+  pointer-events: none;
+  animation: field-evo-caption 0.45s ease-out both;
+}
+@keyframes field-evo-caption {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+}
+.field-evo {
+  position: absolute;
+  left: 50%;
+  bottom: 9%;
+  transform: translateX(-50%);
+  display: grid;
+  grid-template-columns: auto minmax(220px, 1fr) auto;
+  grid-template-areas: 'faces text side' 'ok ok ok';
+  align-items: center;
+  gap: 10px 26px;
+  width: min(980px, 92vw);
+  padding: 20px 28px 16px;
+  color: #fff;
+  background: linear-gradient(180deg, rgba(10, 16, 28, 0.94), rgba(6, 10, 18, 0.96));
+  border: 3px solid var(--element, #ffd84d);
+  border-radius: 22px;
+  box-shadow: 0 0 46px color-mix(in srgb, var(--element, #ffd84d) 55%, transparent), 0 18px 40px rgba(0, 0, 0, 0.55);
+  pointer-events: auto;
+  animation: field-evo-in 0.5s cubic-bezier(0.2, 1.3, 0.3, 1) both;
+}
+@keyframes field-evo-in {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(40px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0) scale(1);
+  }
+}
+.field-evo-faces {
+  grid-area: faces;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.field-evo-face {
+  display: block;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 255, 255, 0.35);
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0.1) 120%);
+  overflow: hidden;
+}
+.field-evo-face img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.field-evo-face.is-old {
+  width: 74px;
+  height: 74px;
+  opacity: 0.75;
+  filter: saturate(0.7);
+}
+.field-evo-face.is-new {
+  width: 132px;
+  height: 132px;
+  border: 4px solid var(--element, #ffd84d);
+  background: radial-gradient(circle, #fff 0%, var(--element, #ffd84d) 135%);
+  box-shadow: 0 0 30px var(--element, #ffd84d);
+}
+.field-evo-arrow {
+  font-size: 30px;
+  color: var(--element, #ffd84d);
+  text-shadow: 0 2px 0 #000;
+}
+.field-evo-text {
+  grid-area: text;
+  min-width: 0;
+}
+.field-evo-text small {
+  display: block;
+  font-size: 13px;
+  letter-spacing: 0.26em;
+  text-transform: uppercase;
+  color: var(--element, #ffd84d);
+}
+.field-evo-text strong {
+  display: block;
+  font: 900 52px/1.05 'Trebuchet MS', sans-serif;
+  font-style: italic;
+  text-shadow: 0 4px 0 #000, 0 0 26px var(--element, #ffd84d);
+}
+.field-evo-text span {
+  display: block;
+  margin-top: 4px;
+  font-size: 16px;
+  opacity: 0.85;
+}
+.field-evo-side {
+  grid-area: side;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 250px;
+}
+.field-evo-stats {
+  display: grid;
+  gap: 3px;
+}
+.field-evo-stat {
+  display: grid;
+  grid-template-columns: 52px 44px 22px 48px 1fr;
+  align-items: baseline;
+  font-size: 16px;
+}
+.field-evo-stat b {
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  opacity: 0.7;
+}
+.field-evo-stat i {
+  font-style: normal;
+  opacity: 0.5;
+}
+.field-evo-stat .is-after {
+  font-weight: 800;
+  font-size: 18px;
+}
+.field-evo-stat em {
+  font-style: normal;
+  font-weight: 800;
+  color: #7dffa0;
+}
+.field-evo-extra {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+  opacity: 0.92;
+}
+.field-evo-extra .is-move {
+  color: #ffe27a;
+  font-weight: 700;
+}
+.field-evo-extra .is-next {
+  opacity: 0.7;
+}
+.field-evo-ok {
+  grid-area: ok;
+  justify-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 26px;
+  font: 800 16px 'Trebuchet MS', sans-serif;
+  color: #10131c;
+  background: var(--element, #ffd84d);
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+  animation: field-evo-ok 1.1s ease-in-out infinite alternate;
+}
+.field-evo-ok kbd {
+  padding: 1px 8px;
+  font: 700 12px monospace;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.55);
+  border-radius: 6px;
+}
+@keyframes field-evo-ok {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.05);
+  }
+}
+@media (max-width: 900px) {
+  .field-evo {
+    grid-template-columns: 1fr;
+    grid-template-areas: 'faces' 'text' 'side' 'ok';
+    justify-items: center;
+    text-align: center;
+  }
+  .field-evo-text strong {
+    font-size: 38px;
+  }
+  .field-evo-caption {
+    font-size: 21px;
+    white-space: normal;
+    text-align: center;
+  }
+}

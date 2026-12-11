@@ -48,6 +48,21 @@ function label(node: HTMLElement, value: string) {
   if (node.textContent !== value) node.textContent = value;
 }
 
+export interface EvolutionCard {
+  fromId: string;
+  toId: string;
+  fromName: string;
+  toName: string;
+  /** Small line above the name, e.g. "Evolution · stage 2 of 3". */
+  kicker: string;
+  color: string;
+  stats: { label: string; before: number; after: number }[];
+  signature: string;
+  learned?: string;
+  /** What comes after this form, if anything. */
+  next?: string;
+}
+
 export function createCommandBar(root: HTMLElement, command: (key: string) => void) {
   const panel = el('section', 'field-hud hidden');
   panel.setAttribute('aria-label', 'Live field battle');
@@ -383,6 +398,71 @@ export function createCommandBar(root: HTMLElement, command: (key: string) => vo
       window.setTimeout(() => card.remove(), 1700);
     },
 
+    /** Evolution: a line of text under the creature while it changes (null clears it). */
+    evolveCaption(text: string | null, color = '#ffd84d') {
+      panel.querySelectorAll('.field-evo-caption').forEach((n) => n.remove());
+      panel.classList.toggle('is-evolving', !!text || !!panel.querySelector('.field-evo'));
+      if (!text) return;
+      const line = el('div', 'field-evo-caption', text);
+      line.style.setProperty('--element', color);
+      panel.append(line);
+    },
+
+    /** Evolution: the result card with both portraits, the stat gains and what the new form brings. */
+    evolveCard(card: EvolutionCard) {
+      panel.querySelectorAll('.field-evo, .field-evo-caption').forEach((n) => n.remove());
+      panel.classList.add('is-evolving');
+      const box = el('div', 'field-evo');
+      box.style.setProperty('--element', card.color);
+      const faces = el('div', 'field-evo-faces');
+      const face = (speciesId: string, cls: string) => {
+        const wrap = el('span', 'field-evo-face ' + cls);
+        const url = creaturePortrait(speciesId);
+        if (url) {
+          const img = document.createElement('img');
+          img.src = url;
+          img.alt = '';
+          img.draggable = false;
+          wrap.append(img);
+        }
+        return wrap;
+      };
+      faces.append(face(card.fromId, 'is-old'), el('span', 'field-evo-arrow', '➜'), face(card.toId, 'is-new'));
+      const text = el('div', 'field-evo-text');
+      text.append(
+        el('small', '', card.kicker),
+        el('strong', '', card.toName),
+        el('span', '', `${card.fromName} grew into a new form!`)
+      );
+      const stats = el('div', 'field-evo-stats');
+      for (const row of card.stats) {
+        const line = el('div', 'field-evo-stat');
+        line.append(
+          el('b', '', row.label),
+          el('span', '', String(row.before)),
+          el('i', '', '➜'),
+          el('span', 'is-after', String(row.after)),
+          el('em', '', '+' + Math.max(0, row.after - row.before))
+        );
+        stats.append(line);
+      }
+      const extra = el('div', 'field-evo-extra');
+      extra.append(el('span', '', `Signature · ${card.signature}`));
+      if (card.learned) extra.append(el('span', 'is-move', `New move · ${card.learned}`));
+      if (card.next) extra.append(el('span', 'is-next', card.next));
+      const ok = button(box, 'confirm', 'Continue', 'field-evo-ok');
+      ok.append(el('kbd', '', 'Space'));
+      const side = el('div', 'field-evo-side');
+      side.append(stats, extra);
+      box.append(faces, text, side, ok);
+      panel.append(box);
+    },
+
+    evolveClear() {
+      panel.classList.remove('is-evolving');
+      panel.querySelectorAll('.field-evo, .field-evo-caption').forEach((n) => n.remove());
+    },
+
     popup(pos: Vector3, text: string, kind: 'dodge' | 'perfect' | 'buff' | 'debuff', camera: Camera) {
       float(pos, text, kind, camera);
     },
@@ -390,9 +470,9 @@ export function createCommandBar(root: HTMLElement, command: (key: string) => vo
     hide() {
       panel.classList.add('hidden');
       bars.classList.remove('on');
-      panel.classList.remove('is-cinema');
+      panel.classList.remove('is-cinema', 'is-evolving');
       flashLayer.classList.remove('on');
-      panel.querySelectorAll('.field-cutin, .field-title').forEach((n) => n.remove());
+      panel.querySelectorAll('.field-cutin, .field-title, .field-evo, .field-evo-caption').forEach((n) => n.remove());
       for (const entry of tagPool.values()) {
         entry.wrap.remove();
       }

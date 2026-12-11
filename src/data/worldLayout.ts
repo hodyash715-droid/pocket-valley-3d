@@ -283,6 +283,7 @@ export const WORLD_LAYOUT: WorldLayout = {
         { speciesId: 'breezeling', minLevel: 3, maxLevel: 5, weight: 35 },
         { speciesId: 'mossbug', minLevel: 3, maxLevel: 5, weight: 35 },
         { speciesId: 'acornip', minLevel: 4, maxLevel: 5, weight: 30 },
+        { speciesId: 'hushlet', minLevel: 4, maxLevel: 5, weight: 12 },
       ],
     },
     {
@@ -309,6 +310,7 @@ export const WORLD_LAYOUT: WorldLayout = {
         { speciesId: 'mossbug', minLevel: 4, maxLevel: 5, weight: 35 },
         { speciesId: 'sparkmouse', minLevel: 4, maxLevel: 6, weight: 35 },
         { speciesId: 'breezeling', minLevel: 4, maxLevel: 5, weight: 30 },
+        { speciesId: 'curlbud', minLevel: 4, maxLevel: 6, weight: 25 },
       ],
     },
     {
@@ -323,6 +325,7 @@ export const WORLD_LAYOUT: WorldLayout = {
         { speciesId: 'cinderpup', minLevel: 5, maxLevel: 6, weight: 30 },
         { speciesId: 'mossbug', minLevel: 4, maxLevel: 6, weight: 22 },
         { speciesId: 'cactoad', minLevel: 5, maxLevel: 6, weight: 8 },
+        { speciesId: 'hushlet', minLevel: 5, maxLevel: 6, weight: 12 },
       ],
     },
     {
@@ -336,6 +339,7 @@ export const WORLD_LAYOUT: WorldLayout = {
         { speciesId: 'cinderpup', minLevel: 5, maxLevel: 6, weight: 35 },
         { speciesId: 'sparkmouse', minLevel: 5, maxLevel: 6, weight: 35 },
         { speciesId: 'ripploon', minLevel: 5, maxLevel: 6, weight: 30 },
+        { speciesId: 'curlbud', minLevel: 5, maxLevel: 6, weight: 25 },
       ],
     },
     {
@@ -347,9 +351,10 @@ export const WORLD_LAYOUT: WorldLayout = {
       d: 4.5,
       encounters: [
         { speciesId: 'ripploon', minLevel: 9, maxLevel: 11, weight: 35 },
-        { speciesId: 'shockeel', minLevel: 9, maxLevel: 11, weight: 25 },
+        { speciesId: 'zapnib', minLevel: 9, maxLevel: 11, weight: 25 },
         { speciesId: 'breezeling', minLevel: 9, maxLevel: 11, weight: 25 },
         { speciesId: 'zephyray', minLevel: 10, maxLevel: 12, weight: 15 },
+        { speciesId: 'flapkin', minLevel: 9, maxLevel: 11, weight: 18 },
       ],
     },
     {
@@ -360,10 +365,10 @@ export const WORLD_LAYOUT: WorldLayout = {
       w: 9,
       d: 4.5,
       encounters: [
-        { speciesId: 'voltpaca', minLevel: 10, maxLevel: 12, weight: 35 },
+        { speciesId: 'voltuno', minLevel: 10, maxLevel: 12, weight: 35 },
         { speciesId: 'cactoad', minLevel: 10, maxLevel: 12, weight: 30 },
         { speciesId: 'acornip', minLevel: 9, maxLevel: 11, weight: 20 },
-        { speciesId: 'shockeel', minLevel: 10, maxLevel: 12, weight: 15 },
+        { speciesId: 'zapnib', minLevel: 10, maxLevel: 12, weight: 15 },
       ],
     },
     {
@@ -375,8 +380,9 @@ export const WORLD_LAYOUT: WorldLayout = {
       d: 4.5,
       encounters: [
         { speciesId: 'zephyray', minLevel: 11, maxLevel: 13, weight: 35 },
-        { speciesId: 'voltpaca', minLevel: 11, maxLevel: 13, weight: 35 },
+        { speciesId: 'voltuno', minLevel: 11, maxLevel: 13, weight: 35 },
         { speciesId: 'ripploon', minLevel: 11, maxLevel: 13, weight: 30 },
+        { speciesId: 'flapkin', minLevel: 11, maxLevel: 13, weight: 18 },
       ],
     },
     {
@@ -388,7 +394,7 @@ export const WORLD_LAYOUT: WorldLayout = {
       d: 5,
       encounters: [
         { speciesId: 'cinderpup', minLevel: 15, maxLevel: 17, weight: 35 },
-        { speciesId: 'pebblor', minLevel: 15, maxLevel: 17, weight: 30 },
+        { speciesId: 'beadwing', minLevel: 15, maxLevel: 17, weight: 30 },
         { speciesId: 'wispflame', minLevel: 16, maxLevel: 18, weight: 25 },
         { speciesId: 'magmaboar', minLevel: 18, maxLevel: 19, weight: 10 },
       ],
@@ -405,6 +411,7 @@ export const WORLD_LAYOUT: WorldLayout = {
         { speciesId: 'bouldillo', minLevel: 16, maxLevel: 18, weight: 25 },
         { speciesId: 'cinderpup', minLevel: 16, maxLevel: 18, weight: 25 },
         { speciesId: 'granitox', minLevel: 17, maxLevel: 19, weight: 15 },
+        { speciesId: 'beadwing', minLevel: 16, maxLevel: 18, weight: 18 },
       ],
     },
     {
@@ -418,6 +425,9 @@ export const WORLD_LAYOUT: WorldLayout = {
         { speciesId: 'galeplume', minLevel: 22, maxLevel: 25, weight: 40 },
         { speciesId: 'lumimoth', minLevel: 22, maxLevel: 25, weight: 40 },
         { speciesId: 'crystalynx', minLevel: 24, maxLevel: 26, weight: 20 },
+        { speciesId: 'totemwing', minLevel: 23, maxLevel: 25, weight: 18 },
+        { speciesId: 'flapking', minLevel: 22, maxLevel: 25, weight: 18 },
+        { speciesId: 'hushblade', minLevel: 22, maxLevel: 24, weight: 12 },
       ],
     },
   ],
@@ -478,7 +488,7 @@ export const WORLD_LAYOUT: WorldLayout = {
       ],
       dialogueAfter: [
         'Your partner trusts you already. Head north on the Meadow Trail and meet the wild creatures there.',
-        'Partners that grow strong enough bloom into a new form. Mine did at level 12!',
+        'Partners that grow strong enough evolve into a new form. Some even do it twice! Your Field Guide shows each family.',
       ],
     },
     {
@@ -697,7 +707,7 @@ export const WORLD_LAYOUT: WorldLayout = {
       hairColor: 0x7a4a26,
       dialogueBefore: ["The fish are not biting, but a battle will do!"],
       dialogueAfter: ["Your creatures swim circles around mine. Tidewater Town is just east."],
-      party: [{ speciesId: 'ripploon', level: 10 }, { speciesId: 'shockeel', level: 11 }],
+      party: [{ speciesId: 'ripploon', level: 10 }, { speciesId: 'zapnib', level: 11 }],
       rewardCoins: 420,
     },
     {
@@ -730,7 +740,7 @@ export const WORLD_LAYOUT: WorldLayout = {
       hairColor: 0x1b1b2f,
       dialogueBefore: ["The light over the lake is perfect today. Battle me while it lasts!"],
       dialogueAfter: ["Even losing looks pretty in this light."],
-      party: [{ speciesId: 'zephyray', level: 12 }, { speciesId: 'voltpaca', level: 12 }],
+      party: [{ speciesId: 'zephyray', level: 12 }, { speciesId: 'voltuno', level: 12 }, { speciesId: 'flapkin', level: 12 }],
       rewardCoins: 460,
     },
     {
@@ -784,7 +794,7 @@ export const WORLD_LAYOUT: WorldLayout = {
       hairColor: 0x1d3557,
       dialogueBefore: ["Before the Warden, you face me. Make a splash!"],
       dialogueAfter: ["You are ready. Warden Nilo is waiting at the pool."],
-      party: [{ speciesId: 'ripploon', level: 13 }, { speciesId: 'voltpaca', level: 13 }],
+      party: [{ speciesId: 'ripploon', level: 13 }, { speciesId: 'voltuno', level: 13 }],
       rewardCoins: 520,
     },
     {
@@ -828,7 +838,7 @@ export const WORLD_LAYOUT: WorldLayout = {
       hairColor: 0x2e231c,
       dialogueBefore: ["The pass tests everyone. I am the first test!"],
       dialogueAfter: ["You will do fine up there. Stay hydrated!"],
-      party: [{ speciesId: 'cinderpup', level: 16 }, { speciesId: 'pebblor', level: 16 }, { speciesId: 'wispflame', level: 17 }],
+      party: [{ speciesId: 'cinderpup', level: 16 }, { speciesId: 'beadwing', level: 16 }, { speciesId: 'wispflame', level: 17 }],
       rewardCoins: 600,
     },
     {
@@ -844,7 +854,7 @@ export const WORLD_LAYOUT: WorldLayout = {
       hairColor: 0x1b1b1b,
       dialogueBefore: ["I climbed all the way up here to find strong opponents. Found one!"],
       dialogueAfter: ["Whew. The Ember Hall is just past the ridge."],
-      party: [{ speciesId: 'bouldillo', level: 18 }, { speciesId: 'magmaboar', level: 18 }],
+      party: [{ speciesId: 'bouldillo', level: 18 }, { speciesId: 'magmaboar', level: 18 }, { speciesId: 'hushblade', level: 19 }],
       rewardCoins: 640,
     },
     {
@@ -885,7 +895,7 @@ export const WORLD_LAYOUT: WorldLayout = {
       hairColor: 0x1b1b1b,
       dialogueBefore: ["I am Sol, Warden of Ember Hall. Fire is honest. It shows exactly how hard you have trained.", "Burn bright, challenger. The final trial begins!"],
       dialogueAfter: ["You did not flinch, not once. The valley has a new champion.", "Take the Ember Crest. With all three crests, the way to Cloud Summit is open. Someone is waiting for you up there."],
-      party: [{ speciesId: 'wispflame', level: 21 }, { speciesId: 'bouldillo', level: 21 }, { speciesId: 'granitox', level: 22 }, { speciesId: 'magmaboar', level: 24 }],
+      party: [{ speciesId: 'grimwick', level: 21 }, { speciesId: 'bouldillo', level: 21 }, { speciesId: 'granitox', level: 22 }, { speciesId: 'magmaboar', level: 24 }],
       rewardCoins: 2600,
       badgeReward: 'Ember Crest',
     },
@@ -914,7 +924,7 @@ export const WORLD_LAYOUT: WorldLayout = {
       hairColor: 0x6b4423,
       dialogueBefore: ["You made it! I have been waiting up here since I heard you beat Warden Sol.", "We started this journey together. Let us finish it together. One last battle, everything we have got!"],
       dialogueAfter: ["...That was the best battle of my life. Thank you, really.", "Hey, look up at the shrine. Something is moving in the clouds..."],
-      party: [{ speciesId: 'RIVAL_STARTER', level: 27 }, { speciesId: 'galeplume', level: 25 }, { speciesId: 'voltpaca', level: 25 }, { speciesId: 'oakquill', level: 25 }],
+      party: [{ speciesId: 'RIVAL_STARTER', level: 27 }, { speciesId: 'galeplume', level: 25 }, { speciesId: 'voltpaca', level: 25 }, { speciesId: 'hushblade', level: 25 }],
       rewardCoins: 3000,
       requiresBadges: 3,
     },

@@ -9,7 +9,7 @@ const {gameStore:store, createCreatureInstance:mon} = await load('state/gameStor
 const {createFieldBattle} = await load('battle/fieldBattle');
 const {createWildBattleContext:wild,createTrainerBattleContext:trainer} = await load('systems/encounters');
 const {WORLD_LAYOUT:map} = await load('data/worldLayout');
-const {CREATURE_LIST,STARTER_IDS} = await load('data/creatures');
+const {CREATURE_LIST,STARTER_IDS,getEvolutionFamily:family,getFormAtLevel:formAt} = await load('data/creatures');
 const {encountersFor} = await load('systems/fieldGuide');
 const {techniques} = await load('battle/fieldRules');
 const originalRandom = Math.random;
@@ -29,21 +29,24 @@ function reset(n=1) {
 // Exercise the real simulation, with deterministic time, a flat field and silent graphics.
 function fight(ctx) {
   let view, send, result;
+  const cards=[];
   const scene=new THREE.Scene();
   const field={focus:null,spread:0,player:new THREE.Vector3(),free:()=>true,takeLead:()=>null,takeWild:()=>null,getThrowOrigin:()=>new THREE.Vector3(),getNpcPos:()=>null,facePlayerToward:noop};
   const models={
     createCreatureModel:()=>({group:new THREE.Group(),setAnim:noop,update:noop,triggerAttack:noop,triggerHit:noop,setGlowWhite:noop,dispose:noop}),
     createCaptureOrbModel:()=>new THREE.Group(),
-    BattleVfxManager:class {update(){} clear(){} spawnMoveVfx(){} spawnCatchSparkles(){} spawnHitBurst(){} spawnEvolutionSparkles(){} spawnCharge(){} spawnTypeImpact(){} spawnSignature(){}},
+    BattleVfxManager:class {update(){} clear(){} spawnMoveVfx(){} spawnCatchSparkles(){} spawnHitBurst(){} spawnEvolutionSparkles(){} spawnEvolutionCharge(){} spawnEvolutionBurst(){} spawnCharge(){} spawnTypeImpact(){} spawnSignature(){}},
   };
   const battle=createFieldBattle({scene,field},models,{playSfx:noop,playMusic:noop},null,(_,command)=>{
-    send=command;return {render:v=>{view=v},hide:noop,damage:noop};
+    send=command;return {render:v=>{view=v},hide:noop,damage:noop,evolveCard:c=>cards.push(c)};
   });
   store.setMode('battle');
   const done=battle.start(ctx).then(r=>{result=r});
   // Let the opening orb throws land before the test starts issuing commands.
   for(let i=0;i<24;i++)battle.update(.05,i*.05);
-  return {get v(){return view},send,field,done,get result(){return result},
+  return {get v(){return view},send,field,done,cards,get result(){return result},
+    // Plays out the end of a battle, pressing "continue" on every evolution card.
+    async finish(){for(let i=0;i<200&&!result;i++){this.advance(.5);send('confirm');await Promise.resolve()}await done},
     advance(seconds){for(let i=0;i<Math.round(seconds*20);i++)battle.update(.05,i*.05)}};
 }
 
@@ -116,8 +119,37 @@ test('fainted lead hands command to a reserve, then defeat ends the encounter',a
 
 test('multiple eligible partners evolve on the field',async()=>{
   const st=reset(2);st.party.forEach(m=>m.level=12);
-  const b=fight(wild('acornip',2));b.send('run');b.advance(10);await b.done;
+  const b=fight(wild('acornip',2));b.send('run');await b.finish();
   assert.deepEqual(st.party.map(m=>m.speciesId),['pyrodrake','tidaltort']);
+  assert.deepEqual(b.cards.map(c=>c.toName),['Pyrodrake','Tidejaw']);
+  assert.ok(b.cards[0].stats.every(row=>row.after>row.before));
+});
+
+test('three-stage families: the final form arrives at its level with its own move',async()=>{
+  const st=reset(1);const lead=st.party[0];
+  assert.deepEqual(family('emberkit').map(sp=>sp.id),['emberkit','pyrodrake','solardrake']);
+  assert.equal(formAt('emberkit',9),'emberkit');
+  assert.equal(formAt('emberkit',27),'solardrake');
+  // A partner that is long overdue climbs both stages, one ceremony after the other
+  lead.level=24;
+  let b=fight(wild('acornip',2));b.send('run');await b.finish();
+  assert.equal(lead.speciesId,'solardrake');
+  assert.deepEqual(b.cards.map(c=>c.toName),['Pyrodrake','Solardrake']);
+  assert.ok(lead.moves.some(m=>m.moveId==='sunfall'));
+  assert.equal(b.cards[1].next,'This is its final form');
+  assert.ok(st.caughtSpecies.includes('solardrake'));
+  // Nothing left to evolve: the next battle ends without a ceremony
+  b=fight(wild('acornip',2));b.send('run');await b.finish();
+  assert.equal(b.cards.length,0);
+});
+
+test('learning a fifth move replaces the weakest one, never the newest',()=>{
+  reset(1);const m=mon('emberkit',9);
+  assert.deepEqual(m.moves.map(x=>x.moveId),['scratch','growl','ember','quick-attack']);
+  store.getState().party=[m];
+  store.grantXp(m,m.nextLevelXp);
+  assert.equal(m.level,10);
+  assert.deepEqual(m.moves.map(x=>x.moveId),['scratch','flame-burst','ember','quick-attack']);
 });
 
 test('every species is reachable and has four techniques',()=>{

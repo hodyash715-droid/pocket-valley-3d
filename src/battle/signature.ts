@@ -31,6 +31,21 @@ const SIGNATURE_NAMES: Record<string, string> = {
   shockeel: 'Storm Surge',
   crystalynx: 'Prism Cascade',
   nimbuluma: 'Heavenfall Tempest',
+  saguardian: 'Grand Fiesta',
+  solardrake: 'Solar Crown',
+  leviajaw: 'Abyssal Maw',
+  kingcap: 'Royal Spore Decree',
+  hushlet: 'Smoke Bomb Bop',
+  hushblade: 'Moonless Cut',
+  curlbud: 'Curly Whirl',
+  vinewhorl: 'Tendril Tango',
+  voltuno: 'Blink Bolt',
+  zapnib: 'Puddle Zap',
+  flapkin: 'Giggle Gust',
+  flapking: 'Crown Cyclone',
+  grimwick: 'Skull Lantern Pyre',
+  beadwing: 'Bead Barrage',
+  totemwing: 'Totem Topple',
 };
 
 const FALLBACK: Record<ElementType, string> = {

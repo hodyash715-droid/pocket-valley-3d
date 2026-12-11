@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { getSpecies } from '../data/creatures';
+import { getEvolutionFamily, getSpecies } from '../data/creatures';
+import { getMove } from '../data/moves';
 import { ITEMS } from '../data/items';
 import { disposeObject3D } from '../models/materials';
 import { gameStore } from '../state/gameStore';
@@ -94,6 +95,25 @@ const ALLY_CUTIN = 0.95;
 const ENEMY_CUTIN = 0.75;
 const ENEMY_SIGNATURE_WINDUP = 1.3;
 const INTRO_TIME = 1.3;
+// Evolution ceremony: light gathers, the new form breaks out, then a result card waits for the player
+const EVO_CHARGE = 3.2;
+const EVO_REVEAL = 1.7;
+const EVO_CARD_MAX = 12;
+
+interface EvolutionScene {
+  f: Fighter;
+  from: string;
+  to: string;
+  stage: 'charge' | 'reveal' | 'card';
+  /** Seconds into the current stage. */
+  t: number;
+  cocoon: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>;
+  before: { hp: number; atk: number; def: number; spd: number };
+  movesBefore: string[];
+  /** Height of the creature and of its middle above the ground, so the camera can frame any size. */
+  height: number;
+  mid: number;
+}
 
 interface SummonThrow {
   orb: THREE.Group;
@@ -170,7 +190,7 @@ export function createFieldBattle(
   let caught = false;
   let shakes = 0;
   let shakeIndex = 0;
-  let evolving: Fighter | null = null;
+  let evo: EvolutionScene | null = null;
 
   // Drama state: slow motion, signature cut-in, the fighter acting alone, and camera beats
   let slowLeft = 0;
@@ -182,7 +202,7 @@ export function createFieldBattle(
   let introUntil = 0;
   let introLength = INTRO_TIME;
   let cineSpin = 0;
-  const cine = { at: new V(), dist: 4, pitch: 0.3, yaw: 0, fov: 50 };
+  const cine = { at: new V(), dist: 4, pitch: 0.3, yaw: 0, fov: 50, lift: 0 };
 
   const memory = new Map<string, { ready: number[]; next: number; evadeAt: number; burst: number }>();
   const party = () => gameStore.getState().party;
@@ -456,7 +476,7 @@ export function createFieldBattle(
     freeze = 0;
     paused = false;
     phase = 'fight';
-    evolving = null;
+    evo = null;
     slowLeft = 0;
     sigHold = null;
     solo = null;
@@ -546,18 +566,7 @@ export function createFieldBattle(
             return sp.evolvesTo && canEvolve(m, sp.evolveLevel);
           });
     if (mon) {
-      let ally = allies.find((a) => a.mon === mon);
-      if (!ally) {
-        ally = spawn(mon, null, all(), pickAllyLandingPos(all()), true);
-        allies.push(ally);
-      }
-      evolving = ally;
-      phase = 'evolve';
-      until = clock + 1.6;
-      evolving.model.setAnim('evolve');
-      audio.playMusic('evolution');
-      fx.spawnEvolutionSparkles(center(evolving.pos));
-      say(`${name(mon)} is glowing... it is blooming into a new form!`, 2);
+      beginEvolution(mon);
       return;
     }
     clearThrowsAndFlashes();
@@ -580,27 +589,171 @@ export function createFieldBattle(
     done({ outcome });
   }
 
-  function transform() {
-    const f = evolving!;
-    const from = f.mon.speciesId;
-    const to = getSpecies(from).evolvesTo!;
+  const smooth = (x: number) => {
+    const t = Math.min(1, Math.max(0, x));
+    return t * t * (3 - 2 * t);
+  };
+
+  const sizeBox = new THREE.Box3();
+  function measure(f: Fighter) {
+    const g = f.model.group;
+    const shown = g.scale.x;
+    g.scale.setScalar(f.baseScale);
+    g.updateMatrixWorld(true);
+    sizeBox.setFromObject(g);
+    g.scale.setScalar(shown);
+    const height = Math.max(1, sizeBox.max.y - sizeBox.min.y);
+    return { height, mid: Math.max(0.6, (sizeBox.min.y + sizeBox.max.y) / 2 - f.pos.y) };
+  }
+
+  function beginEvolution(mon: CreatureInstance) {
+    let ally = allies.find((a) => a.mon === mon);
+    if (!ally) {
+      ally = spawn(mon, null, all(), pickAllyLandingPos(all()), true);
+      allies.push(ally);
+    }
+    const species = getSpecies(mon.speciesId);
+    const cocoon = new THREE.Mesh(
+      burstGeo,
+      new THREE.MeshBasicMaterial({
+        color: new THREE.Color(TYPE_COLORS[species.type]).lerp(new THREE.Color(0xffffff), 0.45),
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    cocoon.position.copy(center(ally.pos));
+    cocoon.scale.setScalar(0.01);
+    scene.add(cocoon);
+    evo = {
+      f: ally,
+      from: mon.speciesId,
+      to: species.evolvesTo!,
+      stage: 'charge',
+      t: 0,
+      cocoon,
+      before: { hp: mon.maxHp, atk: mon.stats.atk, def: mon.stats.def, spd: mon.stats.spd },
+      movesBefore: mon.moves.map((m) => m.moveId),
+      ...measure(ally),
+    };
+    phase = 'evolve';
+    cineSpin = 0;
+    // The stage belongs to the evolving partner: a foe that is still around steps out of the picture
+    if (foe) foe.model.group.visible = false;
+    ally.cast = null;
+    ally.order = null;
+    ally.model.setAnim('evolve');
+    audio.playMusic('evolution');
+    audio.playSfx('burst-charge');
+    fx.spawnEvolutionCharge(species.type, center(ally.pos), EVO_CHARGE);
+    hud.evolveCaption?.(`Something is happening to ${name(mon)}!`, TYPE_COLORS[species.type]);
+  }
+
+  /** The moment of change: swap the model inside the burst of light. */
+  function revealEvolution() {
+    const e = evo!;
+    const f = e.f;
     const pos = f.pos.clone();
-    gameStore.applyEvolution({ creatureUid: f.mon.uid, fromSpeciesId: from, toSpeciesId: to });
+    gameStore.applyEvolution({ creatureUid: f.mon.uid, fromSpeciesId: e.from, toSpeciesId: e.to });
     remove(f.model);
-    f.model = models.createCreatureModel(to);
+    f.model = models.createCreatureModel(e.to);
     fitFieldModel(f.model);
     f.model.group.scale.multiplyScalar(BATTLE_SCALE);
     f.baseScale = f.model.group.scale.x;
     f.pos = f.model.group.position;
     f.pos.copy(pos);
+    f.spawnAnim = 1;
+    f.moves = techniques(f.mon);
+    // Show off towards the trainer
+    f.face = Math.atan2(field.player.x - pos.x, field.player.z - pos.z);
+    f.model.group.rotation.y = f.face;
     scene.add(f.model.group);
-    spawnFlash(pos, 0xfff5d6);
-    fx.spawnEvolutionSparkles(center(pos));
+    Object.assign(e, measure(f));
+    f.model.group.scale.setScalar(f.baseScale * 0.25);
+    f.model.setGlowWhite(1);
+    f.model.setAnim('celebrate');
+    const type = getSpecies(e.to).type;
+    fx.spawnEvolutionBurst(type, center(pos));
+    hud.flash?.('#ffffff', 0.9);
+    audio.playSfx('burst-hit');
     audio.playSfx('level-up');
-    say(`${getSpecies(from).name} evolved into ${name(f.mon)}!`, 2.2);
-    evolving = null;
+    field.heroEmote?.('cheer');
+    hud.evolveCaption?.(`${getSpecies(e.from).name} evolved into ${getSpecies(e.to).name}!`, TYPE_COLORS[type]);
+    e.stage = 'reveal';
+    e.t = 0;
+  }
+
+  function showEvolutionCard() {
+    const e = evo!;
+    const mon = e.f.mon;
+    const sp = getSpecies(e.to);
+    const family = getEvolutionFamily(e.to);
+    const stage = family.findIndex((s) => s.id === e.to) + 1;
+    const learned = mon.moves.map((m) => m.moveId).find((id) => !e.movesBefore.includes(id));
+    hud.evolveCard?.({
+      fromId: e.from,
+      toId: e.to,
+      fromName: getSpecies(e.from).name,
+      toName: sp.name,
+      kicker: `Evolution · Stage ${stage} of ${family.length} · Lv ${mon.level}`,
+      color: TYPE_COLORS[sp.type],
+      stats: [
+        { label: 'HP', before: e.before.hp, after: mon.maxHp },
+        { label: 'ATK', before: e.before.atk, after: mon.stats.atk },
+        { label: 'DEF', before: e.before.def, after: mon.stats.def },
+        { label: 'SPD', before: e.before.spd, after: mon.stats.spd },
+      ],
+      signature: signatureName(e.to),
+      learned: learned ? getMove(learned).name : undefined,
+      next: sp.evolvesTo && sp.evolveLevel ? `One more form awaits at level ${sp.evolveLevel}` : 'This is its final form',
+    });
+    e.stage = 'card';
+    e.t = 0;
+  }
+
+  function finishEvolution() {
+    const e = evo;
+    if (!e) return;
+    e.cocoon.removeFromParent();
+    e.cocoon.material.dispose();
+    e.f.model.setGlowWhite(0);
+    e.f.model.group.scale.setScalar(e.f.baseScale);
+    hud.evolveClear?.();
+    evo = null;
+    cineSpin = 0;
     phase = 'end';
-    until = clock + 1.5;
+    until = clock + 0.35;
+    audio.playMusic('victory');
+  }
+
+  function updateEvolution(dt: number) {
+    const e = evo!;
+    const f = e.f;
+    e.t += dt;
+    if (e.stage === 'charge') {
+      const k = Math.min(1, e.t / EVO_CHARGE);
+      f.model.setGlowWhite(Math.min(1, k * 1.8));
+      // The creature draws in on itself while a cocoon of light closes around it
+      if (f.spawnAnim >= 1) f.model.group.scale.setScalar(f.baseScale * (1 - 0.4 * smooth((k - 0.55) / 0.45)));
+      const grow = smooth((k - 0.28) / 0.72);
+      e.cocoon.position.copy(center(f.pos));
+      e.cocoon.scale.setScalar((0.3 + 1.5 * grow) * (1 + 0.05 * Math.sin(clock * 24)));
+      e.cocoon.material.opacity = 0.8 * grow;
+      if (k >= 1) revealEvolution();
+    } else if (e.stage === 'reveal') {
+      const burst = Math.min(1, e.t / 0.4);
+      e.cocoon.scale.setScalar(1.8 + 3.4 * burst);
+      e.cocoon.material.opacity = 0.8 * (1 - burst);
+      // The new form unfolds with a little overshoot
+      const t = Math.min(1, e.t / 0.85);
+      const pop = 1 + Math.pow(2, -9 * t) * Math.sin((t * 10 - 0.75) * ((2 * Math.PI) / 3)) * (t < 1 ? 1 : 0);
+      f.model.group.scale.setScalar(f.baseScale * (0.25 + 0.75 * Math.max(0, pop)));
+      f.model.setGlowWhite(Math.max(0, 1 - e.t / 1.15));
+      if (e.t >= EVO_REVEAL) showEvolutionCard();
+    } else if (e.t >= EVO_CARD_MAX) {
+      finishEvolution();
+    }
   }
 
   function faint(f: Fighter) {
@@ -784,6 +937,10 @@ export function createFieldBattle(
       paint();
       return;
     }
+    if (phase === 'evolve') {
+      if (!paused && evo?.stage === 'card' && evo.t > 0.5) finishEvolution();
+      return;
+    }
     if (paused || phase !== 'fight' || sigHold || solo) return;
 
     if (key === 'burst') {
@@ -853,6 +1010,11 @@ export function createFieldBattle(
         if (!e.repeat) command('party:' + idx);
         return;
       }
+    }
+    if (phase === 'evolve' && (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyE')) {
+      e.preventDefault();
+      if (!e.repeat) command('confirm');
+      return;
     }
     const key = (
       {
@@ -1369,7 +1531,8 @@ export function createFieldBattle(
 
   /** Camera direction for the dramatic beats. Yaw 0 looks from the partner's side, PI from the opponent's. */
   function stageCamera(dt: number) {
-    const shot = (at: THREE.Vector3, dist: number, pitch: number, yaw: number, fov: number) => {
+    const shot = (at: THREE.Vector3, dist: number, pitch: number, yaw: number, fov: number, lift = 0) => {
+      cine.lift = lift;
       cine.at.copy(at);
       cine.dist = dist;
       cine.pitch = pitch;
@@ -1382,9 +1545,21 @@ export function createFieldBattle(
     if (solo?.cast) return shot(solo.cast.aim, 7.6, 0.36, 0.5, 54); // pull wide for the set piece
     if (phase === 'faint' && fainting) return shot(fainting.pos, 4.3, 0.28, front(fainting), 42);
     if (phase === 'capture' && foe && orbLanded) return shot(foe.pos, 3.0, 0.42, 0.9, 38);
-    if (phase === 'evolve' && evolving) {
-      cineSpin += dt * 0.5;
-      return shot(evolving.pos, 4.7, 0.25, Math.PI * 0.8 + cineSpin, 42);
+    if (phase === 'evolve' && evo) {
+      // Circle in while the light gathers, drop low for the reveal, then hold the new form above the card
+      const yaw = Math.PI * 0.8 + cineSpin;
+      const eye = evo.mid - 0.85; // the camera looks at a point 0.85 above the ground by default
+      const wide = evo.height / 0.5; // distance at which the creature fills about half the frame
+      if (evo.stage === 'charge') {
+        const k = evo.t / EVO_CHARGE;
+        cineSpin += dt * (0.35 + 0.7 * k);
+        return shot(evo.f.pos, Math.max(5.8 - 1.7 * k, wide), 0.26 - 0.06 * k, yaw, 46 - 5 * k, eye);
+      }
+      cineSpin += dt * 0.22;
+      if (evo.stage === 'reveal') return shot(evo.f.pos, Math.max(4.9, wide), 0.1, yaw, 48, eye);
+      // The card fills the lower third: back off and aim low so the new form stands clear above it
+      const dist = Math.max(6.3, evo.height / 0.36);
+      return shot(evo.f.pos, dist, 0.16, yaw, 46, eye - 0.17 * dist);
     }
     if (phase === 'end' && (outcome === 'win' || outcome === 'caught')) {
       const star = outcome === 'caught' && foe ? foe : (selected ?? allies[0]);
@@ -1432,9 +1607,8 @@ export function createFieldBattle(
       afterFaint();
     } else if (phase === 'end' && clock >= until) {
       evolveOrFinish();
-    } else if (phase === 'evolve' && evolving) {
-      evolving.model.setGlowWhite(1 - Math.max(0, until - clock) / 1.6);
-      if (clock >= until) transform();
+    } else if (phase === 'evolve' && evo) {
+      updateEvolution(dt);
     }
 
     if (!finish) return;
@@ -1457,7 +1631,7 @@ export function createFieldBattle(
     field.target = selected && selected.model.group.visible ? selected.pos : null;
     field.lookAt = foe && foe.mon.currentHp > 0 ? foe.pos : null;
     field.cine = stageCamera(dt);
-    hud.cinema?.(!!sigHold || !!solo);
+    hud.cinema?.(!!sigHold || !!solo || phase === 'evolve');
 
     const bounds = new THREE.Box3().expandByPoint(field.player);
     for (const f of all()) {
@@ -1470,7 +1644,7 @@ export function createFieldBattle(
       }
 
       bounds.expandByPoint(f.pos);
-      f.ring.visible = f.mon.currentHp > 0 && f.model.group.visible;
+      f.ring.visible = f.mon.currentHp > 0 && f.model.group.visible && phase !== 'evolve';
       f.ring.position.copy(f.pos);
       f.ring.position.y += 0.04;
       f.ring.material.color.setHex(f === foe ? 0xff4b3e : f === selected ? 0xffda35 : 0x25e7fa);

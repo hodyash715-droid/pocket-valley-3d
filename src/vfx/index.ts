@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { getCragRockBumpTexture } from '../models/materials';
 import type { ElementType, VfxType } from '../types/game';
-import { playCharge, playSignature, playTypeImpact } from './signature';
+import { playCharge, playEvolutionBurst, playEvolutionCharge, playSignature, playTypeImpact } from './signature';
 import type { BattleVfxController } from '../types/modules';
 
 export interface ActiveParticle {
@@ -1579,6 +1579,16 @@ export class BattleVfxManager implements BattleVfxController {
   /** Element-coloured extras on a landed hit: flames, splashes, leaves, sparks, pebbles, gusts + a ground mark. */
   public spawnTypeImpact(type: ElementType, pos: THREE.Vector3, strong: boolean): void {
     playTypeImpact(this, type, pos, strong);
+  }
+
+  /** Light gathering around a creature for `duration` seconds before it evolves. */
+  public spawnEvolutionCharge(type: ElementType, pos: THREE.Vector3, duration: number): void {
+    playEvolutionCharge(this, type, pos, duration);
+  }
+
+  /** The burst when the evolved form breaks out. */
+  public spawnEvolutionBurst(type: ElementType, pos: THREE.Vector3): void {
+    playEvolutionBurst(this, type, pos);
   }
 
   /** A creature's signature move. The big hit lands SIGNATURE_IMPACT_TIME seconds after this call. */

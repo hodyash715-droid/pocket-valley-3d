@@ -15,6 +15,8 @@ interface CreatureLook {
   rig: RigKind;
   /** Uses its held weapon to attack instead of a punch. */
   weapon?: boolean;
+  /** Final forms are built from the previous stage's model and play its clips. */
+  clips?: string;
 }
 
 // species id -> model. Ids are stable save keys.
@@ -47,6 +49,21 @@ const LOOKS: Record<string, CreatureLook> = {
   shockeel: { asset: 'mon-big-birb', rig: 'big' },
   crystalynx: { asset: 'mon-flying-hywirl', rig: 'flying' },
   nimbuluma: { asset: 'mon-flying-tribal', rig: 'flying' },
+  saguardian: { asset: 'mon-big-cactoro-final', rig: 'big', clips: 'mon-big-cactoro' },
+  solardrake: { asset: 'mon-flying-dragon-final', rig: 'flying', clips: 'mon-flying-dragon-evolved' },
+  leviajaw: { asset: 'mon-big-fish-final', rig: 'big', clips: 'mon-big-fish' },
+  kingcap: { asset: 'mon-big-mushroomking', rig: 'big', weapon: true },
+  hushlet: { asset: 'mon-blob-ninja', rig: 'blob' },
+  hushblade: { asset: 'mon-big-ninja', rig: 'big', weapon: true },
+  curlbud: { asset: 'mon-blob-alien', rig: 'blob' },
+  vinewhorl: { asset: 'mon-big-alien', rig: 'big' },
+  voltuno: { asset: 'mon-flying-alpaking', rig: 'flying' },
+  zapnib: { asset: 'mon-blob-birb', rig: 'blob' },
+  flapkin: { asset: 'mon-flying-goleling', rig: 'flying' },
+  flapking: { asset: 'mon-flying-goleling-evolved', rig: 'flying' },
+  grimwick: { asset: 'mon-flying-ghost-skull', rig: 'flying' },
+  beadwing: { asset: 'mon-flying-glub', rig: 'flying' },
+  totemwing: { asset: 'mon-flying-glub-evolved', rig: 'flying' },
 };
 
 interface RigClips {
@@ -150,7 +167,7 @@ export function createCreatureModel(speciesId: string): CreatureModelHandle {
   // ==========================
   // SKELETAL ANIMATION
   // ==========================
-  const clips = getModelAsset(look.asset).clips;
+  const clips = getModelAsset(look.clips ?? look.asset).clips;
   const names = RIG_CLIPS[look.rig];
   const mixer = new THREE.AnimationMixer(model);
   const action = (...wanted: string[]): THREE.AnimationAction | null => {

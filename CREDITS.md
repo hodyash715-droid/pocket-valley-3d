@@ -18,3 +18,5 @@ CC0 means the assets may be used, modified and redistributed freely, including c
 - **Extra animation clips**: Impkin's attack, hit, faint, dash and cheer clips were baked onto its rig from its sibling rigs;
   the `Spit` (round creatures) and `Cast` (two-legged creatures) ranged-attack clips were keyed by hand.
   The scripts are in `tools/blender/`, and the `.blend` sources in `blender/` open in Blender 5.
+- **Final forms of the three starters** (Saguardian, Solardrake, Leviajaw): built from the pack's own models by script.
+  New palette, scaled features and added parts (horns, spines, tail flame, blossoms, thorns, fins). See `tools/models/`.

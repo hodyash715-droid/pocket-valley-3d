@@ -1778,7 +1778,7 @@ export function createOverworld(
           0.65,
           camGoalPos
         );
-        camDesiredTarget.set(centerX, centerY + 0.85, centerZ);
+        camDesiredTarget.set(centerX, centerY + 0.85 + (cine?.lift ?? 0), centerZ);
         // The trainer steps out of frame whenever they would stand between the lens and the action
         {
           const cx = camera.position.x;

@@ -1,4 +1,4 @@
-import { CREATURE_LIST, getSpecies, STARTER_IDS } from '../data/creatures';
+import { CREATURE_LIST, getEvolutionFamily, getSpecies, STARTER_IDS } from '../data/creatures';
 import { ITEM_LIST } from '../data/items';
 import { getMove } from '../data/moves';
 import { habitat } from '../systems/fieldGuide';
@@ -6,6 +6,7 @@ import { TYPE_COLORS } from '../data/typesChart';
 import type { AudioEngineAPI, CreatureSpecies, GameState } from '../types/game';
 import type { ModelsAndVfxContract, UiCallbacks } from '../types/modules';
 import {
+  createFamilyRow,
   createHpBarWidget,
   createSpeciesMedallion,
   createTypePill,
@@ -172,16 +173,8 @@ export function createModalsController(
 
       starterInfoContainer.append(nameRow, lore, stats, movesRow);
 
-      if (sp.evolvesTo && sp.evolveLevel) {
-        const evoTarget = getSpecies(sp.evolvesTo);
-        starterInfoContainer.appendChild(
-          el(
-            'div',
-            'evo-note',
-            `EVOLUTION: Evolves into ${evoTarget.name} at Level ${sp.evolveLevel}!`
-          )
-        );
-      }
+      // The later forms stay a surprise: silhouettes only
+      starterInfoContainer.appendChild(createFamilyRow(sp.id, (id) => id === sp.id));
     }
 
     if (starterConfirmBtn) {
@@ -405,6 +398,22 @@ export function createModalsController(
         const xpBar = createXpBarWidget();
         xpBar.set(mon.xp, mon.nextLevelXp);
 
+        // Where this partner stands in its family
+        const family = getEvolutionFamily(sp.id);
+        const stageNo = family.findIndex((f) => f.id === sp.id) + 1;
+        let growthText = '';
+        if (sp.evolvesTo && sp.evolveLevel) {
+          const next = getSpecies(sp.evolvesTo);
+          const nextName = state.seenSpecies.includes(next.id) || state.caughtSpecies.includes(next.id) ? next.name : '???';
+          growthText =
+            mon.level >= sp.evolveLevel
+              ? `Ready to evolve into ${nextName} after its next battle!`
+              : `Stage ${stageNo} of ${family.length} · evolves into ${nextName} at Lv.${sp.evolveLevel}`;
+        } else if (family.length > 1) {
+          growthText = `Stage ${stageNo} of ${family.length} · final form`;
+        }
+        const growth = el('div', `party-growth ${sp.evolveLevel && mon.level >= sp.evolveLevel ? 'is-ready' : ''}`.trim(), growthText);
+
         const statsLine = el('div', 'party-stats-mini');
         statsLine.append(
           el('span', '', `HP ${mon.currentHp}/${mon.maxHp}`),
@@ -466,7 +475,9 @@ export function createModalsController(
         store.onclick = () => callbacks.onTransfer(idx, null);
         actions.appendChild(store);
 
-        monCard.append(top, hpBar.root, xpBar.root, statsLine, movesRow, actions);
+        monCard.append(top, hpBar.root, xpBar.root, statsLine, movesRow);
+        if (growthText) monCard.appendChild(growth);
+        monCard.appendChild(actions);
         grid.appendChild(monCard);
       });
 
@@ -581,16 +592,19 @@ export function createModalsController(
       detailPanel.appendChild(el('p', 'starter-lore', sp.description));
       detailPanel.appendChild(buildStatBars(sp));
 
-      if (sp.evolvesTo && sp.evolveLevel) {
-        const target = getSpecies(sp.evolvesTo);
-        detailPanel.appendChild(
-          el(
-            'div',
-            'evo-note',
-            `Evolves into ${target.name} at Level ${sp.evolveLevel}`
-          )
-        );
-      }
+      detailPanel.appendChild(el('div', 'family-title', 'FAMILY'));
+      detailPanel.appendChild(
+        createFamilyRow(sp.id, (id) => seenSet.has(id) || caughtSet.has(id), (id) => {
+          if (id === sp.id) return;
+          selectedDexId = id;
+          audio.playSfx('ui-select');
+          grid.querySelectorAll<HTMLElement>('.dex-cell').forEach((n) => {
+            n.classList.toggle('selected', n.dataset.species === id);
+            if (n.dataset.species === id) n.scrollIntoView({ block: 'nearest' });
+          });
+          renderDetail(getSpecies(id));
+        })
+      );
     };
 
     for (const sp of CREATURE_LIST) {
@@ -602,6 +616,7 @@ export function createModalsController(
         `dex-cell ${!seen ? 'unseen' : ''} ${sp.id === selectedDexId ? 'selected' : ''}`.trim()
       );
       cell.type = 'button';
+      cell.dataset.species = sp.id;
 
       cell.appendChild(createSpeciesMedallion(sp, 'dex-cell-orb', !seen));
 

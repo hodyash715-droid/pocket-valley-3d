@@ -684,3 +684,59 @@ export function playSignature(m: M, type: ElementType, from: THREE.Vector3, to: 
     }
   }
 }
+
+/* -------------------------------------------------------------------------
+ * Evolution
+ * ------------------------------------------------------------------------- */
+/** Light gathering around a creature that is about to evolve: closing rings and motes spiralling in. */
+export function playEvolutionCharge(m: M, type: ElementType, pos: THREE.Vector3, duration: number) {
+  const c = TYPE_FX[type];
+  const ground = m.getGroundPos(pos, 0.07);
+  for (let i = 0; i < 5; i++) {
+    m.later(i * duration * 0.19, () =>
+      m.addRingPulse(ground, i % 2 ? c.core : c.mid, duration * 0.26, 5.4, 0.4, Math.PI / 2, true, 2.4)
+    );
+  }
+  pillar(m, ground, c.mid, 1.0, 7, duration * 1.05, 0.16);
+  const count = 72;
+  for (let i = 0; i < count; i++) {
+    m.later((i / count) * duration * 0.94, () => {
+      const a0 = i * 0.83;
+      const r0 = rnd(1.9, 3.2);
+      const y0 = rnd(-0.75, 0.1);
+      const col = i % 4 === 0 ? 0xffffff : i % 2 ? c.core : c.mid;
+      m.spawnParticle({
+        geo: i % 3 === 0 ? m.starGeo : m.sphereGeo,
+        color: col,
+        emissive: col,
+        emissiveIntensity: 2.8,
+        pos: pos.clone().add(new V3(Math.cos(a0) * r0, y0, Math.sin(a0) * r0)),
+        lifetime: 0.62,
+        scaleStart: 0.9,
+        scaleEnd: 0.12,
+        additive: true,
+        customUpdate: (p: ActiveParticle, t: number) => {
+          const a = a0 + t * 5.2;
+          const r = r0 * Math.pow(1 - t, 1.6);
+          p.mesh.position.set(pos.x + Math.cos(a) * r, pos.y + y0 + t * (0.9 - y0), pos.z + Math.sin(a) * r);
+        },
+      });
+    });
+  }
+}
+
+/** The burst of light when the new form breaks out. */
+export function playEvolutionBurst(m: M, type: ElementType, pos: THREE.Vector3) {
+  const c = TYPE_FX[type];
+  const ground = m.getGroundPos(pos, 0.07);
+  m.addRingPulse(ground, 0xffffff, 0.55, 0.5, 7.5, Math.PI / 2, true, 2.8);
+  m.later(0.1, () => m.addRingPulse(ground, c.mid, 0.7, 0.5, 6.2, Math.PI / 2, true, 2.4));
+  m.later(0.22, () => m.addRingPulse(ground, c.dark, 0.8, 0.5, 5.0, Math.PI / 2, true, 2.0));
+  pillar(m, ground, 0xffffff, 1.2, 9, 0.6, 0.26);
+  pillar(m, ground, c.mid, 1.9, 7, 0.95, 0.18);
+  spray(m, pos, 36, [c.core, c.mid, 0xffffff], { speed: [3.5, 7.5], up: [1.5, 5.5], gravity: 6.5, drag: 1.1, life: [0.6, 1.15], scale: 1.1 });
+  sparks(m, pos, 24, [0xffffff, c.core], [6, 12]);
+  decal(m, ground, c.mid, 2.7, 2.6, 0.22);
+  m.spawnEvolutionSparkles(pos);
+  m.later(0.45, () => m.spawnEvolutionSparkles(pos));
+}

@@ -304,6 +304,40 @@ export const MOVES: Record<string, MoveDefinition> = {
     vfx: 'windslash',
     description: 'Plummets from above in a slicing cyclone.',
   },
+  // Final-form moves
+  'fiesta-bloom': {
+    id: 'fiesta-bloom',
+    name: 'Fiesta Bloom',
+    type: 'grass',
+    category: 'special',
+    power: 100,
+    accuracy: 95,
+    maxPp: 8,
+    vfx: 'leafstorm',
+    description: 'A whirl of petals and thorns that bursts into full flower.',
+  },
+  sunfall: {
+    id: 'sunfall',
+    name: 'Sunfall',
+    type: 'fire',
+    category: 'special',
+    power: 102,
+    accuracy: 95,
+    maxPp: 8,
+    vfx: 'fireball',
+    description: 'Drops a ball of sunfire that scorches the ground.',
+  },
+  'abyss-tide': {
+    id: 'abyss-tide',
+    name: 'Abyss Tide',
+    type: 'water',
+    category: 'special',
+    power: 100,
+    accuracy: 95,
+    maxPp: 8,
+    vfx: 'waterjet',
+    description: 'Calls a deep, dark wave that crashes over the foe.',
+  },
 };
 
 export function getMove(moveId: string): MoveDefinition {

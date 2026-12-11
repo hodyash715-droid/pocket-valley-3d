@@ -29,6 +29,27 @@ export function computeStats(speciesId: string, level: number): StatBlock {
   return { hp, atk, def, spd };
 }
 
+/**
+ * Adds a move. With four moves known, the new one takes the place of the weakest (status moves first),
+ * and is skipped when it would be the weakest itself.
+ */
+export function teachMove(creature: CreatureInstance, moveId: string): boolean {
+  const def = getMove(moveId);
+  if (creature.moves.some((m) => m.moveId === def.id)) return false;
+  const slot = { moveId: def.id, pp: def.maxPp, maxPp: def.maxPp };
+  if (creature.moves.length < 4) {
+    creature.moves.push(slot);
+    return true;
+  }
+  let weakest = 0;
+  creature.moves.forEach((m, i) => {
+    if (getMove(m.moveId).power < getMove(creature.moves[weakest].moveId).power) weakest = i;
+  });
+  if (getMove(creature.moves[weakest].moveId).power > def.power) return false;
+  creature.moves[weakest] = slot;
+  return true;
+}
+
 /** Generous nostalgic XP curve so players hit Lv. 8 evolution within 10–15 minutes */
 export function xpForNextLevel(level: number): number {
   return Math.floor(28 + level * level * 7.5);
@@ -319,16 +340,8 @@ class GameStore {
       for (const entry of sp.learnset) {
         if (entry.level === creature.level) {
           const alreadyHas = creature.moves.some((m) => m.moveId === entry.moveId);
-          if (!alreadyHas) {
-            const def = getMove(entry.moveId);
-            const slot = { moveId: def.id, pp: def.maxPp, maxPp: def.maxPp };
-            if (creature.moves.length < 4) {
-              creature.moves.push(slot);
-            } else {
-              // Replace oldest non-STAB / weakest slot cleanly
-              creature.moves[0] = slot;
-            }
-            learnedMoveName = def.name;
+          if (!alreadyHas && teachMove(creature, entry.moveId)) {
+            learnedMoveName = getMove(entry.moveId).name;
           }
         }
       }
@@ -373,18 +386,12 @@ class GameStore {
     mon.maxHp = newStats.hp;
     mon.currentHp = Math.min(mon.maxHp, mon.currentHp + hpBoost);
 
-    // Ensure evolved form gets its signature level moves if missing
+    // The new form brings the moves only it can learn; moves it already forgot stay forgotten
+    const before = new Set(getSpecies(evo.fromSpeciesId).learnset.map((entry) => entry.moveId));
     const sp = getSpecies(evo.toSpeciesId);
     for (const entry of sp.learnset) {
-      if (entry.level <= mon.level && !mon.moves.some((m) => m.moveId === entry.moveId)) {
-        const def = getMove(entry.moveId);
-        const slot = { moveId: def.id, pp: def.maxPp, maxPp: def.maxPp };
-        if (mon.moves.length < 4) {
-          mon.moves.push(slot);
-        } else {
-          mon.moves[0] = slot;
-        }
-      }
+      if (entry.level > mon.level || before.has(entry.moveId)) continue;
+      if (!mon.moves.some((m) => m.moveId === entry.moveId)) teachMove(mon, entry.moveId);
     }
 
     this.registerCaught(evo.toSpeciesId);

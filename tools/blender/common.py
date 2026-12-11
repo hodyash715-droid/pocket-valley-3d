@@ -12,13 +12,23 @@ LOOKS = {
  'voltpaca':('mon-flying-alpaking-evolved','flying'),'zephyray':('mon-flying-squidle','flying'),'cactoad':('mon-big-frog','big'),
  'wispflame':('mon-flying-ghost','flying'),'shockeel':('mon-big-birb','big'),'crystalynx':('mon-flying-hywirl','flying'),
  'nimbuluma':('mon-flying-tribal','flying'),
+ 'saguardian':('mon-big-cactoro-final','big'),'solardrake':('mon-flying-dragon-final','flying'),'leviajaw':('mon-big-fish-final','big'),
+ 'kingcap':('mon-big-mushroomking','big'),'hushlet':('mon-blob-ninja','blob'),'hushblade':('mon-big-ninja','big'),
+ 'curlbud':('mon-blob-alien','blob'),'vinewhorl':('mon-big-alien','big'),'voltuno':('mon-flying-alpaking','flying'),
+ 'zapnib':('mon-blob-birb','blob'),'flapkin':('mon-flying-goleling','flying'),'flapking':('mon-flying-goleling-evolved','flying'),
+ 'grimwick':('mon-flying-ghost-skull','flying'),'beadwing':('mon-flying-glub','flying'),'totemwing':('mon-flying-glub-evolved','flying'),
 }
+# Final forms carry no clips of their own: pose them with the clips of the stage they were built from.
+CLIPS = {'mon-big-cactoro-final':'mon-big-cactoro','mon-flying-dragon-final':'mon-flying-dragon-evolved','mon-big-fish-final':'mon-big-fish'}
 MODELS = '/home/user/pv/src/assets/models/'
 
 def reset():
     bpy.ops.wm.read_factory_settings(use_empty=True)
 
 def import_glb(path):
+    donor = CLIPS.get(path.split('/')[-1].replace('.glb',''))
+    if donor:
+        for o in import_glb(MODELS+donor+'.glb'): bpy.data.objects.remove(o, do_unlink=True)
     before = set(bpy.data.objects)
     bpy.ops.import_scene.gltf(filepath=path)
     new = [o for o in bpy.data.objects if o not in before]

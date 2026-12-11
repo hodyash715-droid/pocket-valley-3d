@@ -1,3 +1,4 @@
+import { getEvolutionFamily } from '../data/creatures';
 import { TYPE_COLORS, TYPE_LABELS } from '../data/typesChart';
 import { creaturePortrait } from '../assets/portraits';
 import type {
@@ -334,4 +335,42 @@ export function runTypewriter(options: TypewriterRunOptions): TypewriterSession 
       completeResolve();
     },
   };
+}
+
+/**
+ * A species' whole family in a row: stage, arrow with the level, next stage.
+ * Stages the player has not met yet stay silhouettes. `onPick` makes the stages clickable.
+ */
+export function createFamilyRow(
+  speciesId: string,
+  known: (id: string) => boolean,
+  onPick?: (id: string) => void
+): HTMLDivElement {
+  const family = getEvolutionFamily(speciesId);
+  const row = el('div', 'family-row');
+  if (family.length === 1) {
+    row.classList.add('is-single');
+    row.textContent = 'This creature does not evolve.';
+    return row;
+  }
+  family.forEach((sp, i) => {
+    if (i > 0) {
+      const arrow = el('div', 'family-arrow');
+      arrow.append(el('span', '', '➜'), el('small', '', `Lv ${family[i - 1].evolveLevel}`));
+      row.appendChild(arrow);
+    }
+    const isKnown = known(sp.id);
+    const cls = `family-stage ${sp.id === speciesId ? 'is-current' : ''} ${isKnown ? '' : 'is-unknown'}`.trim();
+    const stage = onPick ? el('button', cls) : el('div', cls);
+    if (onPick) {
+      (stage as HTMLButtonElement).type = 'button';
+      stage.addEventListener('click', () => onPick(sp.id));
+    }
+    stage.append(
+      createSpeciesMedallion(sp, 'family-medallion', !isKnown),
+      el('span', 'family-name', isKnown ? sp.name : '???')
+    );
+    row.appendChild(stage);
+  });
+  return row;
 }

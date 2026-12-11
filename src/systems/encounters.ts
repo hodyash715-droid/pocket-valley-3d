@@ -1,4 +1,4 @@
-import { getRivalStarterId, getSpecies } from '../data/creatures';
+import { getFormAtLevel, getRivalStarterId, getSpecies } from '../data/creatures';
 import { getMove } from '../data/moves';
 import { WORLD_LAYOUT } from '../data/worldLayout';
 import { createCreatureInstance, gameStore } from '../state/gameStore';
@@ -69,7 +69,7 @@ export function createTrainerBattleContext(npc: NpcDefinition): BattleContext {
   // 'RIVAL_STARTER' stands for Kai's partner from the lab, fully grown by the summit.
   const rivalStarter = getRivalStarterId(gameStore.getState().starterSpeciesId ?? 'emberkit');
   const enemyParty = partySpecs.map((spec) => {
-    const id = spec.speciesId === 'RIVAL_STARTER' ? getSpecies(rivalStarter).evolvesTo ?? rivalStarter : spec.speciesId;
+    const id = spec.speciesId === 'RIVAL_STARTER' ? getFormAtLevel(rivalStarter, spec.level) : spec.speciesId;
     return createCreatureInstance(id, spec.level);
   });
   const isGymLeader = npc.role === 'gym-leader';
