@@ -9,3 +9,7 @@ Node scripts (gltf-transform + gl-matrix). Run `npm i @gltf-transform/core @gltf
 - `meshkit.mjs` holds the helpers: palette recolouring, mesh islands, surface lookup, part placement, cone / ball / drop shapes.
 - `atlas.py <pack atlas 32px> final-atlas.png` adds the final forms' colours to free cells of the pack's palette atlas.
 - `probe.mjs <glb> "<cell;cell>" [axis] [step]` prints where each palette colour sits on a model, slice by slice.
+- `build.mjs <design.json> <source.glb> <out.glb>` merges a creature design made in Blender (see `../blender/evolve`) into a
+  skinned GLB: reshaped body vertices, repainted areas (new colours go into unused palette cells), limbs re-bound to one
+  bone, and new parts skinned to the body next to them. The result carries no animation.
+- `info.mjs <glb>` lists a model's joints and the palette colours it uses.

@@ -8,14 +8,19 @@ export class Model {
   constructor(doc) {
     this.doc = doc;
     const root = doc.getRoot();
-    this.skin = root.listSkins()[0];
+    // The body is the largest skinned mesh; a held weapon or a separate eye stays as it is (this.others).
+    const holders = root.listNodes().filter((n) => n.getMesh() && n.getSkin());
+    const size = (n) => n.getMesh().listPrimitives().reduce((s, p) => s + p.getAttribute('POSITION').getCount(), 0);
+    holders.sort((a, b) => size(b) - size(a));
+    const main = holders[0];
+    if (main.getMesh().listPrimitives().length !== 1) throw new Error('expected a single primitive');
+    this.skin = main.getSkin();
     this.joints = this.skin.listJoints();
     this.jointIndex = new Map(this.joints.map((j, i) => [j.getName(), i]));
     const ibm = this.skin.getInverseBindMatrices().getArray();
     this.bind = this.joints.map((_, i) => mat4.invert(mat4.create(), ibm.slice(i * 16, i * 16 + 16)));
-    const prims = root.listMeshes().flatMap((m) => m.listPrimitives());
-    if (prims.length !== 1) throw new Error('expected a single primitive');
-    this.prim = prims[0];
+    this.prim = main.getMesh().listPrimitives()[0];
+    this.others = holders.slice(1).flatMap((n) => n.getMesh().listPrimitives());
     const get = (name) => this.prim.getAttribute(name);
     const n = get('POSITION').getCount();
     this.pos = []; this.nor = []; this.uv = []; this.jnt = []; this.wgt = [];

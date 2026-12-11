@@ -63,7 +63,7 @@ function buildStatBars(sp: CreatureSpecies): HTMLDivElement {
     const line = el('div', 'stat-bar-line');
     const track = el('div', 'stat-bar-track');
     const fill = el('div', 'stat-bar-fill');
-    fill.style.width = `${Math.min(100, Math.round((val / 100) * 100))}%`;
+    fill.style.width = `${Math.min(100, Math.round((val / 130) * 100))}%`;
     fill.style.backgroundColor = accent;
     track.appendChild(fill);
     line.append(el('span', '', label), track, el('span', '', String(val)));

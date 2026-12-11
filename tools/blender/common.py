@@ -17,9 +17,11 @@ LOOKS = {
  'curlbud':('mon-blob-alien','blob'),'vinewhorl':('mon-big-alien','big'),'voltuno':('mon-flying-alpaking','flying'),
  'zapnib':('mon-blob-birb','blob'),'flapkin':('mon-flying-goleling','flying'),'flapking':('mon-flying-goleling-evolved','flying'),
  'grimwick':('mon-flying-ghost-skull','flying'),'beadwing':('mon-flying-glub','flying'),'totemwing':('mon-flying-glub-evolved','flying'),
+ 'tempestrel':('mon-evo-tempestrel','flying'),'duskreaver':('mon-evo-duskreaver','big'),'thundrone':('mon-evo-thundrone','flying'),'frostitan':('mon-evo-frostitan','big'),'infernarch':('mon-evo-infernarch','big'),'thornolith':('mon-evo-thornolith','blob'),'whorlbloom':('mon-evo-whorlbloom','big'),'voltquin':('mon-evo-voltquin','flying'),'squallfang':('mon-evo-squallfang','big'),'zephlet':('mon-evo-zephlet','flying'),'zephyrion':('mon-evo-zephyrion','flying'),'tadbit':('mon-evo-tadbit','big'),'venoleap':('mon-evo-venoleap','big'),'flaperor':('mon-evo-flaperor','flying'),'mournblaze':('mon-evo-mournblaze','flying'),'totemarch':('mon-evo-totemarch','flying'),'shardlet':('mon-evo-shardlet','flying'),'prismarch':('mon-evo-prismarch','flying'),
 }
 # Final forms carry no clips of their own: pose them with the clips of the stage they were built from.
-CLIPS = {'mon-big-cactoro-final':'mon-big-cactoro','mon-flying-dragon-final':'mon-flying-dragon-evolved','mon-big-fish-final':'mon-big-fish'}
+CLIPS = {'mon-big-cactoro-final':'mon-big-cactoro','mon-flying-dragon-final':'mon-flying-dragon-evolved','mon-big-fish-final':'mon-big-fish',
+ 'mon-evo-tempestrel':'mon-flying-pigeon','mon-evo-duskreaver':'mon-big-ninja','mon-evo-thundrone':'mon-flying-armabee-evolved','mon-evo-frostitan':'mon-big-yeti','mon-evo-infernarch':'mon-big-demon','mon-evo-thornolith':'mon-blob-greenspikyblob','mon-evo-whorlbloom':'mon-big-alien','mon-evo-voltquin':'mon-flying-alpaking-evolved','mon-evo-squallfang':'mon-big-birb','mon-evo-zephlet':'mon-flying-squidle','mon-evo-zephyrion':'mon-flying-squidle','mon-evo-tadbit':'mon-big-frog','mon-evo-venoleap':'mon-big-frog','mon-evo-flaperor':'mon-flying-goleling-evolved','mon-evo-mournblaze':'mon-flying-ghost-skull','mon-evo-totemarch':'mon-flying-glub-evolved','mon-evo-shardlet':'mon-flying-hywirl','mon-evo-prismarch':'mon-flying-hywirl'}
 MODELS = '/home/user/pv/src/assets/models/'
 
 def reset():

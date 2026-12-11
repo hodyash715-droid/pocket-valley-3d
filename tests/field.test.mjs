@@ -166,6 +166,21 @@ test('every species is reachable and has four techniques',()=>{
   for(const sp of CREATURE_LIST)assert.equal(new Set(techniques(mon(sp.id,2)).map(m=>m.id)).size,4);
 });
 
+test('every catchable creature belongs to a family of three stages, each stage stronger and later than the last',()=>{
+  for(const sp of CREATURE_LIST){
+    if(sp.id==='nimbuluma'){assert.equal(family(sp.id).length,1);continue;}
+    const f=family(sp.id);
+    assert.equal(f.length,3,sp.id);
+    const total=(x)=>x.baseStats.hp+x.baseStats.atk+x.baseStats.def+x.baseStats.spd;
+    assert.ok(total(f[0])<total(f[1])&&total(f[1])<total(f[2]),sp.id+' stats');
+    assert.ok(f[0].evolveLevel<f[1].evolveLevel,sp.id+' levels');
+    assert.equal(f[2].evolvesTo,undefined);
+    // the last stage learns something at the level it arrives
+    assert.ok(f[2].learnset.some(l=>l.level===f[1].evolveLevel),sp.id+' final move');
+  }
+  assert.equal(new Set(CREATURE_LIST.map(sp=>sp.dexNumber)).size,CREATURE_LIST.length);
+});
+
 test('direct control: steering moves the selected partner, dodge dash bursts and refunds a wind-up',()=>{
   reset();const b=fight(wild('acornip',2));b.advance(.5);
   // Steering: the partner under control follows the movement input, and stands still without it.

@@ -15,7 +15,7 @@ interface CreatureLook {
   rig: RigKind;
   /** Uses its held weapon to attack instead of a punch. */
   weapon?: boolean;
-  /** Final forms are built from the previous stage's model and play its clips. */
+  /** Built forms (tools/blender/evolve, tools/models) carry no clips: they play the clips of the model they were made from. */
   clips?: string;
 }
 
@@ -52,6 +52,24 @@ const LOOKS: Record<string, CreatureLook> = {
   saguardian: { asset: 'mon-big-cactoro-final', rig: 'big', clips: 'mon-big-cactoro' },
   solardrake: { asset: 'mon-flying-dragon-final', rig: 'flying', clips: 'mon-flying-dragon-evolved' },
   leviajaw: { asset: 'mon-big-fish-final', rig: 'big', clips: 'mon-big-fish' },
+  tempestrel: { asset: 'mon-evo-tempestrel', rig: 'flying', clips: 'mon-flying-pigeon' },
+  duskreaver: { asset: 'mon-evo-duskreaver', rig: 'big', clips: 'mon-big-ninja', weapon: true },
+  thundrone: { asset: 'mon-evo-thundrone', rig: 'flying', clips: 'mon-flying-armabee-evolved' },
+  frostitan: { asset: 'mon-evo-frostitan', rig: 'big', clips: 'mon-big-yeti' },
+  infernarch: { asset: 'mon-evo-infernarch', rig: 'big', clips: 'mon-big-demon', weapon: true },
+  thornolith: { asset: 'mon-evo-thornolith', rig: 'blob', clips: 'mon-blob-greenspikyblob' },
+  whorlbloom: { asset: 'mon-evo-whorlbloom', rig: 'big', clips: 'mon-big-alien' },
+  voltquin: { asset: 'mon-evo-voltquin', rig: 'flying', clips: 'mon-flying-alpaking-evolved' },
+  squallfang: { asset: 'mon-evo-squallfang', rig: 'big', clips: 'mon-big-birb' },
+  zephlet: { asset: 'mon-evo-zephlet', rig: 'flying', clips: 'mon-flying-squidle' },
+  zephyrion: { asset: 'mon-evo-zephyrion', rig: 'flying', clips: 'mon-flying-squidle' },
+  tadbit: { asset: 'mon-evo-tadbit', rig: 'big', clips: 'mon-big-frog' },
+  venoleap: { asset: 'mon-evo-venoleap', rig: 'big', clips: 'mon-big-frog' },
+  flaperor: { asset: 'mon-evo-flaperor', rig: 'flying', clips: 'mon-flying-goleling-evolved' },
+  mournblaze: { asset: 'mon-evo-mournblaze', rig: 'flying', clips: 'mon-flying-ghost-skull' },
+  totemarch: { asset: 'mon-evo-totemarch', rig: 'flying', clips: 'mon-flying-glub-evolved' },
+  shardlet: { asset: 'mon-evo-shardlet', rig: 'flying', clips: 'mon-flying-hywirl' },
+  prismarch: { asset: 'mon-evo-prismarch', rig: 'flying', clips: 'mon-flying-hywirl' },
   kingcap: { asset: 'mon-big-mushroomking', rig: 'big', weapon: true },
   hushlet: { asset: 'mon-blob-ninja', rig: 'blob' },
   hushblade: { asset: 'mon-big-ninja', rig: 'big', weapon: true },
