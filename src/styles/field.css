@@ -306,7 +306,7 @@
 }
 .field-moves {
   display: grid;
-  grid-template-columns: repeat(4, 132px);
+  grid-template-columns: repeat(4, 164px);
   gap: 8px;
 }
 .field-moves button {
@@ -344,7 +344,7 @@
 }
 .field-moves strong {
   position: relative;
-  font-size: 14px;
+  font-size: 13.5px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

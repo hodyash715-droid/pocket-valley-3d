@@ -1,90 +1,174 @@
 import * as THREE from 'three';
-import { batchRigidModel } from '../world/staticBatch';
+import { findClip, getModelAsset, instantiateModel } from '../assets/library';
 import { getSpecies } from '../data/creatures';
 import type { CreatureAnimState, CreatureModelHandle } from '../types/game';
-import {
-  applyGlowWhite,
-  collectGlowMaterials,
-  createContactShadow,
-  disposeObject3D,
-  enableShadows,
-} from './materials';
-import type { CreatureBuilderFn } from './builders/rigTypes';
-import * as originals from './builders/originals';
-import * as wild from './builders/originals2';
+import { applyGlowWhite, collectGlowMaterials, createContactShadow } from './materials';
 
-// species id -> builder; ids stay stable for saves, designs are Pocket Valley originals.
-const CREATURE_BUILDERS: Record<string, CreatureBuilderFn> = {
-  sproutling: originals.buildFawnlet,
-  floradon: originals.buildGrovestag,
-  emberkit: originals.buildEmberkit,
-  pyrodrake: originals.buildPyrovix,
-  aquashell: originals.buildPaddlotl,
-  tidaltort: originals.buildTidalotl,
-  breezeling: wild.buildBreezeling,
-  galeplume: wild.buildGaleplume,
-  acornip: wild.buildAcornip,
-  oakquill: wild.buildOakquill,
-  mossbug: wild.buildMossnail,
-  shroomshell: wild.buildCapshell,
-  sparkmouse: wild.buildGlowbug,
-  lumimoth: wild.buildLumimoth,
-  ripploon: wild.buildRipploon,
-  brinewal: wild.buildBrinewal,
-  cinderpup: wild.buildCindersnout,
-  magmaboar: wild.buildMagmaboar,
-  pebblor: wild.buildPebblor,
-  bouldillo: wild.buildBouldillo,
-  granitox: wild.buildGranitox,
-  voltpaca: wild.buildVoltpaca,
-  zephyray: wild.buildZephyray,
-  cactoad: wild.buildCactoad,
-  wispflame: wild.buildWispwick,
-  shockeel: wild.buildZapeel,
-  crystalynx: wild.buildCrystalynx,
-  nimbuluma: wild.buildNimbuluma,
+/**
+ * Creatures are rigged, hand-animated models (see CREDITS.md). Three body plans share three
+ * animation sets; the short procedural lunge / recoil on top keeps battles snappy and readable.
+ */
+type RigKind = 'blob' | 'big' | 'flying';
+
+interface CreatureLook {
+  asset: string;
+  rig: RigKind;
+  /** Uses its held weapon to attack instead of a punch. */
+  weapon?: boolean;
+}
+
+// species id -> model. Ids are stable save keys.
+const LOOKS: Record<string, CreatureLook> = {
+  sproutling: { asset: 'mon-blob-cactoro', rig: 'blob' },
+  floradon: { asset: 'mon-big-cactoro', rig: 'big' },
+  emberkit: { asset: 'mon-flying-dragon', rig: 'flying' },
+  pyrodrake: { asset: 'mon-flying-dragon-evolved', rig: 'flying' },
+  aquashell: { asset: 'mon-blob-fish', rig: 'blob' },
+  tidaltort: { asset: 'mon-big-fish', rig: 'big' },
+  breezeling: { asset: 'mon-blob-pigeon', rig: 'blob' },
+  galeplume: { asset: 'mon-flying-pigeon', rig: 'flying' },
+  acornip: { asset: 'mon-blob-orc', rig: 'blob' },
+  oakquill: { asset: 'mon-big-orc', rig: 'big', weapon: true },
+  mossbug: { asset: 'mon-blob-mushnub', rig: 'blob' },
+  shroomshell: { asset: 'mon-blob-mushnub-evolved', rig: 'blob' },
+  sparkmouse: { asset: 'mon-flying-armabee', rig: 'flying' },
+  lumimoth: { asset: 'mon-flying-armabee-evolved', rig: 'flying' },
+  ripploon: { asset: 'mon-blob-yeti', rig: 'blob' },
+  brinewal: { asset: 'mon-big-yeti', rig: 'big' },
+  cinderpup: { asset: 'mon-flying-demon', rig: 'flying' },
+  magmaboar: { asset: 'mon-big-demon', rig: 'big', weapon: true },
+  pebblor: { asset: 'mon-blob-greenblob', rig: 'blob' },
+  bouldillo: { asset: 'mon-blob-greenspikyblob', rig: 'blob' },
+  granitox: { asset: 'mon-big-orc-skull', rig: 'big', weapon: true },
+  voltpaca: { asset: 'mon-flying-alpaking-evolved', rig: 'flying' },
+  zephyray: { asset: 'mon-flying-squidle', rig: 'flying' },
+  cactoad: { asset: 'mon-big-frog', rig: 'big' },
+  wispflame: { asset: 'mon-flying-ghost', rig: 'flying' },
+  shockeel: { asset: 'mon-big-birb', rig: 'big' },
+  crystalynx: { asset: 'mon-flying-hywirl', rig: 'flying' },
+  nimbuluma: { asset: 'mon-flying-tribal', rig: 'flying' },
+};
+
+const RIG_CLIPS: Record<RigKind, { idle: string; walk: string; attack: string[]; hit: string; faint: string; celebrate: string[] }> = {
+  blob: { idle: 'Idle', walk: 'Walk', attack: ['Bite_Front'], hit: 'HitRecieve', faint: 'Death', celebrate: ['Dance', 'Jump'] },
+  big: { idle: 'Idle', walk: 'Run', attack: ['Punch'], hit: 'HitReact', faint: 'Death', celebrate: ['Wave', 'Yes'] },
+  flying: { idle: 'Flying_Idle', walk: 'Fast_Flying', attack: ['Headbutt', 'Punch'], hit: 'HitReact', faint: 'Death', celebrate: ['Yes'] },
 };
 
 const ATTACK_DURATION = 0.46;
 const HIT_DURATION = 0.42;
-const FAINT_DURATION = 0.55;
+const FAINT_DURATION = 0.8;
+/** Body size of a scale-1 creature in world units. */
+const BASE_SIZE = 1.22;
+
+interface AssetFit {
+  scale: number;
+  lift: number;
+  shadow: number;
+}
+
+const fitCache = new Map<string, AssetFit>();
+const fitBox = new THREE.Box3();
+const fitSize = new THREE.Vector3();
+
+/** Normalises every model to the same body size (wings count less than the body), feet on the ground. */
+function fitAsset(look: CreatureLook, speciesScale: number): AssetFit {
+  const key = `${look.asset}|${speciesScale}`;
+  const cached = fitCache.get(key);
+  if (cached) return cached;
+  const scene = getModelAsset(look.asset).scene;
+  scene.updateMatrixWorld(true);
+  fitBox.setFromObject(scene);
+  fitBox.getSize(fitSize);
+  const body = Math.max(fitSize.y, fitSize.z, fitSize.x * (look.rig === 'flying' ? 0.6 : 0.72), 0.01);
+  const target = BASE_SIZE * speciesScale;
+  const scale = target / body;
+  const hover = look.rig === 'flying' ? target * 0.3 : 0;
+  const fit: AssetFit = {
+    scale,
+    lift: -fitBox.min.y * scale + hover,
+    shadow: Math.min(fitSize.x * (look.rig === 'flying' ? 0.3 : 0.45), fitSize.z * 0.8 + 0.2) * scale,
+  };
+  fitCache.set(key, fit);
+  return fit;
+}
 
 export function createCreatureModel(speciesId: string): CreatureModelHandle {
   const species = getSpecies(speciesId);
-  const builder = CREATURE_BUILDERS[species.id] ?? originals.buildEmberkit;
+  const look = LOOKS[species.id] ?? LOOKS.emberkit;
+  const fit = fitAsset(look, species.scale);
+  const k = species.scale;
 
   const group = new THREE.Group();
   group.name = `creature-${species.id}`;
+  // Already sized for the field: world and battle code must not rescale by bounding box (wings would shrink it).
+  group.userData.fitted = true;
 
-  const rig = builder(species);
-  const { rigRoot } = rig;
+  // rigRoot carries the quick procedural impulses; the skeleton animates inside it.
+  const rigRoot = new THREE.Group();
+  group.add(rigRoot);
+  const model = instantiateModel(look.asset);
+  model.scale.setScalar(fit.scale);
+  model.position.y = fit.lift;
+  rigRoot.add(model);
 
-  // Apply species scale on inner scaleRoot so external callers can freely animate group.scale!
-  const scaleRoot = new THREE.Group();
-  scaleRoot.scale.setScalar(species.scale);
-  scaleRoot.add(rigRoot);
-  group.add(scaleRoot);
+  model.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    const mat = (mesh.material as THREE.MeshStandardMaterial).clone();
+    mat.roughness = 0.78;
+    mat.metalness = 0;
+    mesh.material = mat;
+    mesh.castShadow = true;
+    mesh.receiveShadow = false;
+    mesh.frustumCulled = false;
+  });
 
-  // Grounded soft circular contact shadow disc at y = 0.02 (scales with species.scale)
-  const baseShadowX = rig.shadowRadiusX * species.scale;
-  const baseShadowZ = rig.shadowRadiusZ * species.scale;
-  const shadowDisc = createContactShadow(baseShadowX, baseShadowZ);
+  const baseShadow = Math.max(0.3, fit.shadow);
+  const shadowDisc = createContactShadow(baseShadow, baseShadow * 0.86);
   group.add(shadowDisc);
 
-  // Enable clean shadow casting/receiving across sculpted parts
-  enableShadows(scaleRoot);
+  const glowEntries = collectGlowMaterials(model);
 
-  // Track all materials for smooth radiant emissive white blending (hit flash + evolution)
-  const glowEntries = collectGlowMaterials(scaleRoot);
+  // ==========================
+  // SKELETAL ANIMATION
+  // ==========================
+  const clips = getModelAsset(look.asset).clips;
+  const names = RIG_CLIPS[look.rig];
+  const mixer = new THREE.AnimationMixer(model);
+  const action = (...wanted: string[]): THREE.AnimationAction | null => {
+    const clip = findClip(clips, ...wanted);
+    return clip ? mixer.clipAction(clip) : null;
+  };
+  const once = (a: THREE.AnimationAction | null): THREE.AnimationAction | null => {
+    if (a) {
+      a.setLoop(THREE.LoopOnce, 1);
+      a.clampWhenFinished = true;
+    }
+    return a;
+  };
+  const idle = action(names.idle);
+  const walk = action(names.walk) ?? idle;
+  const celebrate = action(...names.celebrate) ?? idle;
+  const attack = once(action(...(look.weapon ? ['Weapon', ...names.attack] : names.attack)));
+  const hit = once(action(names.hit));
+  const faint = once(action(names.faint));
 
-  // Capture base rest poses of articulated sub-parts so animations compose cleanly
-  const baseHeadRot = rig.head ? rig.head.rotation.clone() : null;
-  const baseTailRot = rig.tail ? rig.tail.rotation.clone() : null;
-  const baseLeftWingRot = rig.leftWing ? rig.leftWing.rotation.clone() : null;
-  const baseRightWingRot = rig.rightWing ? rig.rightWing.rotation.clone() : null;
-  const baseLeftArmRot = rig.leftArm ? rig.leftArm.rotation.clone() : null;
-  const baseRightArmRot = rig.rightArm ? rig.rightArm.rotation.clone() : null;
-  const baseLegRots = (rig.legs ?? []).map((l) => l.rotation.clone());
+  let current: THREE.AnimationAction | null = null;
+  const fadeTo = (next: THREE.AnimationAction | null, fade: number, speed = 1, restart = false): void => {
+    if (!next) return;
+    if (next === current && !restart) {
+      next.timeScale = speed;
+      return;
+    }
+    next.enabled = true;
+    next.reset();
+    next.timeScale = speed;
+    next.play();
+    if (current && current !== next) next.crossFadeFrom(current, fade, false);
+    current = next;
+  };
+  const fitSpeed = (a: THREE.AnimationAction | null, seconds: number): number => (a ? a.getClip().duration / seconds : 1);
 
   let animState: CreatureAnimState = 'idle';
   let attackTimer = 0;
@@ -94,27 +178,34 @@ export function createCreatureModel(speciesId: string): CreatureModelHandle {
   let manualGlowWhite = 0;
   let lastAppliedGlow = 0;
   let disposed = false;
+  // Stagger idles so a herd does not breathe in unison.
+  const phase = Math.random() * 10;
 
-  const setAnim = (state: CreatureAnimState): void => {
-    animState = state;
-    if (state === 'attack') {
-      attackTimer = ATTACK_DURATION;
-    } else if (state === 'hit') {
-      hitTimer = HIT_DURATION;
-    } else if (state !== 'faint') {
-      faintProgress = 0;
-    }
-    if (state !== 'evolve') {
-      evolveTime = 0;
-    }
-  };
+  fadeTo(idle, 0);
+  if (idle) idle.time = (phase % 1) * idle.getClip().duration;
 
   const triggerAttack = (): void => {
     attackTimer = ATTACK_DURATION;
+    fadeTo(attack, 0.06, fitSpeed(attack, ATTACK_DURATION + 0.16), true);
   };
 
   const triggerHit = (): void => {
     hitTimer = HIT_DURATION;
+    if (animState !== 'faint') fadeTo(hit, 0.05, fitSpeed(hit, HIT_DURATION + 0.1), true);
+  };
+
+  const setAnim = (state: CreatureAnimState): void => {
+    const previous = animState;
+    animState = state;
+    if (state === 'attack') triggerAttack();
+    else if (state === 'hit') triggerHit();
+    else if (state === 'faint') {
+      if (previous !== 'faint') {
+        faintProgress = 0;
+        fadeTo(faint, 0.08, fitSpeed(faint, FAINT_DURATION * 0.75), true);
+      }
+    } else faintProgress = 0;
+    if (state !== 'evolve') evolveTime = 0;
   };
 
   const setGlowWhite = (amount: number): void => {
@@ -129,14 +220,11 @@ export function createCreatureModel(speciesId: string): CreatureModelHandle {
     if (disposed) return;
     const safeDt = Math.min(Math.max(dt, 0), 0.1);
 
-    // Advance one-shot timers
     let attackProgress = 0;
     if (attackTimer > 0) {
       attackTimer = Math.max(0, attackTimer - safeDt);
       attackProgress = 1 - attackTimer / ATTACK_DURATION;
-      if (attackTimer === 0 && animState === 'attack') {
-        animState = 'idle';
-      }
+      if (attackTimer === 0 && animState === 'attack') animState = 'idle';
     }
 
     let hitProgress = 0;
@@ -146,186 +234,87 @@ export function createCreatureModel(speciesId: string): CreatureModelHandle {
       hitProgress = 1 - hitTimer / HIT_DURATION;
       // Crisp double-pulse white hit flash
       hitFlashWhite =
-        hitProgress < 0.25
-          ? 0.92
-          : hitProgress < 0.45
-            ? 0.25
-            : hitProgress < 0.68
-              ? 0.78
-              : Math.max(0, (1 - hitProgress) * 1.4);
-      if (hitTimer === 0 && animState === 'hit') {
-        animState = 'idle';
-      }
+        hitProgress < 0.25 ? 0.92 : hitProgress < 0.45 ? 0.25 : hitProgress < 0.68 ? 0.78 : Math.max(0, (1 - hitProgress) * 1.4);
+      if (hitTimer === 0 && animState === 'hit') animState = 'idle';
     }
 
-    // Reset rigRoot transform before composing state + one-shot impulses
+    // 1. Looping clip for the current state, once any one-shot has played out
+    if (animState !== 'faint' && attackTimer <= 0 && hitTimer <= 0) {
+      if (animState === 'walk') fadeTo(walk, 0.16, look.rig === 'big' ? 1.15 : 1.3);
+      else if (animState === 'celebrate') fadeTo(celebrate, 0.18, 1.25);
+      else fadeTo(idle, 0.2);
+    }
+    mixer.update(safeDt);
+
+    // 2. Quick procedural impulses on the whole body
     let posX = 0;
-    let posY = rig.baseHoverY ?? 0;
+    let posY = 0;
     let posZ = 0;
     let rotX = 0;
     let rotY = 0;
     let rotZ = 0;
-    let scaleX = 1;
-    let scaleY = 1;
-    let scaleZ = 1;
+    let scale = 1;
+    let stretchY = 1;
 
-    // 1. Base animation state
     if (animState === 'faint') {
       faintProgress = Math.min(1, faintProgress + safeDt / FAINT_DURATION);
-      const ease = faintProgress * faintProgress;
-      posY -= ease * 0.42;
-      rotX += ease * 0.95;
-      rotZ += ease * 0.48;
-      const shrink = Math.max(0.02, 1 - ease * 0.94);
-      scaleX = shrink;
-      scaleY = shrink * (1 - ease * 0.35);
-      scaleZ = shrink;
+      const sink = Math.max(0, (faintProgress - 0.6) / 0.4);
+      const ease = sink * sink;
+      scale = Math.max(0.02, 1 - ease * 0.98);
+      posY -= ease * 0.25 * k;
     } else if (animState === 'evolve') {
       evolveTime += safeDt;
       const spinSpeed = 2.6 + Math.min(evolveTime * 2.2, 12);
-      posY += 0.24 + Math.sin(elapsed * 6.5) * 0.08;
+      posY += (0.24 + Math.sin(elapsed * 6.5) * 0.08) * k;
       rotY = (rigRoot.rotation.y + spinSpeed * safeDt) % (Math.PI * 2);
       const pulse = 1 + Math.sin(elapsed * 16) * 0.06;
-      scaleX = pulse;
-      scaleY = 1 / Math.sqrt(pulse);
-      scaleZ = pulse;
+      scale = pulse;
+      stretchY = 1 / (pulse * Math.sqrt(pulse));
     } else if (animState === 'celebrate') {
-      const hopPhase = Math.abs(Math.sin(elapsed * 7.2));
-      posY += hopPhase * 0.36;
-      rotZ += Math.sin(elapsed * 7.2) * 0.14;
-      scaleY = 0.92 + hopPhase * 0.16;
-      scaleX = 1.05 - hopPhase * 0.07;
-      scaleZ = 1.05 - hopPhase * 0.07;
-    } else if (animState === 'walk') {
-      const stride = Math.sin(elapsed * 9.5);
-      posY += Math.abs(stride) * 0.095;
-      rotZ += stride * 0.075;
-      rotX += 0.06;
-    } else {
-      // Lively idle breathing + subtle grounded bob
-      const breath = Math.sin(elapsed * 2.9);
-      scaleY = 1 + breath * 0.032;
-      scaleX = 1 - breath * 0.018;
-      scaleZ = 1 - breath * 0.018;
-      posY += Math.max(0, breath) * 0.022;
+      const hop = Math.abs(Math.sin((elapsed + phase) * 6.4));
+      posY += hop * 0.2 * k;
+    } else if (look.rig === 'flying') {
+      posY += Math.sin((elapsed + phase) * 2.3) * 0.05 * k;
     }
 
-    // 2. Snappy forward attack lunge overlay
     if (attackProgress > 0 && animState !== 'faint') {
       if (attackProgress < 0.26) {
-        // Quick wind-up crouch
         const t = attackProgress / 0.26;
-        posZ -= t * 0.2;
-        rotX -= t * 0.14;
-        scaleY *= 1 - t * 0.12;
-        scaleZ *= 1 + t * 0.1;
+        posZ -= t * 0.2 * k;
+        rotX -= t * 0.1;
       } else if (attackProgress < 0.62) {
-        // Explosive forward strike lunge (+Z)
         const t = (attackProgress - 0.26) / 0.36;
         const burst = Math.sin(t * Math.PI);
-        posZ += -0.2 * (1 - t) + burst * 0.72;
-        posY += burst * 0.2;
-        rotX += burst * 0.24;
-        scaleZ *= 1 + burst * 0.16;
-        scaleY *= 1 - burst * 0.08;
+        posZ += (-0.2 * (1 - t) + burst * 0.72) * k;
+        posY += burst * 0.14 * k;
+        rotX += burst * 0.16;
       } else {
-        // Elastic spring settle
         const t = (attackProgress - 0.62) / 0.38;
-        const settle = Math.sin(t * Math.PI) * (1 - t) * 0.1;
-        posZ -= settle;
+        posZ -= Math.sin(t * Math.PI) * (1 - t) * 0.1 * k;
       }
     }
 
-    // 3. Crisp hit recoil & rattle overlay
     if (hitProgress > 0 && animState !== 'faint') {
       const decay = 1 - hitProgress;
-      const knock = Math.sin(Math.min(1, hitProgress * 2.2) * Math.PI) * 0.34;
-      posZ -= knock;
-      posX += Math.sin(hitProgress * Math.PI * 10) * 0.12 * decay;
-      rotX -= knock * 0.72;
-      rotZ += Math.sin(hitProgress * Math.PI * 8) * 0.18 * decay;
+      const knock = Math.sin(Math.min(1, hitProgress * 2.2) * Math.PI) * 0.3;
+      posZ -= knock * k;
+      posX += Math.sin(hitProgress * Math.PI * 10) * 0.1 * decay * k;
+      rotX -= knock * 0.5;
+      rotZ += Math.sin(hitProgress * Math.PI * 8) * 0.14 * decay;
     }
 
     rigRoot.position.set(posX, posY, posZ);
     rigRoot.rotation.set(rotX, rotY, rotZ);
-    rigRoot.scale.set(scaleX, scaleY, scaleZ);
+    rigRoot.scale.set(scale, scale * stretchY, scale);
 
-    // 4. Articulated head, tail, limbs, and wings
-    if (rig.head && baseHeadRot) {
-      rig.head.rotation.x =
-        baseHeadRot.x +
-        Math.sin(elapsed * 2.4) * 0.045 +
-        (animState === 'celebrate' ? -0.14 : 0) -
-        (hitProgress > 0 ? Math.sin(hitProgress * Math.PI) * 0.22 : 0);
-      rig.head.rotation.y = baseHeadRot.y + Math.sin(elapsed * 1.5) * 0.07;
-    }
+    // 3. Contact shadow follows the body and thins out with height / fainting
+    const heightShrink = Math.max(0.45, 1 - Math.max(0, posY) * 0.32);
+    shadowDisc.scale.set(baseShadow * heightShrink * scale, baseShadow * 0.86 * heightShrink * scale, 1);
+    shadowDisc.position.set(posX, 0.02, posZ);
 
-    if (rig.tail && baseTailRot) {
-      const wagSpeed = animState === 'celebrate' ? 11 : animState === 'walk' ? 8 : 3.4;
-      const wagAmp = animState === 'celebrate' ? 0.32 : 0.16;
-      rig.tail.rotation.y = baseTailRot.y + Math.sin(elapsed * wagSpeed) * wagAmp;
-    }
-
-    if (rig.leftWing && rig.rightWing && baseLeftWingRot && baseRightWingRot) {
-      const flapFreq = animState === 'celebrate' || attackProgress > 0 ? 13 : 4.2;
-      const flapAmp = animState === 'celebrate' || attackProgress > 0 ? 0.42 : 0.18;
-      const flap = Math.sin(elapsed * flapFreq) * flapAmp;
-      rig.leftWing.rotation.y = baseLeftWingRot.y + flap;
-      rig.rightWing.rotation.y = baseRightWingRot.y - flap;
-      rig.leftWing.rotation.z = baseLeftWingRot.z + flap * 0.35;
-      rig.rightWing.rotation.z = baseRightWingRot.z - flap * 0.35;
-    }
-
-    if (rig.leftArm && rig.rightArm && baseLeftArmRot && baseRightArmRot) {
-      if (animState === 'celebrate') {
-        const wave = Math.sin(elapsed * 10) * 0.42;
-        rig.leftArm.rotation.x = baseLeftArmRot.x - 0.65 + wave;
-        rig.rightArm.rotation.x = baseRightArmRot.x - 0.65 - wave;
-      } else if (animState === 'walk') {
-        const swing = Math.sin(elapsed * 9.5) * 0.38;
-        rig.leftArm.rotation.x = baseLeftArmRot.x + swing;
-        rig.rightArm.rotation.x = baseRightArmRot.x - swing;
-      } else {
-        const idleSwing = Math.sin(elapsed * 2.9) * 0.08;
-        rig.leftArm.rotation.x = baseLeftArmRot.x + idleSwing - attackProgress * 0.45;
-        rig.rightArm.rotation.x = baseRightArmRot.x + idleSwing - attackProgress * 0.45;
-      }
-    }
-
-    if (rig.legs && rig.legs.length > 0) {
-      const walkSwing = animState === 'walk' ? Math.sin(elapsed * 9.5) * 0.48 : 0;
-      for (let i = 0; i < rig.legs.length; i++) {
-        const sign = i % 2 === 0 ? 1 : -1;
-        // Diagonal gait for quadrupeds (4 legs), alternating stride for bipeds (2 legs)
-        const phaseSign = rig.legs.length === 4 && i >= 2 ? -sign : sign;
-        rig.legs[i].rotation.x = baseLegRots[i].x + walkSwing * phaseSign;
-      }
-    }
-
-    // 5. Run species-specific custom procedural animation (flames, bubbles, sparks, cannons, sway)
-    if (rig.onAnimate) {
-      rig.onAnimate({
-        dt: safeDt,
-        elapsed,
-        state: animState,
-        attackProgress,
-        hitProgress,
-      });
-    }
-
-    // 6. Keep contact shadow grounded cleanly at y = 0.02 and respond to height/fainting
-    const heightShrink = Math.max(0.45, 1 - Math.max(0, rigRoot.position.y) * 0.32);
-    const faintFade = animState === 'faint' ? Math.max(0.01, 1 - faintProgress * 0.92) : 1;
-    shadowDisc.scale.set(
-      baseShadowX * heightShrink * faintFade,
-      baseShadowZ * heightShrink * faintFade,
-      1
-    );
-    shadowDisc.position.set(rigRoot.position.x * species.scale, 0.02, rigRoot.position.z * species.scale);
-
-    // 7. Apply combined white glow (evolution glow OR hit flash)
+    // 4. White glow (evolution or hit flash)
     const targetGlow = Math.max(manualGlowWhite, hitFlashWhite);
-    if (Math.abs(targetGlow - lastAppliedGlow) > 0.004 || targetGlow === 0 && lastAppliedGlow !== 0) {
+    if (Math.abs(targetGlow - lastAppliedGlow) > 0.004 || (targetGlow === 0 && lastAppliedGlow !== 0)) {
       applyGlowWhite(glowEntries, targetGlow);
       lastAppliedGlow = targetGlow;
     }
@@ -334,46 +323,14 @@ export function createCreatureModel(speciesId: string): CreatureModelHandle {
   const dispose = (): void => {
     if (disposed) return;
     disposed = true;
-    disposeObject3D(group);
+    mixer.stopAllAction();
+    mixer.uncacheRoot(model);
+    group.removeFromParent();
+    // Geometry and textures belong to the shared library; only the private materials go.
+    for (const entry of glowEntries) entry.mat.dispose();
+    shadowDisc.geometry.dispose();
+    (shadowDisc.material as THREE.Material).dispose();
   };
 
-  // Bake static sculpted parts into a few meshes per animated pivot (see staticBatch.ts).
-  {
-    const explicit = [rigRoot, rig.head, rig.tail, rig.leftWing, rig.rightWing, rig.leftArm, rig.rightArm, ...(rig.legs ?? []), shadowDisc]
-      .filter((o): o is THREE.Object3D => !!o);
-    batchRigidModel(
-      group,
-      (sample) => {
-        const states: CreatureAnimState[] = ['idle', 'walk', 'attack', 'hit', 'celebrate', 'faint', 'evolve'];
-        let t = 2.3;
-        for (const state of states) {
-          setAnim(state);
-          for (let i = 0; i < 8; i++) {
-            t += 0.173;
-            update(1 / 20, t);
-            sample();
-          }
-        }
-        setAnim('idle');
-        attackTimer = 0;
-        hitTimer = 0;
-        faintProgress = 0;
-        evolveTime = 0;
-        rigRoot.rotation.set(0, 0, 0);
-        update(1 / 60, 0);
-      },
-      explicit
-    );
-  }
-
-  return {
-    group,
-    speciesId: species.id,
-    setAnim,
-    triggerAttack,
-    triggerHit,
-    setGlowWhite,
-    update,
-    dispose,
-  };
+  return { group, speciesId: species.id, setAnim, triggerAttack, triggerHit, setGlowWhite, update, dispose };
 }

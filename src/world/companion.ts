@@ -28,7 +28,7 @@ export function createCompanion(scene: THREE.Scene, models: ModelsAndVfxContract
         if (species) {
           model = models.createCreatureModel(species);
           const bounds = new THREE.Box3().setFromObject(model.group).getSize(new THREE.Vector3());
-          size = Math.min(1, 1.55 / Math.max(bounds.x, bounds.y, bounds.z, 0.01));
+          size = model.group.userData.fitted ? 0.92 : Math.min(1, 1.55 / Math.max(bounds.x, bounds.y, bounds.z, 0.01));
           scene.add(model.group);
         }
       }

@@ -529,7 +529,7 @@ export const WORLD_LAYOUT: WorldLayout = {
       hairColor: 0xc27b38,
       dialogueBefore: [
         'Psst! Have you explored Sunlit Forest just west of town?',
-        'People say Glowbugs blink in the tall grass there, and sometimes something rarer.',
+        'People say Buzzlets blink in the tall grass there, and sometimes something rarer.',
       ],
     },
     {
@@ -603,9 +603,9 @@ export const WORLD_LAYOUT: WorldLayout = {
       hatColor: 0xd4a34b,
       hairColor: 0x5c3c24,
       dialogueBefore: [
-        'Shh! I am counting Glowbugs. Okay, fine, one quick battle!',
+        'Shh! I am counting Buzzlets. Okay, fine, one quick battle!',
       ],
-      dialogueAfter: ['Good battle! The deep glade to the west is where the Glowbugs gather.'],
+      dialogueAfter: ['Good battle! The deep glade to the west is where the Buzzlets gather.'],
       party: [
         { speciesId: 'mossbug', level: 5 },
         { speciesId: 'sparkmouse', level: 5 },
@@ -649,7 +649,7 @@ export const WORLD_LAYOUT: WorldLayout = {
         'Show me how well you and your partners move together. Let the trial begin!',
       ],
       dialogueAfter: [
-        'Even Granitox could not hold you back. Well done.',
+        'Even Skullgrim could not hold you back. Well done.',
         'Take the Stone Crest. Two more Wardens guard the valley: the Tidewater Warden to the east, and the Ember Warden beyond.',
       ],
       party: [
@@ -916,7 +916,7 @@ export const WORLD_LAYOUT: WorldLayout = {
       facing: 0,
       shirtColor: 0xffffff,
       hairColor: 0xffffff,
-      dialogueBefore: ["A soft song rolls down from the clouds. A great cloud whale circles the shrine, watching you."],
+      dialogueBefore: ["A soft song rolls down from the clouds. A great masked spirit circles the shrine, watching you."],
     },
   ],
   signs: [
@@ -963,7 +963,7 @@ export const WORLD_LAYOUT: WorldLayout = {
       z: -53.2,
       title: 'SUNLIT FOREST',
       lines: [
-        'SUNLIT FOREST — Glowbugs gather in the western glade at dusk.',
+        'SUNLIT FOREST — Buzzlets gather in the western glade at dusk.',
       ],
     },
     {

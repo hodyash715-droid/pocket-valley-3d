@@ -1,7 +1,7 @@
 # Pocket Valley 3D
 
 An original real-time creature adventure for the browser.
-Explore an open 3D valley, befriend 28 original creatures, earn three crests and reach the Cloud Summit.
+Explore an open 3D valley, befriend 28 animated creatures, earn three crests and reach the Cloud Summit.
 
 ## Stack
 Vite + TypeScript + three.js

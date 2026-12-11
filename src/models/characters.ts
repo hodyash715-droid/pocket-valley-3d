@@ -201,7 +201,7 @@ const ONE_SHOT_CLIPS: Record<OneShot, { clip: string; speed: number }> = {
 export function createCharacterModel(options: CharacterModelOptions): CharacterModelHandle {
   const look = pickLook(options);
   const group = new THREE.Group();
-  group.name = options.isPlayer ? 'player-character' : 'npc-character';
+  group.name = options.isPlayer ? 'character-player' : 'character-npc';
 
   const body = instantiateModel(`char-${look.body}`);
   body.scale.setScalar(BODY_SCALE);

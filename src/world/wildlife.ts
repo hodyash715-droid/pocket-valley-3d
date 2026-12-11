@@ -7,6 +7,7 @@ import type { ModelsAndVfxContract } from '../types/modules';
 import { getGroundHeight } from './terrain';
 
 export function fitFieldModel(model: CreatureModelHandle) {
+  if (model.group.userData.fitted) return; // real models are already normalised to field size
   const size = new THREE.Box3().setFromObject(model.group).getSize(new THREE.Vector3());
   model.group.scale.setScalar(Math.min(1, 1.65 / Math.max(size.x, size.y, size.z, 0.01)));
 }

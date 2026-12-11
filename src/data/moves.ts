@@ -4,7 +4,7 @@ export const MOVES: Record<string, MoveDefinition> = {
   // Normal Moves
   tackle: {
     id: 'tackle',
-    name: 'Tackle',
+    name: 'Body Bump',
     type: 'normal',
     category: 'physical',
     power: 40,
@@ -15,7 +15,7 @@ export const MOVES: Record<string, MoveDefinition> = {
   },
   scratch: {
     id: 'scratch',
-    name: 'Scratch',
+    name: 'Claw Swipe',
     type: 'normal',
     category: 'physical',
     power: 42,
@@ -26,7 +26,7 @@ export const MOVES: Record<string, MoveDefinition> = {
   },
   'quick-attack': {
     id: 'quick-attack',
-    name: 'Quick Attack',
+    name: 'Dash Strike',
     type: 'normal',
     category: 'physical',
     power: 45,
@@ -48,7 +48,7 @@ export const MOVES: Record<string, MoveDefinition> = {
   },
   growl: {
     id: 'growl',
-    name: 'Growl',
+    name: 'War Cry',
     type: 'normal',
     category: 'status',
     power: 0,
@@ -60,7 +60,7 @@ export const MOVES: Record<string, MoveDefinition> = {
   },
   'tail-whip': {
     id: 'tail-whip',
-    name: 'Tail Whip',
+    name: 'Feint Wiggle',
     type: 'normal',
     category: 'status',
     power: 0,
@@ -86,7 +86,7 @@ export const MOVES: Record<string, MoveDefinition> = {
   // Fire Moves
   ember: {
     id: 'ember',
-    name: 'Ember',
+    name: 'Cinder Spit',
     type: 'fire',
     category: 'special',
     power: 46,
@@ -97,7 +97,7 @@ export const MOVES: Record<string, MoveDefinition> = {
   },
   'flame-burst': {
     id: 'flame-burst',
-    name: 'Flame Burst',
+    name: 'Blaze Pop',
     type: 'fire',
     category: 'special',
     power: 68,
@@ -121,7 +121,7 @@ export const MOVES: Record<string, MoveDefinition> = {
   // Water Moves
   'water-gun': {
     id: 'water-gun',
-    name: 'Water Gun',
+    name: 'Splash Shot',
     type: 'water',
     category: 'special',
     power: 46,
@@ -132,7 +132,7 @@ export const MOVES: Record<string, MoveDefinition> = {
   },
   'bubble-beam': {
     id: 'bubble-beam',
-    name: 'Bubble Beam',
+    name: 'Bubble Barrage',
     type: 'water',
     category: 'special',
     power: 66,
@@ -156,7 +156,7 @@ export const MOVES: Record<string, MoveDefinition> = {
   // Grass Moves
   'vine-whip': {
     id: 'vine-whip',
-    name: 'Vine Whip',
+    name: 'Thorn Lash',
     type: 'grass',
     category: 'physical',
     power: 46,
@@ -167,7 +167,7 @@ export const MOVES: Record<string, MoveDefinition> = {
   },
   'razor-leaf': {
     id: 'razor-leaf',
-    name: 'Razor Leaf',
+    name: 'Leaf Flurry',
     type: 'grass',
     category: 'physical',
     power: 65,
@@ -189,7 +189,7 @@ export const MOVES: Record<string, MoveDefinition> = {
   },
   'leaf-shield': {
     id: 'leaf-shield',
-    name: 'Growth',
+    name: 'Sun Soak',
     type: 'grass',
     category: 'status',
     power: 0,
@@ -203,7 +203,7 @@ export const MOVES: Record<string, MoveDefinition> = {
   // Electric Moves
   'thunder-shock': {
     id: 'thunder-shock',
-    name: 'Thunder Shock',
+    name: 'Static Zap',
     type: 'electric',
     category: 'special',
     power: 46,
@@ -225,7 +225,7 @@ export const MOVES: Record<string, MoveDefinition> = {
   },
   thunderbolt: {
     id: 'thunderbolt',
-    name: 'Thunderbolt',
+    name: 'Storm Bolt',
     type: 'electric',
     category: 'special',
     power: 85,
@@ -238,7 +238,7 @@ export const MOVES: Record<string, MoveDefinition> = {
   // Rock Moves
   'rock-throw': {
     id: 'rock-throw',
-    name: 'Rock Throw',
+    name: 'Pebble Toss',
     type: 'rock',
     category: 'physical',
     power: 50,
@@ -273,7 +273,7 @@ export const MOVES: Record<string, MoveDefinition> = {
   // Wind Moves
   gust: {
     id: 'gust',
-    name: 'Gust',
+    name: 'Wind Puff',
     type: 'wind',
     category: 'special',
     power: 44,
