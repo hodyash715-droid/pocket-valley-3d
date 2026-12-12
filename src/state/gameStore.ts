@@ -282,6 +282,20 @@ class GameStore {
     this.notify();
   }
 
+  /**
+   * Starts the next, harder journey: every trainer can be fought again (with new,
+   * stronger teams), while crests, creatures, coins and quests are all kept.
+   */
+  startNextJourney(): number {
+    const past = new Set([...(this.state.pastDefeated ?? []), ...this.state.defeatedTrainers]);
+    this.state.pastDefeated = [...past];
+    this.state.defeatedTrainers = [];
+    this.state.journey = (this.state.journey ?? 1) + 1;
+    this.save();
+    this.notify();
+    return this.state.journey;
+  }
+
   markTrainerDefeated(trainerId: string): void {
     if (!this.state.defeatedTrainers.includes(trainerId)) {
       this.state.defeatedTrainers.push(trainerId);
@@ -477,6 +491,8 @@ class GameStore {
         questsTaken: [...(this.state.questsTaken ?? [])],
         questsDone: [...(this.state.questsDone ?? [])],
         timeOfDay: this.state.timeOfDay ?? 9,
+        journey: this.state.journey ?? 1,
+        pastDefeated: [...(this.state.pastDefeated ?? [])],
       };
       localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
     } catch {

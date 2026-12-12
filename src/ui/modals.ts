@@ -935,7 +935,8 @@ export function createModalsController(
     if (isCup) addTile('CUP WINS', String(cupWins));
     else addTile('CRESTS', `${state.badges.length} / ${CREST_COUNT}`);
     addTile('GUIDE BONDED', `${state.caughtSpecies.length} / ${CREATURE_LIST.length}`);
-    addTile('TRAINERS WON', String(state.defeatedTrainers.length));
+    addTile('TRAINERS WON', String(new Set([...state.defeatedTrainers, ...(state.pastDefeated ?? [])]).size));
+    if ((state.journey ?? 1) >= 2) addTile('JOURNEY', String(state.journey));
     addTile('PLAY TIME', formatPlayTime(state.playTimeSeconds));
     rightCol.appendChild(statsGrid);
 

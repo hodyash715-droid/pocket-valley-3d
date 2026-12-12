@@ -3,6 +3,7 @@ import { cupLevelBonus, isCupOpponent } from '../data/cup';
 import { getMove } from '../data/moves';
 import { WORLD_LAYOUT } from '../data/worldLayout';
 import { createCreatureInstance, gameStore } from '../state/gameStore';
+import { isRematchJourney, rematchAfter, rematchParty, rewardMultiplier } from './journey';
 import type { BattleContext, CreatureInstance, NpcDefinition } from '../types/game';
 
 /** Creates a wild tall-grass encounter BattleContext */
@@ -71,21 +72,28 @@ export function createTrainerBattleContext(npc: NpcDefinition): BattleContext {
   const rivalStarter = getRivalStarterId(gameStore.getState().starterSpeciesId ?? 'emberkit');
   // Champions' Cup opponents return stronger every season the player has already won.
   const bonus = isCupOpponent(npc.id) ? cupLevelBonus(gameStore.getState().cupWins) : 0;
-  const enemyParty = partySpecs.map((spec) => {
-    const level = spec.level + bonus;
-    const id = spec.speciesId === 'RIVAL_STARTER' ? getFormAtLevel(rivalStarter, level) : spec.speciesId;
-    return createCreatureInstance(id, level);
-  });
+  const st = gameStore.getState();
+  // Rematch journeys: everyone outside the Cup brings a new, stronger team.
+  const rematch = isRematchJourney(st) && !isCupOpponent(npc.id);
+  const enemyParty = rematch
+    ? rematchParty(npc, st).map((c) => createCreatureInstance(c.speciesId, c.level))
+    : partySpecs.map((spec) => {
+        const level = spec.level + bonus;
+        const id = spec.speciesId === 'RIVAL_STARTER' ? getFormAtLevel(rivalStarter, level) : spec.speciesId;
+        return createCreatureInstance(id, level);
+      });
   const isGymLeader = npc.role === 'gym-leader';
   const firstHealthy = gameStore.getFirstHealthyPartyIndex();
+  const baseCoins = npc.rewardCoins ?? (isGymLeader ? 1000 : 200);
 
   return {
     kind: isGymLeader ? 'gym-leader' : 'trainer',
     trainerId: npc.id,
     trainerName: npc.name,
-    trainerDialogueAfter: npc.dialogueAfter,
-    rewardCoins: npc.rewardCoins ?? (isGymLeader ? 1000 : 200),
-    badgeReward: npc.badgeReward,
+    trainerDialogueAfter: rematch ? rematchAfter(npc) : npc.dialogueAfter,
+    rewardCoins: rematch ? Math.round((baseCoins * rewardMultiplier(st)) / 10) * 10 : baseCoins,
+    // A crest is only handed over once; rematches pay coins instead.
+    badgeReward: rematch && st.badges.includes(npc.badgeReward ?? '') ? undefined : npc.badgeReward,
     enemyParty,
     enemyActiveIndex: 0,
     playerActiveIndex: firstHealthy >= 0 ? firstHealthy : 0,

@@ -1,3 +1,4 @@
+import { isRematchJourney, journeyOf, journeyProgress, JOURNEY_TRAINER_IDS } from './journey';
 import { CREATURE_LIST, STARTER_IDS, getEvolutionFamily, getFormAtLevel, getSpecies } from '../data/creatures';
 import { CUP_ROUND_TITLES, cupOpponent, cupRound } from '../data/cup';
 import { getZoneById, WORLD_LAYOUT } from '../data/worldLayout';
@@ -75,6 +76,13 @@ export function objective(state: GameState) {
   if (!state.badges.includes('Stone Crest')) return { label: 'Earn the Stone Crest', place: 'Stonecrest Hall', point: npc('leader-brockton') };
   if (!state.badges.includes('Tide Crest')) return { label: 'Earn the Tide Crest', place: 'Tidewater Town', point: npc('warden-nilo') };
   if (!state.badges.includes('Ember Crest')) return { label: 'Earn the Ember Crest', place: 'Ember Hall', point: npc('warden-sol') };
+  if (state.storyComplete && isRematchJourney(state)) {
+    const next = JOURNEY_TRAINER_IDS.map(id => npc(id)).find(n => n && !state.defeatedTrainers.includes(n.id));
+    if (next) {
+      const { beaten, total } = journeyProgress(state);
+      return { label: `Journey ${journeyOf(state)}: rematches ${beaten}/${total}`, place: `${next.name}, ${getZoneById(next.zone).name}`, point: next };
+    }
+  }
   if (!state.defeatedTrainers.includes('kai-summit')) return { label: 'Meet Kai', place: 'Cloud Summit', point: npc('kai-summit') };
   if (!state.storyComplete) return { label: 'Visit the shrine', place: 'Cloud Summit', point: npc('cloud-shrine') };
   if (!state.badges.includes(STORM_CREST) && !state.cupWins && cupRound(state.defeatedTrainers) === 0) {

@@ -479,3 +479,44 @@ test('growth items: bought with coins, add whole levels outside battle and evolv
   assert.ok(store.load());
   assert.ok(buyItem('growth-drop').ok||store.getState().coins<400);
 });
+
+test('rematch journey: Continue after the story starts it, everyone returns with new, stronger teams, old progress is kept',async()=>{
+  const j=await load('systems/journey');
+  const st=reset(3);
+  st.party.forEach(m=>{m.level=40});
+  // not before the story is finished
+  assert.equal(j.shouldStartNextJourney(st),false);
+  st.storyComplete=true;st.badges.push('Stone Crest','Tide Crest','Ember Crest');
+  for(const id of j.JOURNEY_TRAINER_IDS.slice(0,10))store.markTrainerDefeated(id);
+  st.questsTaken=['marsh-test'];
+  assert.equal(j.shouldStartNextJourney(st),true);
+  assert.equal(store.startNextJourney(),2);
+  assert.equal(st.defeatedTrainers.length,0);
+  assert.equal(st.pastDefeated.length,10);
+  assert.equal(st.badges.length,3);
+  assert.equal(j.shouldStartNextJourney(st),false);
+  for(const id of j.JOURNEY_TRAINER_IDS){
+    const npc=map.npcs.find(n=>n.id===id);
+    const ctx=trainer(npc);
+    const lvls=ctx.enemyParty.map(m=>m.level);
+    assert.ok(Math.max(...lvls)>=38,id+' ace too weak: '+lvls);
+    assert.ok(ctx.enemyParty.length>npc.party.length||ctx.enemyParty.length>=4,id+' got no extra creature');
+    const story=npc.party.map(p=>p.speciesId).join();
+    assert.notEqual(ctx.enemyParty.map(m=>m.speciesId).join(),story,id+' kept the same team');
+    if(npc.badgeReward)assert.equal(ctx.badgeReward,st.badges.includes(npc.badgeReward)?undefined:npc.badgeReward,id+' crest');
+    assert.ok(ctx.rewardCoins>=(npc.rewardCoins??200),id);
+  }
+  // the same team every time it is fought in this journey
+  const vesna=map.npcs.find(n=>n.id==='warden-nilo');
+  assert.deepEqual(trainer(vesna).enemyParty.map(m=>m.speciesId),trainer(vesna).enemyParty.map(m=>m.speciesId));
+  // wild creatures are stronger, old save without journey fields loads as journey 1
+  assert.equal(j.wildLevelBonus(st),10);
+  store.setMode('overworld');store.save();
+  const old=JSON.parse(saved);delete old.journey;delete old.pastDefeated;saved=JSON.stringify(old);
+  assert.ok(store.load());
+  assert.equal(j.journeyOf(store.getState()),1);
+  // after every trainer is beaten again, the next Continue starts journey 3
+  saved=JSON.stringify({...old,journey:2,pastDefeated:[],defeatedTrainers:[...j.JOURNEY_TRAINER_IDS]});
+  assert.ok(store.load());
+  assert.equal(j.shouldStartNextJourney(store.getState()),true);
+});

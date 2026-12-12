@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { WORLD_LAYOUT } from '../data/worldLayout';
 import { gameStore } from '../state/gameStore';
 import { encountersFor, type WildSky } from '../systems/fieldGuide';
+import { wildLevelBonus } from '../systems/journey';
 import type { CreatureModelHandle, GrassPatchDefinition } from '../types/game';
 import type { ModelsAndVfxContract } from '../types/modules';
 import { getGroundHeight } from './terrain';
@@ -16,7 +17,9 @@ export function rollWild(patch: GrassPatchDefinition, badge: boolean, sky?: Wild
   const choices = encountersFor(patch, badge, sky);
   let roll = Math.random() * choices.reduce((sum, e) => sum + e.weight, 0);
   const entry = choices.find(e => (roll -= e.weight) < 0) ?? choices[0];
-  return { speciesId: entry.speciesId, level: entry.minLevel + Math.floor(Math.random() * (entry.maxLevel - entry.minLevel + 1)) };
+  const level = entry.minLevel + Math.floor(Math.random() * (entry.maxLevel - entry.minLevel + 1));
+  // Rematch journeys: the same creatures, grown much stronger
+  return { speciesId: entry.speciesId, level: Math.min(50, level + wildLevelBonus(gameStore.getState())) };
 }
 
 export interface Roamer {

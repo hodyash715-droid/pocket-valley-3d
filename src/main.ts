@@ -18,6 +18,12 @@ import {
   createWildBattleContext,
   useFieldHealingItem,
   useFieldXpItem,
+  isRematchJourney,
+  rematchBefore,
+  rematchAfter,
+  journeyProgress,
+  shouldStartNextJourney,
+  JOURNEY_TRAINER_IDS,
 } from './systems';
 import { questForNpc, questProgress, questStatus, rewardText, type QuestDefinition } from './data/quests';
 import { ITEMS } from './data/items';
@@ -218,6 +224,10 @@ function initGame(): void {
       ui.showZoneBanner(zone.name, zone.subtitle);
       if (gameStore.getFirstHealthyPartyIndex() < 0 && st.party.length) {
         gameStore.healAllParty();
+      }
+      if (shouldStartNextJourney(gameStore.getState())) {
+        void beginNextJourney();
+        return;
       }
       ui.showToast(`Welcome back to ${zone.name}!`);
     },
@@ -538,10 +548,11 @@ function initGame(): void {
         return;
       }
       if (st.defeatedTrainers.includes(npc.id)) {
-        await runDialogue(npc.name, npc.dialogueAfter ?? ['Great battle earlier!']);
+        const afterLines = isRematchJourney(st) && !isCupOpponent(npc.id) ? rematchAfter(npc) : npc.dialogueAfter;
+        await runDialogue(npc.name, afterLines ?? ['Great battle earlier!']);
         return;
       }
-      await runDialogue(npc.name, npc.dialogueBefore);
+      await runDialogue(npc.name, trainerOpening(npc));
       await runBattleSequence(createTrainerBattleContext(npc));
       return;
     }
@@ -669,6 +680,36 @@ function initGame(): void {
     ui.showGymVictory('Valley Champion');
   }
 
+  /** What a trainer says before battle: their story line, or a rematch line in later journeys. */
+  function trainerOpening(npc: NpcDefinition): string[] {
+    const st = gameStore.getState();
+    return isRematchJourney(st) && !isCupOpponent(npc.id) ? rematchBefore(npc) : npc.dialogueBefore;
+  }
+
+  /** Continue on a finished story: a new, harder journey through the valley begins. */
+  async function beginNextJourney(): Promise<void> {
+    const journey = gameStore.startNextJourney();
+    const { total } = journeyProgress(gameStore.getState());
+    sequenceBusy = true;
+    overworld.setInputEnabled(false);
+    gameStore.setMode('dialogue');
+    try {
+      await ui.showDialogue('Dr. Maren', [
+        journey === 2
+          ? 'Welcome back, champion! While you were away, word of your victory reached every corner of the valley.'
+          : `Journey ${journey} begins! The trainers heard you beat them all again, and they did not like it one bit.`,
+        `All ${total} trainers and Wardens have caught new partners and trained hard. They want a rematch, and they are stronger than ever.`,
+        'The wild creatures in the tall grass have grown stronger too. Your crests, partners and coins are all still yours. Good luck!',
+      ]);
+    } finally {
+      sequenceBusy = false;
+    }
+    gameStore.setMode('overworld');
+    overworld.setInputEnabled(true);
+    audio.playSfx('badge-fanfare');
+    ui.showZoneBanner(`Journey ${journey}`, 'Every trainer wants a rematch');
+  }
+
   async function handleTrainerSightEncounter(npc: NpcDefinition): Promise<void> {
     if (gameStore.getState().defeatedTrainers.includes(npc.id)) return;
     sequenceBusy = true;
@@ -680,7 +721,7 @@ function initGame(): void {
     await sleep(650);
     await overworld.walkNpcTowardPlayer(npc.id);
     overworld.showNpcAlert(npc.id, false);
-    await ui.showDialogue(npc.name, npc.dialogueBefore);
+    await ui.showDialogue(npc.name, trainerOpening(npc));
 
     sequenceBusy = false;
     await runBattleSequence(createTrainerBattleContext(npc));
@@ -780,6 +821,16 @@ function initGame(): void {
       ) {
         gameStore.setMode('dialogue');
         await ui.showDialogue(ctx.trainerName ?? null, ctx.trainerDialogueAfter);
+      }
+
+      // Rematch journeys: count the trainers beaten again
+      if (result.outcome === 'win' && isRematchJourney(gameStore.getState()) && ctx.trainerId && JOURNEY_TRAINER_IDS.includes(ctx.trainerId)) {
+        const { beaten, total } = journeyProgress(gameStore.getState());
+        ui.showToast(
+          beaten >= total
+            ? 'You beat every trainer again! Next time you press Continue, an even harder journey begins.'
+            : `Rematches won: ${beaten} / ${total}`
+        );
       }
 
       // Champions' Cup: the final hands over the trophy, every other round ends with a full heal.

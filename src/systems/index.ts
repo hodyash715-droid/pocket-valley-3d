@@ -19,3 +19,12 @@ export {
 
 export { buyItem, getCreatureDisplayName, useFieldHealingItem, useFieldXpItem } from './economy';
 export type { SystemActionResult } from './economy';
+export {
+  isRematchJourney,
+  journeyOf,
+  journeyProgress,
+  JOURNEY_TRAINER_IDS,
+  rematchAfter,
+  rematchBefore,
+  shouldStartNextJourney,
+} from './journey';

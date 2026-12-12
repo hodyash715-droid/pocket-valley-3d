@@ -168,7 +168,8 @@ export const QUESTS: readonly QuestDefinition[] = [
 
 export type QuestStatus = 'locked' | 'available' | 'active' | 'ready' | 'done';
 
-type QuestState = Pick<GameState, 'badges' | 'caughtSpecies' | 'defeatedTrainers' | 'storyComplete' | 'starterChosen' | 'questsTaken' | 'questsDone'>;
+type QuestState = Pick<GameState, 'badges' | 'caughtSpecies' | 'defeatedTrainers' | 'storyComplete' | 'starterChosen' | 'questsTaken' | 'questsDone'> &
+  Partial<Pick<GameState, 'pastDefeated'>>;
 
 export function getQuest(id: string): QuestDefinition | undefined {
   return QUESTS.find((q) => q.id === id);
@@ -188,7 +189,8 @@ export function questProgress(q: QuestDefinition, st: QuestState): { have: numbe
     case 'caught-stage':
       return { have: Math.min(g.count, caught.filter((id) => getEvolutionStage(id) === g.stage).length), need: g.count };
     case 'defeated':
-      return { have: g.trainerIds.filter((id) => st.defeatedTrainers.includes(id)).length, need: g.trainerIds.length };
+      // trainers beaten in an earlier journey still count
+      return { have: g.trainerIds.filter((id) => st.defeatedTrainers.includes(id) || st.pastDefeated?.includes(id)).length, need: g.trainerIds.length };
   }
 }
 

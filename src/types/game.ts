@@ -412,6 +412,10 @@ export interface SaveData {
   questsDone?: string[];
   /** Hour of the valley's clock (0..24) when the game was saved. */
   timeOfDay?: number;
+  /** Which journey through the valley this is (1 = the story; 2+ = harder rematch journeys). */
+  journey?: number;
+  /** Trainers beaten in earlier journeys (defeatedTrainers holds only the current journey). */
+  pastDefeated?: string[];
 }
 
 export interface GameState extends SaveData {
