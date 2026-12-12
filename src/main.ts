@@ -45,15 +45,17 @@ function initGame(): void {
   }
 
   // --- Shared WebGL Renderer ---
+  // Phones and tablets run a lighter picture (see the quality governor below); desktops are untouched.
+  const phone = isTouchDevice();
   const renderer = new THREE.WebGLRenderer({
     canvas,
-    antialias: true,
+    antialias: !phone, // the picture goes through the post-processing target either way
     powerPreference: 'high-performance',
   });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isTouchDevice() ? 1.5 : 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, phone ? 1.5 : 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = phone ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.06;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -323,8 +325,10 @@ function initGame(): void {
     overworld.scene,
     overworld.camera,
     window.innerWidth,
-    window.innerHeight
+    window.innerHeight,
+    phone
   );
+  if (phone) postFx.resize(window.innerWidth, window.innerHeight, renderer.getPixelRatio());
   const ui = createUiController(uiRoot, uiCallbacks, audio, modelsAndVfx);
 
   if (import.meta.env.DEV) {
@@ -787,7 +791,7 @@ function initGame(): void {
   // Adaptive resolution: if the machine cannot hold a smooth frame rate the internal render
   // resolution steps down (and back up when there is headroom) instead of the game stuttering.
   // phones pack far more pixels than their graphics chips enjoy filling: cap them lower
-  const maxPixelRatio = Math.min(window.devicePixelRatio || 1, isTouchDevice() ? 1.5 : 2);
+  const maxPixelRatio = Math.min(window.devicePixelRatio || 1, phone ? 1.5 : 2);
   let pixelRatio = maxPixelRatio;
   let frameEma = 1 / 60;
   let slowFor = 0;
@@ -797,9 +801,46 @@ function initGame(): void {
     renderer.setPixelRatio(pixelRatio);
     postFx.resize(window.innerWidth, window.innerHeight, pixelRatio);
   };
+  // Phones: when the frame rate sags the picture is lightened one step at a time, cheapest loss
+  // first: resolution down to 1x, then the glow pass, then real-time shadows, then resolution again.
+  // If two steps in a row buy nothing, the browser itself is holding the frame rate down (battery
+  // saver caps it at 30) and giving up more picture would be pointless, so the ladder stops.
+  let phoneStep = 0;
+  let futileSteps = 0;
+  let emaAtLastStep = 0;
+  const phoneStepDown = (): boolean => {
+    if (futileSteps >= 2) return false;
+    if (emaAtLastStep > 0) futileSteps = frameEma > emaAtLastStep * 0.93 ? futileSteps + 1 : 0;
+    if (futileSteps >= 2) return false;
+    emaAtLastStep = frameEma;
+    if (pixelRatio > 1.001) {
+      pixelRatio = Math.max(1, pixelRatio * 0.85);
+      applyPixelRatio();
+    } else if (phoneStep === 0) {
+      phoneStep = 1;
+      postFx.setBloomEnabled(false);
+    } else if (phoneStep === 1) {
+      phoneStep = 2;
+      overworld.setShadows(false);
+    } else if (pixelRatio > 0.7) {
+      pixelRatio = Math.max(0.7, pixelRatio * 0.85);
+      applyPixelRatio();
+    } else {
+      return false;
+    }
+    return true;
+  };
   const governQuality = (rawDt: number): void => {
     if (rawDt > 0.25 || navigator.webdriver) return; // tab was in the background / automated test
     frameEma += (rawDt - frameEma) * 0.08;
+    if (phone) {
+      slowFor = frameEma > 1 / 42 ? slowFor + rawDt : 0;
+      if (slowFor > 1.5) {
+        slowFor = 0;
+        phoneStepDown();
+      }
+      return;
+    }
     if (frameEma > 1 / 42) {
       slowFor += rawDt;
       fastFor = 0;

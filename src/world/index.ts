@@ -42,7 +42,7 @@ import {
 import { gateTokens, setHeldCrests } from './terrain';
 import { type Atmosphere, createAtmosphere, isNightHour } from './atmosphere';
 import { createLamps } from './lamps';
-import { STICK_RUN, touchStick } from '../input/touch';
+import { isTouchDevice, STICK_RUN, touchStick } from '../input/touch';
 import { buildEasternRegions } from './regions';
 import { createWeatherFx } from './weatherFx';
 import { beginStaticBatch } from './staticBatch';
@@ -98,6 +98,7 @@ const HOP_HEIGHT = 0.65; // Pairs cleanly with CharacterModelHandle.triggerHop()
 
 const BATTLE_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyQ', 'KeyE']);
 const NPC_DRAW_RANGE = 62;
+const NPC_DRAW_RANGE_PHONE = 48; // each person is ~6 skinned draws plus a skeleton to animate
 const NPC_SHADOW_RANGE = 24;
 
 /** Turns real-time shadow casting on/off for a whole model; only touches the scene graph when the state flips. */
@@ -116,6 +117,49 @@ function lerpAngle(current: number, target: number, alpha: number): number {
   let diff = ((target - current + Math.PI) % (Math.PI * 2)) - Math.PI;
   if (diff < -Math.PI) diff += Math.PI * 2;
   return current + diff * alpha;
+}
+
+/** Distance culling for static scenery (phones only). */
+function createFarCull(roots: THREE.Object3D[]) {
+  const FAR = 112;
+  const TINY_FAR = 58;
+  const items: { mesh: THREE.Object3D; x: number; z: number; r: number; hidden: boolean }[] = [];
+  const sphere = new THREE.Sphere();
+  for (const root of roots) {
+    root.updateMatrixWorld(true);
+    root.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh || !mesh.geometry) return;
+      for (let q: THREE.Object3D | null = o; q; q = q.parent) if (q.name === 'DistantHorizon') return;
+      const inst = o as THREE.InstancedMesh;
+      if (inst.isInstancedMesh) {
+        if (!inst.boundingSphere) inst.computeBoundingSphere();
+        sphere.copy(inst.boundingSphere!);
+      } else {
+        if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere();
+        sphere.copy(mesh.geometry.boundingSphere!);
+      }
+      sphere.applyMatrix4(o.matrixWorld);
+      if (sphere.radius > 26) return; // ground, water, sky, world-wide batches: always drawn
+      items.push({ mesh: o, x: sphere.center.x, z: sphere.center.z, r: sphere.radius, hidden: false });
+    });
+  }
+  let wait = 0;
+  return {
+    update(dt: number, x: number, z: number): void {
+      wait -= dt;
+      if (wait > 0) return;
+      wait = 0.2;
+      for (const item of items) {
+        const away = Math.hypot(item.x - x, item.z - z) - item.r;
+        const far = item.r < 0.7 ? TINY_FAR : FAR; // a butterfly-sized thing is under a pixel long before the haze
+        const hidden = away > (item.hidden ? far - 5 : far);
+        if (hidden === item.hidden) continue;
+        item.hidden = hidden;
+        item.mesh.layers.set(hidden ? 1 : 0);
+      }
+    },
+  };
 }
 
 export function createOverworld(
@@ -167,8 +211,10 @@ export function createOverworld(
 
   // Time of day and weather. The save keeps the hour, so the valley wakes up where it left off.
   const atmosphere: Atmosphere = createAtmosphere(gameStore.getState().timeOfDay ?? 9);
-  const lamps = createLamps(environment.lampSpots);
+  const lamps = createLamps(environment.lampSpots, isTouchDevice() ? 1 : 3); // each real light costs every lit pixel
   scene.add(lamps.group);
+
+  const phoneView = isTouchDevice();
   const weatherFx = createWeatherFx();
   scene.add(weatherFx.group);
   const lightOffset = new THREE.Vector3(18, 32, 20);
@@ -185,8 +231,9 @@ export function createOverworld(
     lightOffset.copy(a.lightDir).multiplyScalar(42);
     const fog = scene.fog as THREE.Fog;
     fog.color.copy(a.fogColor);
-    fog.near = a.fogNear;
-    fog.far = a.fogFar;
+    // phones draw a shorter distance (see farCull), so their haze closes in a little sooner
+    fog.near = a.fogNear * (phoneView ? 0.9 : 1);
+    fog.far = a.fogFar * (phoneView ? 0.8 : 1);
     (scene.background as THREE.Color).copy(a.fogColor);
     scene.environmentIntensity = a.envIntensity;
     environment.applyAtmosphere(a);
@@ -215,6 +262,11 @@ export function createOverworld(
     }
     for (const b of batches) b.finish();
   }
+  // Phones skip small scenery that is far away and almost lost in the haze: every object costs
+  // a draw call, and draw calls are what a phone's processor runs out of first. Objects are moved
+  // to a camera layer that is never drawn, so nothing else that shows or hides them is disturbed.
+  // (Built after the merge above, so it sees the merged meshes.)
+  const farCull = phoneView ? createFarCull([environment.group, buildings.group, regions.group]) : null;
   let playerFacing = initState.playerFacing;
   let currentZoneId: ZoneId = getZoneAt(playerX, playerZ).id;
 
@@ -246,6 +298,15 @@ export function createOverworld(
     model.group.position.set(def.x, ny, def.z);
     model.group.rotation.y = def.facing;
     scene.add(model.group);
+    if (isTouchDevice()) {
+      // Phones: a person hidden by the level of detail below still costs ~60 matrix updates a frame
+      // (bones and all), and most of the valley's people are hidden at any moment. Skip them.
+      const group = model.group;
+      const updateWorld = group.updateMatrixWorld.bind(group);
+      group.updateMatrixWorld = (force?: boolean): void => {
+        if (group.visible) updateWorld(force);
+      };
+    }
     if (def.role === 'legend') {
       // The guardian of the valley floats above its shrine instead of a person model.
       for (const child of model.group.children) child.visible = false;
@@ -1146,6 +1207,10 @@ export function createOverworld(
       }
     },
 
+    setShadows(on: boolean): void {
+      sunLight.castShadow = on;
+    },
+
     setCameraMode(mode: CameraMode): void {
       if (cameraMode === mode) return;
       cameraMode = mode;
@@ -1708,7 +1773,7 @@ export function createOverworld(
         // and only nearby people cast real-time shadows (each character is ~60 meshes).
         const camDist = Math.hypot(npc.x - camera.position.x, npc.z - camera.position.z);
         const guardian = npc.model.group.userData.guardian as CreatureModelHandle | undefined;
-        const inRange = camDist < NPC_DRAW_RANGE && !(guardian && storeState.storyComplete);
+        const inRange = camDist < (phoneView ? NPC_DRAW_RANGE_PHONE : NPC_DRAW_RANGE) && !(guardian && storeState.storyComplete);
         npc.model.group.visible = inRange;
         if (!inRange) continue;
         setShadowDetail(npc.model.group, camDist < NPC_SHADOW_RANGE);
@@ -1760,6 +1825,7 @@ export function createOverworld(
       if (!titleFlyover) storeState.timeOfDay = atmosphere.state.hour;
       applyAtmosphere();
       lamps.update(field.focus?.x ?? playerX, field.focus?.z ?? playerZ, atmosphere.state.lamps);
+      farCull?.update(dt, camera.position.x, camera.position.z);
       weatherFx.update(elapsed, camera, atmosphere.state);
       buildings.update(dt, elapsed);
       environment.update(dt, elapsed, field.focus?.x ?? playerX, field.focus?.z ?? playerZ, playerMoving, field.focus, camera.position, wildlife.positions());

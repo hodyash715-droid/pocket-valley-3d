@@ -17,7 +17,7 @@ export interface Lamps {
 
 const LIGHT_COUNT = 3;
 
-export function createLamps(extraSpots: readonly THREE.Vector3[]): Lamps {
+export function createLamps(extraSpots: readonly THREE.Vector3[], lightCount = LIGHT_COUNT): Lamps {
   const group = new THREE.Group();
   group.name = 'Lamps';
 
@@ -53,7 +53,7 @@ export function createLamps(extraSpots: readonly THREE.Vector3[]): Lamps {
   }
 
   const lights: THREE.PointLight[] = [];
-  for (let i = 0; i < LIGHT_COUNT; i++) {
+  for (let i = 0; i < lightCount; i++) {
     const light = new THREE.PointLight(0xffc27a, 0, 15, 1.5);
     light.position.set(0, -50, 0);
     lights.push(light);

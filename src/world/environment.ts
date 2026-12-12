@@ -4,6 +4,7 @@ import { WORLD_LAYOUT } from '../data/worldLayout';
 import type { WorldTextureSet } from '../textures/proceduralTextures';
 import { getKitBounds, getKitPiece } from '../assets/library';
 import type { AtmosphereState } from './atmosphere';
+import { isTouchDevice } from '../input/touch';
 import { getGroundHeight, isInsideStoryGate, isWithinWalkableZones } from './terrain';
 
 export interface EnvironmentHandle {
@@ -470,7 +471,15 @@ function mergeSimpleGeometries(geos: THREE.BufferGeometry[]): THREE.BufferGeomet
 }
 
 /** Builds a flared sculpted tree trunk with organic spreading root buttresses. */
-function buildSculptedTrunkGeometry(): THREE.BufferGeometry {
+/** Foliage ball: `light` gives the 20-face version used for far-away trees on phones (same smooth shading). */
+function foliageBall(light: boolean): THREE.BufferGeometry {
+  const g = new THREE.IcosahedronGeometry(1, light ? 0 : 1);
+  // on a unit sphere the smooth normal of a corner is its own position
+  if (light) g.setAttribute('normal', g.getAttribute('position').clone());
+  return g;
+}
+
+function buildSculptedTrunkGeometry(light = false): THREE.BufferGeometry {
   const profile: THREE.Vector2[] = [
     new THREE.Vector2(0.66, 0.0),
     new THREE.Vector2(0.50, 0.24),
@@ -479,11 +488,11 @@ function buildSculptedTrunkGeometry(): THREE.BufferGeometry {
     new THREE.Vector2(0.28, 1.95),
     new THREE.Vector2(0.38, 2.32),
   ];
-  const trunk = new THREE.LatheGeometry(profile, 9);
+  const trunk = new THREE.LatheGeometry(profile, light ? 5 : 9);
 
   // Add 3 spreading root ridges around base
   const parts: THREE.BufferGeometry[] = [trunk];
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < (light ? 0 : 3); i++) {
     const a = (i * Math.PI * 2) / 3 + 0.35;
     const rootCone = new THREE.ConeGeometry(0.24, 0.72, 6);
     rootCone.rotateZ(Math.PI * 0.36);
@@ -497,7 +506,7 @@ function buildSculptedTrunkGeometry(): THREE.BufferGeometry {
 }
 
 /** Builds a rich 3-cluster lower shaded foliage canopy geometry. */
-function buildLowerCanopyGeometry(): THREE.BufferGeometry {
+function buildLowerCanopyGeometry(light = false): THREE.BufferGeometry {
   const clusters: [number, number, number, number, number, number][] = [
     [0.0, 2.48, 0.0, 1.48, 0.92, 1.48],
     [-0.78, 2.25, 0.56, 1.05, 0.76, 1.05],
@@ -505,7 +514,7 @@ function buildLowerCanopyGeometry(): THREE.BufferGeometry {
   ];
   const parts: THREE.BufferGeometry[] = [];
   for (const [x, y, z, sx, sy, sz] of clusters) {
-    const g = new THREE.IcosahedronGeometry(1, 1);
+    const g = foliageBall(light);
     g.scale(sx, sy, sz);
     g.translate(x, y, z);
     parts.push(g);
@@ -516,14 +525,14 @@ function buildLowerCanopyGeometry(): THREE.BufferGeometry {
 }
 
 /** Builds a rich 2-cluster upper sunlit crown foliage geometry. */
-function buildUpperCanopyGeometry(): THREE.BufferGeometry {
+function buildUpperCanopyGeometry(light = false): THREE.BufferGeometry {
   const clusters: [number, number, number, number, number, number][] = [
     [0.24, 3.45, 0.22, 1.14, 0.86, 1.12],
     [-0.45, 3.22, -0.35, 0.96, 0.76, 0.95],
   ];
   const parts: THREE.BufferGeometry[] = [];
   for (const [x, y, z, sx, sy, sz] of clusters) {
-    const g = new THREE.IcosahedronGeometry(1, 1);
+    const g = foliageBall(light);
     g.scale(sx, sy, sz);
     g.translate(x, y, z);
     parts.push(g);
@@ -757,6 +766,33 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
     pineInst.setMatrixAt(i, pineDummy.matrix);
   }
   pineInst.instanceMatrix.needsUpdate = true;
+  // Phones: the ring of hills and peaks is ~75 separate draws for a backdrop. Fold it into one
+  // mesh per material (7 draws); it looks the same.
+  if (isTouchDevice()) {
+    const byMat = new Map<THREE.Material, THREE.Mesh[]>();
+    for (const child of [...horizonGroup.children]) {
+      const mesh = child as THREE.Mesh;
+      if (!mesh.isMesh) continue;
+      const list = byMat.get(mesh.material as THREE.Material);
+      if (list) list.push(mesh);
+      else byMat.set(mesh.material as THREE.Material, [mesh]);
+    }
+    for (const [mat, list] of byMat) {
+      const parts = list.map((mesh) => {
+        mesh.updateMatrix();
+        return mesh.geometry.clone().applyMatrix4(mesh.matrix);
+      });
+      const merged = mergeGeometries(parts, false);
+      for (const part of parts) part.dispose();
+      if (!merged) continue;
+      const out = new THREE.Mesh(merged, mat);
+      out.receiveShadow = list[0].receiveShadow;
+      out.castShadow = list[0].castShadow;
+      out.userData.dynamic = true; // already merged: the static batch leaves it alone
+      for (const mesh of list) horizonGroup.remove(mesh);
+      horizonGroup.add(out);
+    }
+  }
   horizonGroup.add(pineInst);
   root.add(horizonGroup);
 
@@ -1877,37 +1913,65 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
   applyCanopyWindSway(crownBotMat, 0.11);
   applyCanopyWindSway(crownTopMat, 0.16);
 
-  const trunkInst = new THREE.InstancedMesh(trunkGeo, trunkMat, treeCount);
-  const crownBotInst = new THREE.InstancedMesh(crownBotGeo, crownBotMat, treeCount);
-  const crownTopInst = new THREE.InstancedMesh(crownTopGeo, crownTopMat, treeCount);
-  trunkInst.castShadow = true;
-  trunkInst.receiveShadow = true;
-  crownBotInst.castShadow = true;
-  crownBotInst.receiveShadow = true;
-  crownTopInst.castShadow = true;
-  crownTopInst.receiveShadow = true;
+  // Trees are instanced per map cell. On a desktop there is a single cell (one draw per part, as
+  // always). Phones split the forest into cells so that trees outside the view, and outside the
+  // small area that casts shadows, are skipped: that removes most of the triangles of a frame.
+  const TREE_CELL = isTouchDevice() ? 32 : Infinity;
+  const treeCells = new Map<string, number[]>();
+  treePositions.forEach((t, i) => {
+    const key = `${Math.floor(t.x / TREE_CELL)},${Math.floor(t.z / TREE_CELL)}`;
+    const cell = treeCells.get(key);
+    if (cell) cell.push(i);
+    else treeCells.set(key, [i]);
+  });
+  const treeSlots: { parts: THREE.InstancedMesh[]; at: number }[] = new Array(treeCount);
+  const treeParts: THREE.InstancedMesh[] = [];
+  // Phones also draw the cells far from the player with much lighter tree shapes.
+  const fullTreeGeos = [trunkGeo, crownBotGeo, crownTopGeo];
+  const lightTreeGeos = TREE_CELL === Infinity ? null : [buildSculptedTrunkGeometry(true), buildLowerCanopyGeometry(true), buildUpperCanopyGeometry(true)];
+  const treeCellList: { parts: THREE.InstancedMesh[]; x: number; z: number; light: boolean }[] = [];
+  for (const members of treeCells.values()) {
+    const parts = [
+      new THREE.InstancedMesh(trunkGeo, trunkMat, members.length),
+      new THREE.InstancedMesh(crownBotGeo, crownBotMat, members.length),
+      new THREE.InstancedMesh(crownTopGeo, crownTopMat, members.length),
+    ];
+    treeCellList.push({
+      parts,
+      x: members.reduce((sum, i) => sum + treePositions[i].x, 0) / members.length,
+      z: members.reduce((sum, i) => sum + treePositions[i].z, 0) / members.length,
+      light: false,
+    });
+    for (const part of parts) {
+      part.castShadow = true;
+      part.receiveShadow = true;
+      treeParts.push(part);
+    }
+    members.forEach((i, at) => {
+      treeSlots[i] = { parts, at };
+    });
+  }
 
   const dummy = new THREE.Object3D();
   for (let i = 0; i < treeCount; i++) {
     const t = treePositions[i];
+    const { parts, at } = treeSlots[i];
     dummy.position.set(t.x, t.y, t.z);
     dummy.rotation.set(0, rand() * Math.PI * 2, 0);
     dummy.scale.setScalar(t.scale);
     dummy.updateMatrix();
-    trunkInst.setMatrixAt(i, dummy.matrix);
-    crownBotInst.setMatrixAt(i, dummy.matrix);
-    crownTopInst.setMatrixAt(i, dummy.matrix);
+    for (const part of parts) part.setMatrixAt(at, dummy.matrix);
 
     // Deeper cool emerald underside vs warm sunlit golden-green top crown!
-    crownBotInst.setColorAt(i, t.tint.clone().offsetHSL(0.025, 0.04, -0.05));
-    crownTopInst.setColorAt(i, t.tint.clone().offsetHSL(-0.028, 0.08, 0.11));
+    parts[1].setColorAt(at, t.tint.clone().offsetHSL(0.025, 0.04, -0.05));
+    parts[2].setColorAt(at, t.tint.clone().offsetHSL(-0.028, 0.08, 0.11));
   }
-  trunkInst.instanceMatrix.needsUpdate = true;
-  crownBotInst.instanceMatrix.needsUpdate = true;
-  crownTopInst.instanceMatrix.needsUpdate = true;
-  if (crownBotInst.instanceColor) crownBotInst.instanceColor.needsUpdate = true;
-  if (crownTopInst.instanceColor) crownTopInst.instanceColor.needsUpdate = true;
-  root.add(trunkInst, crownBotInst, crownTopInst);
+  for (const part of treeParts) {
+    part.instanceMatrix.needsUpdate = true;
+    if (part.instanceColor) part.instanceColor.needsUpdate = true;
+    if (TREE_CELL !== Infinity) part.computeBoundingSphere();
+    root.add(part);
+  }
 
   const treeHeights = treePositions.map(() => 1);
   const treeMatrix = new THREE.Matrix4();
@@ -2157,7 +2221,17 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
       // Lower only trees between the lens and the action. Restore the original
       // scale smoothly as the camera moves or the player returns to exploration.
       clearing += ((battle ? 1 : 0) - clearing) * Math.min(1,dt*10);
-      let changed = false;
+      if (lightTreeGeos) {
+        for (const cell of treeCellList) {
+          const away = Math.hypot(cell.x - playerX, cell.z - playerZ);
+          const light = away > (cell.light ? 46 : 52); // two thresholds so a cell on the line does not flicker
+          if (light === cell.light) continue;
+          cell.light = light;
+          cell.parts.forEach((part, k) => {
+            part.geometry = light ? lightTreeGeos[k] : fullTreeGeos[k];
+          });
+        }
+      }
       for (let i=0;i<treeCount;i++) {
         const t=treePositions[i];
         let goal=1;
@@ -2169,12 +2243,11 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
         }
         if(Math.abs(goal-treeHeights[i])<.001) continue;
         treeHeights[i]+=(goal-treeHeights[i])*Math.min(1,dt*12);
-        trunkInst.getMatrixAt(i,treeMatrix);
+        const slot=treeSlots[i];
+        slot.parts[0].getMatrixAt(slot.at,treeMatrix);
         treeMatrix.elements[5]=t.scale*treeHeights[i];
-        for(const mesh of [trunkInst,crownBotInst,crownTopInst]) mesh.setMatrixAt(i,treeMatrix);
-        changed=true;
+        for(const mesh of slot.parts){mesh.setMatrixAt(slot.at,treeMatrix);mesh.instanceMatrix.needsUpdate=true;}
       }
-      if(changed) for(const mesh of [trunkInst,crownBotInst,crownTopInst]) mesh.instanceMatrix.needsUpdate=true;
       // 1. Drive GLSL sky, water & tree-wind shaders
       windTimeUniform.value = elapsed;
       skyMat.uniforms.uTime.value = elapsed;

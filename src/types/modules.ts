@@ -104,6 +104,8 @@ export interface OverworldController {
   setTitleFlyover(active: boolean): void;
   setInputEnabled(enabled: boolean): void;
   setCameraMode(mode: CameraMode): void;
+  /** Real-time sun and moon shadows on or off (phones turn them off when the frame rate sags). */
+  setShadows(on: boolean): void;
   teleportPlayer(x: number, z: number, facing?: number): void;
   getPlayerPosition(): { x: number; z: number; facing: number };
   setStarterOrbTaken(speciesId: string | null): void;

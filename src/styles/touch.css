@@ -177,6 +177,21 @@ body.is-touch #app {
 }
 body.is-touch #app {
   height: 100dvh;
+  touch-action: none; /* no browser panning or zooming over the game; scrolling lists opt back in */
+}
+/* Blurring the 3D picture behind every panel is one of the most expensive things a phone's
+   graphics chip can be asked to do each frame: panels get a slightly denser tint instead. */
+body.is-touch *,
+body.is-touch *::before,
+body.is-touch *::after {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+body.is-touch .overworld-hud {
+  --glass: rgba(16, 24, 38, 0.82);
+}
+body.is-touch .field-hud {
+  --night: rgba(16, 24, 38, 0.9);
 }
 body.is-touch #game-canvas {
   height: 100dvh;

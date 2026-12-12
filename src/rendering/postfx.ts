@@ -63,6 +63,8 @@ export interface PostFxPipeline {
   setBloomStrength(strength: number): void;
   /** Colour grade multiplier for the time of day. */
   setTint(tint: THREE.Color): void;
+  /** Turns the glow pass on or off (phones drop it when the frame rate sags). */
+  setBloomEnabled(on: boolean): void;
   dispose(): void;
 }
 
@@ -71,7 +73,9 @@ export function createPostFxPipeline(
   initialScene: THREE.Scene,
   initialCamera: THREE.Camera,
   width: number,
-  height: number
+  height: number,
+  /** Phone profile: no multisampling, glow blurred at half size. Looks close, costs far less. */
+  lite = false
 ): PostFxPipeline {
   try {
     const isWebGL2 = renderer.capabilities.isWebGL2;
@@ -80,7 +84,7 @@ export function createPostFxPipeline(
       Math.max(1, height),
       {
         type: THREE.HalfFloatType,
-        samples: isWebGL2 ? 4 : 0,
+        samples: isWebGL2 && !lite ? 4 : 0,
       }
     );
 
@@ -114,15 +118,20 @@ export function createPostFxPipeline(
       resize(w: number, h: number, pixelRatio?: number): void {
         const safeW = Math.max(1, w);
         const safeH = Math.max(1, h);
-        composer.setPixelRatio(pixelRatio ?? Math.min(window.devicePixelRatio || 1, 2));
+        const ratio = pixelRatio ?? Math.min(window.devicePixelRatio || 1, 2);
+        composer.setPixelRatio(ratio);
         composer.setSize(safeW, safeH);
         bloomPass.resolution.set(safeW, safeH);
+        if (lite) bloomPass.setSize(Math.max(1, (safeW * ratio) / 2), Math.max(1, (safeH * ratio) / 2));
       },
       setBloomStrength(strength: number): void {
         bloomPass.strength = strength;
       },
       setTint(tint: THREE.Color): void {
         (gradePass.uniforms.uTint.value as THREE.Color).copy(tint);
+      },
+      setBloomEnabled(on: boolean): void {
+        bloomPass.enabled = on;
       },
       dispose(): void {
         bloomPass.dispose();
@@ -143,6 +152,9 @@ export function createPostFxPipeline(
         // no-op
       },
       setTint(): void {
+        // no-op
+      },
+      setBloomEnabled(): void {
         // no-op
       },
       dispose(): void {

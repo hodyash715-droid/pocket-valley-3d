@@ -9,7 +9,7 @@
 export const touchStick = { x: 0, y: 0 };
 
 /** Deflection past this counts as running. */
-export const STICK_RUN = 0.82;
+export const STICK_RUN = 0.7;
 
 export function isTouchDevice(): boolean {
   if (typeof window === 'undefined' || typeof navigator === 'undefined') return false;
@@ -197,14 +197,105 @@ export function createTouchControls(): TouchControls {
   };
 }
 
+/**
+ * Fast, multi-finger taps. A browser only turns a touch into a "click" when it is the single
+ * finger on the screen, and only once that finger lifts: with one thumb on the stick, taps on
+ * attack buttons were lost. Here every touch on a button is handled by itself: battle commands
+ * fire the moment the finger lands, other buttons when it lifts, and the browser's own late
+ * click for the same tap is dropped so nothing fires twice.
+ */
+function enableFastTaps(): void {
+  const pending = new Map<number, { el: HTMLButtonElement; x: number; y: number; fired: boolean }>();
+  let lastFire = -1e9;
+  const fire = (el: HTMLButtonElement): void => {
+    lastFire = performance.now();
+    el.click();
+  };
+  document.addEventListener(
+    'pointerdown',
+    (e) => {
+      if (e.pointerType !== 'touch' || !(e.target instanceof Element)) return;
+      const el = e.target.closest('button');
+      if (!el || el.disabled) return;
+      const instant = el.dataset.command !== undefined;
+      pending.set(e.pointerId, { el, x: e.clientX, y: e.clientY, fired: instant });
+      if (instant) fire(el);
+    },
+    true,
+  );
+  document.addEventListener(
+    'pointerup',
+    (e) => {
+      const tap = pending.get(e.pointerId);
+      if (!tap) return;
+      pending.delete(e.pointerId);
+      if (tap.fired) {
+        lastFire = performance.now(); // the browser's click for this finger comes right after
+        return;
+      }
+      if (tap.el.disabled || Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 16) return;
+      const under = document.elementFromPoint(e.clientX, e.clientY);
+      if (under && tap.el.contains(under)) fire(tap.el);
+    },
+    true,
+  );
+  document.addEventListener('pointercancel', (e) => pending.delete(e.pointerId), true);
+  document.addEventListener(
+    'click',
+    (e) => {
+      if (!e.isTrusted || performance.now() - lastFire > 500) return;
+      if (e.target instanceof Element && e.target.closest('button')) {
+        e.stopImmediatePropagation();
+        e.preventDefault();
+      }
+    },
+    true,
+  );
+}
+
+/** Two fingers on the game view zoom the camera, the way the mouse wheel does. */
+export function bindPinchZoom(canvas: HTMLElement): void {
+  const fingers = new Map<number, { x: number; y: number }>();
+  let lastGap = 0;
+  const gap = (): number => {
+    const [a, b] = [...fingers.values()];
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  };
+  canvas.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'touch') return;
+    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (fingers.size === 2) lastGap = gap();
+  });
+  window.addEventListener('pointermove', (e) => {
+    const finger = fingers.get(e.pointerId);
+    if (!finger) return;
+    finger.x = e.clientX;
+    finger.y = e.clientY;
+    if (fingers.size !== 2) return;
+    const now = gap();
+    const delta = lastGap - now; // fingers closing = zoom out, like rolling the wheel back
+    lastGap = now;
+    if (Math.abs(delta) > 0.5) canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: delta * 3, cancelable: true }));
+  });
+  const lift = (e: PointerEvent): void => {
+    fingers.delete(e.pointerId);
+  };
+  window.addEventListener('pointerup', lift);
+  window.addEventListener('pointercancel', lift);
+}
+
 /** Turns the page into its touch layout and blocks the browser gestures that fight a game. */
 export function enableTouchPage(): void {
+  if (document.body.classList.contains('is-touch')) return;
   document.body.classList.add('is-touch');
   const meta = document.querySelector('meta[name="viewport"]');
   meta?.setAttribute('content', 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no');
   window.addEventListener('contextmenu', (e) => e.preventDefault());
   // iOS ignores user-scalable=no: stop the pinch zoom by hand (double-tap zoom is off through touch-action)
   document.addEventListener('gesturestart', (e) => e.preventDefault());
+  enableFastTaps();
+  const canvas = document.getElementById('game-canvas');
+  if (canvas) bindPinchZoom(canvas);
 }
 
 /** Full screen in landscape where the browser allows it (Android); a no-op elsewhere. */
