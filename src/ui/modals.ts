@@ -3,6 +3,8 @@ import { CUP_NAME } from '../data/cup';
 import { ITEM_LIST } from '../data/items';
 import { getMove } from '../data/moves';
 import { CREST_COUNT, habitat } from '../systems/fieldGuide';
+import { WORLD_LAYOUT } from '../data/worldLayout';
+import { QUESTS, questProgress, questStatus, type QuestStatus } from '../data/quests';
 import { TYPE_COLORS } from '../data/typesChart';
 import type { AudioEngineAPI, CreatureSpecies, GameState } from '../types/game';
 import type { ModelsAndVfxContract, UiCallbacks } from '../types/modules';
@@ -34,6 +36,7 @@ export type ActiveModalKind =
   | 'party'
   | 'dex'
   | 'mart'
+  | 'quests'
   | 'victory';
 
 export interface ModalsController {
@@ -43,6 +46,7 @@ export interface ModalsController {
   closeStarterSelector(): void;
   openParty(): void;
   openDex(): void;
+  openQuests(): void;
   openMart(): void;
   showGymVictory(badgeName: string): void;
   closeCurrent(notifyCallback: boolean): void;
@@ -669,6 +673,77 @@ export function createModalsController(
   /* ======================================================================
      4. POCKET MART MODAL
      ====================================================================== */
+  const renderQuestsModal = (state: GameState) => {
+    cleanup3D();
+    activeModal = 'quests';
+    host.classList.remove('hidden');
+    host.replaceChildren();
+
+    const card = el('div', 'gb-panel modal-card mart-card quest-card');
+    const header = el('div', 'modal-header theme-blue');
+    const titleGroup = el('div', 'modal-title-group');
+    const titleWrap = el('div');
+    const doneCount = QUESTS.filter((q) => questStatus(q, state) === 'done').length;
+    titleWrap.append(el('h2', 'modal-title', 'QUESTS'), el('div', 'modal-subtitle', `Errands from people around the valley • ${doneCount} / ${QUESTS.length} done`));
+    titleGroup.appendChild(titleWrap);
+    const closeBtn = el('button', 'gb-btn gb-close-btn', '✕');
+    closeBtn.type = 'button';
+    closeBtn.addEventListener('click', () => {
+      audio.playSfx('ui-cancel');
+      closeAndNotify(true);
+    });
+    header.append(titleGroup, closeBtn);
+
+    const body = el('div', 'modal-body');
+    const list = el('div', 'mart-list quest-list');
+    const order: Record<QuestStatus, number> = { ready: 0, active: 1, available: 2, done: 3, locked: 4 };
+    const label: Record<QuestStatus, string> = { ready: 'REWARD WAITING', active: 'IN PROGRESS', available: 'NEW', done: 'DONE', locked: '' };
+    const shown = QUESTS.filter((q) => questStatus(q, state) !== 'locked').sort((a, b) => order[questStatus(a, state)] - order[questStatus(b, state)]);
+    for (const q of shown) {
+      const status = questStatus(q, state);
+      const giver = WORLD_LAYOUT.npcs.find((n) => n.id === q.giverId)?.name ?? 'Someone';
+      const row = el('div', `mart-row quest-row is-${status}`);
+      const infoCol = el('div');
+      const headLine = el('div', 'mart-item-head');
+      headLine.append(el('span', 'mart-item-name', q.title), el('span', 'mart-owned-badge quest-status', label[status]));
+      let detail: string;
+      if (status === 'available') detail = `Talk to ${giver} in ${q.place} to take this quest.`;
+      else if (status === 'ready') detail = `${q.summary} Done! Return to ${giver} in ${q.place} for your reward.`;
+      else if (status === 'done') detail = q.summary;
+      else detail = `${q.summary} From ${giver}, ${q.place}.`;
+      infoCol.append(headLine, el('p', 'mart-item-desc', detail));
+      const sideCol = el('div', 'mart-buy-col');
+      if (status === 'active' || status === 'ready') {
+        const p = questProgress(q, state);
+        const bar = el('div', 'quest-bar');
+        const fill = el('div', 'quest-bar-fill');
+        fill.style.width = `${Math.round((p.have / p.need) * 100)}%`;
+        bar.appendChild(fill);
+        sideCol.append(el('span', 'mart-price', `${p.have} / ${p.need}`), bar);
+      } else {
+        sideCol.append(el('span', 'mart-price quest-reward', status === 'done' ? '✓' : `${q.reward.coins} G`));
+      }
+      row.append(infoCol, sideCol);
+      list.appendChild(row);
+    }
+    const hidden = QUESTS.length - shown.length;
+    if (hidden > 0) list.appendChild(el('p', 'mart-item-desc quest-more', `${hidden} more ${hidden === 1 ? 'quest opens' : 'quests open'} as your journey goes on. Look for people with a green beacon over their heads.`));
+    if (!shown.length) list.appendChild(el('p', 'mart-item-desc', 'No quests yet. Choose a partner, then talk to people around the valley.'));
+    body.appendChild(list);
+
+    const footer = el('div', 'modal-footer');
+    footer.appendChild(el('span', 'modal-subtitle', 'Progress counts everything you have already done.'));
+    const leaveBtn = el('button', 'gb-btn', 'CLOSE');
+    leaveBtn.type = 'button';
+    leaveBtn.addEventListener('click', () => {
+      audio.playSfx('ui-cancel');
+      closeAndNotify(true);
+    });
+    footer.appendChild(leaveBtn);
+    card.append(header, body, footer);
+    host.appendChild(card);
+  };
+
   const renderMartModal = (state: GameState) => {
     cleanup3D();
     activeModal = 'mart';
@@ -923,6 +998,10 @@ export function createModalsController(
       renderDexModal(st);
     },
 
+    openQuests() {
+      renderQuestsModal(getState());
+    },
+
     openMart() {
       martFeedbackText = 'Welcome! Stock up on Bond Seeds and Berry Tonics.';
       martFeedbackError = false;
@@ -946,6 +1025,8 @@ export function createModalsController(
         renderDexModal(state);
       } else if (activeModal === 'mart') {
         renderMartModal(state);
+      } else if (activeModal === 'quests') {
+        renderQuestsModal(state);
       } else if (activeModal === 'victory' && victoryBadgeName) {
         // Avoid re-creating 3D badge WebGL renderer on incidental state ticks
       }

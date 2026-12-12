@@ -413,3 +413,36 @@ test('Mistfen Marsh opens with the Ember Crest, every place in it and Stormspire
   assert.equal(b.result.outcome,'win');
   assert.ok(st.badges.includes('Storm Crest'));
 });
+
+test('side quests: givers exist, progress counts what was done before, a reward is paid once and survives a reload',async()=>{
+  const q=await load('data/quests');
+  for(const quest of q.QUESTS){
+    const giver=map.npcs.find(n=>n.id===quest.giverId);
+    assert.ok(giver,quest.id+' has no giver');
+    assert.equal(giver.role,'villager',quest.id);
+  }
+  const st=reset(1);
+  const pip=q.getQuest('pip-field-notes');
+  assert.equal(q.questStatus(q.getQuest('osk-growing-up'),st),'locked');
+  assert.equal(q.questForNpc('villager-pip',st).id,'pip-field-notes');
+  assert.equal(q.questBeacon('villager-pip',st),'new');
+  store.acceptQuest('pip-field-notes');
+  assert.equal(q.questStatus(pip,st),'active');
+  assert.equal(q.questBeacon('villager-pip',st),null);
+  for(const id of ['acornip','pebblor','mossbug','ripploon'])store.registerCaught(id);
+  assert.deepEqual(q.questProgress(pip,st),{have:5,need:5});
+  assert.equal(q.questBeacon('villager-pip',st),'ready');
+  const coins=st.coins,seeds=st.inventory['capture-orb'];
+  store.completeQuest(pip.id,pip.reward);store.completeQuest(pip.id,pip.reward);
+  assert.equal(st.coins,coins+500);assert.equal(st.inventory['capture-orb'],seeds+5);
+  // the follow-up opens only now, and an already-met goal is ready the moment it is taken
+  assert.equal(q.questForNpc('villager-pip',st).id,'pip-full-notebook');
+  st.badges.push('Stone Crest');store.registerCaught('pyrodrake');
+  store.acceptQuest('osk-growing-up');
+  assert.equal(q.questStatus(q.getQuest('osk-growing-up'),st),'ready');
+  store.setMode('overworld');store.save();
+  assert.ok(store.load());
+  const back=store.getState();
+  assert.deepEqual(back.questsDone,['pip-field-notes']);
+  assert.ok(back.questsTaken.includes('osk-growing-up'));
+});

@@ -163,6 +163,7 @@ export interface UiCallbacks {
   onToggleRetroFilter(): void;
   onToggleMute(): void;
   onOpenParty(): void;
+  onOpenQuests(): void;
   onOpenDex(): void;
   onSwapParty(idxA: number, idxB: number): void;
   onTransfer(partyIndex: number | null, boxIndex: number | null): void;
@@ -183,6 +184,7 @@ export interface UiController {
   openMart(): void;
   openParty(): void;
   openDex(): void;
+  openQuests(): void;
   showGymVictory(badgeName: string): void;
   showToast(message: string): void;
   /** Clock and weather chip of the overworld HUD. */

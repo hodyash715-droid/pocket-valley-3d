@@ -262,6 +262,7 @@ export type GameMode =
   | 'mart'
   | 'party'
   | 'dex'
+  | 'quests'
   | 'victory';
 
 export type CameraMode = 'diorama' | 'third-person' | 'orbit';
@@ -403,6 +404,10 @@ export interface SaveData {
   storyComplete?: boolean;
   /** How many times the Champions' Cup has been won (each win starts a harder season). */
   cupWins?: number;
+  /** Side quests taken from people around the valley (ids from data/quests.ts). */
+  questsTaken?: string[];
+  /** Side quests whose reward has been collected. */
+  questsDone?: string[];
   /** Hour of the valley's clock (0..24) when the game was saved. */
   timeOfDay?: number;
 }

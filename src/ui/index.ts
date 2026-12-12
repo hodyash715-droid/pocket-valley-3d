@@ -112,7 +112,7 @@ export function createUiController(
     '<span class="ctrl-sep">•</span>',
     '<span><strong>Battle</strong>: WASD steer your partner • Space dodge • 1–4 attack • 5 signature move • Tab switch • F send all • B Bond Seed</span>',
     '<span class="ctrl-sep">•</span>',
-    '<span><strong>P</strong> Party • <strong>X</strong> Field Guide • <strong>C</strong> Camera</span>',
+    '<span><strong>P</strong> Party • <strong>X</strong> Field Guide • <strong>J</strong> Quests • <strong>C</strong> Camera</span>',
   ].join('');
 
   titleOverlay.append(crest, titleActions, controlsLegend);
@@ -178,6 +178,15 @@ export function createUiController(
     callbacks.onOpenDex();
   });
 
+  const questQuickBtn = el('button', 'gb-btn hud-quick-btn');
+  questQuickBtn.type = 'button';
+  questQuickBtn.innerHTML = '<span>Quests</span><span class="btn-key">[J]</span>';
+  questQuickBtn.addEventListener('click', () => {
+    audio.unlock();
+    audio.playSfx('ui-select');
+    callbacks.onOpenQuests();
+  });
+
   const gbQuickBtn = el('button', 'gb-btn hud-quick-btn');
   gbQuickBtn.type = 'button';
   gbQuickBtn.innerHTML = '<span>Retro</span><span class="btn-key">[G]</span>';
@@ -202,7 +211,7 @@ export function createUiController(
     refreshMuteButton();
   });
 
-  quickBar.append(partyQuickBtn, dexQuickBtn, gbQuickBtn, muteQuickBtn);
+  quickBar.append(partyQuickBtn, dexQuickBtn, questQuickBtn, gbQuickBtn, muteQuickBtn);
 
   // Prominent 3-Mode Segmented Camera Switcher (Diorama | 3rd Person | Orbit)
   const camSwitcher = el('div', 'gb-panel-tight cam-switcher');
@@ -450,6 +459,7 @@ export function createUiController(
       if (
         (previousMode === 'party' && state.mode !== 'party' && activeModal === 'party') ||
         (previousMode === 'dex' && state.mode !== 'dex' && activeModal === 'dex') ||
+        (previousMode === 'quests' && state.mode !== 'quests' && activeModal === 'quests') ||
         (previousMode === 'mart' && state.mode !== 'mart' && activeModal === 'mart') ||
         (previousMode === 'starter-select' &&
           state.mode !== 'starter-select' &&
@@ -569,6 +579,9 @@ export function createUiController(
       updateInteractHintVisibility();
     },
 
+    openQuests() {
+      modals.openQuests();
+    },
     openDex() {
       modals.openDex();
       updateInteractHintVisibility();

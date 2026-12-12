@@ -18,6 +18,8 @@ import {
   createWildBattleContext,
   useFieldHealingItem,
 } from './systems';
+import { questForNpc, questProgress, questStatus, rewardText, type QuestDefinition } from './data/quests';
+import { ITEMS } from './data/items';
 import { CUP_FINAL_ID, CUP_NAME, CUP_ROUND_IDS, CUP_ROUND_TITLES, CUP_STEWARD_ID, cupLevelBonus, cupOpponent, cupRound, isCupOpponent } from './data/cup';
 import type {
   BattleContext,
@@ -253,6 +255,13 @@ function initGame(): void {
       ui.openParty();
     },
 
+    onOpenQuests(): void {
+      if (sequenceBusy || gameStore.getState().mode !== 'overworld') return;
+      overworld.setInputEnabled(false);
+      gameStore.setMode('quests');
+      ui.openQuests();
+    },
+
     onOpenDex(): void {
       if (sequenceBusy || gameStore.getState().mode !== 'overworld') return;
       overworld.setInputEnabled(false);
@@ -297,6 +306,7 @@ function initGame(): void {
       if (
         mode === 'party' ||
         mode === 'dex' ||
+        mode === 'quests' ||
         mode === 'mart' ||
         mode === 'starter-select'
       ) {
@@ -529,7 +539,34 @@ function initGame(): void {
       return;
     }
 
+    const quest = questForNpc(npc.id, st);
+    if (quest) {
+      await handleQuest(npc, quest);
+      return;
+    }
+
     await runDialogue(npc.name, npc.dialogueBefore);
+  }
+
+  /** Side quests: a person offers one, checks on it, or pays the reward. */
+  async function handleQuest(npc: NpcDefinition, quest: QuestDefinition): Promise<void> {
+    const st = gameStore.getState();
+    const status = questStatus(quest, st);
+    const reward = rewardText(quest, (id) => ITEMS[id].name);
+    if (status === 'available') {
+      await runDialogue(npc.name, [...quest.intro, `New quest: ${quest.title}. ${quest.summary} Reward: ${reward}.`]);
+      gameStore.acceptQuest(quest.id);
+      audio.playSfx('ui-confirm');
+      ui.showToast(`Quest added: ${quest.title}  [J] Quests`);
+    } else if (status === 'active') {
+      const p = questProgress(quest, st);
+      await runDialogue(npc.name, [quest.reminder, `(${quest.title}: ${p.have} / ${p.need})`]);
+    } else if (status === 'ready') {
+      await runDialogue(npc.name, [...quest.done, `Quest complete: ${quest.title}! You received ${reward}.`]);
+      gameStore.completeQuest(quest.id, quest.reward);
+      audio.playSfx('coin');
+      ui.showToast(`Quest complete: ${quest.title}`);
+    }
   }
 
   /** Crown Arena: the steward explains the Champions' Cup and names the next opponent. */
@@ -784,6 +821,10 @@ function initGame(): void {
         e.preventDefault();
         audio.playSfx('ui-select');
         uiCallbacks.onOpenDex();
+      } else if (e.code === 'KeyJ') {
+        e.preventDefault();
+        audio.playSfx('ui-select');
+        uiCallbacks.onOpenQuests();
       }
     }
   });

@@ -45,6 +45,11 @@ import { createLamps } from './lamps';
 import { isTouchDevice, STICK_RUN, touchStick } from '../input/touch';
 import { buildEasternRegions } from './regions';
 import { buildMistfen } from './mistfen';
+import { isQuestGiver, questBeacon } from '../data/quests';
+
+/** Beacon colours over quest givers. */
+const QUEST_NEW_COLOR = 0x6ee05a;
+const QUEST_READY_COLOR = 0xffc300;
 import { createWeatherFx } from './weatherFx';
 import { beginStaticBatch } from './staticBatch';
 
@@ -329,7 +334,8 @@ export function createOverworld(
       def.role === 'rival' ||
       def.role === 'nurse' ||
       def.role === 'merchant' ||
-      def.role === 'legend'
+      def.role === 'legend' ||
+      isQuestGiver(def.id)
     ) {
       const colorByRole: Record<string, number> = {
         professor: 0xffd166,
@@ -340,7 +346,7 @@ export function createOverworld(
         merchant: 0x4ea8ff,
         legend: 0xffd6f6,
       };
-      const col = colorByRole[def.role] ?? 0xffd166;
+      const col = isQuestGiver(def.id) && def.role === 'villager' ? QUEST_NEW_COLOR : colorByRole[def.role] ?? 0xffd166;
       const mat = new THREE.MeshStandardMaterial({
         color: col,
         emissive: col,
@@ -1796,6 +1802,16 @@ export function createOverworld(
             showBeacon = !storeState.rivalDefeated;
           } else if (npc.def.role === 'legend') {
             showBeacon = !storeState.storyComplete && storeState.defeatedTrainers.includes('kai-summit');
+          } else if (isQuestGiver(npc.def.id)) {
+            // green: a new quest; gold: a reward is waiting
+            const beacon = questBeacon(npc.def.id, storeState);
+            showBeacon = beacon !== null;
+            const mat = npc.indicator.material as THREE.MeshStandardMaterial;
+            const col = beacon === 'ready' ? QUEST_READY_COLOR : QUEST_NEW_COLOR;
+            if (mat.color.getHex() !== col) {
+              mat.color.setHex(col);
+              mat.emissive.setHex(col);
+            }
           }
           if (npc.alertActive) {
             showBeacon = false;

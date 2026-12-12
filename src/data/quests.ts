@@ -1,0 +1,232 @@
+import type { ElementType, GameState, ItemId } from '../types/game';
+import { CREATURES, getEvolutionStage, getSpecies } from './creatures';
+
+/*
+ * Side quests: errands that people around the valley hand out. Progress is read straight from the
+ * save (creatures bonded with, trainers beaten), so a quest never misses something that happened
+ * before it was taken: talking to the giver again is enough to collect the reward.
+ */
+
+export type QuestGoal =
+  /** Bond with this many different species. */
+  | { kind: 'caught'; count: number }
+  /** Bond with this many different species of one element. */
+  | { kind: 'caught-type'; type: ElementType; count: number }
+  /** Bond with each of these species. */
+  | { kind: 'caught-species'; speciesIds: string[] }
+  /** Bond with this many different species of an evolution stage (2 = middle, 3 = final form). */
+  | { kind: 'caught-stage'; stage: number; count: number }
+  /** Beat every one of these trainers. */
+  | { kind: 'defeated'; trainerIds: string[] };
+
+export interface QuestDefinition {
+  id: string;
+  title: string;
+  /** NPC id of the person who hands the quest out and pays the reward. */
+  giverId: string;
+  /** Where the giver stands, for the quest log. */
+  place: string;
+  /** One line for the quest log. */
+  summary: string;
+  /** Unlocks once the player holds this crest, has finished the story, or has finished another quest. */
+  requires?: { crest?: string; story?: boolean; quest?: string };
+  goal: QuestGoal;
+  intro: string[];
+  reminder: string;
+  done: string[];
+  reward: { coins: number; items?: Partial<Record<ItemId, number>> };
+}
+
+export const QUESTS: readonly QuestDefinition[] = [
+  {
+    id: 'pip-field-notes',
+    title: 'Field Notes',
+    giverId: 'villager-pip',
+    place: 'Crossroads Town',
+    summary: 'Bond with 5 different creatures.',
+    goal: { kind: 'caught', count: 5 },
+    intro: [
+      "I'm filling a notebook with every creature in the valley, but they keep running away from me!",
+      'Could you bond with five different kinds? Then come and tell me all about them.',
+    ],
+    reminder: 'How is the notebook coming along? Five different kinds, remember!',
+    done: ['Five kinds! Look at all these notes... You are a natural.', 'Here, take these seeds. They will help you bond with even more.'],
+    reward: { coins: 500, items: { 'capture-orb': 5 } },
+  },
+  {
+    id: 'arthur-trail-trials',
+    title: 'Trail Trials',
+    giverId: 'villager-elder',
+    place: 'Crossroads Town',
+    summary: 'Beat Hiker Leo, Painter Maya and Naturalist Toby.',
+    goal: { kind: 'defeated', trainerIds: ['youngster-leo', 'lass-maya', 'bug-catcher-toby'] },
+    intro: [
+      'Every Warden started out on these trails. Before you climb to Stonecrest Hall, test yourself on the locals.',
+      'Beat Hiker Leo and Painter Maya on the Meadow Trail, and Naturalist Toby in Sunlit Forest.',
+    ],
+    reminder: 'Leo and Maya wait on the Meadow Trail, Toby in Sunlit Forest. Beat all three.',
+    done: ['All three! The trails have taught you well.', 'Take these tonics for the road ahead.'],
+    reward: { coins: 700, items: { potion: 3 } },
+  },
+  {
+    id: 'osk-growing-up',
+    title: 'Growing Up',
+    giverId: 'trail-guard',
+    place: 'Crossroads Town',
+    summary: 'Raise a partner until it evolves.',
+    requires: { crest: 'Stone Crest' },
+    goal: { kind: 'caught-stage', stage: 2, count: 1 },
+    intro: [
+      'A creature that trusts you grows with you. Keep the same partners in your team and they will evolve.',
+      'Show me a partner that has grown into its second form, and I will make it worth your while.',
+    ],
+    reminder: 'Still waiting on that evolution. Keep your favourite in the lead and keep battling!',
+    done: ['Look how much it has grown! You two make a fine team.', 'These Star Seeds bond with stronger creatures. Use them well.'],
+    reward: { coins: 800, items: { 'super-orb': 2 } },
+  },
+  {
+    id: 'ana-water-folk',
+    title: 'Something in the Water',
+    giverId: 'ferry-ana',
+    place: 'Tidewater Town',
+    summary: 'Bond with 4 different water creatures.',
+    requires: { crest: 'Stone Crest' },
+    goal: { kind: 'caught-type', type: 'water', count: 4 },
+    intro: [
+      'My ferry passengers keep asking which creatures live in the lake. I never know what to tell them!',
+      'Bond with four different water creatures. Rainy days are the best time to look.',
+    ],
+    reminder: 'Four different water creatures, please. They love the rain.',
+    done: ['Now I have real answers for my passengers. Thank you!', 'A ferry ticket is not much use to you, so take these instead.'],
+    reward: { coins: 1200, items: { 'super-orb': 3 } },
+  },
+  {
+    id: 'tamsin-fire-watch',
+    title: 'Fire Watch',
+    giverId: 'pass-guard',
+    place: 'Tidewater Town',
+    summary: 'Bond with 3 different fire creatures.',
+    requires: { crest: 'Tide Crest' },
+    goal: { kind: 'caught-type', type: 'fire', count: 3 },
+    intro: [
+      'Ember Pass is open to you now. Fire creatures roam it, and some are wandering a little too close to town.',
+      'Bond with three different fire creatures so I know who is out there. Night is when most of them come out.',
+    ],
+    reminder: 'Three different fire creatures. Check Ember Pass, especially after dark.',
+    done: ['That puts my mind at ease. The pass is in good hands.', 'Here, Grand Tonics for the climb to Ember Hall.'],
+    reward: { coins: 1500, items: { 'super-potion': 3 } },
+  },
+  {
+    id: 'willa-marsh-lights',
+    title: 'Marsh Lights',
+    giverId: 'marsh-guide',
+    place: 'Mistfen Marsh',
+    summary: 'Bond with a Sparkspore and a Mirelet.',
+    requires: { crest: 'Ember Crest' },
+    goal: { kind: 'caught-species', speciesIds: ['sparkspore', 'mirelet'] },
+    intro: [
+      'The little glowing mushrooms and the pink newts are the heart of this marsh.',
+      'Bond with one of each, a Sparkspore and a Mirelet, and you will understand why I never leave.',
+    ],
+    reminder: 'A Sparkspore and a Mirelet. Both hide in the tall grass by the pools.',
+    done: ['They suit you! The marsh has accepted you.', 'Take these. Vesna will not go easy on you.'],
+    reward: { coins: 1800, items: { 'super-orb': 3, 'super-potion': 2 } },
+  },
+  {
+    id: 'sable-final-forms',
+    title: 'Final Forms',
+    giverId: 'ranger-sable',
+    place: 'Starfall Plateau',
+    summary: 'Bond with 3 different creatures in their final form.',
+    requires: { story: true },
+    goal: { kind: 'caught-stage', stage: 3, count: 3 },
+    intro: [
+      'Only the strongest bonds reach a final form. Raise them yourself, or find them in the far corner of this plateau.',
+      'Show me three different final forms, champion.',
+    ],
+    reminder: 'Three different final forms. Raise them or find them, either way works.',
+    done: ['Three final forms. The valley has not seen a trainer like you in a long time.', 'You have earned the plateau rangers\' best supplies.'],
+    reward: { coins: 3000, items: { 'super-orb': 5, 'super-potion': 5 } },
+  },
+  {
+    id: 'pip-full-notebook',
+    title: 'A Fuller Notebook',
+    giverId: 'villager-pip',
+    place: 'Crossroads Town',
+    summary: 'Bond with 30 different creatures.',
+    requires: { quest: 'pip-field-notes' },
+    goal: { kind: 'caught', count: 30 },
+    intro: [
+      'My notebook is getting thick, but there are so many pages left.',
+      'Thirty different kinds. That is my dream. Do you think you can do it?',
+    ],
+    reminder: 'Thirty different kinds for the notebook! Check the Field Guide to see where the others live.',
+    done: ['Thirty! My notebook is the best in the valley, thanks to you.', 'Take my savings. You earned every coin.'],
+    reward: { coins: 2500, items: { 'super-orb': 5 } },
+  },
+];
+
+export type QuestStatus = 'locked' | 'available' | 'active' | 'ready' | 'done';
+
+type QuestState = Pick<GameState, 'badges' | 'caughtSpecies' | 'defeatedTrainers' | 'storyComplete' | 'starterChosen' | 'questsTaken' | 'questsDone'>;
+
+export function getQuest(id: string): QuestDefinition | undefined {
+  return QUESTS.find((q) => q.id === id);
+}
+
+/** How far along a quest's goal is, counted from the save. */
+export function questProgress(q: QuestDefinition, st: QuestState): { have: number; need: number } {
+  const caught = st.caughtSpecies.filter((id) => CREATURES[id]);
+  const g = q.goal;
+  switch (g.kind) {
+    case 'caught':
+      return { have: Math.min(g.count, caught.length), need: g.count };
+    case 'caught-type':
+      return { have: Math.min(g.count, caught.filter((id) => getSpecies(id).type === g.type).length), need: g.count };
+    case 'caught-species':
+      return { have: g.speciesIds.filter((id) => caught.includes(id)).length, need: g.speciesIds.length };
+    case 'caught-stage':
+      return { have: Math.min(g.count, caught.filter((id) => getEvolutionStage(id) === g.stage).length), need: g.count };
+    case 'defeated':
+      return { have: g.trainerIds.filter((id) => st.defeatedTrainers.includes(id)).length, need: g.trainerIds.length };
+  }
+}
+
+export function questStatus(q: QuestDefinition, st: QuestState): QuestStatus {
+  const done = st.questsDone ?? [];
+  if (done.includes(q.id)) return 'done';
+  if ((st.questsTaken ?? []).includes(q.id)) {
+    const p = questProgress(q, st);
+    return p.have >= p.need ? 'ready' : 'active';
+  }
+  const r = q.requires;
+  if (!st.starterChosen) return 'locked';
+  if (r?.crest && !st.badges.includes(r.crest)) return 'locked';
+  if (r?.story && !st.storyComplete) return 'locked';
+  if (r?.quest && !done.includes(r.quest)) return 'locked';
+  return 'available';
+}
+
+/** The quest a person has for the player right now: one to hand in, one in progress, or a new one. */
+export function questForNpc(npcId: string, st: QuestState): QuestDefinition | undefined {
+  const mine = QUESTS.filter((q) => q.giverId === npcId);
+  return mine.find((q) => questStatus(q, st) === 'ready') ?? mine.find((q) => questStatus(q, st) === 'active') ?? mine.find((q) => questStatus(q, st) === 'available');
+}
+
+export function isQuestGiver(npcId: string): boolean {
+  return QUESTS.some((q) => q.giverId === npcId);
+}
+
+/** A beacon floats over a person who has a new quest or a reward waiting. */
+export function questBeacon(npcId: string, st: QuestState): 'new' | 'ready' | null {
+  const q = questForNpc(npcId, st);
+  if (!q) return null;
+  const s = questStatus(q, st);
+  return s === 'ready' ? 'ready' : s === 'available' ? 'new' : null;
+}
+
+export function rewardText(q: QuestDefinition, itemName: (id: ItemId) => string): string {
+  const parts = [`${q.reward.coins} G`];
+  for (const [id, n] of Object.entries(q.reward.items ?? {}) as [ItemId, number][]) parts.push(`${n} ${itemName(id)}${n > 1 ? 's' : ''}`);
+  return parts.join(', ');
+}

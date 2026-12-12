@@ -5,6 +5,8 @@ Explore an open 3D valley, befriend 67 animated creatures in 22 three-stage fami
 With the Ember Crest, the boardwalk north of Sunlit Forest opens to Mistfen Marsh (levels 24 to 29, home of the storm-cap mushrooms and the mire newts) and Stormspire Hall, where Warden Vesna guards the optional fourth crest, the Storm Crest.
 After the ending, the west road opens to Starfall Plateau (wild creatures at levels 26 to 36) and Crown Arena, home of the five-round Champions' Cup.
 
+Eight side quests from people around the valley (green beacon = new quest, gold = reward waiting; quest log on J) pay coins and seeds.
+
 **Play or install:** https://hodyash715-droid.github.io/pocket-valley-3d/ (open it on a phone and choose Install app, or Add to Home Screen on an iPhone).
 
 The page is published from the `gh-pages` branch, which holds the output of `npm run app`.
@@ -25,6 +27,7 @@ Vite + TypeScript + three.js
 ## Controls
 - Move: WASD / arrows, Shift to sprint, Space to jump
 - Interact: E / Enter
+- Quest log: J (or the Quests button)
 - Battle: move your partner with WASD, Space to dodge, 1-4 for moves, Tab to switch partner
 - Phone or tablet (landscape): left thumb stick moves, drag the view to look, **A** talks or jumps, hold **Seed** to aim and let go to throw; in battle the attacks, Dodge and the signature move sit under the right thumb
 - The valley has a 10-minute day (clock in the HUD), weather, and creatures that only come out at night or in the rain

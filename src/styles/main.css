@@ -2812,3 +2812,37 @@ button.family-stage:hover {
   background: #d9f7df;
   border-color: #3fae62;
 }
+
+/* ---- Quest log ---- */
+.quest-row {
+  grid-template-columns: 1fr auto;
+}
+.quest-row.is-ready {
+  border-color: #c99a12;
+  background: #fff6d6;
+}
+.quest-row.is-available .quest-status {
+  background: #d8f5d0;
+}
+.quest-row.is-ready .quest-status {
+  background: #ffe28a;
+}
+.quest-row.is-done {
+  opacity: 0.62;
+}
+.quest-bar {
+  width: 92px;
+  height: 9px;
+  border: 2px solid var(--gb-ink);
+  border-radius: 6px;
+  background: var(--gb-paper-alt);
+  overflow: hidden;
+}
+.quest-bar-fill {
+  height: 100%;
+  background: #4cb950;
+}
+.quest-more {
+  text-align: center;
+  margin-top: 4px;
+}

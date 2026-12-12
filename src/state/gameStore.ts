@@ -109,6 +109,8 @@ export function createDefaultSave(): SaveData {
     retroFilter: false,
     cameraMode: 'third-person',
     playTimeSeconds: 0,
+    questsTaken: [],
+    questsDone: [],
   };
 }
 
@@ -295,6 +297,27 @@ class GameStore {
     this.notify();
   }
 
+  /** Takes on a side quest (see data/quests.ts). */
+  acceptQuest(questId: string): void {
+    const taken = (this.state.questsTaken ??= []);
+    if (!taken.includes(questId)) taken.push(questId);
+    this.save();
+    this.notify();
+  }
+
+  /** Hands in a side quest: pays the reward once. */
+  completeQuest(questId: string, reward: { coins: number; items?: Partial<Record<ItemId, number>> }): void {
+    const done = (this.state.questsDone ??= []);
+    if (done.includes(questId)) return;
+    done.push(questId);
+    this.state.coins += reward.coins;
+    for (const [itemId, count] of Object.entries(reward.items ?? {}) as [ItemId, number][]) {
+      this.state.inventory[itemId] = (this.state.inventory[itemId] ?? 0) + count;
+    }
+    this.save();
+    this.notify();
+  }
+
   /** Records a Champions' Cup win, hands out the prize and reopens every round for the next season. */
   winCup(roundIds: readonly string[], prize: Partial<Record<ItemId, number>>): void {
     this.state.cupWins = (this.state.cupWins ?? 0) + 1;
@@ -449,6 +472,8 @@ class GameStore {
         playTimeSeconds: this.state.playTimeSeconds,
         storyComplete: this.state.storyComplete ?? false,
         cupWins: this.state.cupWins ?? 0,
+        questsTaken: [...(this.state.questsTaken ?? [])],
+        questsDone: [...(this.state.questsDone ?? [])],
         timeOfDay: this.state.timeOfDay ?? 9,
       };
       localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
