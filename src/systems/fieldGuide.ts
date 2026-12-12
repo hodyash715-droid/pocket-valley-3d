@@ -3,6 +3,11 @@ import { CUP_ROUND_TITLES, cupOpponent, cupRound } from '../data/cup';
 import { getZoneById, WORLD_LAYOUT } from '../data/worldLayout';
 import type { GameState, GrassPatchDefinition, ZoneId } from '../types/game';
 
+/** The optional fourth crest, won at Stormspire Hall north of Sunlit Forest. */
+export const STORM_CREST = 'Storm Crest';
+/** Every crest in the valley: three on the story's road, the fourth one optional. */
+export const CREST_COUNT = 4;
+
 const rare = [
   ...STARTER_IDS.map(speciesId => ({ speciesId, minLevel: 5, maxLevel: 7, weight: 20 })),
 ];
@@ -28,6 +33,7 @@ const NIGHT_VISITOR: Partial<Record<ZoneId, string>> = {
   'lakeshore-trail': 'wispflame',
   'cloud-summit': 'wispflame',
   'starfall-plateau': 'flapkin',
+  'mistfen-marsh': 'wispflame',
 };
 
 export function encountersFor(patch: GrassPatchDefinition, hasBadge: boolean, sky?: WildSky) {
@@ -71,6 +77,9 @@ export function objective(state: GameState) {
   if (!state.badges.includes('Ember Crest')) return { label: 'Earn the Ember Crest', place: 'Ember Hall', point: npc('warden-sol') };
   if (!state.defeatedTrainers.includes('kai-summit')) return { label: 'Meet Kai', place: 'Cloud Summit', point: npc('kai-summit') };
   if (!state.storyComplete) return { label: 'Visit the shrine', place: 'Cloud Summit', point: npc('cloud-shrine') };
+  if (!state.badges.includes(STORM_CREST) && !state.cupWins && cupRound(state.defeatedTrainers) === 0) {
+    return { label: 'Earn the Storm Crest', place: 'Stormspire Hall', point: npc('warden-vesna') };
+  }
   if (!state.cupWins) {
     const round = cupRound(state.defeatedTrainers);
     return { label: round === 0 ? "Enter the Champions' Cup" : `Champions' Cup: ${CUP_ROUND_TITLES[round].toLowerCase()}`, place: 'Crown Arena', point: cupOpponent(round) };

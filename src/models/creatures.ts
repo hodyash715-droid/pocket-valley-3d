@@ -82,6 +82,12 @@ const LOOKS: Record<string, CreatureLook> = {
   grimwick: { asset: 'mon-flying-ghost-skull', rig: 'flying' },
   beadwing: { asset: 'mon-flying-glub', rig: 'flying' },
   totemwing: { asset: 'mon-flying-glub-evolved', rig: 'flying' },
+  sparkspore: { asset: 'mon-evo-sparkspore', rig: 'blob', clips: 'mon-blob-mushnub' },
+  lumicap: { asset: 'mon-evo-lumicap', rig: 'blob', clips: 'mon-blob-mushnub-evolved' },
+  stormcap: { asset: 'mon-evo-stormcap', rig: 'big', clips: 'mon-big-mushroomking', weapon: true },
+  mirelet: { asset: 'mon-evo-mirelet', rig: 'blob', clips: 'mon-blob-alien' },
+  mirewade: { asset: 'mon-evo-mirewade', rig: 'big', clips: 'mon-big-alien' },
+  mirelord: { asset: 'mon-evo-mirelord', rig: 'big', clips: 'mon-big-alien' },
 };
 
 interface RigClips {

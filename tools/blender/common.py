@@ -113,3 +113,13 @@ def frame_camera(cam, pts, az_deg, el_deg, margin=1.08):
     # pull back by margin along view dir
     cam.location = Vector(loc) + d * ((Vector(loc) - c).length * (margin - 1))
     bpy.context.view_layer.update()
+
+# Mistfen Marsh families (Dec 2026): built forms posed with their source model's clips.
+LOOKS.update({
+ 'sparkspore':('mon-evo-sparkspore','blob'),'lumicap':('mon-evo-lumicap','blob'),'stormcap':('mon-evo-stormcap','big'),
+ 'mirelet':('mon-evo-mirelet','blob'),'mirewade':('mon-evo-mirewade','big'),'mirelord':('mon-evo-mirelord','big'),
+})
+CLIPS.update({
+ 'mon-evo-sparkspore':'mon-blob-mushnub','mon-evo-lumicap':'mon-blob-mushnub-evolved','mon-evo-stormcap':'mon-big-mushroomking',
+ 'mon-evo-mirelet':'mon-blob-alien','mon-evo-mirewade':'mon-big-alien','mon-evo-mirelord':'mon-big-alien',
+})

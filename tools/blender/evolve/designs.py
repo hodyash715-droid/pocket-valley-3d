@@ -851,6 +851,195 @@ def thornolith(c):
     ruff(c, (0, 0.15, 0.3), 1.55, 1.6, 0.42, 14, 'moss', 'near:Body,Head', tilt=0.0, anchor=(0, 0, 0.4), res=0.16, lumpy=0.25)
 
 
+# ================================================================== Mistfen Marsh families (Storm Crest update)
+# The storm-cap mushrooms (electric): Sparkspore -> Lumicap -> Stormcap. Their caps soak up the marsh's
+# thunderstorms and glow at night.
+def cap_spots(c, centre, dirs, size, color, bind):
+    """Round glowing spots pressed into a mushroom cap."""
+    for k, d in enumerate(dirs):
+        at, n = c.surface(centre, d)
+        s = size * (1.0 if k % 2 == 0 else 0.72)
+        put(c.add(orb(s, 'spot', seg=12, rings=7, scale=(1, 1, 0.32)), color, bind), at + n * 0.01, n)
+
+
+def sparkspore(c):
+    colors(c, indigo='#2e3577', cream='#efe7d4', glow='#ffe14a', cheek='#ff9f5a', volt='#ffc21f')
+    BODY, CAP = (2, 10), (5, 10)
+    c.recolor('indigo', cells=[CAP])
+    c.recolor('cream', cells=[BODY])
+    lo, hi, ce = c.bounds(c.pick(cells=[CAP]))
+    # a wider, flatter cap
+    c.scale((1.12, 1.12, 0.92), (0, ce.y, lo.z + 0.2), bones=['Head3'])
+    lo, hi, ce = c.bounds(c.pick(cells=[CAP]))
+    centre = Vector((0, ce.y, lo.z + 0.2))
+    dirs = [(0, -0.6, 1), (0.8, -0.3, 0.7), (-0.8, -0.3, 0.7), (0.5, 0.6, 0.8), (-0.5, 0.6, 0.8), (0, 0.1, 1), (0.95, 0.35, 0.3), (-0.95, 0.35, 0.3)]
+    cap_spots(c, centre, dirs, 0.2, 'glow', 'rigid:Head3')
+    # a bolt-shaped sprout on top
+    top, n = c.surface(centre, (0.15, 0.1, 1))
+    put(c.add(lightning(0.62, 0.28, 'sprout_bolt', thickness=0.11), 'volt', 'rigid:Head3'), top - Z * 0.1, (0.25, 0.05, 1), roll=math.pi / 2)
+    # rosy cheeks
+    def cheek(s, mx):
+        at, n = c.surface((0.5 * s, -0.4, 1.0), (0.7 * s, -1, -0.15))
+        put(c.add(orb(0.13, 'cheek', seg=10, rings=6, scale=(1, 1, 0.35)), 'cheek', 'near'), at + n * 0.005, n)
+    sides(cheek)
+
+
+def lumicap(c):
+    colors(c, navy='#1f2a5c', teal='#2b7f8f', cream='#e9e0cb', glow='#ffe14a', cyan='#7fe8ff', volt='#ffc21f')
+    BODY, SPIKE, CAP = (2, 10), (5, 10), (3, 10)
+    c.recolor('cream', cells=[BODY])
+    # the cap goes storm navy, its spikes turn into glowing studs
+    c.recolor('navy', cells=[CAP])
+    c.recolor('glow', cells=[SPIKE])
+    lo, hi, ce = c.bounds(c.pick(cells=[CAP]))
+    # lanterns hang from the rim on short strings
+    for k in range(7):
+        a = k / 7 * math.tau + 0.25
+        d = Vector((math.cos(a), math.sin(a), 0))
+        at, n = c.surface(Vector((0, ce.y, lo.z + 0.35)), d)
+        at = at - d * 0.18
+        bulb = at + Vector((0, 0, -0.5))
+        c.add(sweep([at + Z * 0.05, at + Vector((0, 0, -0.25)), bulb + Z * 0.08], [0.025, 0.02, 0.02], ring=5, samples=4, name='string'), 'teal', 'rigid:Head3')
+        c.add(put(orb(0.12, 'lantern', seg=10, rings=7, scale=(1, 1, 1.25)), bulb), 'cyan' if k % 2 else 'glow', 'rigid:Head3')
+    # two coil antennae
+    def coil(s, mx):
+        at, n = c.surface((0.45 * s, ce.y + 0.1, hi.z - 0.2), (0.5 * s, 0.1, 1))
+        pts = [at - n * 0.05, at + Vector((0.12 * s, 0.02, 0.35)), at + Vector((0.3 * s, 0.05, 0.62))]
+        c.add(sweep(pts, [0.06, 0.05, 0.04], ring=6, samples=5, name='antenna'), 'teal', 'rigid:Head3')
+        tip = Vector(pts[-1])
+        for j in range(3):
+            put(c.add(torus(0.09 - j * 0.015, 0.022, 'coil', seg=12, ring=5), 'volt', 'rigid:Head3'), tip - Vector((0.3 * s, 0.05, 0.62)) * (0.25 + j * 0.22) + (pts[0] - at) * 0, (0.4 * s, 0.05, 1))
+        c.add(put(orb(0.11, 'antenna_tip', seg=10, rings=7), tip + Z * 0.05), 'cyan', 'rigid:Head3')
+    sides(coil)
+
+
+def stormcap(c):
+    colors(c, navy='#1d2557', storm='#5d6a96', cloud='#a9b4d2', cream='#eadfc7', glow='#ffe14a', cyan='#7fe8ff', volt='#ffc21f', bark='#5a4636')
+    BODY, CAP = (2, 10), (3, 10)
+    c.recolor('cream', cells=[BODY])
+    c.recolor('navy', cells=[CAP])
+    c.recolor('storm', cells=[BODY], fn=lambda p, i: p.z < 0.5)
+    cap = c.pick(cells=[CAP], fn=lambda p, i: p.z > 2.4)
+    lo, hi, ce = c.bounds(cap)
+    centre = Vector((0, ce.y, lo.z + 0.15))
+    # a broader storm cap
+    c.scale((1.25, 1.25, 1.08), (0, ce.y, lo.z), ids=cap)
+    lo, hi, ce = c.bounds(cap)
+    # spots
+    dirs = [(0, -0.7, 0.9), (0.75, -0.4, 0.7), (-0.75, -0.4, 0.7), (0.55, 0.6, 0.8), (-0.55, 0.6, 0.8), (0.2, 0.0, 1), (-0.3, -0.2, 1)]
+    cap_spots(c, centre, dirs, 0.2, 'glow', 'rigid:Head')
+    # a thundercloud ruff around the rim, with bolts dropping out of it
+    ruff(c, (0, ce.y, lo.z + 0.02), (hi.x - lo.x) * 0.5, (hi.y - lo.y) * 0.5, 0.27, 18, 'cloud', 'rigid:Head', anchor=centre, res=0.08, lumpy=0.22)
+    for k, a in enumerate((0.6, 1.9, 3.3, 4.6)):
+        d = Vector((math.cos(a), math.sin(a), 0))
+        at = Vector((d.x * ((hi.x - lo.x) * 0.5 + 0.1), ce.y + d.y * ((hi.y - lo.y) * 0.5 + 0.1), lo.z - 0.05))
+        put(c.add(lightning(0.45, 0.2, 'rain_bolt', thickness=0.07), 'volt', 'rigid:Head'), at, (d.x * 0.15, d.y * 0.15, -1), roll=math.pi / 2)
+    # a crown of three bolts on top
+    for k, (x, size) in enumerate(((0, 0.95), (-0.45, 0.7), (0.45, 0.7))):
+        at, n = c.surface((x, ce.y, ce.z), (x * 0.5, 0.05, 1))
+        put(c.add(lightning(size, size * 0.36, 'crown_bolt', thickness=0.12), 'volt', 'rigid:Head'), at - Z * 0.12, (x * 0.5, 0.05, 1), roll=0.0)
+    # a glowing core on the chest
+    at, n = c.surface((0, 0, 1.45), FRONT)
+    put(c.add(gem(0.15, 'core', detail=1, scale=(1, 0.5, 1.2)), 'cyan', 'near', anchor=at), at + n * 0.01, Z)
+    # the staff becomes a lightning rod
+    for cell in ((4, 10), (5, 10), (6, 10), (2, 10), (3, 10)):
+        c.recolor_extra(cell, 'bark')
+
+
+# The mire newts (water): Mirelet -> Mirewade -> Mirelord. Frilly gills, a paddle tail and a gentle smile.
+def gills(c, head_c, side_dir, n, length, color, bind, spread=0.5, anchor=None):
+    """Feathery gill fronds fanning out of each side of the head."""
+    out = []
+    for s in (1, -1):
+        for k in range(n):
+            t = (k - (n - 1) / 2) / max(1, n - 1)
+            d = Vector((s * side_dir[0], side_dir[1] + t * 0.3, side_dir[2] + t * spread * 2)).normalized()
+            at, nn = c.surface(head_c, d)
+            tip = at + Vector((s * length * 0.8, length * 0.35, length * (0.35 + t * 0.9)))
+            mid = at.lerp(tip, 0.5) + Vector((s * 0.05, 0, 0.08))
+            out.append(c.add(sweep([at - nn * 0.05, mid, tip], leaf(length * 0.32, 0.55), flat=0.25, up=Vector((0, 1, 0)), ring=8, samples=6, name='gill'), color, bind, anchor=anchor or at))
+    return out
+
+
+def mirelet(c):
+    colors(c, pink='#f4a6c0', coral='#ff6f7d', cream='#fff1e6', blush='#ff8fa3', fin='#ffc6d6')
+    SKIN, BELLY = (3, 0), (2, 0)
+    c.recolor('pink', cells=[BELLY])
+    # the curly tendrils become coral gill stalks
+    c.recolor('coral', cells=[SKIN])
+    head = Vector((0, -0.1, 2.0))
+    gills(c, head, (1, 0.1, 0.25), 3, 0.55, 'coral', 'rigid:Head3')
+    # a paddle tail
+    root, n = c.surface((0, 0.3, 0.6), (0, 1, -0.2))
+    tail = [root - n * 0.1, root + Vector((0, 0.45, -0.1)), root + Vector((0, 0.85, 0.05)), root + Vector((0, 1.15, 0.25))]
+    c.add(sweep(tail, [0.3, 0.22, 0.13, 0.03], ring=8, name='tail'), 'pink', 'near:Body,Head', anchor=root)
+    c.add(sweep([Vector(tail[1]) + Z * 0.1, Vector(tail[2]) + Z * 0.18, Vector(tail[3]) + Vector((0, 0.1, 0.2))], leaf(0.32, 0.45), flat=0.12, up=X, ring=8, samples=6, name='tail_fin'), 'fin', 'near:Body,Head', anchor=root)
+    def cheek(s, mx):
+        at, n = c.surface((0.55 * s, -0.5, 1.2), (0.6 * s, -1, -0.1))
+        put(c.add(orb(0.14, 'cheek', seg=10, rings=6, scale=(1, 1, 0.35)), 'blush', 'near'), at + n * 0.005, n)
+    sides(cheek)
+
+
+def mirewade(c):
+    colors(c, pink='#f08bae', coral='#ff5d73', cream='#fff0e2', fin='#ffc2d4', pad='#4f9e4a', lily='#f7f2ff', blush='#ff8fa3')
+    SKIN, HEAD, BELLY = (2, 0), (3, 0), (1, 0)
+    c.recolor('pink', cells=[SKIN, HEAD])
+    c.recolor('cream', cells=[BELLY])
+    c.recolor('coral', cells=[HEAD], fn=lambda p, i: abs(p.x) > 0.75 and p.z > 2.6)
+    lo, hi, ce = head_box(c)
+    head = Vector((0, ce.y, ce.z))
+    gills(c, head, (1, 0.15, 0.3), 3, 0.75, 'coral', 'rigid:Head')
+    # tail with a fin
+    root, n = c.surface((0, 0.2, 0.9), (0, 1, -0.1))
+    tail = [root - n * 0.1, root + Vector((0, 0.5, -0.3)), root + Vector((0.1, 1.05, -0.45)), root + Vector((0.05, 1.5, -0.3))]
+    c.add(sweep(tail, [0.22, 0.17, 0.1, 0.02], ring=8, name='tail'), 'pink', 'near:Hips', anchor=root)
+    c.add(sweep([Vector(tail[1]) + Z * 0.1, Vector(tail[2]) + Z * 0.16, Vector(tail[3]) + Vector((0, 0.1, 0.16))], leaf(0.3, 0.45), flat=0.12, up=X, ring=8, samples=6, name='tail_fin'), 'fin', 'near:Hips', anchor=root)
+    # a lily-pad hat with a little blossom
+    top, n = c.surface(head, (0.1, 0.05, 1))
+    put(c.add(orb(0.6, 'lily_pad', seg=16, rings=6, scale=(1, 1, 0.08)), 'pad', 'rigid:Head'), top + Z * 0.02, (0.15, 0.05, 1))
+    flower(c, top + Vector((0.12, 0.0, 0.08)), (0.15, 0.05, 1), 0.22, 'lily', 'coral', 'rigid:Head', n=6, cup=0.5)
+    # a fin ridge down the back
+    for k, z in enumerate((1.85, 1.55, 1.25)):
+        at, n = c.surface((0, 0.2, z), (0, 1, 0.1))
+        c.add(sweep([at - n * 0.05, at + Vector((0, 0.18, 0.12)), at + Vector((0, 0.24, 0.3))], leaf(0.16, 0.4), flat=0.15, up=X, ring=6, samples=5, name='ridge'), 'fin', 'near', anchor=at)
+
+
+def mirelord(c):
+    colors(c, sea='#2f6fb3', deep='#1c3f73', gold='#ffc94a', cream='#e8f3ff', gill='#ff6f91', pad='#3f8f4a', lily='#fff6fb', glow='#8ff3ff')
+    SKIN, HEAD, BELLY = (2, 0), (3, 0), (1, 0)
+    c.recolor('sea', cells=[SKIN, HEAD])
+    c.recolor('cream', cells=[BELLY])
+    c.recolor('deep', cells=[SKIN], fn=lambda p, i: p.z < 0.6 or abs(p.x) > 1.6)
+    c.recolor('gill', cells=[HEAD], fn=lambda p, i: abs(p.x) > 0.75 and p.z > 2.6)
+    # broader shoulders and a bigger head
+    c.scale((1.12, 1.1, 1.0), (0, 0.27, 1.4), bones=['Torso', 'Abdomen'])
+    neck = c.bone('Neck')
+    c.scale(1.1, (0, neck.y, neck.z), bones=['Head'])
+    lo, hi, ce = head_box(c)
+    head = Vector((0, ce.y, ce.z))
+    # a great crown of gills
+    gills(c, head, (1, 0.15, 0.35), 4, 0.85, 'gill', 'rigid:Head', spread=0.6)
+    top, n = c.surface(head, (0, 0.05, 1))
+    put(c.add(crown(0.32, 0.34, points=5, thickness=0.14, name='crown'), 'gold', 'rigid:Head'), top - Z * 0.08, (0, 0.05, 1))
+    put(c.add(gem(0.1, 'crown_gem'), 'glow', 'rigid:Head'), top + Vector((0, -0.32, 0.12)), Z)
+    # a cape of lily pads
+    sh, n = c.surface((0, 0.25, 1.85), BACK)
+    cape = cloth(1.5, 1.5, cols=8, rows=9, wave=0.06, flare=1.35, thickness=0.04, name='cape', split=4)
+    put(c.add(cape, 'pad', 'soft:Torso,Neck,Abdomen,Hips'), sh + Vector((0, 0.08, 0.1)), (0, 0, 1))
+    for k, x in enumerate((-0.42, 0.42)):
+        flower(c, sh + Vector((x, 0.05, 0.05)), (x * 0.4, -0.2, 1), 0.2, 'lily', 'gill', 'near:Torso,Neck', n=6, cup=0.5, anchor=sh)
+    # a long paddle tail
+    root, n = c.surface((0, 0.2, 0.9), (0, 1, -0.1))
+    tail = [root - n * 0.1, root + Vector((0, 0.6, -0.35)), root + Vector((0.15, 1.25, -0.55)), root + Vector((0.1, 1.85, -0.4))]
+    c.add(sweep(tail, [0.26, 0.2, 0.12, 0.03], ring=8, name='tail'), 'sea', 'near:Hips', anchor=root)
+    c.add(sweep([Vector(tail[1]) + Z * 0.12, Vector(tail[2]) + Z * 0.2, Vector(tail[3]) + Vector((0, 0.12, 0.2))], leaf(0.4, 0.45), flat=0.12, up=X, ring=8, samples=6, name='tail_fin'), 'gold', 'near:Hips', anchor=root)
+    # glowing spots along the arms
+    for s in (1, -1):
+        for k, x in enumerate((0.8, 1.2, 1.6)):
+            at, n = c.surface((x * s, 0.0, 1.9), (0, 0.2, 1))
+            put(c.add(orb(0.07, 'spot', seg=8, rings=6, scale=(1, 1, 0.4)), 'glow', 'near'), at + n * 0.005, n)
+
+
 DESIGNS = {
     # species id: (source model, rig, design)
     'infernarch': ('mon-big-demon', 'big', infernarch),
@@ -871,6 +1060,12 @@ DESIGNS = {
     'shardlet': ('mon-flying-hywirl', 'flying', shardlet),
     'prismarch': ('mon-flying-hywirl', 'flying', prismarch),
     'thornolith': ('mon-blob-greenspikyblob', 'blob', thornolith),
+    'sparkspore': ('mon-blob-mushnub', 'blob', sparkspore),
+    'lumicap': ('mon-blob-mushnub-evolved', 'blob', lumicap),
+    'stormcap': ('mon-big-mushroomking', 'big', stormcap),
+    'mirelet': ('mon-blob-alien', 'blob', mirelet),
+    'mirewade': ('mon-big-alien', 'big', mirewade),
+    'mirelord': ('mon-big-alien', 'big', mirelord),
 }
 
 if __name__ == '__main__':

@@ -370,3 +370,46 @@ test('night and rain change who lives in the tall grass',async()=>{
   assert.ok(encountersFor(peak,false,{night:true}).some(e=>e.speciesId==='flaperor'||e.speciesId==='flapking'));
   assert.match(habitat('hushlet'),/night/);
 });
+
+test('Mistfen Marsh opens with the Ember Crest, every place in it and Stormspire Hall can be walked to, and Vesna gives the fourth crest',async()=>{
+  const terrain=await load('world/terrain');
+  const gate=[-39,-69];
+  terrain.setHeldCrests(['Stone Crest','Tide Crest']);
+  assert.equal(terrain.isWithinWalkableZones(...gate),false);
+  terrain.setHeldCrests(['Stone Crest','Tide Crest','Ember Crest']);
+  assert.equal(terrain.isWithinWalkableZones(...gate),true);
+  // flood fill from Sunlit Forest, stepping like a player around every static collider and standing person
+  const boxes=terrain.buildStaticAabbColliders();
+  const people=map.npcs.map(n=>({id:n.id,x:n.x,z:n.z,radius:.55}));
+  const step=.4,key=(x,z)=>Math.round(x/step)+','+Math.round(z/step);
+  const seen=new Set([key(-38,-52)]),queue=[[-38,-52]];
+  while(queue.length){
+    const [x,z]=queue.pop();
+    for(const [dx,dz] of [[step,0],[-step,0],[0,step],[0,-step]]){
+      const nx=x+dx,nz=z+dz,k=key(nx,nz);
+      if(seen.has(k)||!terrain.isPositionFree(nx,nz,.42,boxes,people))continue;
+      seen.add(k);queue.push([nx,nz]);
+    }
+  }
+  const near=(x,z,r)=>{for(let a=0;a<6.3;a+=.3)for(let d=.9;d<=r;d+=.3)if(seen.has(key(x+Math.cos(a)*d,z+Math.sin(a)*d)))return true;return false;};
+  const zones=['mistfen-marsh','stormspire-hall'];
+  const spots=[...map.npcs.filter(n=>zones.includes(n.zone)||n.id==='marsh-guard'),...map.signs.filter(s=>/mistfen|stormspire/.test(s.id)),...map.grassPatches.filter(p=>zones.includes(p.zone))];
+  assert.ok(spots.length>=12);
+  for(const s of spots)assert.ok(near(s.x,s.z,2.2),s.id+' cannot be reached');
+  for(const p of map.grassPatches.filter(p=>p.zone==='mistfen-marsh'))for(const e of p.encounters)assert.ok(e.minLevel>=24&&e.maxLevel<=30,p.id);
+  terrain.setHeldCrests([]);
+  // the new families live in the marsh
+  for(const id of ['sparkspore','mirelet'])assert.ok(map.grassPatches.some(p=>p.zone==='mistfen-marsh'&&p.encounters.some(e=>e.speciesId===id)),id);
+  // Warden Vesna hands over the Storm Crest
+  const st=reset(6);
+  const vesna=map.npcs.find(n=>n.id==='warden-vesna');
+  assert.equal(vesna.role,'gym-leader');
+  const ctx=trainer(vesna);
+  assert.equal(ctx.enemyParty.at(-1).speciesId,'stormcap');
+  for(const m of ctx.enemyParty)m.currentHp=1;
+  const b=fight(ctx);
+  b.send('all');
+  b.advance(60);await b.done;
+  assert.equal(b.result.outcome,'win');
+  assert.ok(st.badges.includes('Storm Crest'));
+});

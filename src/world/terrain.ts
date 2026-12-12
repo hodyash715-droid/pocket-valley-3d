@@ -70,6 +70,12 @@ const WALKABLE_RECTS: readonly { minX: number; maxX: number; minZ: number; maxZ:
   { minX: 38.0, maxX: 66.0, minZ: -146.0, maxZ: -126.0 },
   // Crown Arena (south of the plateau)
   { minX: 40.0, maxX: 64.0, minZ: -126.0, maxZ: -101.0 },
+  // Mistfen Marsh (north of Sunlit Forest, through the Ember Crest gate)
+  { minX: -52.0, maxX: -26.0, minZ: -98.0, maxZ: -72.2 },
+  // Boardwalk from the marsh up to Stormspire Hall
+  { minX: -42.0, maxX: -36.0, minZ: -102.6, maxZ: -97.0 },
+  // Stormspire Hall
+  { minX: -51.0, maxX: -27.0, minZ: -128.0, maxZ: -102.4 },
 ];
 
 /** Token that opens the road west of Cloud Summit once the story has been finished. */
@@ -85,6 +91,7 @@ export const STORY_GATES: readonly { id: string; crest: string; minX: number; ma
   { id: 'gate-lakeshore', crest: 'Stone Crest', minX: 22.0, maxX: 26.2, minZ: -60.0, maxZ: -52.0 },
   { id: 'gate-ember', crest: 'Tide Crest', minX: 78.0, maxX: 86.0, minZ: -76.2, maxZ: -71.8 },
   { id: 'gate-summit', crest: 'Ember Crest', minX: 78.0, maxX: 86.0, minZ: -128.2, maxZ: -123.8 },
+  { id: 'gate-mistfen', crest: 'Ember Crest', minX: -42.5, maxX: -35.5, minZ: -72.6, maxZ: -65.8 },
   { id: 'gate-starfall', crest: CHAMPION_TOKEN, minX: 65.8, maxX: 72.2, minZ: -141.0, maxZ: -133.0 },
 ];
 

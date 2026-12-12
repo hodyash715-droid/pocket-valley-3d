@@ -64,6 +64,12 @@ const SIGNATURE_NAMES: Record<string, string> = {
   grimwick: 'Skull Lantern Pyre',
   beadwing: 'Bead Barrage',
   totemwing: 'Totem Topple',
+  sparkspore: 'Static Sneeze',
+  lumicap: 'Lantern Parade',
+  stormcap: 'Thundercloud Verdict',
+  mirelet: 'Gill Wiggle Splash',
+  mirewade: 'Lily Pad Cascade',
+  mirelord: 'Sovereign Monsoon',
 };
 
 const FALLBACK: Record<ElementType, string> = {

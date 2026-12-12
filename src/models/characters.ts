@@ -53,6 +53,7 @@ function pickLook(o: CharacterModelOptions): Look {
   if (id === 'warden-sol' || id === 'cup-sol') return { body: 'knight', hat: false, cape: true };
   if (id === 'cup-kai') return { body: 'rogue-hooded', hat: false, cape: true };
   if (id === 'cup-oriel') return { body: 'mage', hat: false, cape: true };
+  if (id === 'warden-vesna') return { body: 'mage', hat: false, cape: true };
   if (id === 'cup-steward') return { body: 'knight', hat: true, cape: true };
   if (id.includes('guard')) return { body: 'knight', hat: true, cape: true };
   switch (o.role) {

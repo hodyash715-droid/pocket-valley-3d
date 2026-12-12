@@ -27,7 +27,7 @@ import {
   type TypewriterSession,
 } from './helpers';
 import { createMinimapRenderer } from './minimap';
-import { objective } from '../systems/fieldGuide';
+import { CREST_COUNT, objective } from '../systems/fieldGuide';
 import { createModalsController } from './modals';
 import { createTouchControls, enableTouchPage, isTouchDevice, pressKey, releaseKey, toggleFullscreen, type TouchControls } from '../input/touch';
 
@@ -428,7 +428,7 @@ export function createUiController(
       coinsValEl.textContent = `${state.coins} G`;
 
       const hasBadge = state.badges.length > 0;
-      badgesValEl.textContent = `${state.badges.length}/3`;
+      badgesValEl.textContent = `${state.badges.length}/${CREST_COUNT}`;
       badgesIcon.innerHTML = svgBadge(hasBadge, 15);
       badgesChip.classList.toggle('badge-earned', hasBadge);
 

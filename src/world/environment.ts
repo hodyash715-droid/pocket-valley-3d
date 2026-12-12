@@ -656,9 +656,9 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
     [-46, -24, 24, 14, 22],
     [-76, -42, 26, 16, 24],
     [-78, -68, 28, 18, 26],
-    [-50, -90, 26, 17, 24],
+    [-84, -94, 26, 17, 24],
     // North-East & North-West shoulders behind Crossroads / Stonecrest Hall
-    [-32, -102, 24, 15, 22],
+    [-38, -152, 22, 14, 14],
     [22, -106, 14, 16, 18],
     // Distant scenic bay headlands across the far South Lake
     [-68, 74, 34, 13, 24],
@@ -718,10 +718,11 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
 
   // Dramatic signature mountain crags rising directly behind Stonecrest Hall Summit!
   const northPeaks: [number, number, number, number][] = [
-    [-26, -124, 24, 48],
+    [-22, -146, 18, 44],
     [0, -132, 30, 62],
     [12, -128, 20, 46],
-    [-46, -116, 22, 38],
+    [-78, -126, 22, 38],
+    [-52, -156, 22, 52],
     [70, -176, 30, 70],
     [100, -170, 26, 58],
     [118, -150, 22, 44],
@@ -750,7 +751,10 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
     const pz = ringCenterZ + Math.sin(angle) * dist;
     if (pz > 22) continue;
     if (px > 20 && px < 112 && pz < -30 && pz > -160) continue; // keep the eastern regions clear
-    pinePositions.push({ x: px, y: 0, z: pz, s: 1.4 + rand() * 1.6 });
+    // Mistfen Marsh and Stormspire Hall: the pine keeps its place in the random sequence but is not drawn
+    const inMarsh = px > -58 && px < -20 && pz < -64 && pz > -134;
+    const size = 1.4 + rand() * 1.6;
+    pinePositions.push({ x: px, y: 0, z: pz, s: inMarsh ? 0 : size });
   }
   const pineGeo = new THREE.ConeGeometry(1.15, 4.6, 6);
   pineGeo.translate(0, 2.3, 0);
@@ -1756,9 +1760,26 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
     ['flag_green', 73.2, -41.6, 9, 0],
     ['flag_yellow', 92.8, -41.6, 9, 0],
     // Landmarks just outside the paths, one per area
-    ['lumbermill_green', -38, -71.2, 5.5, 0],
+    ['lumbermill_green', -49.6, -68.4, 5.0, Math.PI / 2],
     ['resource_lumber', -32.6, -68.6, 7, 0.3],
-    ['trees_A_cut', -44.5, -69.6, 4.5, 0.8],
+    ['trees_A_cut', -29.2, -70.6, 4.5, 0.8],
+    // Mistfen Marsh: the guide's camp
+    ['tent', -28.8, -74.6, 5, -0.5],
+    ['barrel', -27.3, -76.6, 7, 0],
+    ['crate_A_small', -27.4, -77.6, 7, 0.4],
+    // Stormspire Hall: the warden's spire behind the dais, corner towers, banners and stalls
+    ['tower_A_blue', -39, -133.6, 7.2, 0],
+    ['tower_A_blue', -47.6, -131.6, 4.6, 0],
+    ['tower_A_blue', -30.4, -131.6, 4.6, 0],
+    ['tower_A_blue', -53.4, -103.4, 4.4, 0],
+    ['tower_A_blue', -24.6, -103.4, 4.4, 0],
+    ['flag_blue', -43.0, -101.4, 10, 0],
+    ['flag_blue', -35.0, -101.4, 10, 0],
+    ['flag_yellow', -44.5, -127.6, 9, 0],
+    ['flag_yellow', -33.5, -127.6, 9, 0],
+    ['tent', -50.0, -108.0, 4.6, 0.4],
+    ['barrel', -27.9, -106.4, 7, 0],
+    ['crate_A_big', -28.1, -107.8, 7, 0.3],
     ['blacksmith_red', 105.2, -56, 5.5, -Math.PI / 2],
     ['resource_stone', 103.2, -50.6, 7, 0.5],
     ['tower_A_blue', 104, -69.5, 5.5, -Math.PI / 2],
@@ -1839,17 +1860,17 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
   for (let z = -49.8; z <= -44.8; z += 2.6) addTree(-24.0, z, 1.2, true);
 
   for (let gx = -66; gx <= 112; gx += 3.8) {
-    for (let gz = -112; gz <= 20; gz += 3.8) {
+    for (let gz = gx < -20 ? -140 : -112; gz <= 20; gz += 3.8) {
       const x = gx + (rand() - 0.5) * 1.8;
       const z = gz + (rand() - 0.5) * 1.8;
       if (isWithinWalkableZones(x, z)) continue;
       if (isInsideStoryGate(x, z, 1.2)) continue;
       if (isTooCloseToFeature(x, z)) continue;
-      if (x < -64 || x > 110 || z < -108 || z > 20) continue;
+      if (x < -64 || x > 110 || z < (x < -21 ? -138 : -108) || z > 20) continue;
       if (x > 38 && z > -36) continue; // open meadow south of the lake trail
       if (x > 30 && x < 62 && z < -63.5 && z > -80) continue; // Lakeshore lake
       if (x > 62 && z < -74) continue; // volcanic pass & summit use rocks instead of trees
-      const isForest = x < -23 && z < -40 && z > -74;
+      const isForest = x < -23 && z < -40; // Sunlit Forest, and the darker woods round the marsh and the hall
       addTree(x, z, isForest ? 1.28 : 1.08, isForest);
     }
   }

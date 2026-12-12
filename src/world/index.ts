@@ -44,6 +44,7 @@ import { type Atmosphere, createAtmosphere, isNightHour } from './atmosphere';
 import { createLamps } from './lamps';
 import { isTouchDevice, STICK_RUN, touchStick } from '../input/touch';
 import { buildEasternRegions } from './regions';
+import { buildMistfen } from './mistfen';
 import { createWeatherFx } from './weatherFx';
 import { beginStaticBatch } from './staticBatch';
 
@@ -208,6 +209,8 @@ export function createOverworld(
   scene.add(buildings.group);
   const regions = buildEasternRegions(textures);
   scene.add(regions.group);
+  const mistfen = buildMistfen(textures);
+  scene.add(mistfen.group);
 
   // Time of day and weather. The save keeps the hour, so the valley wakes up where it left off.
   const atmosphere: Atmosphere = createAtmosphere(gameStore.getState().timeOfDay ?? 9);
@@ -253,12 +256,13 @@ export function createOverworld(
   // Merge everything in the world that never moves into a handful of big meshes.
   // The three modules are ticked a few times first so anything animated is detected and kept apart.
   {
-    const batches = [environment.group, buildings.group, regions.group].map((g) => beginStaticBatch(g));
+    const batches = [environment.group, buildings.group, regions.group, mistfen.group].map((g) => beginStaticBatch(g));
     for (let i = 1; i <= 3; i++) {
       const t = i * 1.37;
       environment.update(0.1, t, playerX, playerZ, false);
       buildings.update(0.1, t);
       regions.update(0.1, t, initState.badges);
+      mistfen.update(t);
     }
     for (const b of batches) b.finish();
   }
@@ -266,7 +270,7 @@ export function createOverworld(
   // a draw call, and draw calls are what a phone's processor runs out of first. Objects are moved
   // to a camera layer that is never drawn, so nothing else that shows or hides them is disturbed.
   // (Built after the merge above, so it sees the merged meshes.)
-  const farCull = phoneView ? createFarCull([environment.group, buildings.group, regions.group]) : null;
+  const farCull = phoneView ? createFarCull([environment.group, buildings.group, regions.group, mistfen.group]) : null;
   let playerFacing = initState.playerFacing;
   let currentZoneId: ZoneId = getZoneAt(playerX, playerZ).id;
 
@@ -1768,6 +1772,8 @@ export function createOverworld(
 
       setHeldCrests(gateTokens(storeState));
       regions.update(dt, elapsed, storeState.badges);
+      mistfen.setPlayer(playerX, playerZ);
+      if (mistfen.group.visible) mistfen.update(elapsed);
       for (const npc of npcs.values()) {
         // Level of detail: people far from the camera are neither animated nor drawn,
         // and only nearby people cast real-time shadows (each character is ~60 meshes).
@@ -2065,6 +2071,7 @@ export function createOverworld(
       buildings.dispose();
       environment.dispose();
       regions.dispose();
+      mistfen.dispose();
       lamps.dispose();
       weatherFx.dispose();
       textures.dispose();

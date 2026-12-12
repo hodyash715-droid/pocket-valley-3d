@@ -16,6 +16,8 @@ const ZONE_FILLS: Record<ZoneId, string> = {
   'cloud-summit': '#dfe7f2',
   'starfall-plateau': '#b9d6cf',
   'crown-arena': '#e6cf9a',
+  'mistfen-marsh': '#7d9a7a',
+  'stormspire-hall': '#9aa3c4',
 };
 
 export interface MinimapRenderer {

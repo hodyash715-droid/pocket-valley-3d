@@ -116,7 +116,9 @@ export type ZoneId =
   | 'ember-hall'
   | 'cloud-summit'
   | 'starfall-plateau'
-  | 'crown-arena';
+  | 'crown-arena'
+  | 'mistfen-marsh'
+  | 'stormspire-hall';
 
 export interface Vec2 {
   x: number;

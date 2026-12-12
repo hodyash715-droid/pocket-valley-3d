@@ -2,7 +2,7 @@ import { CREATURE_LIST, getEvolutionFamily, getSpecies, STARTER_IDS } from '../d
 import { CUP_NAME } from '../data/cup';
 import { ITEM_LIST } from '../data/items';
 import { getMove } from '../data/moves';
-import { habitat } from '../systems/fieldGuide';
+import { CREST_COUNT, habitat } from '../systems/fieldGuide';
 import { TYPE_COLORS } from '../data/typesChart';
 import type { AudioEngineAPI, CreatureSpecies, GameState } from '../types/game';
 import type { ModelsAndVfxContract, UiCallbacks } from '../types/modules';
@@ -796,7 +796,8 @@ export function createModalsController(
     const crestText: Record<string, { warden: string; next: string }> = {
       'Stone Crest': { warden: 'Warden Tessa', next: 'Starters now roam Sunlit Forest, and the Lakeshore Trail east of Crossroads is open!' },
       'Tide Crest': { warden: 'Warden Nilo', next: 'Ember Pass, north of Tidewater Town, is open!' },
-      'Ember Crest': { warden: 'Warden Sol', next: 'All three crests! Climb the stairs north of Ember Hall to Cloud Summit.' },
+      'Ember Crest': { warden: 'Warden Sol', next: 'All three crests! Climb the stairs north of Ember Hall to Cloud Summit. The boardwalk north of Sunlit Forest is open too.' },
+      'Storm Crest': { warden: 'Warden Vesna', next: 'The fourth crest! Few travelers have ever carried all four.' },
     };
     const info = crestText[badgeName] ?? { warden: 'the Warden', next: 'Keep exploring the valley!' };
     titleWrap.append(
@@ -837,7 +838,7 @@ export function createModalsController(
       statsGrid.appendChild(tile);
     };
     if (isCup) addTile('CUP WINS', String(cupWins));
-    else addTile('CRESTS', `${state.badges.length} / 3`);
+    else addTile('CRESTS', `${state.badges.length} / ${CREST_COUNT}`);
     addTile('GUIDE BONDED', `${state.caughtSpecies.length} / ${CREATURE_LIST.length}`);
     addTile('TRAINERS WON', String(state.defeatedTrainers.length));
     addTile('PLAY TIME', formatPlayTime(state.playTimeSeconds));

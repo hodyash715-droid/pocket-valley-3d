@@ -1,7 +1,8 @@
 # Pocket Valley 3D
 
 An original real-time creature adventure for the browser.
-Explore an open 3D valley, befriend 61 animated creatures in 20 three-stage families, earn three crests and reach the Cloud Summit.
+Explore an open 3D valley, befriend 67 animated creatures in 22 three-stage families, earn three crests and reach the Cloud Summit.
+With the Ember Crest, the boardwalk north of Sunlit Forest opens to Mistfen Marsh (levels 24 to 29, home of the storm-cap mushrooms and the mire newts) and Stormspire Hall, where Warden Vesna guards the optional fourth crest, the Storm Crest.
 After the ending, the west road opens to Starfall Plateau (wild creatures at levels 26 to 36) and Crown Arena, home of the five-round Champions' Cup.
 
 **Play or install:** https://hodyash715-droid.github.io/pocket-valley-3d/ (open it on a phone and choose Install app, or Add to Home Screen on an iPhone).
