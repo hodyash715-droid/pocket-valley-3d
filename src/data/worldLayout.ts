@@ -1353,7 +1353,7 @@ export const WORLD_LAYOUT: WorldLayout = {
       hairColor: 0xf2c14e,
       dialogueBefore: ["So you are the one the whole valley is talking about. I am Oriel. I have held this Cup for seven seasons.", "Six partners, six final forms. This is the final. Give me everything!"],
       dialogueAfter: ["...Seven seasons, and it ends like this. I could not be happier.", "The Cup is yours, champion. Guard it well. I will be back for it next season!"],
-      party: [{ speciesId: 'thundrone', level: 35 }, { speciesId: 'venoleap', level: 35 }, { speciesId: 'duskreaver', level: 36 }, { speciesId: 'frostitan', level: 36 }, { speciesId: 'infernarch', level: 36 }, { speciesId: 'prismarch', level: 38 }],
+      party: [{ speciesId: 'thundrone', level: 35 }, { speciesId: 'venoleap', level: 35 }, { speciesId: 'duskreaver', level: 36 }, { speciesId: 'glaciarch', level: 36 }, { speciesId: 'cinderlord', level: 36 }, { speciesId: 'prismarch', level: 38 }],
       rewardCoins: 6000,
       requiresDefeated: 'cup-kai',
     },

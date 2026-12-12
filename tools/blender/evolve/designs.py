@@ -1222,6 +1222,152 @@ def abyssking(c):
     put(c.add(torus(0.2, 0.04, 'pearl_ring', seg=16, ring=6), 'gold', 'near', anchor=at), at, n)
 
 
+# ---------------------------------------------------------------- part 2: Infernarch, Frostitan, Thundrone, Tempestrel
+def cinderlord(c):
+    infernarch(c)
+    colors(c, rock='#2b2226', lava='#ff6a1a', hot='#ffd35a')
+    # molten pauldrons with flames standing on them
+    def arm(s, mx):
+        sfx = '.L' if s > 0 else '.R'
+        limb = c.pick(bones=['UpperArm' + sfx, 'Shoulder' + sfx], min_w=0.5)
+        mid = c.bone('UpperArm' + sfx).lerp(c.tip('UpperArm' + sfx), 0.35)
+        sh, n = c.surface(mid, (0.15 * s, 0.1, 1), only=limb)
+        put(c.add(shell(0.38, cut=0.1, thickness=0.16, name='pauldron', scale=(1.15, 1, 0.75)), 'rock', 'rigid:UpperArm' + sfx), sh - n * 0.08, n)
+        for k, dx in enumerate((-0.12, 0.08)):
+            at = sh + n * 0.12 + Vector((dx * s, 0, 0))
+            c.add(flame(at, 0.38 - 0.08 * k, 0.09, name='pauldron_flame'), 'lava', 'rigid:UpperArm' + sfx)
+            c.add(flame(at + Z * 0.02, 0.2, 0.05, name='pauldron_core'), 'hot', 'rigid:UpperArm' + sfx)
+        # burning fists
+        hand = c.tip('LowerArm' + sfx)
+        c.add(flame(hand + Z * 0.1, 0.42, 0.13, name='fist_flame'), 'lava', 'rigid:LowerArm' + sfx)
+        c.add(flame(hand + Z * 0.12, 0.24, 0.07, name='fist_core'), 'hot', 'rigid:LowerArm' + sfx)
+    sides(arm)
+
+
+def volcanarch(c):
+    cinderlord(c)
+    colors(c, crownc='#ffc23a', basalt='#3d3236')
+    # a volcano of basalt on the back, erupting
+    back, n = c.surface((0, 0.1, 1.6), (0, 1, 0.25))
+    cluster(c, back, (0, 0.8, 0.8), 1.1, 'basalt', 'rock', 'near:Torso', n=7, spread=0.55)
+    top = back + Vector((0, 0.75, 0.85))
+    for k in range(5):
+        a = k / 5 * math.tau
+        c.add(flame(top + Vector((math.cos(a) * 0.14, math.sin(a) * 0.14, 0)), 0.55, 0.1, lean=(math.cos(a) * 0.08, math.sin(a) * 0.08, 0), name='eruption'), 'lava', 'near:Torso', anchor=back)
+    c.add(flame(top, 0.4, 0.08, name='eruption_core'), 'hot', 'near:Torso', anchor=back)
+    # a crown of gold under the burning halo
+    head = c.bone('Head') + Vector((0, 0, 0.35))
+    at, n = c.surface(head, (0, 0.1, 1))
+    put(c.add(crown(0.3, 0.32, points=6, thickness=0.14, name='crown'), 'crownc', 'rigid:Head'), at - Z * 0.05, (0, 0.1, 1))
+
+
+def glaciarch(c):
+    frostitan(c)
+    colors(c, armour='#5fb3dc', cape='#e8f6fc')
+    # ice armour on the upper arms
+    def arm(s, mx):
+        sfx = '.L' if s > 0 else '.R'
+        limb = c.pick(bones=['UpperArm' + sfx, 'Shoulder' + sfx], min_w=0.5)
+        mid = c.bone('UpperArm' + sfx).lerp(c.tip('UpperArm' + sfx), 0.4)
+        sh, n = c.surface(mid, (0.15 * s, 0.1, 1), only=limb)
+        put(c.add(shell(0.44, cut=0.1, thickness=0.16, name='ice_plate', scale=(1.2, 1, 0.75)), 'armour', 'rigid:UpperArm' + sfx), sh - n * 0.08, n)
+        for k in range(3):
+            put(c.add(crystal(0.42 - 0.08 * k, 0.09, 5, name='plate_spike'), 'ice', 'rigid:UpperArm' + sfx), sh + n * 0.12 + Vector(((k - 1) * 0.16 * s, 0, 0)), (0.3 * s, 0.2, 1), roll=k)
+    sides(arm)
+    # a snow cape
+    sh, n = c.surface((0, 0.25, 1.85), BACK)
+    cape = cloth(1.5, 1.5, cols=8, rows=9, wave=0.05, flare=1.35, thickness=0.04, name='cape', split=6)
+    put(c.add(cape, 'cape', 'soft:Torso,Neck,Abdomen,Hips'), sh + Vector((0, 0.08, 0.1)), (0, 0, 1))
+
+
+def avalanchor(c):
+    glaciarch(c)
+    colors(c, aurora='#7ff0c8', glow='#bff6ff')
+    # glacier fists
+    def fist(s, mx):
+        sfx = '.L' if s > 0 else '.R'
+        hand = c.tip('LowerArm' + sfx)
+        cluster(c, hand, (0.2 * s, 0.1, 1), 0.55, 'ice', 'frost', 'rigid:LowerArm' + sfx, n=5, spread=0.7)
+    sides(fist)
+    # a floating ring of crystals round the head
+    lo, hi, ce = head_box(c)
+    centre = Vector((0, ce.y + 0.05, hi.z - 0.3))
+    for k in range(8):
+        a = k / 8 * math.tau
+        p = centre + Vector((math.cos(a) * 0.62, math.sin(a) * 0.52, 0))
+        put(c.add(crystal(0.24, 0.07, 5, name='halo_ice'), 'glow' if k % 2 else 'aurora', 'rigid:Head'), p, Z, roll=k)
+    # a glowing snowflake on the chest
+    at, n = c.surface((0, 0, 1.5), FRONT)
+    for k in range(6):
+        a = k / 6 * math.tau
+        d = Vector((math.cos(a), 0, math.sin(a)))
+        put(c.add(crystal(0.22, 0.05, 4, name='flake'), 'glow', 'near', anchor=at), at + n * 0.03, d)
+
+
+def stormhive(c):
+    thundrone(c)
+    colors(c, shellc='#232a55', spark='#fff27a')
+    grow_wings(c, 1.15)
+    (lo, hi, ce), ball = body_ball(c)
+    # an armoured shell over the back
+    back, n = c.surface((0, ce.y, ce.z + 0.1), (0, 1, 0.4))
+    put(c.add(shell(0.55, cut=0.2, thickness=0.12, name='back_shell', scale=(1.1, 0.9, 0.7)), 'shellc', 'near', anchor=back), back - n * 0.08, n)
+    # sparks circling the body
+    for k in range(6):
+        a = k / 6 * math.tau
+        p = Vector((math.cos(a) * 1.05, ce.y + math.sin(a) * 0.9, ce.z + 0.25 * math.sin(a * 2)))
+        put(c.add(lightning(0.36, 0.16, 'orbit_bolt', thickness=0.07), 'spark', 'near', anchor=ce), p, (math.cos(a), math.sin(a), 0.4), roll=math.pi / 2)
+
+
+def voltempress(c):
+    stormhive(c)
+    colors(c, royal='#ffd84a', gemv='#ff4fd8')
+    (lo, hi, ce), ball = body_ball(c)
+    # a taller crown over the old one, with a big gem
+    top, n = c.surface((0, ce.y + 0.05, ce.z), (0, 0.1, 1))
+    put(c.add(crown(0.32, 0.5, points=7, thickness=0.14, name='tall_crown'), 'royal', 'near', anchor=top), top + Z * 0.08, (0, 0.1, 1))
+    put(c.add(gem(0.13, 'empress_gem'), 'gemv', 'near', anchor=top), top + Vector((0, -0.33, 0.3)), Z)
+    # a second fluffy collar and a charged sceptre-tail
+    ruff(c, (0, ce.y + 0.12, ce.z - 0.2), 0.84, 0.74, 0.18, 16, 'fluff', 'near', tilt=0.3, anchor=ce, lumpy=0.1)
+    tail, n = c.surface((0, ce.y + 0.25, lo.z + 0.5), (0, 0.6, -1))
+    put(c.add(orb(0.16, 'tail_orb', seg=12, rings=8), 'spark', 'near', anchor=tail), tail + Vector((0, 0.3, -1.05)), Z)
+
+
+def cyclonis(c):
+    tempestrel(c)
+    colors(c, wind='#bfe8ff', silver='#d8dee9')
+    grow_wings(c, 1.15)
+    (lo, hi, ce), ball = body_ball(c)
+    # two wind rings spinning round the body
+    for k, (tilt, r) in enumerate(((0.3, 1.3), (-0.4, 1.15))):
+        put(c.add(torus(r, 0.04, 'wind_ring', seg=36, ring=5, scale=(1, 0.85, 1)), 'wind', 'near', anchor=ce), ce + Vector((0, 0.3, -0.85 + 0.15 * k)), (tilt * 0.4, 0.15, 1))
+    # long silver streamers from the tail
+    root, n = c.surface((0, ce.y, lo.z + 0.45), (0, 1, -0.35))
+    for k, a in enumerate((-0.25, 0.25)):
+        d = Vector((math.sin(a), 1, -0.2))
+        pts = [root, root + d * 0.8, root + d * 1.5 + Vector((0, 0, 0.25)), root + d * 2.1 + Vector((0, 0, 0.1))]
+        c.add(sweep(pts, feather(0.12), flat=0.12, up=Z, ring=6, samples=6, name='streamer'), 'silver', 'near', anchor=root)
+
+
+def stratowing(c):
+    cyclonis(c)
+    colors(c, crownw='#f0bf2e', halo='#ffffff')
+    (lo, hi, ce), ball = body_ball(c)
+    top, n = c.surface((0, ce.y, ce.z + 0.3), (0, 0.1, 1))
+    put(c.add(crown(0.24, 0.32, points=5, thickness=0.14, name='crown'), 'crownw', 'near', anchor=top), top - Z * 0.04, (0, 0.1, 1))
+    # a ring of cloud floating over the head like a halo
+    ruff(c, (0, ce.y + 0.1, ce.z + 0.95), 0.5, 0.42, 0.13, 12, 'halo', 'near', tilt=0.0, anchor=top, lumpy=0.12)
+    # gold-tipped wing feathers
+    def wing(s, mx):
+        sfx = '.L' if s > 0 else '.R'
+        b = 'Wing4' + sfx if ('Wing4' + sfx) in c.arm.data.bones else 'Wing3' + sfx
+        tip = c.tip(b)
+        for k in range(3):
+            pts = [tip + Vector((0, k * 0.12, 0)), tip + Vector((0.35 * s, 0.1 + k * 0.15, -0.05)), tip + Vector((0.6 * s, 0.15 + k * 0.2, -0.12))]
+            c.add(sweep(pts, feather(0.12), flat=0.12, up=Z, ring=6, samples=5, name='gold_feather'), 'crownw', 'rigid:' + b)
+    sides(wing)
+
+
 DESIGNS = {
     # species id: (source model, rig, design)
     'infernarch': ('mon-big-demon', 'big', infernarch),
@@ -1254,6 +1400,14 @@ DESIGNS = {
     'sunsovereign': ('mon-flying-dragon-final', 'flying', sunsovereign),
     'tidalmaw': ('mon-big-fish-final', 'big', tidalmaw),
     'abyssking': ('mon-big-fish-final', 'big', abyssking),
+    'cinderlord': ('mon-big-demon', 'big', cinderlord),
+    'volcanarch': ('mon-big-demon', 'big', volcanarch),
+    'glaciarch': ('mon-big-yeti', 'big', glaciarch),
+    'avalanchor': ('mon-big-yeti', 'big', avalanchor),
+    'stormhive': ('mon-flying-armabee-evolved', 'flying', stormhive),
+    'voltempress': ('mon-flying-armabee-evolved', 'flying', voltempress),
+    'cyclonis': ('mon-flying-pigeon', 'flying', cyclonis),
+    'stratowing': ('mon-flying-pigeon', 'flying', stratowing),
 }
 
 if __name__ == '__main__':
