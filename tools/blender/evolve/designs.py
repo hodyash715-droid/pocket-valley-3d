@@ -1368,6 +1368,176 @@ def stratowing(c):
     sides(wing)
 
 
+# ---------------------------------------------------------------- part 3: Duskreaver, Squallfang, Zephyrion, Prismarch
+def umbrashade(c):
+    duskreaver(c)
+    colors(c, shade='#6a35c9', shadeglow='#c79bff', blade='#cfd6ea')
+    # violet shadow flames standing on the shoulder guards
+    def arm(s, mx):
+        bone = 'UpperArm.L' if s > 0 else 'UpperArm.R'
+        j = c.bone(bone)
+        top = j + Vector((0.2 * s, 0.0, 0.32))
+        for k, dx in enumerate((-0.1, 0.12)):
+            c.add(flame(top + Vector((dx * s, 0, 0)), 0.8 - 0.18 * k, 0.14, lean=(0.08 * s, 0.06, 0), name='shadow_flame'), 'shade', 'rigid:' + bone)
+            c.add(flame(top + Vector((dx * s, 0, 0.03)), 0.42 - 0.08 * k, 0.07, name='shadow_core'), 'shadeglow', 'rigid:' + bone)
+        # crescent blades along the forearms
+        low = 'LowerArm.L' if s > 0 else 'LowerArm.R'
+        a, b = c.bone(low), c.tip(low)
+        mid = a.lerp(b, 0.5)
+        pts = [a.lerp(b, 0.15) + Vector((0.12 * s, 0.12, 0)), mid + Vector((0.32 * s, 0.32, 0.05)), b + Vector((0.3 * s, 0.4, 0.05)), b + Vector((0.12 * s, 0.55, 0.0))]
+        c.add(sweep(pts, lambda t: 0.09 * math.sin(math.pi * (0.1 + 0.9 * t) ** 0.8) + 0.01, flat=0.25, up=Z, ring=8, samples=7, name='arm_blade'), 'blade', 'rigid:' + low)
+    sides(arm)
+    # a third, longer scarf tail of shadow
+    neck = Vector((0, 0.05, 1.98))
+    root = neck + Vector((0.0, 0.45, 0.05))
+    pts = [root, root + Vector((0.0, 0.5, 0.2)), root + Vector((-0.15, 1.1, 0.0)), root + Vector((0.1, 1.7, 0.3)), root + Vector((-0.1, 2.3, 0.05))]
+    c.add(sweep(pts, lambda t: 0.15 * (0.6 + 0.5 * smooth(t / 0.3)) * (1 - 0.4 * smooth((t - 0.7) / 0.3)), flat=0.13, up=(0, 0, 1),
+                ring=8, samples=7, twist=1.4, name='shadow_tail'), 'shade', 'near:Torso,Neck', anchor=neck)
+
+
+def eclipsar(c):
+    umbrashade(c)
+    colors(c, void='#120d22', corona='#ffc94a', moon='#f2ecd8')
+    # an eclipse behind the head: a black disc ringed with a golden corona
+    lo, hi, ce = head_box(c)
+    at = Vector((0, ce.y + 0.75, hi.z - 0.35))
+    put(c.add(orb(0.55, 'eclipse', seg=20, rings=10, scale=(1, 1, 0.16)), 'void', 'rigid:Head'), at, (0, 1, 0))
+    put(c.add(torus(0.62, 0.06, 'corona_ring', seg=28, ring=6), 'corona', 'rigid:Head'), at, (0, 1, 0))
+    for k in range(10):
+        a = k / 10 * math.tau
+        d = Vector((math.cos(a), 0, math.sin(a)))
+        put(c.add(crystal(0.34 if k % 2 == 0 else 0.22, 0.06, 4, name='corona_ray'), 'corona', 'rigid:Head'), at + d * 0.62, d, roll=k)
+    # a pale moon on the chest
+    chest, n = c.surface((0, 0, 1.45), FRONT)
+    put(c.add(orb(0.18, 'moon', seg=14, rings=8, scale=(1, 1, 0.35)), 'moon', 'near', anchor=chest), chest + n * 0.03, n)
+    put(c.add(torus(0.22, 0.035, 'moon_ring', seg=16, ring=6), 'corona', 'near', anchor=chest), chest + n * 0.02, n)
+
+
+def tempestusk(c):
+    squallfang(c)
+    colors(c, tusk='#f4f0e2', cloudd='#4a5674', spark2='#fff27a')
+    lo, hi, ce = head_box(c)
+    # tusks curving out from the sides of the beak
+    def tusk(s, mx):
+        at, n = c.surface((0.32 * s, ce.y - 0.3, ce.z - 0.35), (0.8 * s, -0.7, -0.1))
+        pts = [at - n * 0.08, at + Vector((0.2 * s, -0.25, -0.1)), at + Vector((0.4 * s, -0.4, 0.08)), at + Vector((0.45 * s, -0.42, 0.35))]
+        c.add(sweep(pts, [0.1, 0.085, 0.06, 0.0], ring=8, samples=6, name='tusk'), 'tusk', 'rigid:Head')
+    sides(tusk)
+    # a thundercloud riding on the back, with bolts dropping out of it
+    back, n = c.surface((0, 0.25, 1.35), (0, 1, 0.1))
+    top = back + Vector((0, 0.7, 0.05))
+    ruff(c, top, 0.4, 0.26, 0.26, 9, 'cloudd', 'near:Torso', tilt=0.0, anchor=back, lumpy=0.25)
+    for k, dx in enumerate((-0.35, 0.0, 0.35)):
+        put(c.add(lightning(0.55, 0.22, 'cloud_bolt', thickness=0.06), 'spark2', 'near:Torso', anchor=back), top + Vector((dx, 0.05, -0.15)), (dx * 0.3, 0.1, -1), roll=math.pi / 2)
+
+
+def maelstrex(c):
+    tempestusk(c)
+    colors(c, whirl='#3fb9e8', foam='#e6f7ff', crownm='#f0bf2e', orbm='#bdf3ff')
+    # a whirlpool spinning round the waist
+    hips = c.bone('Hips') if 'Hips' in c.arm.data.bones else Vector((0, 0, 1.0))
+    centre = Vector((0, hips.y + 0.05, 1.05))
+    for k, (r, h) in enumerate(((1.05, 0.0), (0.92, 0.18))):
+        put(c.add(torus(r, 0.06, 'whirl_ring', seg=36, ring=6, scale=(1, 0.85, 1)), 'whirl' if k == 0 else 'foam', 'near:Hips,Torso', anchor=centre), centre + Z * h, (0.08, 0.12, 1))
+    for k in range(6):
+        a = k / 6 * math.tau
+        p = centre + Vector((math.cos(a) * 1.0, math.sin(a) * 0.85, 0.05))
+        d = Vector((-math.sin(a), math.cos(a), 0.25))
+        c.add(sweep([p, p + d * 0.25 + Z * 0.1, p + d * 0.45 + Z * 0.25], fin(0.12), flat=0.16, up=Z, ring=6, samples=4, name='whirl_fin'), 'whirl', 'near:Hips,Torso', anchor=centre)
+    # a crown between the lightning antlers, a glowing orb on the chest
+    lo, hi, ce = head_box(c)
+    top, n = c.surface((0, ce.y + 0.1, hi.z), (0, 0.1, 1))
+    put(c.add(crown(0.26, 0.38, points=5, thickness=0.14, name='crown'), 'crownm', 'rigid:Head'), top - Z * 0.06, (0, 0.1, 1))
+    chest, n = c.surface((0, 0, 1.75), FRONT)
+    put(c.add(orb(0.16, 'storm_orb', seg=12, rings=8), 'orbm', 'near', anchor=chest), chest + n * 0.06, Z)
+    put(c.add(torus(0.21, 0.04, 'orb_ring', seg=16, ring=6), 'crownm', 'near', anchor=chest), chest + n * 0.03, n)
+
+
+def nimbray(c):
+    zephyrion(c)
+    colors(c, cloud2='#ffffff', mist='#a9e6ff')
+    grow_wings(c, 1.15)
+    (lo, hi, ce), ball = body_ball(c)
+    # cloud puffs at the wing tips and elbows
+    def wing(s, mx):
+        sfx = '.L' if s > 0 else '.R'
+        for b, r in (('Wing2' + sfx, 0.2), ('Wing3' + sfx, 0.26)):
+            if b not in c.arm.data.bones: continue
+            tip = c.tip(b)
+            ruff(c, tip, r * 1.1, r * 0.9, r * 0.75, 6, 'cloud2', 'rigid:' + b, anchor=tip, lumpy=0.2)
+    sides(wing)
+    # a second, wider fan of ribbons and a mist crest
+    for k, (dx, ln) in enumerate(((-0.6, 1.4), (0.6, 1.4))):
+        root, n = c.surface((dx * 0.6, ce.y + 0.3, lo.z + 0.6), (dx, 0.8, -0.5))
+        pts = [root - n * 0.1, root + Vector((dx * 0.7, 0.5, -ln * 0.25)), root + Vector((dx * 1.6, 0.7, -ln * 0.55)), root + Vector((dx * 1.9, 1.1, -ln))]
+        c.add(sweep(pts, lambda t: 0.13 * (0.5 + 0.5 * smooth(t / 0.25)) * (1 - 0.5 * smooth((t - 0.7) / 0.3)), flat=0.12, up=BACK, ring=8, samples=7,
+                    twist=1.0 * (1 if dx >= 0 else -1), name='ribbon2'), 'mist', 'near:Head,Neck,Torso', anchor=(0, ce.y + 0.2, lo.z + 0.6))
+    top, n = c.surface((0, ce.y - 0.1, ce.z), (0, -0.2, 1))
+    for k, a in enumerate((-0.35, 0.0, 0.35)):
+        d = Vector((math.sin(a), -0.2, 1)).normalized()
+        pts = [top - n * 0.05, top + d * 0.35, top + d * 0.6 + Y * 0.25]
+        c.add(sweep(pts, fin(0.14), flat=0.14, up=X, ring=8, samples=5, name='mist_crest'), 'mist', 'near:Head,Neck,Torso', anchor=top)
+
+
+def aetherion(c):
+    nimbray(c)
+    colors(c, starg='#ffe17a', halo2='#fff8d6', gemz='#7af0ff')
+    (lo, hi, ce), ball = body_ball(c)
+    # a ring of starlight floating over the back
+    centre = Vector((0, ce.y + 0.55, ce.z + 0.85))
+    put(c.add(torus(0.7, 0.05, 'star_halo', seg=32, ring=6), 'halo2', 'near:Head,Neck,Torso', anchor=ce), centre, (0, 0.8, 1))
+    for k in range(6):
+        a = k / 6 * math.tau
+        p = centre + Vector((math.cos(a) * 0.7, math.sin(a) * 0.7 * 0.62, -math.sin(a) * 0.7 * 0.5))
+        put(c.add(gem(0.1, 'halo_star', scale=(1, 1, 1.3)), 'starg', 'near:Head,Neck,Torso', anchor=ce), p, Z)
+    # a jewel on the brow between the horns
+    brow, n = c.surface((0, ce.y - 0.4, ce.z + 0.25), (0, -1, 0.4), only=ball)
+    put(c.add(gem(0.14, 'brow_gem', scale=(1, 0.5, 1.3)), 'gemz', 'near:Head,Neck,Torso', anchor=brow), brow + n * 0.02, n)
+    put(c.add(torus(0.17, 0.035, 'brow_ring', seg=14, ring=6, scale=(1, 1.3, 1)), 'starg', 'near:Head,Neck,Torso', anchor=brow), brow + n * 0.01, n)
+    # star gems on the ribbon roots
+    root, n = c.surface((0, ce.y + 0.3, lo.z + 0.55), (0, 0.8, -0.6))
+    put(c.add(gem(0.13, 'tail_star'), 'starg', 'near:Head,Neck,Torso', anchor=root), root + n * 0.05, n)
+
+
+def prismagus(c):
+    prismarch(c)
+    colors(c, violet='#b98cff', ice='#d9fbff')
+    # crystal wings fanning from the back
+    back, n = c.surface((0, 0.3, 1.9), (0, 1, 0.2))
+    def wing(s, mx):
+        for k, (a, ln) in enumerate(((0.35, 1.3), (0.75, 1.1), (1.1, 0.85))):
+            d = Vector((math.sin(a) * s, 0.45, math.cos(a)))
+            put(c.add(crystal(ln, 0.12, 5, tip=0.45, name='wing_prism'), ('cyan', 'violet', 'pink')[k], 'near:Torso,Neck', anchor=back), back + Vector((0.12 * s, 0.05, 0)), d, roll=k)
+    sides(wing)
+    # bigger fists of crystal
+    def fist(s, mx):
+        sfx = '.L' if s > 0 else '.R'
+        hand = c.tip('LowerArm' + sfx)
+        cluster(c, hand, (0.3 * s, 0.1, -1), 0.6, 'ice', 'cyan', 'rigid:LowerArm' + sfx, n=5, spread=0.7)
+    sides(fist)
+
+
+def diamonarch(c):
+    prismagus(c)
+    colors(c, diamond='#f4fdff', rose='#ff9ad5', crownd='#f1c84a')
+    head = c.bounds(c.pick(bones=['Head', 'Neck'], min_w=0.6))
+    hc = Vector((0, head[2].y, head[2].z))
+    # a halo of diamonds turning round the crown
+    centre = Vector((0, hc.y + 0.1, head[1].z + 0.35))
+    for k in range(8):
+        a = k / 8 * math.tau
+        p = centre + Vector((math.cos(a) * 0.95, math.sin(a) * 0.8, 0))
+        put(c.add(gem(0.15, 'halo_diamond', scale=(1, 1, 1.6)), 'diamond' if k % 2 else 'rose', 'rigid:Head'), p, Z)
+    put(c.add(torus(0.92, 0.035, 'halo_band', seg=36, ring=6, scale=(1, 0.85, 1)), 'crownd', 'rigid:Head'), centre, Z)
+    # a great diamond over the heart, and shoulder spires
+    chest, n = c.surface((0, 0, 1.45), FRONT)
+    put(c.add(gem(0.3, 'great_diamond', scale=(1, 0.55, 1.4)), 'diamond', 'near', anchor=chest), chest + n * 0.05, Z)
+    def spire(s, mx):
+        at, n = c.surface(hc, (1.0 * s, 0.4, 0.1))
+        put(c.add(crystal(0.9, 0.16, 6, tip=0.4, name='spire'), 'diamond', 'rigid:Head'), at, (0.8 * s, 0.4, 0.6))
+    sides(spire)
+
+
 DESIGNS = {
     # species id: (source model, rig, design)
     'infernarch': ('mon-big-demon', 'big', infernarch),
@@ -1408,6 +1578,14 @@ DESIGNS = {
     'voltempress': ('mon-flying-armabee-evolved', 'flying', voltempress),
     'cyclonis': ('mon-flying-pigeon', 'flying', cyclonis),
     'stratowing': ('mon-flying-pigeon', 'flying', stratowing),
+    'umbrashade': ('mon-big-ninja', 'big', umbrashade),
+    'eclipsar': ('mon-big-ninja', 'big', eclipsar),
+    'tempestusk': ('mon-big-birb', 'big', tempestusk),
+    'maelstrex': ('mon-big-birb', 'big', maelstrex),
+    'nimbray': ('mon-flying-squidle', 'flying', nimbray),
+    'aetherion': ('mon-flying-squidle', 'flying', aetherion),
+    'prismagus': ('mon-flying-hywirl', 'flying', prismagus),
+    'diamonarch': ('mon-flying-hywirl', 'flying', diamonarch),
 }
 
 if __name__ == '__main__':
