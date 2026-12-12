@@ -446,3 +446,36 @@ test('side quests: givers exist, progress counts what was done before, a reward 
   assert.deepEqual(back.questsDone,['pip-field-notes']);
   assert.ok(back.questsTaken.includes('osk-growing-up'));
 });
+
+test('growth items: bought with coins, add whole levels outside battle and evolve on the spot',async()=>{
+  const {buyItem,useFieldXpItem}=await load('systems/economy');
+  const {getSpecies}=await load('data/creatures');
+  const st=reset(1);
+  st.coins=5000;
+  assert.ok(buyItem('growth-drop').ok);assert.ok(buyItem('growth-elixir').ok);
+  assert.equal(st.coins,5000-400-1800);
+  const lead=st.party[0];
+  const sp=getSpecies(lead.speciesId);
+  assert.ok(sp.evolvesTo&&sp.evolveLevel);
+  // one level short of evolving: a single drop brings the next form at once
+  lead.level=sp.evolveLevel-1;lead.xp=0;
+  const r1=useFieldXpItem('growth-drop',0);
+  assert.ok(r1.ok,r1.message);
+  assert.equal(lead.level,sp.evolveLevel);
+  assert.equal(lead.speciesId,sp.evolvesTo);
+  assert.equal(st.pendingEvolution,null);
+  assert.equal(st.inventory['growth-drop'],0);
+  assert.equal(useFieldXpItem('growth-drop',0).ok,false);
+  const before=lead.level;
+  assert.ok(useFieldXpItem('growth-elixir',0).ok);
+  assert.equal(lead.level,Math.min(50,before+5));
+  assert.ok(lead.maxHp>0&&lead.currentHp<=lead.maxHp);
+  lead.level=50;st.inventory['growth-drop']=1;
+  assert.equal(useFieldXpItem('growth-drop',0).ok,false);
+  assert.equal(st.inventory['growth-drop'],1);
+  // an old save without the new items still loads and can buy them
+  store.setMode('overworld');store.save();
+  const old=JSON.parse(saved);delete old.inventory['growth-drop'];delete old.inventory['growth-elixir'];saved=JSON.stringify(old);
+  assert.ok(store.load());
+  assert.ok(buyItem('growth-drop').ok||store.getState().coins<400);
+});

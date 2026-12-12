@@ -17,5 +17,5 @@ export {
   createWildBattleContext,
 } from './encounters';
 
-export { buyItem, getCreatureDisplayName, useFieldHealingItem } from './economy';
+export { buyItem, getCreatureDisplayName, useFieldHealingItem, useFieldXpItem } from './economy';
 export type { SystemActionResult } from './economy';

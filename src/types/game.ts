@@ -89,14 +89,16 @@ export interface CreatureInstance {
   moves: MoveSlot[];
 }
 
-export type ItemId = 'capture-orb' | 'super-orb' | 'potion' | 'super-potion';
+export type ItemId = 'capture-orb' | 'super-orb' | 'potion' | 'super-potion' | 'growth-drop' | 'growth-elixir';
 
 export interface ItemDefinition {
   id: ItemId;
   name: string;
   description: string;
   price: number;
-  kind: 'orb' | 'heal';
+  kind: 'orb' | 'heal' | 'xp';
+  /** Levels gained at once (kind 'xp') */
+  levels?: number;
   catchMultiplier?: number;
   healAmount?: number;
   color: string;

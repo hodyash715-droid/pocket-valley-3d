@@ -2846,3 +2846,16 @@ button.family-stage:hover {
   text-align: center;
   margin-top: 4px;
 }
+
+/* Growth items (XP) in the Party screen */
+.gb-btn-gold {
+  background: linear-gradient(180deg, #ffcf4d 0%, #e8a21a 100%);
+  color: #3a2600;
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 255, 255, 0.4),
+    var(--gb-shadow-sm);
+}
+.gb-btn-gold:hover:not(:disabled) {
+  background: linear-gradient(180deg, #ffdb70 0%, #f2b02c 100%);
+  color: #3a2600;
+}

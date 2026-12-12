@@ -103,6 +103,8 @@ export function createDefaultSave(): SaveData {
       'super-orb': 1,
       potion: 4,
       'super-potion': 0,
+      'growth-drop': 0,
+      'growth-elixir': 0,
     },
     seenSpecies: [],
     caughtSpecies: [],

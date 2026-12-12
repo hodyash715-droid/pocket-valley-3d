@@ -17,6 +17,7 @@ import {
   createTrainerBattleContext,
   createWildBattleContext,
   useFieldHealingItem,
+  useFieldXpItem,
 } from './systems';
 import { questForNpc, questProgress, questStatus, rewardText, type QuestDefinition } from './data/quests';
 import { ITEMS } from './data/items';
@@ -281,6 +282,12 @@ function initGame(): void {
     },
 
     onUseFieldPotion(itemId: ItemId, partyIndex: number): void {
+      if (ITEMS[itemId]?.kind === 'xp') {
+        const grow = useFieldXpItem(itemId, partyIndex);
+        audio.playSfx(!grow.ok ? 'ui-cancel' : grow.evolvedTo?.length ? 'badge-fanfare' : 'level-up');
+        ui.showToast(grow.message);
+        return;
+      }
       const res = useFieldHealingItem(itemId, partyIndex);
       if (res.ok) {
         audio.playSfx('heal-jingle');

@@ -6,7 +6,7 @@ import { CREST_COUNT, habitat } from '../systems/fieldGuide';
 import { WORLD_LAYOUT } from '../data/worldLayout';
 import { QUESTS, questProgress, questStatus, type QuestStatus } from '../data/quests';
 import { TYPE_COLORS } from '../data/typesChart';
-import type { AudioEngineAPI, CreatureSpecies, GameState } from '../types/game';
+import type { AudioEngineAPI, CreatureSpecies, GameState, ItemId } from '../types/game';
 import type { ModelsAndVfxContract, UiCallbacks } from '../types/modules';
 import {
   createFamilyRow,
@@ -91,7 +91,7 @@ export function createModalsController(
 
   let selectedStarterId: string = STARTER_IDS[0];
   let selectedDexId: string = CREATURE_LIST[0].id;
-  let martFeedbackText = 'Welcome! Stock up on Bond Seeds and Berry Tonics.';
+  let martFeedbackText = 'Welcome! Stock up on Bond Seeds, Tonics and Growth Drops.';
   let martFeedbackError = false;
   let victoryBadgeName = 'Stone Crest';
 
@@ -324,10 +324,13 @@ export function createModalsController(
     const bagStrip = el('div', 'party-bag-strip');
     const potionsCount = state.inventory.potion ?? 0;
     const superPotionsCount = state.inventory['super-potion'] ?? 0;
+    const dropCount = state.inventory['growth-drop'] ?? 0;
+    const elixirCount = state.inventory['growth-elixir'] ?? 0;
     const leftBag = el(
       'span',
       '',
-      `FIELD MEDICINE: Berry Tonic ×${potionsCount}  •  Grand Tonic ×${superPotionsCount}`
+      `FIELD MEDICINE: Berry Tonic ×${potionsCount}  •  Grand Tonic ×${superPotionsCount}` +
+        `  •  GROWTH: Drop ×${dropCount}  •  Elixir ×${elixirCount}`
     );
     const rightBox = el('button', 'gb-btn gb-btn-sm gb-btn-blue', `BOX (${state.storage.length})`);
     const box = el('section', 'storage-list');
@@ -474,6 +477,23 @@ export function createModalsController(
           callbacks.onUseFieldPotion('super-potion', idx);
         });
         actions.appendChild(superBtn);
+
+        // Growth items only show once the player owns some
+        const growthItems: Array<[ItemId, number, string]> = [
+          ['growth-drop', dropCount, 'GROWTH DROP (+1 LV)'],
+          ['growth-elixir', elixirCount, 'GROWTH ELIXIR (+5 LV)'],
+        ];
+        for (const [gid, count, text] of growthItems) {
+          if (count <= 0) continue;
+          const gBtn = el('button', 'gb-btn gb-btn-sm gb-btn-gold', `${text} ×${count}`);
+          gBtn.type = 'button';
+          gBtn.disabled = mon.level >= 50;
+          gBtn.addEventListener('click', () => {
+            audio.playSfx('ui-confirm');
+            callbacks.onUseFieldPotion(gid, idx);
+          });
+          actions.appendChild(gBtn);
+        }
         const store = el('button', 'gb-btn gb-btn-sm', 'STORE');
         store.disabled = !state.party.some((p, j) => j !== idx && p.currentHp > 0);
         store.title = store.disabled ? 'Keep one healthy partner in your party' : 'Move to the storage box';
@@ -1003,7 +1023,7 @@ export function createModalsController(
     },
 
     openMart() {
-      martFeedbackText = 'Welcome! Stock up on Bond Seeds and Berry Tonics.';
+      martFeedbackText = 'Welcome! Stock up on Bond Seeds, Tonics and Growth Drops.';
       martFeedbackError = false;
       renderMartModal(getState());
     },

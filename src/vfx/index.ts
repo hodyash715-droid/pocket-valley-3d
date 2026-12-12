@@ -437,8 +437,8 @@ export class BattleVfxManager implements BattleVfxController {
       outer.scale.setScalar(2.85);
       group.add(core, mid, outer);
 
-      const light = new THREE.PointLight(0xff6b00, 3.4, 8.5, 1.8);
-      group.add(light);
+      // No real light here: adding or removing a light makes every material in the scene recompile its
+      // shader, which froze the game for a moment whenever several partners attacked at once.
 
       let trailAcc = 0;
       let exploded = false;
@@ -449,7 +449,7 @@ export class BattleVfxManager implements BattleVfxController {
         duration: 0.56,
         resolved: false,
         resolve,
-        lights: [light],
+        lights: [],
         ownedGeometries: [],
         ownedMaterials: [coreMat, midMat, outerMat],
         onUpdate: (t, dt, elapsed) => {
@@ -885,9 +885,7 @@ export class BattleVfxManager implements BattleVfxController {
         buildBranchedThunderbolt(0.068, 1.3),
       ];
 
-      const flashLight = new THREE.PointLight(0xffe64d, 0, 10.5, 1.5);
-      flashLight.position.set(end.x, end.y + 1.3, end.z);
-      group.add(flashLight);
+      // The strike glows through bloom instead of a real light (a light added mid-battle recompiles every shader).
 
       // Charge-up HDR sparks around attacker at t = 0
       for (let i = 0; i < 10; i++) {
@@ -917,14 +915,13 @@ export class BattleVfxManager implements BattleVfxController {
         duration: 0.58,
         resolved: false,
         resolve,
-        lights: [flashLight],
+        lights: [],
         ownedGeometries,
         ownedMaterials,
         onUpdate: (t, _dt, elapsed) => {
           if (t < 0.15) {
             bolts[0].visible = false;
             bolts[1].visible = false;
-            flashLight.intensity = 0;
             return;
           }
 
@@ -937,7 +934,7 @@ export class BattleVfxManager implements BattleVfxController {
           boltMat.emissiveIntensity = 3.5 * fade;
           glowMat.opacity = fade * 0.65;
           glowMat.emissiveIntensity = 2.35 * fade;
-          flashLight.intensity = flicker ? fade * 5.2 : fade * 1.8;
+          glowMat.emissiveIntensity = (flicker ? 3.1 : 2.35) * fade;
 
           if (!struck) {
             struck = true;
@@ -1630,7 +1627,7 @@ export class BattleVfxManager implements BattleVfxController {
 
       if (p.age >= p.lifetime) {
         this.root.remove(p.mesh);
-        p.mat.dispose();
+        // (material left to the garbage collector so its shader stays compiled, see disposeEffect)
         this.particles.splice(i, 1);
         continue;
       }
@@ -1676,7 +1673,10 @@ export class BattleVfxManager implements BattleVfxController {
   private disposeEffect(eff: ActiveEffect): void {
     this.root.remove(eff.root);
     for (const g of eff.ownedGeometries) g.dispose();
-    for (const m of eff.ownedMaterials) m.dispose();
+    // Materials are not disposed: dropping the last material of a kind deletes its compiled shader,
+    // and the next attack would compile it again mid-battle (a visible hitch). They are left to the
+    // garbage collector; the handful of shaders they share stays compiled.
+    void eff.ownedMaterials;
     if (!eff.resolved) {
       eff.resolved = true;
       eff.resolve?.();
@@ -1692,7 +1692,7 @@ export class BattleVfxManager implements BattleVfxController {
 
     for (const p of this.particles) {
       this.root.remove(p.mesh);
-      p.mat.dispose();
+      // (material left to the garbage collector, see disposeEffect)
     }
     this.particles.length = 0;
   }

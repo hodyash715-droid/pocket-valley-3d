@@ -1,6 +1,6 @@
 import { getSpecies } from '../data/creatures';
 import { ITEMS } from '../data/items';
-import { gameStore } from '../state/gameStore';
+import { gameStore, xpForNextLevel } from '../state/gameStore';
 import type { CreatureInstance, ItemId } from '../types/game';
 
 export interface SystemActionResult {
@@ -87,4 +87,58 @@ export function useFieldHealingItem(
     ok: true,
     message: `${name} recovered ${restored} HP!`,
   };
+}
+
+export interface FieldXpResult extends SystemActionResult {
+  /** Species the creature passed through, in order, when it evolved on the spot */
+  evolvedTo?: string[];
+}
+
+/**
+ * Uses a Growth Drop / Growth Elixir on a party creature outside battle:
+ * it gains whole levels (moves are learned as usual) and evolves on the spot
+ * as many times as its new level allows.
+ */
+export function useFieldXpItem(itemId: ItemId, partyIndex: number): FieldXpResult {
+  const item = ITEMS[itemId];
+  if (!item || item.kind !== 'xp' || !item.levels) {
+    return { ok: false, message: "That item can't be used for training." };
+  }
+  const state = gameStore.getState();
+  if ((state.inventory[itemId] ?? 0) <= 0) {
+    return { ok: false, message: `You don't have any ${item.name}s left!` };
+  }
+  const target = state.party[partyIndex];
+  if (!target) return { ok: false, message: 'No creature selected.' };
+  const name = getCreatureDisplayName(target);
+  if (target.level >= 50) {
+    return { ok: false, message: `${name} is already at the top level (50)!` };
+  }
+  if (!gameStore.useItemCount(itemId, -1)) {
+    return { ok: false, message: `You don't have any ${item.name}s left!` };
+  }
+
+  const startLevel = target.level;
+  const goal = Math.min(50, target.level + item.levels);
+  let amount = Math.max(1, target.nextLevelXp - target.xp);
+  for (let lv = target.level + 1; lv < goal; lv++) amount += xpForNextLevel(lv);
+  gameStore.grantXp(target, amount);
+
+  // Evolve right away, through every form the new level reaches
+  const evolvedTo: string[] = [];
+  for (let guard = 0; guard < 6; guard++) {
+    const sp = getSpecies(target.speciesId);
+    if (!sp.evolvesTo || !sp.evolveLevel || target.level < sp.evolveLevel) break;
+    gameStore.applyEvolution({ creatureUid: target.uid, fromSpeciesId: sp.id, toSpeciesId: sp.evolvesTo });
+    evolvedTo.push(sp.evolvesTo);
+  }
+  if (gameStore.getState().pendingEvolution?.creatureUid === target.uid) gameStore.setPendingEvolution(null);
+  gameStore.save();
+  gameStore.notify();
+
+  let message = `${name} grew from level ${startLevel} to ${target.level}!`;
+  if (evolvedTo.length) {
+    message += ` It evolved into ${getSpecies(evolvedTo[evolvedTo.length - 1]).name}!`;
+  }
+  return { ok: true, message, evolvedTo };
 }

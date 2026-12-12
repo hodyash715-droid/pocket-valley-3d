@@ -37,6 +37,24 @@ export const ITEMS: Record<ItemId, ItemDefinition> = {
     healAmount: 60,
     color: '#ec4899',
   },
+  'growth-drop': {
+    id: 'growth-drop',
+    name: 'Growth Drop',
+    description: 'A shimmering drop of training spirit. One creature gains 1 level at once, and evolves if it is ready.',
+    price: 400,
+    kind: 'xp',
+    levels: 1,
+    color: '#f5b82e',
+  },
+  'growth-elixir': {
+    id: 'growth-elixir',
+    name: 'Growth Elixir',
+    description: 'A golden elixir brewed from rare flowers. One creature gains 5 levels at once, and evolves if it is ready.',
+    price: 1800,
+    kind: 'xp',
+    levels: 5,
+    color: '#ff8a1f',
+  },
 };
 
 export const ITEM_LIST: ItemDefinition[] = [
@@ -44,4 +62,6 @@ export const ITEM_LIST: ItemDefinition[] = [
   ITEMS['super-orb'],
   ITEMS.potion,
   ITEMS['super-potion'],
+  ITEMS['growth-drop'],
+  ITEMS['growth-elixir'],
 ];
