@@ -18,6 +18,9 @@ const ZONE_FILLS: Record<ZoneId, string> = {
   'crown-arena': '#e6cf9a',
   'mistfen-marsh': '#7d9a7a',
   'stormspire-hall': '#9aa3c4',
+  'frostveil-harbor': '#dfe9ef',
+  'frostveil-wilds': '#c9dde6',
+  'frostveil-hall': '#a9c7de',
 };
 
 export interface MinimapRenderer {
@@ -32,9 +35,12 @@ export interface MinimapRenderer {
 
 export function createMinimapRenderer(canvas: HTMLCanvasElement): MinimapRenderer {
   const ctx = canvas.getContext('2d');
-  const bounds = WORLD_LAYOUT.worldBounds;
-  const worldW = bounds.maxX - bounds.minX;
-  const worldD = bounds.maxZ - bounds.minZ;
+  // Frostveil Isle lies far across the sea: the map switches to it while the player is there
+  const ISLAND_BOUNDS = { minX: -46, maxX: 46, minZ: 362, maxZ: 458 };
+  let onIsland = false;
+  let bounds = WORLD_LAYOUT.worldBounds;
+  let worldW = bounds.maxX - bounds.minX;
+  let worldD = bounds.maxZ - bounds.minZ;
   const pad = 7;
 
   let staticCanvas: HTMLCanvasElement | null = document.createElement('canvas');
@@ -89,9 +95,16 @@ export function createMinimapRenderer(canvas: HTMLCanvasElement): MinimapRendere
     // 2. Main connecting trail spine
     sctx.fillStyle = '#e7d5a8';
     const trailW = Math.max(3.5, 4.4 * cachedScale);
-    sctx.fillRect(toX(0) - trailW * 0.5, toY(-92), trailW, (15 - -92) * cachedScale);
-    sctx.fillRect(toX(-45), toY(-56) - trailW * 0.5, (82 - -45) * cachedScale, trailW);
-    sctx.fillRect(toX(82) - trailW * 0.5, toY(-142), trailW, (-56 - -142) * cachedScale);
+    if (onIsland) {
+      sctx.fillStyle = '#2f6f9a';
+      sctx.fillRect(0, 0, w, toY(368));
+      sctx.fillStyle = '#e7d5a8';
+      sctx.fillRect(toX(0) - trailW * 0.5, toY(367), trailW, (452 - 367) * cachedScale);
+    } else {
+      sctx.fillRect(toX(0) - trailW * 0.5, toY(-92), trailW, (15 - -92) * cachedScale);
+      sctx.fillRect(toX(-45), toY(-56) - trailW * 0.5, (82 - -45) * cachedScale, trailW);
+      sctx.fillRect(toX(82) - trailW * 0.5, toY(-142), trailW, (-56 - -142) * cachedScale);
+    }
 
     // 3. Ponds / Lakes
     for (const pond of WORLD_LAYOUT.ponds) {
@@ -202,6 +215,14 @@ export function createMinimapRenderer(canvas: HTMLCanvasElement): MinimapRendere
       state: GameState | null
     ) {
       if (!ctx || !staticCanvas) return;
+      const island = playerZ > 300;
+      if (island !== onIsland) {
+        onIsland = island;
+        bounds = island ? ISLAND_BOUNDS : WORLD_LAYOUT.worldBounds;
+        worldW = bounds.maxX - bounds.minX;
+        worldD = bounds.maxZ - bounds.minZ;
+        lastW = 0; // rebuild the static layer for the other map
+      }
       ensureResolution();
       const dpr = lastDpr || 1;
 
@@ -214,7 +235,7 @@ export function createMinimapRenderer(canvas: HTMLCanvasElement): MinimapRendere
       ctx.scale(dpr, dpr);
 
       const point = state && objective(state).point;
-      if (point) {
+      if (point && point.x >= bounds.minX && point.x <= bounds.maxX && point.z >= bounds.minZ && point.z <= bounds.maxZ) {
         ctx.beginPath();
         ctx.arc(toX(point.x), toY(point.z), 5, 0, Math.PI * 2);
         ctx.strokeStyle = '#493818';

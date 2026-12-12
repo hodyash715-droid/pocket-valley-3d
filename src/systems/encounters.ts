@@ -3,7 +3,7 @@ import { cupLevelBonus, isCupOpponent } from '../data/cup';
 import { getMove } from '../data/moves';
 import { WORLD_LAYOUT } from '../data/worldLayout';
 import { createCreatureInstance, gameStore } from '../state/gameStore';
-import { isRematchJourney, rematchAfter, rematchParty, rewardMultiplier } from './journey';
+import { isRematchJourney, isRematchTrainer, rematchAfter, rematchParty, rewardMultiplier, scaledParty } from './journey';
 import type { BattleContext, CreatureInstance, NpcDefinition } from '../types/game';
 
 /** Creates a wild tall-grass encounter BattleContext */
@@ -74,8 +74,10 @@ export function createTrainerBattleContext(npc: NpcDefinition): BattleContext {
   const bonus = isCupOpponent(npc.id) ? cupLevelBonus(gameStore.getState().cupWins) : 0;
   const st = gameStore.getState();
   // Rematch journeys: everyone outside the Cup brings a new, stronger team.
-  const rematch = isRematchJourney(st) && !isCupOpponent(npc.id);
-  const enemyParty = rematch
+  const rematch = isRematchJourney(st) && isRematchTrainer(npc);
+  const enemyParty = npc.scaleToPlayer
+    ? scaledParty(npc, st).map((c) => createCreatureInstance(c.speciesId, c.level))
+    : rematch
     ? rematchParty(npc, st).map((c) => createCreatureInstance(c.speciesId, c.level))
     : partySpecs.map((spec) => {
         const level = spec.level + bonus;

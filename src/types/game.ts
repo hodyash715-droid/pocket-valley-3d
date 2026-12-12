@@ -120,7 +120,10 @@ export type ZoneId =
   | 'starfall-plateau'
   | 'crown-arena'
   | 'mistfen-marsh'
-  | 'stormspire-hall';
+  | 'stormspire-hall'
+  | 'frostveil-harbor'
+  | 'frostveil-wilds'
+  | 'frostveil-hall';
 
 export interface Vec2 {
   x: number;
@@ -210,6 +213,8 @@ export interface NpcDefinition {
   requiresBadges?: number;
   /** Champions' Cup: this opponent only battles once the named opponent has been beaten. */
   requiresDefeated?: string;
+  /** Frostveil Isle: the team always grows to this many levels above the player's best creature (max 50). */
+  scaleToPlayer?: number;
 }
 
 export interface SignDefinition {

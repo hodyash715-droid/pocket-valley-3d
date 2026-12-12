@@ -7,6 +7,8 @@ After the ending, the west road opens to Starfall Plateau (wild creatures at lev
 
 Eight side quests from people around the valley (green beacon = new quest, gold = reward waiting; quest log on J) pay coins and seeds.
 
+After the story, Continue starts a rematch journey: every trainer and Warden returns with a new team built around your strongest creature, and wild creatures are 10 levels stronger. Beat everyone again and the next Continue starts an even harder journey. On a rematch journey Captain Merrow in Tidewater sails to Frostveil Isle (wild creatures 38 to 48, trainers who always stay a step ahead of you, and Warden Isolde with the fifth crest, the Frost Crest). Growth Drops and Growth Elixirs in the shop add levels outside battle.
+
 **Play or install:** https://hodyash715-droid.github.io/pocket-valley-3d/ (open it on a phone and choose Install app, or Add to Home Screen on an iPhone).
 
 The page is published from the `gh-pages` branch, which holds the output of `npm run app`.

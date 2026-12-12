@@ -19,6 +19,8 @@ import {
   useFieldHealingItem,
   useFieldXpItem,
   isRematchJourney,
+  isRematchTrainer,
+  frostveilOpen,
   rematchBefore,
   rematchAfter,
   journeyProgress,
@@ -27,6 +29,10 @@ import {
 } from './systems';
 import { questForNpc, questProgress, questStatus, rewardText, type QuestDefinition } from './data/quests';
 import { ITEMS } from './data/items';
+import { FROSTVEIL_ARRIVAL, TIDEWATER_DOCK } from './world/frostveil';
+
+const FERRY_TO_ISLE = 'frost-captain';
+const FERRY_HOME = 'frost-captain-isle';
 import { CUP_FINAL_ID, CUP_NAME, CUP_ROUND_IDS, CUP_ROUND_TITLES, CUP_STEWARD_ID, cupLevelBonus, cupOpponent, cupRound, isCupOpponent } from './data/cup';
 import type {
   BattleContext,
@@ -522,6 +528,11 @@ function initGame(): void {
       return;
     }
 
+    if (npc.id === FERRY_TO_ISLE || npc.id === FERRY_HOME) {
+      await handleFerry(npc);
+      return;
+    }
+
     if (npc.id === CUP_STEWARD_ID) {
       await handleCupSteward(npc);
       return;
@@ -548,7 +559,7 @@ function initGame(): void {
         return;
       }
       if (st.defeatedTrainers.includes(npc.id)) {
-        const afterLines = isRematchJourney(st) && !isCupOpponent(npc.id) ? rematchAfter(npc) : npc.dialogueAfter;
+        const afterLines = isRematchJourney(st) && isRematchTrainer(npc) ? rematchAfter(npc) : npc.dialogueAfter;
         await runDialogue(npc.name, afterLines ?? ['Great battle earlier!']);
         return;
       }
@@ -680,10 +691,60 @@ function initGame(): void {
     ui.showGymVictory('Valley Champion');
   }
 
+  /** Captain Merrow's ferry between Tidewater and Frostveil Isle. */
+  async function handleFerry(npc: NpcDefinition): Promise<void> {
+    const st = gameStore.getState();
+    const toIsle = npc.id === FERRY_TO_ISLE;
+    if (toIsle && !frostveilOpen(st)) {
+      await runDialogue(npc.name, [
+        ...npc.dialogueBefore,
+        st.storyComplete
+          ? 'The northern sea is wild this season. Come back once your next journey has begun.'
+          : 'Only champions of the valley sail there. Finish your journey first, then come and find me.',
+      ]);
+      return;
+    }
+    await runDialogue(
+      npc.name,
+      toIsle
+        ? [...npc.dialogueBefore, 'Champions sail free. Hold on tight, the crossing is rough!']
+        : ['Back to Tidewater it is. Hold on!']
+    );
+    await sailTo(toIsle ? FROSTVEIL_ARRIVAL : TIDEWATER_DOCK);
+  }
+
+  /** A short fade to black while the ship crosses, then the player stands on the other shore. */
+  async function sailTo(spot: { x: number; z: number; facing: number }): Promise<void> {
+    sequenceBusy = true;
+    overworld.setInputEnabled(false);
+    gameStore.setMode('dialogue');
+    const veil = document.createElement('div');
+    veil.style.cssText =
+      'position:fixed;inset:0;background:#0b1622;opacity:0;transition:opacity .7s ease;z-index:60;pointer-events:none;display:flex;align-items:center;justify-content:center;color:#dfefff;font:600 20px system-ui,sans-serif;letter-spacing:.08em';
+    veil.textContent = '~ sailing across the northern sea ~';
+    document.body.appendChild(veil);
+    try {
+      await sleep(30);
+      veil.style.opacity = '1';
+      audio.playSfx('run-away');
+      await sleep(1300);
+      overworld.teleportPlayer(spot.x, spot.z, spot.facing);
+      gameStore.save();
+      await sleep(900);
+      veil.style.opacity = '0';
+      await sleep(750);
+    } finally {
+      veil.remove();
+      sequenceBusy = false;
+    }
+    gameStore.setMode('overworld');
+    overworld.setInputEnabled(true);
+  }
+
   /** What a trainer says before battle: their story line, or a rematch line in later journeys. */
   function trainerOpening(npc: NpcDefinition): string[] {
     const st = gameStore.getState();
-    return isRematchJourney(st) && !isCupOpponent(npc.id) ? rematchBefore(npc) : npc.dialogueBefore;
+    return isRematchJourney(st) && isRematchTrainer(npc) ? rematchBefore(npc) : npc.dialogueBefore;
   }
 
   /** Continue on a finished story: a new, harder journey through the valley begins. */

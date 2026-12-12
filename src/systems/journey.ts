@@ -22,10 +22,35 @@ export function isRematchJourney(st: Pick<GameState, 'journey'>): boolean {
   return journeyOf(st) >= 2;
 }
 
-/** Trainers that come back each journey (the Champions' Cup keeps its own seasons). */
+/**
+ * Trainers who bring a new rematch team each journey. The Champions' Cup keeps its own seasons,
+ * and Frostveil Isle's trainers always grow with the player (NpcDefinition.scaleToPlayer).
+ */
+export function isRematchTrainer(npc: Pick<NpcDefinition, 'id' | 'scaleToPlayer'>): boolean {
+  return !isCupOpponent(npc.id) && !npc.scaleToPlayer;
+}
+
 export const JOURNEY_TRAINER_IDS: readonly string[] = WORLD_LAYOUT.npcs
-  .filter((n) => (n.role === 'trainer' || n.role === 'gym-leader') && !isCupOpponent(n.id) && n.party?.length)
+  .filter((n) => (n.role === 'trainer' || n.role === 'gym-leader') && isRematchTrainer(n) && n.party?.length)
   .map((n) => n.id);
+
+/** Frostveil Isle is open to champions on a rematch journey. */
+export function frostveilOpen(st: Pick<GameState, 'storyComplete' | 'journey'>): boolean {
+  return !!st.storyComplete && isRematchJourney(st);
+}
+
+/** Frostveil teams: as designed, but never weaker than `scaleToPlayer` levels above the player's best. */
+export function scaledParty(npc: NpcDefinition, st: Pick<GameState, 'party' | 'storage'>): RematchCreature[] {
+  const specs = npc.party ?? [];
+  if (!specs.length) return [];
+  const top = playerTopLevel(st);
+  const maxSpec = Math.max(...specs.map((s) => s.level));
+  const lift = Math.max(0, top + (npc.scaleToPlayer ?? 0) - maxSpec);
+  return specs.map((s) => {
+    const level = Math.min(MAX_LEVEL, s.level + lift);
+    return { speciesId: getFormAtLevel(s.speciesId, level), level };
+  });
+}
 
 export function journeyProgress(st: Pick<GameState, 'defeatedTrainers'>): { beaten: number; total: number } {
   const beaten = JOURNEY_TRAINER_IDS.filter((id) => st.defeatedTrainers.includes(id)).length;

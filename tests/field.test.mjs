@@ -317,7 +317,8 @@ test('street lamps stand clear of buildings, people and signs, and block nobody'
     }
   }
   const near=(x,z,r)=>{for(let a=0;a<6.3;a+=.3)for(let d=.9;d<=r;d+=.3)if(seen.has(key(x+Math.cos(a)*d,z+Math.sin(a)*d)))return true;return false;};
-  for(const s of [...map.npcs,...map.signs])assert.ok(near(s.x,s.z,2.8),s.id+' cannot be reached'); // 2.9 is the talk range
+  // (Frostveil Isle is across the sea, reached by ferry: its own test walks it)
+  for(const s of [...map.npcs,...map.signs].filter(s=>s.z<300))assert.ok(near(s.x,s.z,2.8),s.id+' cannot be reached'); // 2.9 is the talk range
   terrain.setHeldCrests([]);
 });
 
@@ -519,4 +520,55 @@ test('rematch journey: Continue after the story starts it, everyone returns with
   saved=JSON.stringify({...old,journey:2,pastDefeated:[],defeatedTrainers:[...j.JOURNEY_TRAINER_IDS]});
   assert.ok(store.load());
   assert.equal(j.shouldStartNextJourney(store.getState()),true);
+});
+
+test('Frostveil Isle: ferry only for champions on a rematch journey, every place on the island can be walked to, teams grow with the player, Isolde gives the fifth crest',async()=>{
+  const terrain=await load('world/terrain');
+  const j=await load('systems/journey');
+  const fv=await load('world/frostveil');
+  const {CREST_COUNT}=await load('systems/fieldGuide');
+  assert.equal(CREST_COUNT,5);
+  const st=reset(3);
+  assert.equal(j.frostveilOpen(st),false);
+  st.storyComplete=true;assert.equal(j.frostveilOpen(st),false);
+  store.startNextJourney();assert.equal(j.frostveilOpen(st),true);
+  // both ferry ends stand on walkable ground
+  for(const p of [fv.FROSTVEIL_ARRIVAL,fv.TIDEWATER_DOCK])assert.ok(terrain.isWithinWalkableZones(p.x,p.z),JSON.stringify(p));
+  // flood fill from the arrival point
+  const boxes=terrain.buildStaticAabbColliders();
+  const people=map.npcs.map(n=>({id:n.id,x:n.x,z:n.z,radius:.55}));
+  const step=.4,key=(x,z)=>Math.round(x/step)+','+Math.round(z/step);
+  const a=fv.FROSTVEIL_ARRIVAL;
+  assert.ok(terrain.isPositionFree(a.x,a.z,.42,boxes,people));
+  const seen=new Set([key(a.x,a.z)]),queue=[[a.x,a.z]];
+  while(queue.length){
+    const [x,z]=queue.pop();
+    for(const [dx,dz] of [[step,0],[-step,0],[0,step],[0,-step]]){
+      const nx=x+dx,nz=z+dz,k=key(nx,nz);
+      if(seen.has(k)||!terrain.isPositionFree(nx,nz,.42,boxes,people))continue;
+      seen.add(k);queue.push([nx,nz]);
+    }
+  }
+  const near=(x,z,r)=>{for(let a=0;a<6.3;a+=.3)for(let d=.9;d<=r;d+=.3)if(seen.has(key(x+Math.cos(a)*d,z+Math.sin(a)*d)))return true;return false;};
+  const zones=['frostveil-harbor','frostveil-wilds','frostveil-hall'];
+  const spots=[...map.npcs.filter(n=>zones.includes(n.zone)),...map.signs.filter(s=>/frostveil/.test(s.id)),...map.grassPatches.filter(p=>zones.includes(p.zone))];
+  assert.ok(spots.length>=12);
+  for(const s of spots)assert.ok(near(s.x,s.z,2.2),s.id+' cannot be reached');
+  // the island cannot be walked to from the valley: nothing between them is walkable
+  for(let z=30;z<360;z+=4)assert.equal(terrain.isWithinWalkableZones(0,z),false,'z '+z);
+  // island trainers are never weaker than their design, and grow past a strong player
+  const isolde=map.npcs.find(n=>n.id==='warden-isolde');
+  assert.equal(isolde.badgeReward,'Frost Crest');
+  st.party.forEach(m=>{m.level=30});
+  assert.equal(trainer(isolde).enemyParty.at(-1).level,48);
+  st.party[0].level=47;
+  assert.equal(trainer(isolde).enemyParty.at(-1).level,50);
+  assert.ok(!j.JOURNEY_TRAINER_IDS.includes('warden-isolde'));
+  const ctx=trainer(isolde);
+  for(const m of ctx.enemyParty)m.currentHp=1;
+  const b=fight(ctx);
+  b.send('all');
+  b.advance(30);await b.finish();
+  assert.equal(b.result.outcome,'win');
+  assert.ok(st.badges.includes('Frost Crest'));
 });

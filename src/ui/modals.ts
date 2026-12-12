@@ -893,6 +893,7 @@ export function createModalsController(
       'Tide Crest': { warden: 'Warden Nilo', next: 'Ember Pass, north of Tidewater Town, is open!' },
       'Ember Crest': { warden: 'Warden Sol', next: 'All three crests! Climb the stairs north of Ember Hall to Cloud Summit. The boardwalk north of Sunlit Forest is open too.' },
       'Storm Crest': { warden: 'Warden Vesna', next: 'The fourth crest! Few travelers have ever carried all four.' },
+      'Frost Crest': { warden: 'Warden Isolde', next: 'The fifth crest, carried off Frostveil Isle for the very first time!' },
     };
     const info = crestText[badgeName] ?? { warden: 'the Warden', next: 'Keep exploring the valley!' };
     titleWrap.append(

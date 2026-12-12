@@ -19,7 +19,9 @@ export function rollWild(patch: GrassPatchDefinition, badge: boolean, sky?: Wild
   const entry = choices.find(e => (roll -= e.weight) < 0) ?? choices[0];
   const level = entry.minLevel + Math.floor(Math.random() * (entry.maxLevel - entry.minLevel + 1));
   // Rematch journeys: the same creatures, grown much stronger
-  return { speciesId: entry.speciesId, level: Math.min(50, level + wildLevelBonus(gameStore.getState())) };
+  // (Frostveil's grass is strong enough as it is)
+  const bonus = patch.zone.startsWith('frostveil') ? 0 : wildLevelBonus(gameStore.getState());
+  return { speciesId: entry.speciesId, level: Math.min(50, level + bonus) };
 }
 
 export interface Roamer {

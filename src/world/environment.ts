@@ -13,6 +13,8 @@ export interface EnvironmentHandle {
   update(dt: number, elapsed: number, playerX: number, playerZ: number, playerMoving: boolean, battle?: THREE.Vector3 | null, camera?: THREE.Vector3, roamers?: THREE.Vector3[]): void;
   /** Recolours sky, clouds, water, lamps and fireflies for the current time of day and weather. */
   applyAtmosphere(a: AtmosphereState): void;
+  /** Moves the sky dome (Frostveil Isle lies far outside the valley's dome); no argument puts it back. */
+  setSkyCentre(centre?: { x: number; z: number; scale: number }): void;
   /** Where the lanterns of the old valley stand: the world lights the nearest ones at night. */
   lampSpots: THREE.Vector3[];
   dispose(): void;
@@ -2178,6 +2180,17 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
   return {
     group: root,
     lampSpots,
+
+    setSkyCentre(centre) {
+      if (centre) {
+        skyDome.position.set(centre.x, 0, centre.z);
+        skyDome.scale.setScalar(centre.scale);
+      } else {
+        skyDome.position.set(-12, 0, -35);
+        skyDome.scale.setScalar(1);
+      }
+      skyDome.updateMatrixWorld();
+    },
 
     applyAtmosphere(a) {
       const sky = skyMat.uniforms;

@@ -76,6 +76,13 @@ const WALKABLE_RECTS: readonly { minX: number; maxX: number; minZ: number; maxZ:
   { minX: -42.0, maxX: -36.0, minZ: -102.6, maxZ: -97.0 },
   // Stormspire Hall
   { minX: -51.0, maxX: -27.0, minZ: -128.0, maxZ: -102.4 },
+  // Frostveil Isle (far north across the sea, reached only by ferry): pier, harbor, wilds, hall
+  { minX: -2.0, maxX: 6.0, minZ: 367.0, maxZ: 371.0 },
+  { minX: -16.0, maxX: 16.0, minZ: 370.6, maxZ: 394.5 },
+  { minX: -12.0, maxX: 12.0, minZ: 394.0, maxZ: 428.5 },
+  { minX: -40.0, maxX: -11.5, minZ: 398.0, maxZ: 422.0 },
+  { minX: 11.5, maxX: 42.0, minZ: 400.0, maxZ: 426.0 },
+  { minX: -15.0, maxX: 15.0, minZ: 428.0, maxZ: 454.0 },
 ];
 
 /** Token that opens the road west of Cloud Summit once the story has been finished. */

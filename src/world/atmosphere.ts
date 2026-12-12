@@ -180,7 +180,7 @@ const smooth = (a: number, b: number, x: number) => {
 /** Zones where water never falls as rain. */
 function precipitationFor(zone: ZoneId): Precipitation {
   if (zone === 'ember-pass' || zone === 'ember-hall') return 'ash';
-  if (zone === 'cloud-summit' || zone === 'starfall-plateau') return 'snow';
+  if (zone === 'cloud-summit' || zone === 'starfall-plateau' || zone.startsWith('frostveil')) return 'snow';
   return 'rain';
 }
 

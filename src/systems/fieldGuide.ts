@@ -1,4 +1,4 @@
-import { isRematchJourney, journeyOf, journeyProgress, JOURNEY_TRAINER_IDS } from './journey';
+import { frostveilOpen, isRematchJourney, journeyOf, journeyProgress, JOURNEY_TRAINER_IDS } from './journey';
 import { CREATURE_LIST, STARTER_IDS, getEvolutionFamily, getFormAtLevel, getSpecies } from '../data/creatures';
 import { CUP_ROUND_TITLES, cupOpponent, cupRound } from '../data/cup';
 import { getZoneById, WORLD_LAYOUT } from '../data/worldLayout';
@@ -7,7 +7,8 @@ import type { GameState, GrassPatchDefinition, ZoneId } from '../types/game';
 /** The optional fourth crest, won at Stormspire Hall north of Sunlit Forest. */
 export const STORM_CREST = 'Storm Crest';
 /** Every crest in the valley: three on the story's road, the fourth one optional. */
-export const CREST_COUNT = 4;
+export const CREST_COUNT = 5;
+export const FROST_CREST = 'Frost Crest';
 
 const rare = [
   ...STARTER_IDS.map(speciesId => ({ speciesId, minLevel: 5, maxLevel: 7, weight: 20 })),
@@ -76,6 +77,12 @@ export function objective(state: GameState) {
   if (!state.badges.includes('Stone Crest')) return { label: 'Earn the Stone Crest', place: 'Stonecrest Hall', point: npc('leader-brockton') };
   if (!state.badges.includes('Tide Crest')) return { label: 'Earn the Tide Crest', place: 'Tidewater Town', point: npc('warden-nilo') };
   if (!state.badges.includes('Ember Crest')) return { label: 'Earn the Ember Crest', place: 'Ember Hall', point: npc('warden-sol') };
+  if (frostveilOpen(state) && !state.badges.includes(FROST_CREST)) {
+    const onIsle = state.playerPos.z > 300;
+    return onIsle
+      ? { label: 'Earn the Frost Crest', place: 'Frostveil Hall', point: npc('warden-isolde') }
+      : { label: 'Sail to Frostveil Isle', place: 'Captain Merrow, Tidewater', point: npc('frost-captain') };
+  }
   if (state.storyComplete && isRematchJourney(state)) {
     const next = JOURNEY_TRAINER_IDS.map(id => npc(id)).find(n => n && !state.defeatedTrainers.includes(n.id));
     if (next) {

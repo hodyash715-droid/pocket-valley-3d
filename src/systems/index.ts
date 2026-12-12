@@ -20,6 +20,8 @@ export {
 export { buyItem, getCreatureDisplayName, useFieldHealingItem, useFieldXpItem } from './economy';
 export type { SystemActionResult } from './economy';
 export {
+  frostveilOpen,
+  isRematchTrainer,
   isRematchJourney,
   journeyOf,
   journeyProgress,
