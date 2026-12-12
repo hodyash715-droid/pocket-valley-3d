@@ -4,6 +4,10 @@ An original real-time creature adventure for the browser.
 Explore an open 3D valley, befriend 61 animated creatures in 20 three-stage families, earn three crests and reach the Cloud Summit.
 After the ending, the west road opens to Starfall Plateau (wild creatures at levels 26 to 36) and Crown Arena, home of the five-round Champions' Cup.
 
+**Play or install:** https://hodyash715-droid.github.io/pocket-valley-3d/ (open it on a phone and choose Install app, or Add to Home Screen on an iPhone).
+
+The page is published from the `gh-pages` branch, which holds the output of `npm run app`.
+
 ## Stack
 Vite + TypeScript + three.js
 
