@@ -5,7 +5,6 @@
   "lang": "en",
   "start_url": "./",
   "scope": "./",
-  "id": "./",
   "display": "fullscreen",
   "display_override": ["fullscreen", "standalone"],
   "orientation": "landscape",
