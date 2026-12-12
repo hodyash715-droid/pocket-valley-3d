@@ -1,0 +1,47 @@
+plugins {
+    id 'com.android.application'
+}
+
+// The signing key is kept outside the repository. Point POCKET_VALLEY_KEYSTORE_PROPERTIES at a
+// properties file with storeFile, storePassword, keyAlias and keyPassword to make a release build.
+def keyProps = new Properties()
+def keyPropsPath = System.getenv('POCKET_VALLEY_KEYSTORE_PROPERTIES')
+if (keyPropsPath && file(keyPropsPath).exists()) {
+    file(keyPropsPath).withInputStream { keyProps.load(it) }
+}
+
+android {
+    namespace 'com.pocketvalley.app'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.pocketvalley.app'
+        minSdk 24
+        targetSdk 35
+        versionCode 1
+        versionName '1.0'
+    }
+
+    signingConfigs {
+        release {
+            if (keyProps['storeFile']) {
+                storeFile file(keyProps['storeFile'])
+                storePassword keyProps['storePassword']
+                keyAlias keyProps['keyAlias']
+                keyPassword keyProps['keyPassword']
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (keyProps['storeFile']) signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

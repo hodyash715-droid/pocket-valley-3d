@@ -1,10 +1,13 @@
 """Builds the app icons from a transparent creature render (tools/blender/icon.py).
-Usage: python make_icon.py creature.png out_dir"""
+Usage: python make_icon.py creature.png out_dir            (web app icons)
+       python make_icon.py creature.png out_dir android    (Android launcher icons into a res/ folder)"""
 import sys
 from PIL import Image, ImageDraw, ImageFilter
 
 src, out = sys.argv[1], sys.argv[2]
 S = 1024
+ANDROID = len(sys.argv) > 3 and sys.argv[3] == 'android'
+FILL = 0.5 if ANDROID else 0.6  # an Android launcher shows only the middle two thirds
 
 def background() -> Image.Image:
     im = Image.new('RGB', (S, S))
@@ -30,7 +33,7 @@ def background() -> Image.Image:
 def creature() -> Image.Image:
     im = Image.open(src).convert('RGBA')
     im = im.crop(im.getbbox())
-    k = (S * 0.6) / max(im.size)  # inside the safe zone of a maskable icon
+    k = (S * FILL) / max(im.size)  # inside the safe zone of a maskable icon
     return im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS)
 
 bg = background().convert('RGBA')
@@ -40,6 +43,16 @@ ImageDraw.Draw(shadow).ellipse((S / 2 - c.width * 0.36, 800, S / 2 + c.width * 0
 bg.paste((30, 70, 40), mask=shadow.filter(ImageFilter.GaussianBlur(14)))
 bg.alpha_composite(c, ((S - c.width) // 2, round(S * 0.5 - c.height / 2)))
 full = bg.convert('RGB')
+if ANDROID:
+    import os
+    mask = Image.new('L', (S, S), 0)
+    ImageDraw.Draw(mask).rounded_rectangle((0, 0, S, S), radius=round(S * 0.22), fill=255)
+    legacy = bg.copy(); legacy.putalpha(mask)
+    for name, dp in (('mdpi', 1), ('hdpi', 1.5), ('xhdpi', 2), ('xxhdpi', 3), ('xxxhdpi', 4)):
+        d = f'{out}/mipmap-{name}'; os.makedirs(d, exist_ok=True)
+        full.resize((round(108 * dp),) * 2, Image.LANCZOS).save(f'{d}/ic_launcher_foreground.png', optimize=True)
+        legacy.resize((round(48 * dp),) * 2, Image.LANCZOS).save(f'{d}/ic_launcher.png', optimize=True)
+    sys.exit(0)
 full.resize((512, 512), Image.LANCZOS).save(f'{out}/icon-maskable-512.png', optimize=True)
 full.resize((180, 180), Image.LANCZOS).save(f'{out}/apple-touch-icon.png', optimize=True)
 # "any" icons: same picture with rounded corners
