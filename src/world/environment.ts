@@ -5,6 +5,7 @@ import type { WorldTextureSet } from '../textures/proceduralTextures';
 import { getKitBounds, getKitPiece } from '../assets/library';
 import type { AtmosphereState } from './atmosphere';
 import { isTouchDevice } from '../input/touch';
+import { createAmbientLife } from './ambientLife';
 import { getGroundHeight, isInsideStoryGate, isWithinWalkableZones } from './terrain';
 
 export interface EnvironmentHandle {
@@ -292,24 +293,35 @@ function createStylizedWaterMaterial(
       varying vec3 vWorldPos;
       varying vec2 vUv;
 
+      float hash21(vec2 q) { return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453); }
+      float vnoise(vec2 q) {
+        vec2 i = floor(q); vec2 f = fract(q);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x), mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x), f.y);
+      }
+
       void main() {
         vec2 p = vWorldPos.xz;
+        float camDist = length(cameraPosition - vWorldPos);
+        // Ripples calm down with distance so the far lake reads as one smooth sheet
+        float near = 1.0 - smoothstep(18.0, 70.0, camDist);
 
-        // Dual-direction scrolling stylized wave ripples
-        float w1 = sin(p.x * 1.45 + p.y * 0.95 + uTime * 1.9);
-        float w2 = cos(p.x * 1.1 - p.y * 1.65 - uTime * 1.45);
-        float w3 = sin(p.x * 2.75 - p.y * 2.3 + uTime * 2.6);
+        // Dual-direction scrolling stylized wave ripples, broken up by drifting noise
+        float drift = vnoise(p * 0.35 + vec2(uTime * 0.12, -uTime * 0.09));
+        float w1 = sin(p.x * 1.45 + p.y * 0.95 + uTime * 1.9 + drift * 3.0);
+        float w2 = cos(p.x * 1.1 - p.y * 1.65 - uTime * 1.45 - drift * 2.4);
+        float w3 = sin(p.x * 2.75 - p.y * 2.3 + uTime * 2.6 + drift * 4.0);
         float wave = (w1 + w2) * 0.5;
-        float caustic = smoothstep(0.45, 0.95, sin(p.x * 1.9 + w2 * 0.7 + uTime * 1.4) * cos(p.y * 2.1 + w1 * 0.7 - uTime * 1.1));
+        float caustic = smoothstep(0.45, 0.95, sin(p.x * 1.9 + w2 * 0.7 + uTime * 1.4) * cos(p.y * 2.1 + w1 * 0.7 - uTime * 1.1)) * near;
 
         // Perturbed stylized water normal for sky fresnel & crisp specular sun sparkles
         vec3 n = normalize(vec3(
-          (w1 * 0.09 + w3 * 0.05),
+          (w1 * 0.09 + w3 * 0.05) * (0.35 + 0.65 * near),
           1.0,
-          (w2 * 0.09 - w3 * 0.05)
+          (w2 * 0.09 - w3 * 0.05) * (0.35 + 0.65 * near)
         ));
         vec3 viewDir = normalize(cameraPosition - vWorldPos);
-        float fresnel = pow(clamp(1.0 - max(dot(n, viewDir), 0.0), 0.0001, 1.0), 3.0);
+        float fresnel = pow(clamp(1.0 - max(dot(n, viewDir), 0.0), 0.0001, 1.0), 4.0);
 
         // Compute shoreline proximity & depth factor per water body
         float shoreDist = 10.0;
@@ -333,13 +345,18 @@ function createStylizedWaterMaterial(
         }
 
         float depthT = smoothstep(0.0, 5.5, shoreDist);
-        vec3 shallowAqua = vec3(0.24, 0.78, 0.80);
-        vec3 deepTurquoise = vec3(0.10, 0.44, 0.78);
-        vec3 skyReflect = vec3(0.54, 0.82, 0.98);
+        vec3 shallowAqua = vec3(0.20, 0.74, 0.78);
+        vec3 deepTurquoise = vec3(0.05, 0.36, 0.72);
+        vec3 farBlue = vec3(0.07, 0.30, 0.62);
+        vec3 skyReflect = vec3(0.50, 0.76, 0.96);
 
         vec3 col = mix(shallowAqua, deepTurquoise, depthT);
-        col += vec3(0.10, 0.22, 0.24) * caustic * (1.0 - depthT * 0.45);
-        col = mix(col, skyReflect, clamp(fresnel * 0.52, 0.0, 0.55));
+        col = mix(col, farBlue, smoothstep(14.0, 60.0, shoreDist) * 0.6);
+        // Slow bands of lighter and darker water, like wind crossing the lake
+        float band = vnoise(p * vec2(0.05, 0.16) + vec2(uTime * 0.03, uTime * 0.05));
+        col *= 0.9 + band * 0.22;
+        col += vec3(0.08, 0.18, 0.20) * caustic * (1.0 - depthT * 0.45);
+        col = mix(col, skyReflect, clamp(fresnel * 0.42, 0.0, 0.34));
 
         // Animated scalloped white shoreline foam bands
         float foamWave = sin(p.x * 2.4 + p.y * 2.1 + uTime * 2.4) * 0.22 + 0.22;
@@ -351,16 +368,19 @@ function createStylizedWaterMaterial(
         // Crisp HDR sunlit specular wave sparkles (soft selective bloom glints!)
         vec3 halfVec = normalize(uSunDir + viewDir);
         float spec = pow(max(dot(n, halfVec), 0.0001), 72.0);
-        float sparkleGrid = smoothstep(0.76, 0.96, sin(p.x * 4.2 + uTime * 2.5) * cos(p.y * 4.4 - uTime * 2.1));
-        col += vec3(1.55, 1.45, 1.15) * (spec * 1.35 + sparkleGrid * (0.14 + spec * 1.1));
+        float glint = vnoise(p * 3.1 + vec2(uTime * 0.9, -uTime * 0.7)) * vnoise(p * 1.7 - vec2(uTime * 0.5, uTime * 0.4));
+        float sparkle = smoothstep(0.52, 0.7, glint) * near;
+        // A soft path of sunlight on the water, toward the sun
+        vec2 sunXZ = normalize(uSunDir.xz + vec2(0.0001));
+        float sunPath = pow(max(dot(normalize(-viewDir.xz), sunXZ), 0.0), 10.0) * clamp(uSunDir.y * 2.0, 0.0, 1.0);
+        col += vec3(1.55, 1.45, 1.15) * (spec * 1.2 + sparkle * (0.10 + sunPath * 0.9 + spec * 1.1)) + vec3(0.9, 0.8, 0.55) * sunPath * 0.10;
 
         // Time of day: the unlit water follows the light that is left in the sky
         col *= uLight;
 
         // Distance atmospheric fog blend (matching scene.fog seamlessly!)
-        float camDist = length(cameraPosition - vWorldPos);
         float fogFactor = smoothstep(uFogNear, uFogFar, camDist);
-        col = mix(col, uFogColor, fogFactor);
+        col = mix(col, uFogColor, fogFactor * 0.85);
 
         gl_FragColor = vec4(col, 0.95);
       }
@@ -552,6 +572,7 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
   const ownedTextures: THREE.Texture[] = [];
   const shaderMaterials: THREE.ShaderMaterial[] = [];
   const windTimeUniform = { value: 0 };
+  const cloudShadeUniform = { value: 0.2 };
 
   /** Places a ready-made piece from the model kit (buildings, rocks, props) into the world. */
   const addKit = (
@@ -803,10 +824,11 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
   root.add(horizonGroup);
 
   // --- 3. Connected Ground Terrain, Forest Floor, Organic Blended Trails & Plazas ---
-  const meadowTex = trackTex(textures.grass, 38, 46);
-  const meadowBump = trackTex(textures.grassBump, 38, 46);
+  // The meadow stops at the south beach (z 21.4): beyond it lies the open lake.
+  const meadowTex = trackTex(textures.grass, 38, 33);
+  const meadowBump = trackTex(textures.grassBump, 38, 33);
   const mainGround = new THREE.Mesh(
-    new THREE.PlaneGeometry(240, 280),
+    new THREE.PlaneGeometry(240, 201.4),
     new THREE.MeshStandardMaterial({
       map: meadowTex,
       bumpMap: meadowBump,
@@ -814,8 +836,45 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
       roughness: 0.92,
     })
   );
+  // A living meadow: broad patches of lighter and deeper green, drifting cloud shadows and
+  // faint waves of wind brushing across the grass. All in the fragment shader, no extra draws.
+  (mainGround.material as THREE.MeshStandardMaterial).onBeforeCompile = (shader) => {
+    shader.uniforms.uWindTime = windTimeUniform;
+    shader.uniforms.uCloudShade = cloudShadeUniform;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vMeadowPos;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMeadowPos = (modelMatrix * vec4(transformed, 1.0)).xz;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        uniform float uWindTime;
+        uniform float uCloudShade;
+        varying vec2 vMeadowPos;
+        float meadowHash(vec2 q) { return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453); }
+        float meadowNoise(vec2 q) {
+          vec2 i = floor(q); vec2 f = fract(q);
+          f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(meadowHash(i), meadowHash(i + vec2(1.0, 0.0)), f.x), mix(meadowHash(i + vec2(0.0, 1.0)), meadowHash(i + vec2(1.0, 1.0)), f.x), f.y);
+        }`
+      )
+      .replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+        {
+          float tone = meadowNoise(vMeadowPos * 0.09) * 0.65 + meadowNoise(vMeadowPos * 0.31 + 7.0) * 0.35;
+          diffuseColor.rgb *= mix(vec3(0.86, 0.93, 0.80), vec3(1.10, 1.07, 0.92), tone);
+          float gust = meadowNoise(vec2(vMeadowPos.x * 0.22 + vMeadowPos.y * 0.10 - uWindTime * 0.55, vMeadowPos.y * 0.07 + uWindTime * 0.08));
+          diffuseColor.rgb *= 1.0 + smoothstep(0.62, 0.9, gust) * 0.10;
+          float cloud = meadowNoise(vMeadowPos * 0.028 + vec2(uWindTime * 0.022, uWindTime * 0.012)) * 0.7
+                      + meadowNoise(vMeadowPos * 0.07 + vec2(uWindTime * 0.03, -uWindTime * 0.01)) * 0.3;
+          diffuseColor.rgb *= 1.0 - smoothstep(0.5, 0.72, cloud) * uCloudShade;
+        }`
+      );
+  };
+  (mainGround.material as THREE.MeshStandardMaterial).customProgramCacheKey = () => 'living-meadow';
   mainGround.rotation.x = -Math.PI / 2;
-  mainGround.position.set(-14, 0, -40);
+  mainGround.position.set(-14, 0, -79.3);
   mainGround.receiveShadow = true;
   root.add(mainGround);
 
@@ -1059,10 +1118,10 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
   shaderMaterials.push(lakeWaterMat, pondWaterMat, fountainWaterMat);
 
   // Expansive sunlit South Bay Lake stretching out toward the misty southern bay headlands!
-  const southLakeGeo = new THREE.PlaneGeometry(190, 96, 48, 32);
+  const southLakeGeo = new THREE.PlaneGeometry(300, 96, 72, 32);
   const southLake = new THREE.Mesh(southLakeGeo, lakeWaterMat);
   southLake.rotation.x = -Math.PI / 2;
-  southLake.position.set(-10, -0.02, 68.5);
+  southLake.position.set(-14, -0.02, 68.5);
   root.add(southLake);
 
   // Warm sandy shoreline beach
@@ -2171,6 +2230,10 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
   const pollenPoints = new THREE.Points(pollenGeo, pollenMat);
   root.add(pollenPoints);
 
+  // Butterflies near the player and a flock of birds high over the valley (daytime only)
+  const ambientLife = createAmbientLife(isTouchDevice());
+  root.add(ambientLife.group);
+
   const matrixDummy = new THREE.Object3D();
 
   const waterMats = [lakeWaterMat, pondWaterMat, fountainWaterMat];
@@ -2221,6 +2284,8 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
       glowMossMat.emissiveIntensity = 1.0 + a.lamps * 1.3;
       pollenMat.color.copy(pollenDay).lerp(pollenNight, a.lamps);
       pollenMat.size = 0.44 + a.lamps * 0.22;
+      cloudShadeUniform.value = 0.06 + a.daylight * 0.2;
+      ambientLife.setDaylight(a.daylight * (1 - a.lamps));
       beamStrength = Math.max(0, a.sunGlow - 0.25) / 0.75;
       for (const sb of sunbeams) sb.mesh.visible = beamStrength > 0.02;
     },
@@ -2284,6 +2349,7 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
       }
       // 1. Drive GLSL sky, water & tree-wind shaders
       windTimeUniform.value = elapsed;
+      ambientLife.update(elapsed, playerX, playerZ);
       skyMat.uniforms.uTime.value = elapsed;
       lakeWaterMat.uniforms.uTime.value = elapsed;
       pondWaterMat.uniforms.uTime.value = elapsed;
@@ -2410,6 +2476,7 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
     },
 
     dispose(): void {
+      ambientLife.dispose();
       for (const p of leafParticles) {
         root.remove(p.mesh);
       }
