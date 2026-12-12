@@ -8,6 +8,8 @@ After the ending, the west road opens to Starfall Plateau (wild creatures at lev
 
 The page is published from the `gh-pages` branch, which holds the output of `npm run app`.
 
+**Android app:** https://hodyash715-droid.github.io/pocket-valley-3d/PocketValley.apk (a small full-screen shell around the same page, built from `android/`; the signing key is kept outside this repository).
+
 ## Stack
 Vite + TypeScript + three.js
 

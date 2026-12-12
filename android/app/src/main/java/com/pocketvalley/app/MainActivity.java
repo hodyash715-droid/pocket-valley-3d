@@ -13,6 +13,8 @@ import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
+import android.webkit.RenderProcessGoneDetail;
+import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
@@ -32,46 +34,26 @@ import android.widget.Toast;
  * without a new APK.
  */
 public class MainActivity extends Activity {
-    private static final String GAME_URL = "https://hodyash715-droid.github.io/pocket-valley-3d/";
+    private static final String GAME_URL = BuildConfig.GAME_URL;
 
     private WebView web;
+    private FrameLayout root;
     private LinearLayout offline;
+    private TextView cardTitle;
+    private TextView cardBody;
+    private long lastRecovery;
+    private int recoveries;
     private long lastBack;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            getWindow().getAttributes().layoutInDisplayCutoutMode =
-                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
-        }
 
-        FrameLayout root = new FrameLayout(this);
+        root = new FrameLayout(this);
         root.setBackgroundColor(Color.rgb(16, 24, 38));
 
-        web = new WebView(this);
-        web.setBackgroundColor(Color.rgb(16, 24, 38));
-        WebSettings settings = web.getSettings();
-        settings.setJavaScriptEnabled(true);
-        settings.setDomStorageEnabled(true);
-        settings.setDatabaseEnabled(true);
-        settings.setMediaPlaybackRequiresUserGesture(false);
-        settings.setSupportZoom(false);
-        settings.setUserAgentString(settings.getUserAgentString() + " PocketValleyApp/1.0");
-        web.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        web.setWebViewClient(new WebViewClient() {
-            @Override
-            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                Uri uri = request.getUrl();
-                return !GAME_URL.startsWith(uri.getScheme() + "://" + uri.getHost()); // the game never leaves its own site
-            }
-
-            @Override
-            public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
-                if (request.isForMainFrame()) showOffline(true);
-            }
-        });
+        web = createWebView();
         root.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         offline = buildOfflineCard();
@@ -83,6 +65,63 @@ public class MainActivity extends Activity {
         else web.restoreState(state);
     }
 
+    private WebView createWebView() {
+        WebView web = new WebView(this);
+        web.setBackgroundColor(Color.rgb(16, 24, 38));
+        WebSettings settings = web.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setDatabaseEnabled(true);
+        settings.setMediaPlaybackRequiresUserGesture(false);
+        settings.setSupportZoom(false);
+        settings.setTextZoom(100); // the HUD is laid out in pixels: ignore the phone's font size setting
+        settings.setUserAgentString(settings.getUserAgentString() + " PocketValleyApp/1.0");
+        web.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        web.setLongClickable(false);
+        web.setHapticFeedbackEnabled(false);
+        web.setOnLongClickListener(v -> true); // no text-selection menu over the game
+        web.setWebChromeClient(new WebChromeClient()); // lets the game's own confirm boxes show
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                Uri uri = request.getUrl();
+                return !GAME_URL.startsWith(uri.getScheme() + "://" + uri.getHost()); // the game never leaves its own site
+            }
+
+            @Override
+            public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+                if (request.isForMainFrame()) showCard(R.string.offline_title, R.string.offline_body);
+            }
+
+            /**
+             * The phone can take the web engine's drawing process away when memory runs short, and
+             * it can crash. Left unhandled, Android then closes the whole app. Start a fresh view
+             * instead; the game picks up from its last save.
+             */
+            @Override
+            public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                recoverWebView();
+                return true;
+            }
+        });
+        return web;
+    }
+
+    private void recoverWebView() {
+        long now = SystemClock.elapsedRealtime();
+        recoveries = now - lastRecovery < 30000 ? recoveries + 1 : 1;
+        lastRecovery = now;
+        root.removeView(web);
+        web.destroy();
+        web = createWebView();
+        root.addView(web, 0, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        if (recoveries >= 3) {
+            showCard(R.string.stopped_title, R.string.stopped_body); // do not loop: let the player decide
+        } else {
+            web.loadUrl(GAME_URL);
+        }
+    }
+
     private LinearLayout buildOfflineCard() {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
@@ -91,13 +130,13 @@ public class MainActivity extends Activity {
         int pad = (int) (24 * getResources().getDisplayMetrics().density);
         box.setPadding(pad, pad, pad, pad);
 
-        TextView title = new TextView(this);
+        TextView title = cardTitle = new TextView(this);
         title.setText(R.string.offline_title);
         title.setTextColor(Color.WHITE);
         title.setTextSize(20);
         title.setGravity(Gravity.CENTER);
 
-        TextView body = new TextView(this);
+        TextView body = cardBody = new TextView(this);
         body.setText(R.string.offline_body);
         body.setTextColor(Color.rgb(190, 200, 215));
         body.setTextSize(15);
@@ -107,7 +146,9 @@ public class MainActivity extends Activity {
         Button retry = new Button(this);
         retry.setText(R.string.retry);
         retry.setOnClickListener(v -> {
-            showOffline(false);
+            recoveries = 0;
+            offline.setVisibility(View.GONE);
+            web.setVisibility(View.VISIBLE);
             web.loadUrl(GAME_URL);
         });
 
@@ -118,9 +159,11 @@ public class MainActivity extends Activity {
         return box;
     }
 
-    private void showOffline(boolean show) {
-        offline.setVisibility(show ? View.VISIBLE : View.GONE);
-        web.setVisibility(show ? View.INVISIBLE : View.VISIBLE);
+    private void showCard(int title, int body) {
+        cardTitle.setText(title);
+        cardBody.setText(body);
+        offline.setVisibility(View.VISIBLE);
+        web.setVisibility(View.INVISIBLE);
     }
 
     private void hideSystemBars() {

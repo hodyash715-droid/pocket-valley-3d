@@ -16,10 +16,12 @@ android {
 
     defaultConfig {
         applicationId 'com.pocketvalley.app'
-        minSdk 24
-        targetSdk 35
+        minSdk 26
+        targetSdk 34 // 35 forces drawing under the camera notch, which would cover the HUD
         versionCode 1
         versionName '1.0'
+        // Where the game lives.
+        buildConfigField 'String', 'GAME_URL', '"https://hodyash715-droid.github.io/pocket-valley-3d/"'
     }
 
     signingConfigs {
@@ -33,7 +35,18 @@ android {
         }
     }
 
+    buildFeatures {
+        buildConfig true
+    }
+
     buildTypes {
+        debug {
+            applicationIdSuffix '.test' // installs beside the real app
+            // Only a test build can point somewhere else: -PgameUrl=http://10.0.2.2:5312/pocket-valley-3d/
+            if (project.findProperty('gameUrl')) {
+                buildConfigField 'String', 'GAME_URL', "\"${project.findProperty('gameUrl')}\""
+            }
+        }
         release {
             minifyEnabled false
             if (keyProps['storeFile']) signingConfig signingConfigs.release

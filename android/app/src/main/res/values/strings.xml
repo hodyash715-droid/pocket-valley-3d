@@ -3,6 +3,8 @@
     <string name="app_name">Pocket Valley</string>
     <string name="offline_title">Pocket Valley needs a connection the first time</string>
     <string name="offline_body">Connect to the internet once so the game can save itself on this phone. After that it also works offline.</string>
+    <string name="stopped_title">The game stopped</string>
+    <string name="stopped_body">The phone closed the game\'s drawing engine a few times in a row. Close other apps to free memory, then try again. Your adventure is saved.</string>
     <string name="retry">Try again</string>
     <string name="back_again">Press back again to leave the game</string>
 </resources>
