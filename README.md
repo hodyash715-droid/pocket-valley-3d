@@ -13,6 +13,7 @@ Vite + TypeScript + three.js
 - `npm test` - run the logic tests
 - `npm run build` - production build into `dist/`
 - `npm run portable` - pack the build into a single `Pocket-Valley-3D.html`
+- `npm run app` - build the installable web app into `dist-app/` (manifest, icons and a service worker that keeps the game on the device; host that folder on any HTTPS address and install it from the browser)
 
 ## Controls
 - Move: WASD / arrows, Shift to sprint, Space to jump

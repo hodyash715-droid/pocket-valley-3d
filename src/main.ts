@@ -6,6 +6,7 @@ import { createFieldBattle } from './battle/fieldBattle';
 import { getRivalStarterId, getSpecies } from './data/creatures';
 import { getZoneAt, getZoneById, WORLD_LAYOUT } from './data/worldLayout';
 import { loadModelLibrary } from './assets/library';
+import { startApp } from './app/install';
 import { modelsAndVfx } from './models';
 import { createSunlitEnvironmentMap } from './rendering/environment';
 import { createPostFxPipeline } from './rendering/postfx';
@@ -937,6 +938,8 @@ function initGame(): void {
   };
   requestAnimationFrame(tick);
 }
+
+startApp(); // hosted app build only: offline copy, Install button
 
 // Real 3D models are loaded once up front, then the world is built synchronously.
 const bootNote = document.createElement('div');

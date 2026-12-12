@@ -1,3 +1,4 @@
+import { IS_APP_BUILD, createAppBar } from '../app/install';
 import { speakerPortrait } from '../assets/portraits';
 import { CREATURE_LIST } from '../data/creatures';
 import { getZoneById } from '../data/worldLayout';
@@ -115,6 +116,7 @@ export function createUiController(
   ].join('');
 
   titleOverlay.append(crest, titleActions, controlsLegend);
+  if (IS_APP_BUILD) titleOverlay.append(createAppBar());
 
   /* ========================================================================
      2. OVERWORLD HUD (Top-Left Status, Top-Center Banner, Top-Right Minimap,
