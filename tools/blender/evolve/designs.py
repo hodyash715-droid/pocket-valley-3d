@@ -1538,6 +1538,148 @@ def diamonarch(c):
     sides(spire)
 
 
+# ---------------------------------------------------------------- part 4: Voltquin, Flaperor, Mournblaze, Totemarch
+def voltsire(c):
+    voltquin(c)
+    colors(c, storm='#4a5178', spark='#fff27a')
+    grow_wings(c, 1.12)
+    (lo, hi, ce), ball = body_ball(c)
+    # a storm cloud carried underneath, bolts circling the body
+    ruff(c, (0, ce.y + 0.1, lo.z + 0.25), 0.7, 0.6, 0.24, 12, 'storm', 'near', tilt=0.0, anchor=ce, lumpy=0.2)
+    for k in range(6):
+        a = k / 6 * math.tau + 0.3
+        p = Vector((math.cos(a) * 1.25, ce.y + math.sin(a) * 1.05, ce.z - 0.1 + 0.2 * math.sin(a * 2)))
+        put(c.add(lightning(0.6, 0.26, 'orbit_bolt', thickness=0.09), 'spark', 'near', anchor=ce), p, (math.cos(a), math.sin(a), 0.5), roll=math.pi / 2)
+
+
+def fulgurex(c):
+    voltsire(c)
+    colors(c, halo='#bff4ff', crownv='#ffd84a', gemv='#ff5fa8')
+    hat = c.pick(cells=[(3, 22)])
+    hlo, hhi, hce = c.bounds(hat)
+    # a ring of lightning turning over the hat, with a jewel hanging in its centre
+    centre = Vector((0, hce.y, hhi.z + 0.3))
+    put(c.add(torus(0.8, 0.05, 'halo', seg=32, ring=6), 'halo', 'rigid:Head'), centre, (0, 0.15, 1))
+    for k in range(8):
+        a = k / 8 * math.tau
+        d = Vector((math.cos(a), math.sin(a), 0.15))
+        put(c.add(lightning(0.42, 0.18, 'halo_bolt', thickness=0.07), 'crownv', 'rigid:Head'), centre + d * 0.8, d, roll=math.pi / 2)
+    put(c.add(gem(0.2, 'halo_gem', scale=(1, 1, 1.4)), 'gemv', 'rigid:Head'), centre, Z)
+
+
+def skyperor(c):
+    flaperor(c)
+    colors(c, sun='#ffd34d', skyb='#7fd0ff')
+    wings = grow_wings(c, 1.1)
+    # golden pinions at the wing tips
+    def wing(s, mx):
+        sfx = '.L' if s > 0 else '.R'
+        b = next(n for n in ('Wing4' + sfx, 'Wing3' + sfx, 'Wing2' + sfx) if n in c.arm.data.bones)
+        tip = c.tip(b)
+        for k in range(4):
+            pts = [tip + Vector((-0.1 * s, k * 0.14, 0)), tip + Vector((0.4 * s, 0.12 + k * 0.18, -0.08)), tip + Vector((0.75 * s, 0.2 + k * 0.24, -0.2))]
+            c.add(sweep(pts, feather(0.13), flat=0.12, up=Z, ring=6, samples=5, name='pinion'), 'sun', 'rigid:' + b)
+    sides(wing)
+    # a sky-blue sash with a sun medal across the chest
+    chest, n = c.surface((0, 0, 1.3), (0, -1, -0.2))
+    put(c.add(torus(0.34, 0.05, 'sun_ring', seg=18, ring=6), 'sun', 'near', anchor=chest), chest + n * 0.02, n)
+    for k in range(8):
+        a = k / 8 * math.tau
+        side = Vector((math.cos(a), 0, math.sin(a)))
+        put(c.add(crystal(0.2, 0.05, 4, name='sun_ray'), 'sun', 'near', anchor=chest), chest + n * 0.02 + side * 0.34, side + n * 0.3, roll=k)
+
+
+def aeromonarch(c):
+    skyperor(c)
+    colors(c, star='#fff6c2', royalb='#3157d6')
+    crown_ids = c.pick(cells=[(6, 27)])
+    klo, khi, kce = c.bounds(crown_ids)
+    # a great sun disc behind the crown
+    at = Vector((kce.x, kce.y + 0.55, khi.z + 0.1))
+    put(c.add(torus(0.75, 0.07, 'sun_disc', seg=30, ring=6), 'sun', 'rigid:Head'), at, (0, 1, 0.1))
+    for k in range(12):
+        a = k / 12 * math.tau
+        d = Vector((math.cos(a), 0, math.sin(a)))
+        put(c.add(crystal(0.42 if k % 2 == 0 else 0.26, 0.07, 4, name='disc_ray'), 'sun' if k % 2 == 0 else 'star', 'rigid:Head'), at + d * 0.75, d, roll=k)
+    # a second, longer mantle of royal blue under the velvet cape
+    cape = cloth(1.9, 2.8, cols=8, rows=9, wave=0.2, flare=1.6, thickness=0.05, curl=0.7, name='mantle', split=5)
+    cape.matrix_world = Matrix.Translation((0, 1.0, 1.95)) @ Matrix.Rotation(math.radians(-36), 4, 'X')
+    c.add(cape, 'royalb', 'near:Neck,Torso', anchor=(0, 0.5, 1.9))
+
+
+def soulpyre(c):
+    mournblaze(c)
+    colors(c, soul2='#62f0ff')
+    skull = c.pick(cells=[(3, 25)])
+    lo, hi, ce = c.bounds(skull)
+    # a mane of ghost fire round the neck
+    for k in range(9):
+        a = k / 9 * math.tau
+        if abs(math.sin(a)) < 0.3 and math.cos(a) > 0: pass
+        base = Vector((math.cos(a) * 0.55, ce.y + 0.25 + math.sin(a) * 0.45, lo.z - 0.05))
+        if base.y < ce.y - 0.05: continue
+        c.add(flame(base, 0.6, 0.13, lean=(math.cos(a) * 0.3, math.sin(a) * 0.3 + 0.1, 0), name='mane_flame'), 'soul', 'near:Neck,Head', anchor=(0, 0.2, 2.0))
+    # two more wisps, lower and wider, and burning hands of the cloak
+    for s in (1, -1):
+        wisp = Vector((1.7 * s, 0.5, 2.1))
+        c.add(flame(wisp, 0.6, 0.15, lean=(0.1 * s, 0.1, 0), name='wisp2'), 'soul2', 'near:Neck', anchor=(0, 0.2, 2.0))
+        c.add(put(orb(0.18, 'wisp2_ball', seg=10, rings=7), wisp + Z * 0.05), 'soul2', 'near:Neck', anchor=(0, 0.2, 2.0))
+        c.add(put(orb(0.09, 'wisp2_core', seg=8, rings=5), wisp + Vector((0, -0.1, 0.08))), 'core', 'near:Neck', anchor=(0, 0.2, 2.0))
+
+
+def netherblaze(c):
+    soulpyre(c)
+    colors(c, crownn='#d9c36a', voidn='#0c1a20')
+    skull = c.pick(cells=[(3, 25)])
+    lo, hi, ce = c.bounds(skull)
+    # a dark halo behind the skull, burning along its rim
+    at = Vector((0, ce.y + 0.7, ce.z + 0.25))
+    put(c.add(torus(0.95, 0.08, 'nether_ring', seg=30, ring=6), 'voidn', 'rigid:Head'), at, (0, 1, 0))
+    for k in range(10):
+        a = k / 10 * math.tau
+        d = Vector((math.cos(a), 0, math.sin(a)))
+        c.add(flame(at + d * 0.95, 0.42, 0.1, lean=(d.x * 0.25, 0.05, d.z * 0.1), name='ring_flame'), 'soul2' if k % 2 else 'soul', 'rigid:Head')
+    # a tarnished crown low on the brow
+    top, n = c.surface((0, ce.y + 0.05, ce.z), (0, 0.05, 1))
+    put(c.add(crown(0.36, 0.3, points=6, thickness=0.14, name='crown'), 'crownn', 'rigid:Head'), top - Z * 0.16, (0, 0.05, 1))
+
+
+def totemlord(c):
+    totemarch(c)
+    colors(c, jade='#3fd08f', sunst='#f2c23a')
+    # a third pair of wings, raised
+    def wing(s, mx):
+        sfx = '.L' if s > 0 else '.R'
+        a = c.bone('Wing1' + sfx)
+        pts = [a + Vector((-0.05 * s, 0, 0.3)), a + Vector((0.5 * s, 0.3, 0.75)), a + Vector((1.0 * s, 0.6, 1.15)), a + Vector((1.35 * s, 0.85, 1.6))]
+        c.add(sweep(pts, feather(0.25), flat=0.1, up=Z, ring=8, samples=6, name='high_wing'), 'jade', 'rigid:Wing1' + sfx)
+    sides(wing)
+    # jade studs on the golden rings, a sun stone on the belly
+    for z, r in ((2.62, 0.47), (1.52, 0.6)):
+        for k in range(6):
+            a = k / 6 * math.tau + 0.5
+            put(c.add(gem(0.09, 'stud'), 'jade', 'near', anchor=(0, 0, z)), (math.cos(a) * r, math.sin(a) * r, z), (math.cos(a), math.sin(a), 0))
+    belly, n = c.surface((0, 0, 2.05), FRONT)
+    put(c.add(orb(0.17, 'sun_stone', seg=12, rings=8, scale=(1, 1, 0.4)), 'sunst', 'near', anchor=belly), belly + n * 0.02, n)
+
+
+def monolithar(c):
+    totemlord(c)
+    colors(c, stone='#596178', rune='#7ff0d0')
+    top = c.island(lambda lo, hi, ce, ids: len(ids) == 444)
+    tlo, thi, tce = c.bounds(top)
+    # carved stones adrift round the pole, each with a glowing rune
+    for k in range(6):
+        a = k / 6 * math.tau + 0.4
+        p = Vector((math.cos(a) * 1.5, 0.1 + math.sin(a) * 1.3, 1.9 + 0.35 * math.sin(a * 3)))
+        out = Vector((math.cos(a), math.sin(a), 0))
+        put(c.add(crystal(0.75, 0.3, 4, tip=0.25, base=0.25, name='drift_stone'), 'stone', 'near', anchor=(0, 0, 2.0)), p - Z * 0.25, (0.1 * math.cos(a), 0.1 * math.sin(a), 1), roll=a)
+        put(c.add(gem(0.12, 'rune', scale=(1, 1, 0.5)), 'rune', 'near', anchor=(0, 0, 2.0)), p + out * 0.24 + Z * 0.12, out)
+    # a sun crown over the headdress
+    put(c.add(crown(0.52, 0.42, points=7, thickness=0.14, name='crown'), 'sunst', 'rigid:Head'), (tce.x, tce.y, tce.z + 0.2), Z)
+    put(c.add(gem(0.14, 'crown_gem'), 'rune', 'rigid:Head'), (tce.x, tce.y - 0.52, tce.z + 0.4), Z)
+
+
 DESIGNS = {
     # species id: (source model, rig, design)
     'infernarch': ('mon-big-demon', 'big', infernarch),
@@ -1586,6 +1728,14 @@ DESIGNS = {
     'aetherion': ('mon-flying-squidle', 'flying', aetherion),
     'prismagus': ('mon-flying-hywirl', 'flying', prismagus),
     'diamonarch': ('mon-flying-hywirl', 'flying', diamonarch),
+    'voltsire': ('mon-flying-alpaking-evolved', 'flying', voltsire),
+    'fulgurex': ('mon-flying-alpaking-evolved', 'flying', fulgurex),
+    'skyperor': ('mon-flying-goleling-evolved', 'flying', skyperor),
+    'aeromonarch': ('mon-flying-goleling-evolved', 'flying', aeromonarch),
+    'soulpyre': ('mon-flying-ghost-skull', 'flying', soulpyre),
+    'netherblaze': ('mon-flying-ghost-skull', 'flying', netherblaze),
+    'totemlord': ('mon-flying-glub-evolved', 'flying', totemlord),
+    'monolithar': ('mon-flying-glub-evolved', 'flying', monolithar),
 }
 
 if __name__ == '__main__':
