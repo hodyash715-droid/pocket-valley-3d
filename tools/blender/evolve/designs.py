@@ -1040,6 +1040,188 @@ def mirelord(c):
             put(c.add(orb(0.07, 'spot', seg=8, rings=6, scale=(1, 1, 0.4)), 'glow', 'near'), at + n * 0.005, n)
 
 
+# ================================================================== stage 4 and 5 of every family (Dec 2026)
+# Each new form is built on the same source model as the family's third stage and wears everything the
+# stage before it had, plus its own upgrades, so a family reads as one creature growing up.
+
+def vine(c, bone_a, bone_b, turns, radius, color, leaf_color, bind, leaves=5):
+    """A thorny vine winding round a limb from the head of bone_a to the tail of bone_b, with leaves."""
+    a, b = c.bone(bone_a), c.tip(bone_b)
+    axis = (b - a).normalized()
+    side = axis.orthogonal().normalized()
+    pts = []
+    for k in range(13):
+        t = k / 12
+        d = Matrix.Rotation(t * turns * math.tau, 3, axis) @ side
+        pts.append(a.lerp(b, t) + d * radius)
+    c.add(sweep(pts, 0.045, ring=6, samples=4, name='vine'), color, bind)
+    for k in range(leaves):
+        t = (k + 0.5) / leaves
+        i = int(t * 12)
+        at = pts[i]
+        out = (at - a.lerp(b, t)).normalized()
+        c.add(sweep([at, at + out * 0.14 + axis * 0.05, at + out * 0.26 + axis * 0.12], leaf(0.12, 0.45), flat=0.2, up=axis, ring=6, samples=4, name='vine_leaf'), leaf_color, bind)
+
+
+def cactitan(c):
+    colors(c, deep='#1f6b3d', leaf='#4fb35c', bloom='#ff6fa8', pollen='#ffe066', thorn='#f3ead2', petal='#fff4e0', moss='#2c8f52')
+    c.scale((1.12, 1.1, 1.0), (0, 0.27, 1.4), bones=['Torso', 'Abdomen'])
+    c.recolor('deep', cells=[(6, 30)], fn=lambda p, i: p.z < 1.05)
+    lo, hi, ce = head_box(c)
+    # a ring of blossoms standing on the hat brim
+    for k in range(9):
+        a = k / 9 * math.tau + 0.2
+        at, n = c.surface((ce.x + math.cos(a) * 0.9, ce.y + math.sin(a) * 0.9, hi.z - 0.9), (math.cos(a) * 0.25, math.sin(a) * 0.25, 1))
+        flower(c, at + Z * 0.03, (math.cos(a) * 0.2, math.sin(a) * 0.2, 1), 0.26, 'bloom' if k % 2 else 'petal', 'pollen', 'rigid:Head', n=5, cup=0.45)
+    # big blossoms on the upper arms and thorny vines round them
+    def arm(s, mx):
+        sfx = '.L' if s > 0 else '.R'
+        mid = c.bone('UpperArm' + sfx).lerp(c.tip('UpperArm' + sfx), 0.55)
+        limb = c.pick(bones=['UpperArm' + sfx, 'LowerArm' + sfx, 'Shoulder' + sfx], min_w=0.5)
+        at, n = c.surface(mid, (0.1 * s, 0.2, 1), only=limb)
+        flower(c, at, (0.15 * s, 0.25, 1), 0.38, 'bloom', 'pollen', 'rigid:UpperArm' + sfx, n=6, cup=0.45)
+        vine(c, 'UpperArm' + sfx, 'LowerArm' + sfx, 2.2, 0.27, 'moss', 'leaf', 'soft:UpperArm' + sfx + ',LowerArm' + sfx)
+    sides(arm)
+    # broad leaves fanning out from the back
+    root, n = c.surface((0, 0.25, 1.75), BACK)
+    for k in range(5):
+        a = (k - 2) / 2 * 0.85
+        d = Vector((math.sin(a), 0.75, 0.55 + 0.2 * math.cos(a)))
+        ln = 1.25 - 0.18 * abs(k - 2)
+        pts = [root - n * 0.05, root + d * ln * 0.45, root + d * ln + Vector((0, 0.15, -0.15))]
+        c.add(sweep(pts, leaf(0.3, 0.45), flat=0.16, up=(0, -0.6, 1), ring=8, samples=6, name='back_leaf'), 'leaf' if k % 2 else 'moss', 'near:Torso,Neck', anchor=root)
+
+
+def thornmonarch(c):
+    cactitan(c)
+    colors(c, gold='#f5c533', gem='#ff4f8b', glow='#fff3a0', emerald='#17734a')
+    c.recolor('emerald', cells=[(6, 30)], fn=lambda p, i: p.z >= 1.05)
+    c.recolor('gold', cells=[(7, 30)])
+    lo, hi, ce = head_box(c)
+    # a golden crown on top of the hat
+    top, n = c.surface((ce.x, ce.y, hi.z), (0, 0, 1))
+    put(c.add(crown(0.3, 0.42, points=6, thickness=0.14, name='crown'), 'gold', 'rigid:Head'), top - Z * 0.06, Z)
+    put(c.add(gem(0.11, 'crown_gem'), 'gem', 'rigid:Head'), top + Vector((0, -0.31, 0.16)), Z)
+    # a great flower over the heart
+    at, n = c.surface((0, 0, 1.55), FRONT)
+    flower(c, at, (0, -1, 0.15), 0.42, 'bloom', 'gold', 'near:Torso,Abdomen', n=8, cup=0.3, anchor=at)
+    # long thorns down the back and glowing pollen round the shoulders
+    for k, z in enumerate((2.0, 1.7, 1.4, 1.1)):
+        at, n = c.surface((0, 0.2, z), (0, 1, 0.1))
+        ln = 0.55 - 0.06 * k
+        c.add(sweep([at - n * 0.05, at + Vector((0, ln * 0.7, ln * 0.4)), at + Vector((0, ln, ln * 0.9))], horn(0.1), ring=6, name='thorn'), 'thorn', 'near', anchor=at)
+    for k in range(6):
+        a = k / 6 * math.tau
+        p = Vector((math.cos(a) * 0.95, 0.15 + math.sin(a) * 0.55, 2.55 + 0.12 * (k % 2)))
+        c.add(put(orb(0.08, 'pollen_orb', seg=10, rings=7), p), 'glow', 'rigid:Torso')
+
+
+def solarwyrm(c):
+    colors(c, flame='#ff7a1c', core='#ffe27a', gold='#f6b72a', horn='#3a2a2a')
+    grow_wings(c, 1.25)
+    head = c.bone('Head') + Vector((0, 0, 0.3))
+    # a burning mane from the crown of the head down the neck
+    for k, (y, z) in enumerate(((0.05, 2.75), (0.25, 2.5), (0.35, 2.2), (0.38, 1.9), (0.36, 1.6))):
+        at, n = c.surface((0, y, z), (0, 1, 0.45))
+        h = 0.5 - 0.06 * k
+        c.add(flame(at - n * 0.03, h, 0.12, lean=(0, 0.12, 0), name='mane'), 'flame', 'near:Head,Neck,Torso', anchor=at)
+        c.add(flame(at, h * 0.55, 0.07, lean=(0, 0.08, 0), name='mane_core'), 'core', 'near:Head,Neck,Torso', anchor=at)
+    # a sun disc behind the head
+    back = c.bone('Head') + Vector((0, 0.55, 0.45))
+    put(c.add(torus(0.62, 0.06, 'sun_ring', seg=28, ring=6), 'gold', 'rigid:Head'), back, (0, 1, 0))
+    for k in range(10):
+        a = k / 10 * math.tau
+        d = Vector((math.cos(a), 0, math.sin(a)))
+        at = back + d * 0.66
+        put(c.add(crystal(0.22, 0.06, 4, name='sun_ray'), 'core', 'rigid:Head'), at, d, roll=0)
+    # swept horns from the temples
+    def temple(s, mx):
+        at, n = c.surface(head, (s, 0.2, 0.3))
+        pts = [at - n * 0.06, at + Vector((0.25 * s, 0.15, 0.12)), at + Vector((0.42 * s, 0.45, 0.35)), at + Vector((0.35 * s, 0.75, 0.62))]
+        c.add(sweep(pts, [0.12, 0.1, 0.07, 0.0], ring=8, samples=6, name='horn'), 'horn', 'rigid:Head')
+    sides(temple)
+    # a glowing gem on the chest
+    at, n = c.surface((0, 0, 1.45), FRONT)
+    put(c.add(gem(0.14, 'chest_gem', scale=(1, 0.5, 1.2)), 'core', 'near', anchor=at), at + n * 0.01, Z)
+
+
+def sunsovereign(c):
+    solarwyrm(c)
+    colors(c, sovereign='#e8a31c', ember='#c4361b', crown='#ffd34d')
+    c.recolor('sovereign', cells=[(1, 30), (2, 30)])
+    # wider, sun-lit wings with flames along their bones
+    wings = grow_wings(c, 1.18)
+    def wing(s, mx):
+        sfx = '.L' if s > 0 else '.R'
+        for k in range(2, 5):
+            b = 'Wing%d%s' % (k, sfx)
+            if b not in c.arm.data.bones: continue
+            c.add(flame(c.tip(b), 0.36, 0.09, name='wing_flame'), 'flame', 'rigid:' + b)
+            c.add(flame(c.tip(b) + Z * 0.02, 0.2, 0.05, name='wing_core'), 'core', 'rigid:' + b)
+    sides(wing)
+    # a crown of the sun
+    top, n = c.surface(c.bone('Head') + Vector((0, 0, 0.3)), (0, 0.15, 1))
+    put(c.add(crown(0.26, 0.36, points=7, thickness=0.14, name='crown'), 'crown', 'rigid:Head'), top - Z * 0.05, (0, 0.15, 1))
+    put(c.add(gem(0.09, 'crown_gem'), 'flame', 'rigid:Head'), top + Vector((0, -0.27, 0.14)), Z)
+
+
+def tidalmaw(c):
+    colors(c, plate='#2a5fa8', coral='#ff6f61', pearl='#f4f1ea', glow='#8ff3ff', foam='#d8f6ff')
+    c.scale((1.12, 1.1, 1.0), (0, 0.27, 1.4), bones=['Torso', 'Abdomen'])
+    # the dorsal sail grows taller
+    sail = c.island(lambda lo, hi, ce, ids: hi.z > 3.3 and abs(ce.x) < 0.2 and len(ids) < 600)
+    if sail:
+        lo, hi, ce = c.bounds(sail)
+        c.scale((1.0, 1.15, 1.3), (0, ce.y, lo.z), ids=sail)
+    # armour shells on the shoulders, with coral growing out of them
+    def shoulder(s, mx):
+        sfx = '.L' if s > 0 else '.R'
+        limb = c.pick(bones=['UpperArm' + sfx, 'Shoulder' + sfx], min_w=0.5)
+        mid = c.bone('UpperArm' + sfx).lerp(c.tip('UpperArm' + sfx), 0.35)
+        sh, n = c.surface(mid, (0.15 * s, 0.1, 1), only=limb)
+        put(c.add(shell(0.4, cut=0.1, thickness=0.16, name='pauldron', scale=(1.15, 1, 0.75)), 'plate', 'rigid:UpperArm' + sfx), sh - n * 0.08, n)
+        base = sh + n * 0.18
+        for k, (dx, dz, ln) in enumerate(((0.0, 0.0, 0.55), (0.14, 0.05, 0.38), (-0.14, 0.05, 0.38))):
+            pts = [base + Vector((dx * s, 0, dz * 0.2)), base + Vector((dx * s * 1.5 + 0.06 * s, 0.05, ln * 0.6)), base + Vector((dx * s * 2.2 + 0.12 * s, 0.1, ln))]
+            c.add(sweep(pts, horn(0.07), ring=6, samples=4, name='coral'), 'coral', 'rigid:UpperArm' + sfx)
+    sides(shoulder)
+    # glowing spots down the arms
+    for s in (1, -1):
+        for x in (0.8, 1.15, 1.5, 1.85):
+            at, n = c.surface((x * s, 0.0, 1.85), (0, 0.2, 1))
+            put(c.add(orb(0.07, 'spot', seg=8, rings=6, scale=(1, 1, 0.4)), 'glow', 'near'), at + n * 0.005, n)
+    # a long tail with a crescent fin
+    root, n = c.surface((0, 0.2, 0.9), (0, 1, -0.1))
+    tail = [root - n * 0.1, root + Vector((0, 0.6, -0.35)), root + Vector((0, 1.2, -0.45)), root + Vector((0, 1.75, -0.3))]
+    c.add(sweep(tail, [0.3, 0.22, 0.13, 0.04], ring=8, name='tail'), 'plate', 'near:Hips', anchor=root)
+    tip = Vector(tail[-1])
+    for side in (1, -1):
+        c.add(sweep([tip, tip + Vector((0, 0.25, 0.35 * side)), tip + Vector((0, 0.55, 0.62 * side))], leaf(0.25, 0.3), flat=0.12, up=X, ring=8, samples=5, name='tail_fin'), 'foam', 'near:Hips', anchor=root)
+
+
+def abyssking(c):
+    tidalmaw(c)
+    colors(c, abyss='#14285c', gold='#ffc94a', lure='#b8fbff', gemc='#ff4fa0')
+    c.recolor('abyss', cells=[(13, 30)], fn=lambda p, i: p.z < 1.0 or abs(p.x) > 1.3)
+    lo, hi, ce = head_box(c)
+    head = Vector((0, ce.y, ce.z))
+    # a lantern lure arching over the head
+    at, n = c.surface(head + Vector((0, -0.2, 0.3)), (0, -0.6, 1))
+    pts = [at - n * 0.05, at + Vector((0, -0.05, 0.45)), at + Vector((0, -0.45, 0.8)), at + Vector((0, -0.9, 0.7))]
+    c.add(sweep(pts, [0.07, 0.06, 0.05, 0.035], ring=6, samples=6, name='lure_stalk'), 'abyss', 'rigid:Head')
+    c.add(put(orb(0.17, 'lure', seg=14, rings=10), Vector(pts[-1]) + Vector((0, -0.05, -0.12))), 'lure', 'rigid:Head')
+    # a crown of the deep with gems
+    top, n = c.surface(head, (0, 0.2, 1))
+    put(c.add(crown(0.34, 0.4, points=6, thickness=0.14, name='crown'), 'gold', 'rigid:Head'), top - Z * 0.1, (0, 0.2, 1))
+    for k in range(3):
+        a = -0.6 + k * 0.6
+        put(c.add(gem(0.07, 'crown_gem'), 'gemc', 'rigid:Head'), top + Vector((math.sin(a) * 0.36, -math.cos(a) * 0.32, 0.12)), Z)
+    # a pearl set in the chest
+    at, n = c.surface((0, 0, 1.5), FRONT)
+    c.add(put(orb(0.16, 'pearl', seg=14, rings=10, scale=(1, 0.7, 1)), at + n * 0.04), 'pearl', 'near', anchor=at)
+    put(c.add(torus(0.2, 0.04, 'pearl_ring', seg=16, ring=6), 'gold', 'near', anchor=at), at, n)
+
+
 DESIGNS = {
     # species id: (source model, rig, design)
     'infernarch': ('mon-big-demon', 'big', infernarch),
@@ -1066,6 +1248,12 @@ DESIGNS = {
     'mirelet': ('mon-blob-alien', 'blob', mirelet),
     'mirewade': ('mon-big-alien', 'big', mirewade),
     'mirelord': ('mon-big-alien', 'big', mirelord),
+    'cactitan': ('mon-big-cactoro-final', 'big', cactitan),
+    'thornmonarch': ('mon-big-cactoro-final', 'big', thornmonarch),
+    'solarwyrm': ('mon-flying-dragon-final', 'flying', solarwyrm),
+    'sunsovereign': ('mon-flying-dragon-final', 'flying', sunsovereign),
+    'tidalmaw': ('mon-big-fish-final', 'big', tidalmaw),
+    'abyssking': ('mon-big-fish-final', 'big', abyssking),
 }
 
 if __name__ == '__main__':

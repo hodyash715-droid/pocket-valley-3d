@@ -338,6 +338,12 @@ export const MOVES: Record<string, MoveDefinition> = {
     vfx: 'waterjet',
     description: 'Calls a deep, dark wave that crashes over the foe.',
   },
+  'titan-thorns': { id: 'titan-thorns', name: 'Titan Thorns', type: 'grass', category: 'physical', power: 108, accuracy: 92, maxPp: 7, vfx: 'leafstorm', description: 'Vines lash out bristling with thorns as long as swords.' },
+  'world-bloom': { id: 'world-bloom', name: 'World Bloom', type: 'grass', category: 'special', power: 118, accuracy: 92, maxPp: 6, vfx: 'leafstorm', description: 'Every flower for miles opens at once and pours its light at the foe.' },
+  'solar-flare': { id: 'solar-flare', name: 'Solar Flare', type: 'fire', category: 'special', power: 108, accuracy: 92, maxPp: 7, vfx: 'fireball', description: 'The sun ring behind its head flares and throws a blinding arc of fire.' },
+  'sovereign-sun': { id: 'sovereign-sun', name: 'Sovereign Sun', type: 'fire', category: 'special', power: 118, accuracy: 92, maxPp: 6, vfx: 'fireball', description: 'Calls down a second sun that bursts over the foe.' },
+  'tidal-crush': { id: 'tidal-crush', name: 'Tidal Crush', type: 'water', category: 'physical', power: 108, accuracy: 92, maxPp: 7, vfx: 'waterjet', description: 'Slams the foe with a wall of water hard as coral.' },
+  'abyssal-crown': { id: 'abyssal-crown', name: 'Abyssal Crown', type: 'water', category: 'special', power: 118, accuracy: 92, maxPp: 6, vfx: 'waterjet', description: 'The deep sea rises in a ring of black water and crashes down.' },
   'tempest-crown': {
     id: 'tempest-crown',
     name: 'Tempest Crown',

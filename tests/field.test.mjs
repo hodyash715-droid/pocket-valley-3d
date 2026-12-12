@@ -127,7 +127,7 @@ test('multiple eligible partners evolve on the field',async()=>{
 
 test('three-stage families: the final form arrives at its level with its own move',async()=>{
   const st=reset(1);const lead=st.party[0];
-  assert.deepEqual(family('emberkit').map(sp=>sp.id),['emberkit','pyrodrake','solardrake']);
+  assert.deepEqual(family('emberkit').map(sp=>sp.id),['emberkit','pyrodrake','solardrake','solarwyrm','sunsovereign']);
   assert.equal(formAt('emberkit',9),'emberkit');
   assert.equal(formAt('emberkit',27),'solardrake');
   // A partner that is long overdue climbs both stages, one ceremony after the other
@@ -136,7 +136,7 @@ test('three-stage families: the final form arrives at its level with its own mov
   assert.equal(lead.speciesId,'solardrake');
   assert.deepEqual(b.cards.map(c=>c.toName),['Pyrodrake','Solardrake']);
   assert.ok(lead.moves.some(m=>m.moveId==='sunfall'));
-  assert.equal(b.cards[1].next,'This is its final form');
+  assert.equal(b.cards[1].next,'One more form awaits at level 36');
   assert.ok(st.caughtSpecies.includes('solardrake'));
   // Nothing left to evolve: the next battle ends without a ceremony
   b=fight(wild('acornip',2));b.send('run');await b.finish();
@@ -166,19 +166,24 @@ test('every species is reachable and has four techniques',()=>{
   for(const sp of CREATURE_LIST)assert.equal(new Set(techniques(mon(sp.id,2)).map(m=>m.id)).size,4);
 });
 
-test('every catchable creature belongs to a family of three stages, each stage stronger and later than the last',()=>{
+test('every catchable creature belongs to a family of three or five stages, each stage stronger and later than the last',()=>{
   for(const sp of CREATURE_LIST){
     if(sp.id==='nimbuluma'){assert.equal(family(sp.id).length,1);continue;}
     const f=family(sp.id);
-    assert.equal(f.length,3,sp.id);
+    assert.ok(f.length===3||f.length===5,sp.id+' has '+f.length+' stages');
     const total=(x)=>x.baseStats.hp+x.baseStats.atk+x.baseStats.def+x.baseStats.spd;
-    assert.ok(total(f[0])<total(f[1])&&total(f[1])<total(f[2]),sp.id+' stats');
-    assert.ok(f[0].evolveLevel<f[1].evolveLevel,sp.id+' levels');
-    assert.equal(f[2].evolvesTo,undefined);
-    // the last stage learns something at the level it arrives
-    assert.ok(f[2].learnset.some(l=>l.level===f[1].evolveLevel),sp.id+' final move');
+    for(let i=1;i<f.length;i++){
+      assert.ok(total(f[i-1])<total(f[i]),f[i].id+' stats');
+      if(i>1)assert.ok(f[i-2].evolveLevel<f[i-1].evolveLevel,f[i].id+' levels');
+      // from the third stage on, every stage learns something at the level it arrives
+      if(i>=2)assert.ok(f[i].learnset.some(l=>l.level===f[i-1].evolveLevel),f[i].id+' arrival move');
+    }
+    assert.equal(f.at(-1).evolvesTo,undefined);
+    assert.ok(f.at(-1).evolveLevel===undefined||f.at(-1).evolveLevel<=50);
   }
   assert.equal(new Set(CREATURE_LIST.map(sp=>sp.dexNumber)).size,CREATURE_LIST.length);
+  // the starter families already reach five stages
+  for(const id of STARTER_IDS)assert.equal(family(id).length,5,id);
 });
 
 test('direct control: steering moves the selected partner, dodge dash bursts and refunds a wind-up',()=>{
@@ -266,7 +271,8 @@ test("Champions' Cup: five rounds of final forms in order, and a win starts a st
   rounds.forEach((npc,i)=>{
     assert.equal(npc.requiresDefeated,i?cup.CUP_ROUND_IDS[i-1]:undefined);
     assert.ok(!npc.sightRange);
-    for(const spec of npc.party)if(spec.speciesId!=='RIVAL_STARTER')assert.equal(CREATURE_LIST.find(sp=>sp.id===spec.speciesId).evolvesTo,undefined,spec.speciesId);
+    // every creature is fully grown for its level (no evolution it should already have gone through)
+    for(const spec of npc.party)if(spec.speciesId!=='RIVAL_STARTER')assert.equal(formAt(spec.speciesId,spec.level),spec.speciesId,spec.speciesId);
     if(i)assert.ok(Math.min(...npc.party.map(p=>p.level))>=Math.min(...rounds[i-1].party.map(p=>p.level)),npc.id);
   });
   assert.equal(rounds[4].party.length,6);
@@ -274,7 +280,9 @@ test("Champions' Cup: five rounds of final forms in order, and a win starts a st
   const first=trainer(rounds[0]);
   assert.deepEqual(levels(first),rounds[0].party.map(p=>p.level));
   const kai=trainer(rounds[3]);
-  assert.equal(CREATURE_LIST.find(sp=>sp.id===kai.enemyParty.at(-1).speciesId).evolvesTo,undefined);
+  const ace=kai.enemyParty.at(-1);
+  assert.equal(formAt(ace.speciesId,ace.level),ace.speciesId);
+  assert.ok(family(ace.speciesId).indexOf(CREATURE_LIST.find(sp=>sp.id===ace.speciesId))>=2);
   assert.equal(cup.cupRound([]),0);
   assert.equal(cup.cupRound(['cup-tessa','cup-nilo']),2);
   for(const id of cup.CUP_ROUND_IDS)store.markTrainerDefeated(id);
