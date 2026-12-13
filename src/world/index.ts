@@ -53,6 +53,7 @@ const QUEST_NEW_COLOR = 0x6ee05a;
 const QUEST_READY_COLOR = 0xffc300;
 import { createWeatherFx } from './weatherFx';
 import { beginStaticBatch } from './staticBatch';
+import { toonRimUniform } from '../models/toon';
 
 export { createWorldTextures } from '../textures/proceduralTextures';
 export { getGroundHeight } from './terrain';
@@ -248,6 +249,7 @@ export function createOverworld(
     (scene.background as THREE.Color).copy(a.fogColor);
     scene.environmentIntensity = a.envIntensity;
     environment.applyAtmosphere(a);
+    toonRimUniform.value = 0.3 + a.daylight * 0.7;
   };
   setHeldCrests(gateTokens(gameStore.getState()));
 
