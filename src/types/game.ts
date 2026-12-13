@@ -339,6 +339,8 @@ export interface CreatureModelHandle {
   setAnim(state: CreatureAnimState): void;
   triggerAttack(style?: CreatureAttackStyle): void;
   triggerHit(): void;
+  /** Battle body language: forward lean and sideways roll (radians) plus squash (+) or stretch (-). */
+  setBody?(pitch: number, roll: number, squash: number): void;
   setGlowWhite(amount: number): void; // 0..1 for evolution morph & hit flash
   update(dt: number, elapsed: number): void;
   dispose(): void;

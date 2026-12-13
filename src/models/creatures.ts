@@ -327,6 +327,16 @@ export function createCreatureModel(speciesId: string): CreatureModelHandle {
     }
   };
 
+  // Battle body language fed from outside: lean into movement, roll into turns, squash and stretch
+  let bodyPitch = 0;
+  let bodyRoll = 0;
+  let bodySquash = 0;
+  const setBody = (pitch: number, roll: number, squash: number): void => {
+    bodyPitch = pitch;
+    bodyRoll = roll;
+    bodySquash = squash;
+  };
+
   const update = (dt: number, elapsed: number): void => {
     if (disposed) return;
     const safeDt = Math.min(Math.max(dt, 0), 0.1);
@@ -345,7 +355,7 @@ export function createCreatureModel(speciesId: string): CreatureModelHandle {
       hitProgress = 1 - hitTimer / HIT_DURATION;
       // Crisp double-pulse white hit flash
       hitFlashWhite =
-        hitProgress < 0.25 ? 0.92 : hitProgress < 0.45 ? 0.25 : hitProgress < 0.68 ? 0.78 : Math.max(0, (1 - hitProgress) * 1.4);
+        hitProgress < 0.25 ? 0.6 : hitProgress < 0.45 ? 0.18 : hitProgress < 0.68 ? 0.42 : Math.max(0, (1 - hitProgress) * 0.9);
       if (hitTimer === 0 && animState === 'hit') animState = 'idle';
     }
 
@@ -415,9 +425,17 @@ export function createCreatureModel(speciesId: string): CreatureModelHandle {
       rotZ += Math.sin(hitProgress * Math.PI * 8) * 0.14 * decay;
     }
 
+    let wide = 1;
+    if (animState !== 'faint' && animState !== 'evolve') {
+      rotX += bodyPitch;
+      rotZ += bodyRoll;
+      const sq = Math.max(-0.3, Math.min(0.3, bodySquash));
+      stretchY *= 1 - sq;
+      wide = 1 + sq * 0.5;
+    }
     rigRoot.position.set(posX, posY, posZ);
     rigRoot.rotation.set(rotX, rotY, rotZ);
-    rigRoot.scale.set(scale, scale * stretchY, scale);
+    rigRoot.scale.set(scale * wide, scale * stretchY, scale * wide);
 
     // 3. Contact shadow follows the body and thins out with height / fainting
     const heightShrink = Math.max(0.45, 1 - Math.max(0, posY) * 0.32);
@@ -444,5 +462,5 @@ export function createCreatureModel(speciesId: string): CreatureModelHandle {
     (shadowDisc.material as THREE.Material).dispose();
   };
 
-  return { group, speciesId: species.id, setAnim, triggerAttack, triggerHit, setGlowWhite, update, dispose };
+  return { group, speciesId: species.id, setAnim, triggerAttack, triggerHit, setGlowWhite, setBody, update, dispose };
 }

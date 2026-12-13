@@ -78,7 +78,47 @@ interface Fighter {
   chase: number;
   /** Signature meter, 0..BURST_MAX. Fills by landing and taking hits and by perfect dodges. */
   burst: number;
+  /** Body language: smoothed velocity and the springs that lean, roll and squash the body. */
+  dyn: BodyDyn;
 }
+
+interface BodyDyn {
+  px: number;
+  pz: number;
+  py: number;
+  vx: number;
+  vz: number;
+  face: number;
+  pitch: number;
+  pitchV: number;
+  roll: number;
+  rollV: number;
+  squash: number;
+  squashV: number;
+  /** 1 for a starter-sized creature, more for the big ones: heavy bodies sway less and slower. */
+  bulk: number;
+  dustAt: number;
+  airborne: boolean;
+}
+
+const newDyn = (pos: THREE.Vector3, face: number, bulk: number): BodyDyn => ({
+  px: pos.x,
+  pz: pos.z,
+  py: pos.y,
+  vx: 0,
+  vz: 0,
+  face,
+  pitch: 0,
+  pitchV: 0,
+  roll: 0,
+  rollV: 0,
+  squash: 0,
+  squashV: 0,
+  bulk,
+  dustAt: 0,
+  airborne: false,
+});
+const bulkOf = (speciesId: string) => Math.max(0.8, getSpecies(speciesId).scale ?? 1);
 
 // --- Action-battle tuning ---
 const BATTLE_SCALE = 1.28;
@@ -338,6 +378,7 @@ export function createFieldBattle(
       counter: false,
       chase: 0,
       burst: old?.burst ?? 0,
+      dyn: newDyn(pos, model.group.rotation.y, bulkOf(mon.speciesId)),
     };
   }
 
@@ -663,6 +704,7 @@ export function createFieldBattle(
     f.baseScale = f.model.group.scale.x;
     f.pos = f.model.group.position;
     f.pos.copy(pos);
+    f.dyn = newDyn(f.pos, f.face, bulkOf(e.to));
     f.spawnAnim = 1;
     f.moves = techniques(f.mon);
     // Show off towards the trainer
@@ -1272,7 +1314,7 @@ export function createFieldBattle(
     fx.spawnHitBurst(center(target.pos), strong);
     if (signature) {
       audio.playSfx('burst-hit');
-      hud.flash?.(move.type === 'normal' || move.type === 'wind' ? '#fff2c4' : TYPE_COLORS[move.type], 0.42);
+      hud.flash?.(move.type === 'normal' || move.type === 'wind' ? '#fff2c4' : TYPE_COLORS[move.type], 0.26);
       slowLeft = Math.max(slowLeft, 0.5);
       slowScale = 0.3;
     } else {
@@ -1280,7 +1322,7 @@ export function createFieldBattle(
       audio.playSfx(
         hit.effectiveness > 1 ? 'hit-super' : hit.effectiveness < 1 ? 'hit-weak' : 'hit-normal'
       );
-      if (strong) hud.flash?.('#ffffff', 0.2);
+      if (strong) hud.flash?.('#ffffff', 0.1);
       gainBurst(f, strong ? 30 : 22);
       gainBurst(target, 12);
     }
@@ -1289,9 +1331,23 @@ export function createFieldBattle(
     // Impact feel: a beat of hit-stop, camera shake and knockback away from the attacker
     freeze = Math.max(freeze, signature ? 0.2 : strong ? 0.11 : 0.06);
     field.shake?.(signature ? 1 : strong ? 0.55 : 0.28);
+    if (strong) field.punch?.(signature ? 1 : 0.7);
     const kx = target.pos.x - f.pos.x;
     const kz = target.pos.z - f.pos.z;
     const kl = Math.hypot(kx, kz) || 1;
+    {
+      // The body takes the blow from the side it came from: it rocks away, squashes and wobbles back
+      const d = target.dyn;
+      const power = (signature ? 1.5 : strong ? 1.1 : 0.7) / Math.sqrt(d.bulk);
+      const sin = Math.sin(target.face);
+      const cos = Math.cos(target.face);
+      const fwd = (kx / kl) * sin + (kz / kl) * cos;
+      const side = (kx / kl) * cos - (kz / kl) * sin;
+      d.pitchV += fwd * 5.5 * power;
+      d.rollV -= side * 5.5 * power;
+      d.squashV += 3.4 * power;
+      fx.spawnImpactStreaks?.(center(target.pos), kx / kl, kz / kl, new THREE.Color(TYPE_COLORS[move.type]).getHex(), strong);
+    }
     const push = (signature ? 8 : strong ? 5.2 : 3.4) * (target === foe && ctx.kind !== 'wild' ? 0.7 : 1);
     target.knockX = (kx / kl) * push;
     target.knockZ = (kz / kl) * push;
@@ -1327,6 +1383,7 @@ export function createFieldBattle(
       signature: false,
     };
     if (move.power > 0) fx.spawnCharge(move.type, center(f.pos), windup); // gathering energy sells the wind-up
+    f.dyn.squashV += 2.2; // a short crouch before the strike
     f.ready[index] = clock + cooldown(move, f.mon, f.stages);
     f.next = clock + (enemy ? 1.95 : 1.0);
     f.order = null;
@@ -1377,6 +1434,7 @@ export function createFieldBattle(
       }
       audio.playSfx('run-away');
       field.dust?.(f.pos.x, f.pos.z, 5, 1.4);
+      f.dyn.squashV -= 4.2; // stretch into the dash
       // Perfect dodge: slipping an attack at the last moment powers up the next hit
       const incoming = foe.cast;
       if (
@@ -1454,6 +1512,7 @@ export function createFieldBattle(
         f.model.triggerAttack(
           cast.move.category === 'status' ? 'boost' : cast.move.category === 'special' ? 'ranged' : 'melee'
         );
+        f.dyn.squashV -= 3.2; // and the body springs out of it
         void fx.spawnMoveVfx(cast.move.vfx, center(f.pos), center(cast.aim));
       }
       if (clock >= cast.hit) impact(f);
@@ -1527,6 +1586,75 @@ export function createFieldBattle(
 
     turn(f, faceAngle, dt);
     f.model.setAnim(moving ? 'walk' : 'idle');
+  }
+
+  /** Leans a fighter into its run, rolls it through turns and plays the squash springs. Looks only, no rules. */
+  function bodyLanguage(f: Fighter, dt: number) {
+    const d = f.dyn;
+    if (!f.model.setBody) return;
+    if (phase === 'evolve' || f.mon.currentHp <= 0 || f.spawnAnim < 1) {
+      d.px = f.pos.x;
+      d.pz = f.pos.z;
+      d.py = f.pos.y;
+      d.vx = d.vz = d.pitch = d.pitchV = d.roll = d.rollV = d.squash = d.squashV = 0;
+      d.face = f.face;
+      f.model.setBody(0, 0, 0);
+      return;
+    }
+    if (dt <= 0.0001 || freeze > 0 || sigHold) {
+      // hit-stop: the pose holds; only forget the travel so nothing lurches afterwards
+      d.px = f.pos.x;
+      d.pz = f.pos.z;
+      return;
+    }
+    const h = Math.min(dt, 0.05);
+    const blend = 1 - Math.exp(-10 * h);
+    d.vx += (THREE.MathUtils.clamp((f.pos.x - d.px) / h, -16, 16) - d.vx) * blend;
+    d.vz += (THREE.MathUtils.clamp((f.pos.z - d.pz) / h, -16, 16) - d.vz) * blend;
+    d.px = f.pos.x;
+    d.pz = f.pos.z;
+    let turnRate = ((f.face - d.face + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+    turnRate = THREE.MathUtils.clamp(turnRate / h, -9, 9);
+    d.face = f.face;
+
+    const sin = Math.sin(f.face);
+    const cos = Math.cos(f.face);
+    const fwd = d.vx * sin + d.vz * cos;
+    const side = d.vx * cos - d.vz * sin;
+    const light = 1 / Math.sqrt(d.bulk);
+    const wantPitch = THREE.MathUtils.clamp(fwd * 0.036, -0.2, 0.26) * light;
+    const wantRoll = THREE.MathUtils.clamp(-side * 0.04 - turnRate * 0.022, -0.24, 0.24) * light;
+
+    // Landing from a pounce or a throw lands with weight
+    const up = f.pos.y - getGroundHeight(f.pos.x, f.pos.z) > 0.12;
+    if (d.airborne && !up) {
+      d.squashV += 5 * light;
+      field.dust?.(f.pos.x, f.pos.z, 4, 1.2);
+    }
+    d.airborne = up;
+
+    // Damped springs: quick for small bodies, slower and heavier for the giants
+    const stiff = 150 * light;
+    const damp = 15 * Math.sqrt(light);
+    d.pitchV += ((wantPitch - d.pitch) * stiff - d.pitchV * damp) * h;
+    d.pitch += d.pitchV * h;
+    d.rollV += ((wantRoll - d.roll) * stiff - d.rollV * damp) * h;
+    d.roll += d.rollV * h;
+    d.squashV += (-d.squash * 210 * light - d.squashV * 13) * h;
+    d.squash += d.squashV * h;
+    f.model.setBody(
+      THREE.MathUtils.clamp(d.pitch, -0.42, 0.42),
+      THREE.MathUtils.clamp(d.roll, -0.42, 0.42),
+      THREE.MathUtils.clamp(d.squash, -0.24, 0.24)
+    );
+
+    // Feet throw dust: a trail while skidding from a blow or dashing, light puffs on a hard run
+    const speed = Math.hypot(d.vx, d.vz);
+    const skid = Math.hypot(f.knockX, f.knockZ) > 1.6 || clock < f.dashUntil;
+    if (!up && clock >= d.dustAt && (skid || speed > 4.4)) {
+      d.dustAt = clock + (skid ? 0.07 : 0.24);
+      field.dust?.(f.pos.x - d.vx * 0.05, f.pos.z - d.vz * 0.05, skid ? 2 : 1, skid ? 1.0 : 0.6);
+    }
   }
 
   /** Camera direction for the dramatic beats. Yaw 0 looks from the partner's side, PI from the opponent's. */
@@ -1629,6 +1757,7 @@ export function createFieldBattle(
 
     // Feed the lock-on battle camera
     field.target = selected && selected.model.group.visible ? selected.pos : null;
+    field.bulk = selected ? selected.dyn.bulk : 1;
     field.lookAt = foe && foe.mon.currentHp > 0 ? foe.pos : null;
     field.cine = stageCamera(dt);
     hud.cinema?.(!!sigHold || !!solo || phase === 'evolve');
@@ -1643,6 +1772,7 @@ export function createFieldBattle(
         f.model.setGlowWhite(Math.max(0, 1 - f.spawnAnim * 1.4));
       }
 
+      bodyLanguage(f, dt);
       bounds.expandByPoint(f.pos);
       f.ring.visible = f.mon.currentHp > 0 && f.model.group.visible && phase !== 'evolve';
       f.ring.position.copy(f.pos);

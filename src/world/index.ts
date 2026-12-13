@@ -431,6 +431,10 @@ export function createOverworld(
   let battlePitch = 0.5;
   let battleZoom = 0;
   let cameraShake = 0;
+  let cameraPunch = 0;
+  let punchApplied = 0;
+  let battleBulk = 1;
+  let shakeClock = 0;
   const battleAnchor = new THREE.Vector3();
   let tpAutoPitch = 0;
   const camProbe = new THREE.Vector3();
@@ -718,6 +722,10 @@ export function createOverworld(
     cine: null,
     shake(amount: number) {
       cameraShake = Math.min(1, Math.max(cameraShake, amount));
+    },
+    bulk: 1,
+    punch(amount: number) {
+      cameraPunch = Math.min(1, Math.max(cameraPunch, amount));
     },
     dust: spawnDust,
   };
@@ -1880,8 +1888,14 @@ export function createOverworld(
           ? (field.cine?.fov ?? 50)
           : (cameraMode === 'third-person' ? 54 : cameraMode === 'orbit' ? 48 : 45) +
             (playerSprinting ? 5 : 0);
-      if (Math.abs(camera.fov - targetFov) > 0.02) {
-        camera.fov += (targetFov - camera.fov) * (1 - Math.exp(-7.5 * dt));
+      // A heavy hit punches the lens in for a moment, on top of the eased field of view
+      const punchNow = field.focus && cameraPunch > 0.004 ? cameraPunch * cameraPunch * 4.2 : 0;
+      cameraPunch *= Math.exp(-6.5 * dt);
+      const easedFov = camera.fov + punchApplied;
+      if (Math.abs(easedFov - targetFov) > 0.02 || punchNow !== punchApplied) {
+        const next = easedFov + (targetFov - easedFov) * (1 - Math.exp(-7.5 * dt));
+        camera.fov = next - punchNow;
+        punchApplied = punchNow;
         camera.updateProjectionMatrix();
       }
 
@@ -1907,7 +1921,11 @@ export function createOverworld(
           battleYawOffset = 0.42; // over-the-shoulder: partner and opponent never hide each other
           battlePitch = 0.6;
           battleZoom = 0;
+          battleBulk = field.bulk ?? 1;
         }
+        // Big partners need room: back off, swing wider round the shoulder and look a little higher
+        battleBulk += ((field.bulk ?? 1) - battleBulk) * (1 - Math.exp(-2.2 * dt));
+        const big = Math.max(0, Math.min(1.2, battleBulk - 1));
         let centerX = battleAnchor.x;
         let centerZ = battleAnchor.z;
         let separation = 4;
@@ -1929,8 +1947,8 @@ export function createOverworld(
           centerZ = cine.at.z;
         }
         const centerY = getGroundHeight(centerX, centerZ);
-        const yaw = battleYaw + battleYawOffset + (cine?.yaw ?? 0);
-        const dist = cine ? cine.dist : Math.max(4.8, Math.min(15, 5.4 + separation * 0.5 + battleZoom));
+        const yaw = battleYaw + battleYawOffset + (cine ? cine.yaw : big * 0.3);
+        const dist = cine ? cine.dist : Math.max(4.8, Math.min(17, 5.4 + separation * 0.5 + big * 3.2 + battleZoom));
         const pitch = cine ? cine.pitch : battlePitch;
         const horiz = Math.cos(pitch) * dist;
         const vert = Math.sin(pitch) * dist;
@@ -1944,7 +1962,7 @@ export function createOverworld(
           0.65,
           camGoalPos
         );
-        camDesiredTarget.set(centerX, centerY + 0.85 + (cine?.lift ?? 0), centerZ);
+        camDesiredTarget.set(centerX, centerY + 0.85 + (cine ? (cine.lift ?? 0) : big * 0.7), centerZ);
         // The trainer steps out of frame whenever they would stand between the lens and the action
         {
           const cx = camera.position.x;
@@ -2047,10 +2065,14 @@ export function createOverworld(
 
       // Impact camera shake (battle hits, heavy landings)
       if (cameraShake > 0.002) {
-        const amp = cameraShake * cameraShake * 0.42;
-        camera.position.x += (Math.random() - 0.5) * amp;
-        camera.position.y += (Math.random() - 0.5) * amp;
-        camera.position.z += (Math.random() - 0.5) * amp;
+        // A smooth, decaying rumble instead of per-frame noise, so the picture stays readable
+        const amp = cameraShake * cameraShake * 0.3;
+        shakeClock += dt;
+        const st = shakeClock;
+        camera.position.x += (Math.sin(st * 47) * 0.6 + Math.sin(st * 83.1 + 1.3) * 0.4) * amp;
+        camera.position.y += (Math.sin(st * 55.7 + 0.7) * 0.6 + Math.sin(st * 97.3) * 0.4) * amp;
+        camera.position.z += (Math.sin(st * 41.3 + 2.1) * 0.6 + Math.sin(st * 71.9 + 0.4) * 0.4) * amp;
+        camera.rotation.z += Math.sin(st * 38.5) * amp * 0.035;
         cameraShake *= Math.exp(-7.5 * dt);
       }
     },

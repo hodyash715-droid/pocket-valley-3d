@@ -42,6 +42,7 @@ export interface BattleVfxController {
   spawnHitBurst(pos: THREE.Vector3, superEffective: boolean): void;
   spawnCharge(type: ElementType, pos: THREE.Vector3, duration: number, big?: boolean): void;
   spawnTypeImpact(type: ElementType, pos: THREE.Vector3, strong: boolean): void;
+  spawnImpactStreaks?(pos: THREE.Vector3, dx: number, dz: number, color: number, strong: boolean): void;
   spawnSignature(type: ElementType, from: THREE.Vector3, to: THREE.Vector3): void;
   spawnCatchSparkles(pos: THREE.Vector3): void;
   spawnEvolutionSparkles(pos: THREE.Vector3): void;
@@ -88,6 +89,10 @@ export interface FieldAccess {
    * `yaw` radians round from the usual behind-the-partner angle. Null hands control back.
    */
   cine?: { at: THREE.Vector3; dist: number; pitch: number; yaw: number; fov?: number; lift?: number } | null;
+  /** Size of the partner under control (1 = starter sized): the battle camera backs off for big ones. */
+  bulk?: number;
+  /** Quick zoom punch on a heavy hit (0..1). */
+  punch?(amount: number): void;
   /** Camera shake impulse (0..1). */
   shake?(amount: number): void;
   /** Ground dust puff. */

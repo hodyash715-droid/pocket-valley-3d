@@ -1403,10 +1403,10 @@ export class BattleVfxManager implements BattleVfxController {
         geo: this.sphereGeo,
         color: 0xffffff,
         emissive: 0xfff5b8,
-        emissiveIntensity: 3.5,
+        emissiveIntensity: 2.6,
         pos: center,
-        lifetime: 0.22,
-        scaleStart: 2.5,
+        lifetime: 0.2,
+        scaleStart: 1.8,
         scaleEnd: 0.1,
         additive: true,
       });
@@ -1571,6 +1571,40 @@ export class BattleVfxManager implements BattleVfxController {
   /** Gathering motes and a closing ground ring while a creature winds up a move. */
   public spawnCharge(type: ElementType, pos: THREE.Vector3, duration: number, big = false): void {
     playCharge(this, type, pos, duration, big);
+  }
+
+  /** Sparks thrown out the far side of a hit, along the direction the blow travelled. */
+  public spawnImpactStreaks(pos: THREE.Vector3, dx: number, dz: number, color: number, strong: boolean): void {
+    const center = this.liftAimPoint(pos);
+    const count = strong ? 12 : 7;
+    const aim = new THREE.Object3D();
+    const tint = new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.45).getHex();
+    for (let i = 0; i < count; i++) {
+      const dir = new THREE.Vector3(
+        dx + (Math.random() - 0.5) * 0.9,
+        0.12 + Math.random() * 0.6,
+        dz + (Math.random() - 0.5) * 0.9
+      ).normalize();
+      aim.position.set(0, 0, 0);
+      aim.lookAt(dir);
+      const col = i % 3 === 0 ? 0xffffff : tint;
+      this.spawnParticle({
+        geo: this.octaGeo,
+        color: col,
+        emissive: col,
+        emissiveIntensity: 2.2,
+        pos: center.clone().addScaledVector(dir, 0.35),
+        vel: dir.multiplyScalar((strong ? 9 : 6.5) * (0.6 + Math.random() * 0.6)),
+        rot: aim.rotation.clone(),
+        drag: 3.4,
+        gravity: 5,
+        lifetime: 0.22 + Math.random() * 0.16,
+        scaleStart: strong ? 1.1 : 0.8,
+        scaleEnd: 0.05,
+        stretch: new THREE.Vector3(0.14, 0.14, 1.9),
+        additive: true,
+      });
+    }
   }
 
   /** Element-coloured extras on a landed hit: flames, splashes, leaves, sparks, pebbles, gusts + a ground mark. */
