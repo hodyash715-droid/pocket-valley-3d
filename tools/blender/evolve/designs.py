@@ -1825,6 +1825,143 @@ def delugeon(c):
     put(c.add(orb(0.14, 'brow_pearl', seg=10, rings=7), 'glow', 'rigid:Head'), top + Vector((0, -0.42, 0.28)), Z)
 
 
+# ---------------------------------------------------------------- part 6: Skullgrim (granitox), Kingcap, Thornolith
+# Skullgrim and Kingcap wear the pack models as they are, so their fourth forms start from the plain source.
+def skullwarden(c):
+    colors(c, bone='#e9dfc4', iron='#59606e', ember='#ff7a2a', hide='#6b5a3c')
+    hc = Vector((0, -0.25, 2.5))
+    # great curved horns from the sides of the skull
+    def horn_(s, mx):
+        at, n = c.surface(hc, (s, 0.1, 0.25))
+        pts = [at - n * 0.1, at + Vector((0.45 * s, 0.05, 0.1)), at + Vector((0.8 * s, -0.1, 0.45)), at + Vector((0.85 * s, -0.3, 0.95)), at + Vector((0.65 * s, -0.4, 1.3))]
+        c.add(sweep(pts, [0.2, 0.18, 0.14, 0.08, 0.0], ring=8, samples=6, name='horn'), 'bone', 'rigid:Head')
+        put(c.add(torus(0.2, 0.05, 'horn_band', seg=14, ring=6), 'iron', 'rigid:Head'), at + Vector((0.3 * s, 0.03, 0.06)), (s, 0.05, 0.2))
+        # bone pauldrons with spikes
+        sfx = '.L' if s > 0 else '.R'
+        limb = c.pick(bones=['UpperArm' + sfx, 'Shoulder' + sfx], min_w=0.5)
+        mid = c.bone('UpperArm' + sfx).lerp(c.tip('UpperArm' + sfx), 0.3)
+        sh, n = c.surface(mid, (0.15 * s, 0.1, 1), only=limb)
+        put(c.add(shell(0.4, cut=0.1, thickness=0.16, name='bone_pad', scale=(1.2, 1, 0.75)), 'bone', 'rigid:UpperArm' + sfx), sh - n * 0.08, n)
+        for k in range(3):
+            put(c.add(crystal(0.36 - 0.06 * k, 0.08, 5, name='pad_spike'), 'iron', 'rigid:UpperArm' + sfx), sh + n * 0.12 + Vector(((k - 1) * 0.16 * s, 0, 0)), (0.3 * s, 0.1, 1), roll=k)
+        # embers glowing in the eye sockets
+        eye, n = c.surface(hc, (0.42 * s, -1, 0.0))
+        put(c.add(orb(0.11, 'socket_ember', seg=10, rings=7), 'ember', 'rigid:Head'), eye - n * 0.1, Z)
+    sides(horn_)
+    # a necklace of teeth
+    for k in range(7):
+        a = (k - 3) / 3 * 1.1
+        at, n = c.surface((0, 0, 1.75), (math.sin(a), -math.cos(a), 0.15))
+        put(c.add(crystal(0.24, 0.06, 4, name='tooth'), 'bone', 'near:Torso,Neck', anchor=at), at + n * 0.02, (n.x * 0.4, n.y * 0.4, -1), roll=k)
+
+
+def ossarok(c):
+    skullwarden(c)
+    colors(c, crownb='#d7b24a', rockb='#4a4f5e', glowb='#ffb347')
+    hc = Vector((0, -0.25, 2.5))
+    # a crown of bone shards behind the crest, bound in gold
+    top, n = c.surface(hc, (0, 0.15, 1))
+    for k in range(7):
+        a = (k - 3) / 3 * 1.2
+        d = Vector((math.sin(a), 0.35, math.cos(a)))
+        put(c.add(crystal(0.75 - 0.1 * abs(k - 3), 0.09, 5, name='crown_shard'), 'bone', 'rigid:Head'), Vector((math.sin(a) * 0.35, hc.y + 0.45, hc.z + 0.35)), d, roll=k)
+    put(c.add(torus(0.5, 0.06, 'crown_band', seg=20, ring=6, scale=(1, 0.6, 1)), 'crownb', 'rigid:Head'), Vector((0, hc.y + 0.35, hc.z + 0.42)), (0, 0.5, 1))
+    # ribs of stone armour over the chest, and a burning heart behind them
+    chest, n = c.surface((0, 0, 1.3), FRONT)
+    put(c.add(orb(0.17, 'heart', seg=12, rings=8), 'glowb', 'near:Torso,Abdomen', anchor=chest), chest + n * 0.02, Z)
+    for k, z in enumerate((1.55, 1.3, 1.05)):
+        for s in (1, -1):
+            pts = []
+            for a in (0.15, 0.6, 1.05):
+                at, nn = c.surface((0, 0.1, z), (math.sin(a) * s, -math.cos(a), 0.0))
+                pts.append(at + nn * 0.05)
+            c.add(sweep(pts, [0.07, 0.085, 0.05], ring=6, samples=4, name='rib'), 'bone', 'near:Torso,Abdomen', anchor=pts[0])
+    # stone spikes on the forearms
+    def arm(s, mx):
+        sfx = '.L' if s > 0 else '.R'
+        a, b = c.bone('LowerArm' + sfx), c.tip('LowerArm' + sfx)
+        for t in (0.2, 0.5):
+            put(c.add(crystal(0.42, 0.1, 5, name='arm_spike'), 'rockb', 'rigid:LowerArm' + sfx), a.lerp(b, t) + Z * 0.12, (0.5 * s, 0.1, 1), roll=t * 4)
+    sides(arm)
+
+
+def grandcap(c):
+    colors(c, gold='#eab52c', pale='#eaf6ff', moss='#5d9b3c', ruby='#d3263c')
+    cap = c.pick(cells=[(3, 10)], fn=lambda p, i: p.z > 2.4)
+    c.scale((1.15, 1.15, 1.05), (0, c.bounds(cap)[2].y, c.bounds(cap)[0].z), ids=cap)
+    lo, hi, ce = c.bounds(cap)
+    centre = Vector((0, ce.y, lo.z + 0.15))
+    # pale spots on the cap and a royal crown on top
+    dirs = [(0, -0.7, 0.9), (0.75, -0.4, 0.7), (-0.75, -0.4, 0.7), (0.55, 0.6, 0.8), (-0.55, 0.6, 0.8), (0.0, 0.8, 0.7)]
+    cap_spots(c, centre, dirs, 0.22, 'pale', 'rigid:Head')
+    put(c.add(crown(0.36, 0.42, points=6, thickness=0.14, name='crown'), 'gold', 'rigid:Head'), (0, ce.y, hi.z - 0.1), Z)
+    put(c.add(gem(0.1, 'crown_gem'), 'ruby', 'rigid:Head'), (0, ce.y - 0.38, hi.z + 0.08), Z)
+    # a mossy mantle on the shoulders with little mushrooms growing in it
+    ruff(c, (0, 0.1, 1.95), 0.8, 0.7, 0.22, 14, 'moss', 'near:Torso,Neck', tilt=0.15, anchor=(0, 0.1, 1.9), lumpy=0.2)
+    for k, (x, y) in enumerate(((0.7, 0.15), (-0.7, 0.15), (0.45, 0.6), (-0.45, 0.6))):
+        base = Vector((x, y, 2.1))
+        c.add(sweep([base, base + Z * 0.22], [0.05, 0.045], ring=6, samples=3, name='stem'), 'pale', 'near:Torso,Neck', anchor=(0, 0.1, 1.9))
+        put(c.add(orb(0.14, 'mini_cap', seg=10, rings=6, scale=(1, 1, 0.6)), 'ruby' if k % 2 else 'gold', 'near:Torso,Neck', anchor=(0, 0.1, 1.9)), base + Z * 0.24, Z)
+
+
+def elderspore(c):
+    grandcap(c)
+    colors(c, spore='#b8ffd0', beard='#f1ead6')
+    cap = c.pick(cells=[(3, 10)], fn=lambda p, i: p.z > 2.4)
+    lo, hi, ce = c.bounds(cap)
+    rx, ry = (hi.x - lo.x) * 0.5, (hi.y - lo.y) * 0.5
+    # a fringe hanging from the rim of the cap and glowing spores adrift round it
+    for k in range(14):
+        a = k / 14 * math.tau
+        p = Vector((math.cos(a) * rx * 0.96, ce.y + math.sin(a) * ry * 0.96, lo.z + 0.05))
+        put(c.add(crystal(0.3 + 0.1 * (k % 2), 0.06, 5, name='fringe'), 'gold', 'rigid:Head'), p, (0, 0, -1), roll=k)
+    for k in range(8):
+        a = k / 8 * math.tau + 0.3
+        p = Vector((math.cos(a) * (rx + 0.45), ce.y + math.sin(a) * (ry + 0.45), lo.z + 0.2 + 0.35 * math.sin(a * 3)))
+        put(c.add(orb(0.09, 'spore', seg=8, rings=6), 'spore', 'rigid:Head'), p, Z)
+    # a long beard of pale moss
+    chin, n = c.surface((0, 0, 2.0), FRONT)
+    for k, (dx, ln) in enumerate(((-0.2, 0.7), (0.0, 0.95), (0.2, 0.7))):
+        root = chin + Vector((dx, -0.02, -0.05))
+        pts = [root, root + Vector((dx * 0.3, -0.12, -ln * 0.5)), root + Vector((dx * 0.5, -0.05, -ln))]
+        c.add(sweep(pts, [0.13, 0.11, 0.02], flat=0.6, ring=8, samples=5, name='beard'), 'beard', 'near:Torso,Neck,Head', anchor=chin)
+
+
+def spirelith(c):
+    thornolith(c)
+    colors(c, goldt='#f1c84a', plate='#525b72')
+    centre = Vector((0, 0.1, 1.4))
+    # stone armour plates over the brow and cheeks, a second pair of tusks
+    def side(s, mx):
+        at, n = c.surface(centre, (0.9 * s, -0.8, 0.1))
+        put(c.add(shell(0.5, cut=0.15, thickness=0.14, name='cheek_plate', scale=(1, 1.1, 0.6)), 'plate', 'near', anchor=at), at - n * 0.1, n)
+        put(c.add(gem(0.12, 'plate_gem'), 'goldt', 'near', anchor=at), at + n * 0.22, n)
+        at, n = c.surface(centre, (0.85 * s, -1, -0.75))
+        pts = [at - n * 0.15, at + Vector((0.25 * s, -0.35, 0.0)), at + Vector((0.4 * s, -0.55, 0.35)), at + Vector((0.38 * s, -0.5, 0.7))]
+        c.add(sweep(pts, [0.2, 0.17, 0.1, 0.0], ring=8, samples=6, name='tusk2'), 'white', 'near', anchor=at)
+    sides(side)
+    # gold bands round the great crystals on the crown
+    top, n = c.surface(centre, (0, 0.2, 1))
+    for h, r in ((0.45, 0.42), (0.95, 0.3)):
+        put(c.add(torus(r, 0.05, 'spire_band', seg=18, ring=6), 'goldt', 'near', anchor=top), top + Vector((0, 0.25, 1)).normalized() * h, (0, 0.25, 1))
+
+
+def titanolith(c):
+    spirelith(c)
+    colors(c, heart='#ff8fd8', shardc='#c9f6ff')
+    centre = Vector((0, 0.1, 1.4))
+    # a glowing heart crystal set in the brow
+    at, n = c.surface(centre + Vector((0, 0, 0.5)), (0, -1, 0.9))
+    put(c.add(gem(0.24, 'brow_heart', scale=(1, 0.6, 1.3)), 'heart', 'near', anchor=at), at + n * 0.1, Z)
+    put(c.add(torus(0.3, 0.05, 'brow_ring', seg=16, ring=6, scale=(1, 1.3, 1)), 'goldt', 'near', anchor=at), at + n * 0.06, n)
+    # shards floating in a ring round the body
+    for k in range(8):
+        a = k / 8 * math.tau + 0.2
+        p = Vector((math.cos(a) * 2.2, 0.1 + math.sin(a) * 2.1, 1.0 + 0.3 * math.sin(a * 2)))
+        ob = crystal(0.5, 0.13, 6, tip=0.5, base=0.5, name='orbit_shard')
+        put(c.add(ob, 'shardc' if k % 2 else 'crystal', 'near:Body,Head', anchor=(0, 0, 0.6)), p, (0.2 * math.cos(a), 0.2 * math.sin(a), 1), roll=k)
+
+
 DESIGNS = {
     # species id: (source model, rig, design)
     'infernarch': ('mon-big-demon', 'big', infernarch),
@@ -1889,6 +2026,12 @@ DESIGNS = {
     'monsooncap': ('mon-big-mushroomking', 'big', monsooncap),
     'marshking': ('mon-big-alien', 'big', marshking),
     'delugeon': ('mon-big-alien', 'big', delugeon),
+    'skullwarden': ('mon-big-orc-skull', 'big', skullwarden),
+    'ossarok': ('mon-big-orc-skull', 'big', ossarok),
+    'grandcap': ('mon-big-mushroomking', 'big', grandcap),
+    'elderspore': ('mon-big-mushroomking', 'big', elderspore),
+    'spirelith': ('mon-blob-greenspikyblob', 'blob', spirelith),
+    'titanolith': ('mon-blob-greenspikyblob', 'blob', titanolith),
 }
 
 if __name__ == '__main__':

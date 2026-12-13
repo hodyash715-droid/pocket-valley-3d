@@ -166,11 +166,11 @@ test('every species is reachable and has four techniques',()=>{
   for(const sp of CREATURE_LIST)assert.equal(new Set(techniques(mon(sp.id,2)).map(m=>m.id)).size,4);
 });
 
-test('every catchable creature belongs to a family of three or five stages, each stage stronger and later than the last',()=>{
+test('every catchable creature belongs to a family of five stages, each stage stronger and later than the last',()=>{
   for(const sp of CREATURE_LIST){
     if(sp.id==='nimbuluma'){assert.equal(family(sp.id).length,1);continue;}
     const f=family(sp.id);
-    assert.ok(f.length===3||f.length===5,sp.id+' has '+f.length+' stages');
+    assert.ok(f.length===5,sp.id+' has '+f.length+' stages');
     const total=(x)=>x.baseStats.hp+x.baseStats.atk+x.baseStats.def+x.baseStats.spd;
     for(let i=1;i<f.length;i++){
       assert.ok(total(f[i-1])<total(f[i]),f[i].id+' stats');

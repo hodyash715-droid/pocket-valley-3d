@@ -376,6 +376,12 @@ export const MOVES: Record<string, MoveDefinition> = {
   'monsoon-call': { id: 'monsoon-call', name: 'Monsoon Call', type: 'electric', category: 'special', power: 118, accuracy: 92, maxPp: 6, vfx: 'lightning', description: 'The ring of rain bursts into a storm over the foe.' },
   'fen-crash': { id: 'fen-crash', name: 'Fen Crash', type: 'water', category: 'physical', power: 108, accuracy: 92, maxPp: 7, vfx: 'waterjet', description: 'Slams down with its armoured shoulders in a wall of water.' },
   'great-deluge': { id: 'great-deluge', name: 'Great Deluge', type: 'water', category: 'special', power: 118, accuracy: 92, maxPp: 6, vfx: 'waterjet', description: 'Both water rings break loose as one enormous wave.' },
+  'horn-breaker': { id: 'horn-breaker', name: 'Horn Breaker', type: 'rock', category: 'physical', power: 108, accuracy: 92, maxPp: 7, vfx: 'rocksmash', description: 'Lowers its great horns and charges straight through.' },
+  'bone-throne': { id: 'bone-throne', name: 'Bone Throne', type: 'rock', category: 'physical', power: 118, accuracy: 92, maxPp: 6, vfx: 'rocksmash', description: 'Slams its club down and stone ribs burst from the ground.' },
+  'royal-spores': { id: 'royal-spores', name: 'Royal Spores', type: 'grass', category: 'special', power: 108, accuracy: 92, maxPp: 7, vfx: 'leafstorm', description: 'A cloud of heavy golden spores settles over the foe.' },
+  'elder-grove': { id: 'elder-grove', name: 'Elder Grove', type: 'grass', category: 'special', power: 118, accuracy: 92, maxPp: 6, vfx: 'leafstorm', description: 'A grove of mushrooms erupts under the foe all at once.' },
+  'spire-charge': { id: 'spire-charge', name: 'Spire Charge', type: 'rock', category: 'physical', power: 108, accuracy: 92, maxPp: 7, vfx: 'rocksmash', description: 'Rolls forward with every armoured crystal pointing ahead.' },
+  'geode-heart': { id: 'geode-heart', name: 'Geode Heart', type: 'rock', category: 'special', power: 118, accuracy: 92, maxPp: 6, vfx: 'rocksmash', description: 'The rose crystal flashes and the floating shards strike as one.' },
   'tempest-crown': {
     id: 'tempest-crown',
     name: 'Tempest Crown',
