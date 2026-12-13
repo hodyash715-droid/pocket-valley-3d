@@ -1680,6 +1680,151 @@ def monolithar(c):
     put(c.add(gem(0.14, 'crown_gem'), 'rune', 'rigid:Head'), (tce.x, tce.y - 0.52, tce.z + 0.4), Z)
 
 
+# ---------------------------------------------------------------- part 5: Whorlbloom, Venoleap, Stormcap, Mirelord
+def gardenwhorl(c):
+    whorlbloom(c)
+    colors(c, thorn='#2d6b3a', berry='#ff4f7d')
+    lo, hi, ce = head_box(c)
+    # a great blossom opening on top of the head
+    top = Vector((0, ce.y + 0.05, hi.z - 0.12))
+    flower(c, top, (0, -0.25, 1), 0.75, 'rose', 'yolk', 'rigid:Head', n=8, cup=0.45)
+    flower(c, top + Z * 0.06, (0, -0.25, 1), 0.45, 'pink', 'yolk', 'rigid:Head', n=6, cup=0.6)
+    # thorny vines wound round the upper arms, berries on the shoulders
+    def arm(s, mx):
+        sfx = '.L' if s > 0 else '.R'
+        a, b = c.bone('UpperArm' + sfx), c.tip('UpperArm' + sfx)
+        for t in (0.25, 0.5, 0.75):
+            p = a.lerp(b, t)
+            put(c.add(torus(0.27, 0.05, 'thorn_ring', seg=14, ring=6), 'thorn', 'rigid:UpperArm' + sfx), p, b - a)
+            put(c.add(crystal(0.22, 0.05, 4, name='thorn'), 'thorn', 'rigid:UpperArm' + sfx), p + Z * 0.25, (0.2 * s, 0, 1), roll=t * 5)
+        for k, off in enumerate(((0.0, 0.0), (0.16, 0.1), (-0.1, 0.14))):
+            put(c.add(orb(0.11, 'berry', seg=8, rings=6), 'berry', 'rigid:UpperArm' + sfx), a + Vector((off[0] * s, off[1], 0.32)), Z)
+    sides(arm)
+
+
+def edenbloom(c):
+    gardenwhorl(c)
+    colors(c, sunp='#ffe07a', dew='#bff6ff')
+    # a sunflower halo spread behind the shoulders
+    back, n = c.surface((0, 0.1, 1.75), BACK)
+    at = back + Vector((0, 0.45, 0.2))
+    for k in range(14):
+        a = k / 14 * math.tau
+        d = Vector((math.cos(a), 0.12, math.sin(a)))
+        pts = [at + d * 0.2, at + d * 0.62, at + d * 1.02 + Y * 0.1]
+        c.add(sweep(pts, leaf(0.2, 0.45), flat=0.16, up=Y, ring=6, samples=5, name='halo_petal'), 'sunp' if k % 2 else 'yolk', 'near:Torso,Neck', anchor=back)
+    put(c.add(orb(0.26, 'halo_heart', seg=14, rings=8, scale=(1, 1, 0.3)), 'leafy', 'near:Torso,Neck', anchor=back), at, (0, 1, 0))
+    # dew drops caught in the head blossom
+    lo, hi, ce = head_box(c)
+    for k in range(5):
+        a = k / 5 * math.tau + 0.4
+        put(c.add(orb(0.08, 'dew', seg=8, rings=6), 'dew', 'rigid:Head'), Vector((math.cos(a) * 0.45, ce.y + 0.05 + math.sin(a) * 0.45, hi.z + 0.12)), Z)
+
+
+def toxileap(c):
+    venoleap(c)
+    colors(c, spike='#d8ff6a', violet='#7a3fd0')
+    # poison spines down the back, between the bulbs
+    for k, (z, ln) in enumerate(((1.95, 0.55), (1.65, 0.7), (1.35, 0.62), (1.05, 0.48))):
+        at, n = c.surface((0, 0.1, z), (0, 1, 0.15))
+        put(c.add(crystal(ln, 0.09, 5, name='back_spine'), 'spike', 'near', anchor=at), at - n * 0.06, (0, 1, 0.45), roll=k)
+    # violet warning stripes: rings on the forearms and shins
+    def limb(s, mx):
+        sfx = '.L' if s > 0 else '.R'
+        a, b = c.bone('LowerArm' + sfx), c.tip('LowerArm' + sfx)
+        for t in (0.3, 0.6):
+            put(c.add(torus(0.2, 0.05, 'warn_ring', seg=14, ring=6), 'violet', 'rigid:LowerArm' + sfx), a.lerp(b, t), b - a)
+        # a big bulb on each shoulder with a spike
+        sh = c.bone('UpperArm' + sfx) + Vector((0.05 * s, 0.05, 0.22))
+        put(c.add(orb(0.24, 'shoulder_bulb', seg=10, rings=7), 'toxin', 'rigid:UpperArm' + sfx), sh, Z)
+        put(c.add(crystal(0.4, 0.07, 5, name='bulb_spike'), 'spike', 'rigid:UpperArm' + sfx), sh + Z * 0.12, (0.35 * s, 0, 1))
+    sides(limb)
+
+
+def miasmaw(c):
+    toxileap(c)
+    colors(c, fume='#9be05a', crownt='#f2c23a')
+    lo, hi, ce = head_box(c)
+    # a collar of poison mist and droplets hanging round it
+    ruff(c, (0, ce.y + 0.15, lo.z + 0.05), 0.85, 0.75, 0.22, 14, 'fume', 'near:Torso,Neck,Head', tilt=0.1, anchor=(0, 0.1, 1.6), lumpy=0.25)
+    for k in range(6):
+        a = k / 6 * math.tau + 0.2
+        p = Vector((math.cos(a) * 1.45, 0.1 + math.sin(a) * 1.2, 1.5 + 0.3 * math.sin(a * 2)))
+        c.add(flame(p - Z * 0.15, 0.36, 0.12, name='droplet'), 'toxin', 'near:Torso', anchor=(0, 0.1, 1.5))
+    # a crown behind the crest
+    put(c.add(crown(0.3, 0.3, points=5, thickness=0.14, name='crown'), 'crownt', 'rigid:Head'), (0, ce.y + 0.35, hi.z - 0.22), (0, 0.2, 1))
+
+
+def thundershroom(c):
+    stormcap(c)
+    cap = c.pick(cells=[(3, 10)], fn=lambda p, i: p.z > 2.4)
+    lo, hi, ce = c.bounds(cap)
+    # a second, smaller thundercloud riding on top of the cap
+    ruff(c, (0, ce.y, hi.z + 0.05), 0.55, 0.5, 0.26, 10, 'storm', 'rigid:Head', anchor=(0, ce.y, hi.z), res=0.08, lumpy=0.25)
+    # more bolts falling from the rim, a bigger core
+    for k, a in enumerate((0.0, 1.25, 2.6, 3.95, 5.3)):
+        d = Vector((math.cos(a), math.sin(a), 0))
+        at = Vector((d.x * ((hi.x - lo.x) * 0.5 + 0.12), ce.y + d.y * ((hi.y - lo.y) * 0.5 + 0.12), lo.z - 0.1))
+        put(c.add(lightning(0.7, 0.28, 'long_bolt', thickness=0.08), 'glow', 'rigid:Head'), at, (d.x * 0.2, d.y * 0.2, -1), roll=math.pi / 2)
+    at, n = c.surface((0, 0, 1.45), FRONT)
+    put(c.add(torus(0.22, 0.045, 'core_ring', seg=16, ring=6, scale=(1, 1.2, 1)), 'volt', 'near', anchor=at), at + n * 0.02, n)
+
+
+def monsooncap(c):
+    thundershroom(c)
+    colors(c, rain='#8fd8ff', crownc='#ffd84a')
+    cap = c.pick(cells=[(3, 10)], fn=lambda p, i: p.z > 2.4)
+    lo, hi, ce = c.bounds(cap)
+    # a crown on the top cloud and a ring of rain turning round the cap
+    put(c.add(crown(0.34, 0.4, points=6, thickness=0.14, name='crown'), 'crownc', 'rigid:Head'), (0, ce.y, hi.z + 0.28), Z)
+    rx, ry = (hi.x - lo.x) * 0.5 + 0.55, (hi.y - lo.y) * 0.5 + 0.55
+    put(c.add(torus(1.0, 0.04, 'rain_ring', seg=40, ring=5, scale=(rx, ry, 1)), 'rain', 'rigid:Head'), (0, ce.y, lo.z + 0.35), Z)
+    for k in range(10):
+        a = k / 10 * math.tau
+        p = Vector((math.cos(a) * rx, ce.y + math.sin(a) * ry, lo.z + 0.3))
+        c.add(flame(p - Z * 0.3, 0.3, 0.07, name='raindrop'), 'rain', 'rigid:Head')
+
+
+def marshking(c):
+    mirelord(c)
+    colors(c, shellm='#24507f', pearl='#f6fbff')
+    lo, hi, ce = head_box(c)
+    head = Vector((0, ce.y, ce.z))
+    # a second fan of gills, lower and wider
+    gills(c, head + Vector((0, 0.1, -0.35)), (1, 0.3, 0.0), 3, 0.7, 'gold', 'rigid:Head', spread=0.5)
+    # shell pauldrons with pearls
+    def arm(s, mx):
+        sfx = '.L' if s > 0 else '.R'
+        limb = c.pick(bones=['UpperArm' + sfx, 'Shoulder' + sfx], min_w=0.5)
+        mid = c.bone('UpperArm' + sfx).lerp(c.tip('UpperArm' + sfx), 0.35)
+        sh, n = c.surface(mid, (0.15 * s, 0.1, 1), only=limb)
+        put(c.add(shell(0.36, cut=0.1, thickness=0.16, name='shell_pad', scale=(1.2, 1, 0.7)), 'shellm', 'rigid:UpperArm' + sfx), sh - n * 0.08, n)
+        put(c.add(orb(0.1, 'pearl', seg=10, rings=7), 'pearl', 'rigid:UpperArm' + sfx), sh + n * 0.2, Z)
+    sides(arm)
+    # a tall dorsal fin down the back
+    for k, (z, size) in enumerate(((1.75, 0.6), (1.4, 0.7), (1.05, 0.55))):
+        at = Vector((0, 0.75, z))
+        pts = [at - Y * 0.2, at + Vector((0, 0.25, size * 0.45)), at + Vector((0, 0.6, size * 0.9))]
+        c.add(sweep(pts, fin(size * 0.42), flat=0.14, up=X, ring=8, samples=5, name='dorsal'), 'gold', 'near:Torso,Abdomen', anchor=(0, 0.3, z))
+
+
+def delugeon(c):
+    marshking(c)
+    colors(c, tide='#5fc8ff', foam='#eafaff')
+    # rings of water turning round the body, with pearls riding on them
+    centre = Vector((0, 0.2, 1.35))
+    for k, (r, h, col) in enumerate(((1.35, 0.0, 'tide'), (1.2, 0.22, 'foam'))):
+        put(c.add(torus(r, 0.06, 'water_ring', seg=36, ring=6, scale=(1, 0.9, 1)), col, 'near:Hips,Abdomen,Torso', anchor=centre), centre + Z * h, (0.1, -0.1, 1))
+    for k in range(5):
+        a = k / 5 * math.tau + 0.6
+        put(c.add(orb(0.13, 'ring_pearl', seg=10, rings=7), 'pearl', 'near:Hips,Abdomen,Torso', anchor=centre), centre + Vector((math.cos(a) * 1.35, math.sin(a) * 1.2, 0.02)), Z)
+    # a taller crown and a glowing pearl on the brow
+    lo, hi, ce = head_box(c)
+    top, n = c.surface((0, ce.y, ce.z), (0, 0.05, 1))
+    put(c.add(crown(0.4, 0.55, points=7, thickness=0.14, name='tall_crown'), 'gold', 'rigid:Head'), top - Z * 0.02, (0, 0.05, 1))
+    put(c.add(orb(0.14, 'brow_pearl', seg=10, rings=7), 'glow', 'rigid:Head'), top + Vector((0, -0.42, 0.28)), Z)
+
+
 DESIGNS = {
     # species id: (source model, rig, design)
     'infernarch': ('mon-big-demon', 'big', infernarch),
@@ -1736,6 +1881,14 @@ DESIGNS = {
     'netherblaze': ('mon-flying-ghost-skull', 'flying', netherblaze),
     'totemlord': ('mon-flying-glub-evolved', 'flying', totemlord),
     'monolithar': ('mon-flying-glub-evolved', 'flying', monolithar),
+    'gardenwhorl': ('mon-big-alien', 'big', gardenwhorl),
+    'edenbloom': ('mon-big-alien', 'big', edenbloom),
+    'toxileap': ('mon-big-frog', 'big', toxileap),
+    'miasmaw': ('mon-big-frog', 'big', miasmaw),
+    'thundershroom': ('mon-big-mushroomking', 'big', thundershroom),
+    'monsooncap': ('mon-big-mushroomking', 'big', monsooncap),
+    'marshking': ('mon-big-alien', 'big', marshking),
+    'delugeon': ('mon-big-alien', 'big', delugeon),
 }
 
 if __name__ == '__main__':
