@@ -54,7 +54,7 @@ const QUEST_READY_COLOR = 0xffc300;
 import { createWeatherFx } from './weatherFx';
 import { beginStaticBatch } from './staticBatch';
 import { toonRimUniform } from '../models/toon';
-import { REALISTIC } from '../rendering/quality';
+import { REALISTIC, getQualitySettings, onQualityChange } from '../rendering/quality';
 
 export { createWorldTextures } from '../textures/proceduralTextures';
 export { getGroundHeight } from './terrain';
@@ -192,11 +192,19 @@ export function createOverworld(
   const sunLight = new THREE.DirectionalLight(0xfff3d4, 1.48);
   sunLight.castShadow = true;
   // Computers: a 4096 map over a wider square gives crisp, far-reaching shadows.
-  sunLight.shadow.mapSize.set(REALISTIC ? 4096 : 1024, REALISTIC ? 4096 : 1024);
+  const shadowSize = REALISTIC ? getQualitySettings().shadowMap : 1024;
+  sunLight.shadow.mapSize.set(shadowSize, shadowSize);
+  if (REALISTIC) {
+    onQualityChange((q) => {
+      sunLight.shadow.mapSize.set(q.shadowMap, q.shadowMap);
+      sunLight.shadow.map?.dispose();
+      sunLight.shadow.map = null; // rebuilt at the new size on the next frame
+    });
+  }
   sunLight.shadow.camera.near = 2;
   sunLight.shadow.camera.far = REALISTIC ? 120 : 96;
   const shadowExtent = REALISTIC ? 34 : 24;
-  if (REALISTIC) sunLight.shadow.radius = 2.5;
+  if (REALISTIC) sunLight.shadow.radius = 2;
   sunLight.shadow.camera.left = -shadowExtent;
   sunLight.shadow.camera.right = shadowExtent;
   sunLight.shadow.camera.top = shadowExtent;
@@ -245,8 +253,8 @@ export function createOverworld(
       // the sky reflection map and contact shadows give the shade its depth
       // the boost belongs to sunlight: moonlight stays soft so nights stay dark
       sunLight.intensity = a.sunIntensity * (1.1 + 1.4 * a.daylight);
-      hemiLight.intensity = a.hemiIntensity * 0.32;
-      skyRimLight.intensity = a.rimIntensity * 0.25;
+      hemiLight.intensity = a.hemiIntensity * (0.62 - 0.3 * a.daylight); // more sky fill at night keeps creatures readable
+      skyRimLight.intensity = a.rimIntensity * (1.1 - 0.85 * a.daylight); // cool moon fill at night
     } else {
       sunLight.intensity = a.sunIntensity;
       hemiLight.intensity = a.hemiIntensity;

@@ -9,7 +9,7 @@ import { loadModelLibrary } from './assets/library';
 import { startApp } from './app/install';
 import { modelsAndVfx } from './models';
 import { createDynamicSkyEnvironment, createSunlitEnvironmentMap } from './rendering/environment';
-import { REALISTIC } from './rendering/quality';
+import { REALISTIC, getQualitySettings, onQualityChange } from './rendering/quality';
 import { createPostFxPipeline } from './rendering/postfx';
 import { gameStore } from './state/gameStore';
 import {
@@ -72,7 +72,7 @@ function initGame(): void {
     antialias: !phone, // the picture goes through the post-processing target either way
     powerPreference: 'high-performance',
   });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, phone ? 1.5 : 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, phone ? 1.5 : REALISTIC ? getQualitySettings().maxPixelRatio : 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = phone ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
@@ -960,7 +960,8 @@ function initGame(): void {
   // Adaptive resolution: if the machine cannot hold a smooth frame rate the internal render
   // resolution steps down (and back up when there is headroom) instead of the game stuttering.
   // phones pack far more pixels than their graphics chips enjoy filling: cap them lower
-  const maxPixelRatio = Math.min(window.devicePixelRatio || 1, phone ? 1.5 : 2);
+  const pixelCap = (): number => (phone ? 1.5 : REALISTIC ? getQualitySettings().maxPixelRatio : 2);
+  let maxPixelRatio = Math.min(window.devicePixelRatio || 1, pixelCap());
   let pixelRatio = maxPixelRatio;
   let frameEma = 1 / 60;
   let slowFor = 0;
@@ -1032,6 +1033,15 @@ function initGame(): void {
     }
   };
 
+  if (REALISTIC) {
+    onQualityChange(() => {
+      maxPixelRatio = Math.min(window.devicePixelRatio || 1, pixelCap());
+      pixelRatio = maxPixelRatio;
+      drops = 0;
+      applyPixelRatio();
+    });
+  }
+
   const handleResize = (): void => {
     const w = window.innerWidth;
     const h = window.innerHeight;
@@ -1064,7 +1074,7 @@ function initGame(): void {
     battle.update(dt, elapsed);
     overworld.update(dt, elapsed);
     const air = overworld.atmosphere.state;
-    renderer.toneMappingExposure = air.exposure * (REALISTIC ? REALISTIC_EXPOSURE * (0.78 + 0.22 * air.daylight) : 1);
+    renderer.toneMappingExposure = air.exposure * (REALISTIC ? REALISTIC_EXPOSURE * (0.9 + 0.1 * air.daylight) : 1);
     postFx.setDaylight(air.daylight);
     if (skyEnv) {
       skyEnv.update(air, rawDt);

@@ -5,6 +5,7 @@ import type { WorldTextureSet } from '../textures/proceduralTextures';
 import { getKitBounds, getKitPiece } from '../assets/library';
 import type { AtmosphereState } from './atmosphere';
 import { isTouchDevice } from '../input/touch';
+import { REALISTIC } from '../rendering/quality';
 import { createAmbientLife } from './ambientLife';
 import { getGroundHeight, isInsideStoryGate, isWithinWalkableZones } from './terrain';
 
@@ -105,7 +106,10 @@ function createAtmosphericSkyMaterial(sunDir: THREE.Vector3): THREE.ShaderMateri
     side: THREE.BackSide,
     depthWrite: false,
     fog: false,
+    // computers: a physically scattered daytime sky (Rayleigh + Mie, Preetham model)
+    defines: REALISTIC ? { PHYSICAL_SKY: '' } : {},
     uniforms: {
+      uOvercast: { value: 0 },
       uSunDir: { value: sunDir.clone().normalize() },
       uMoonDir: { value: new THREE.Vector3(-0.4, 0.8, -0.3).normalize() },
       uTime: { value: 0 },
@@ -137,7 +141,35 @@ function createAtmosphericSkyMaterial(sunDir: THREE.Vector3): THREE.ShaderMateri
       uniform float uSunGlow;
       uniform float uMoonGlow;
       uniform float uStars;
+      uniform float uOvercast;
       varying vec3 vDir;
+
+      #ifdef PHYSICAL_SKY
+      // Preetham daylight model (after three.js Sky), evaluated per pixel for any sun height.
+      const float PI_S = 3.141592653589793;
+      const vec3 totalRayleigh = vec3(5.804542996261093E-6, 1.3562911419845635E-5, 3.0265902468824876E-5);
+      const vec3 MieConst = vec3(1.8399918514433978E14, 2.7798023919660528E14, 4.0790479543861094E14);
+      vec3 physicalSky(vec3 dir, vec3 sunDir, float turbidity) {
+        float sunCos = clamp(sunDir.y, -1.0, 1.0);
+        float sunE = 1000.0 * max(0.0, 1.0 - exp(-((1.6110731556870734 - acos(sunCos)) / 1.5)));
+        float sunfade = 1.0 - clamp(1.0 - exp(sunDir.y * 2.2), 0.0, 1.0);
+        vec3 betaR = totalRayleigh * (2.2 - (1.0 - sunfade));
+        vec3 betaM = 0.434 * (0.2 * turbidity * 10E-18) * MieConst * 0.004;
+        float zenithAngle = acos(max(0.0, dir.y));
+        float inv = 1.0 / (cos(zenithAngle) + 0.15 * pow(93.885 - ((zenithAngle * 180.0) / PI_S), -1.253));
+        vec3 Fex = exp(-(betaR * 8.4E3 * inv + betaM * 1.25E3 * inv));
+        float cosTheta = dot(dir, sunDir);
+        float rPhase = 0.05968310365946075 * (1.0 + pow(cosTheta * 0.5 + 0.5, 2.0));
+        float g = 0.78;
+        float mPhase = 0.07957747154594767 * ((1.0 - g * g) / pow(1.0 - 2.0 * g * cosTheta + g * g, 1.5));
+        vec3 scatter = (betaR * rPhase + betaM * mPhase) / (betaR + betaM);
+        vec3 Lin = pow(sunE * scatter * (1.0 - Fex), vec3(1.5));
+        Lin *= mix(vec3(1.0), pow(sunE * scatter * Fex, vec3(0.5)), clamp(pow(1.0 - sunDir.y, 5.0), 0.0, 1.0));
+        vec3 L0 = vec3(0.1) * Fex;
+        vec3 c = (Lin + L0) * 0.04 + vec3(0.0, 0.0003, 0.00075);
+        return c; // linear radiance; the film curve after it does the rest
+      }
+      #endif
 
       float hash3(vec3 p) {
         p = fract(p * vec3(0.1031, 0.1030, 0.0973));
@@ -157,6 +189,17 @@ function createAtmosphericSkyMaterial(sunDir: THREE.Vector3): THREE.ShaderMateri
         float horizonBand = exp(-abs(h) * 8.5);
         float sunAzimuth = pow(sunDot, 2.2);
         col = mix(col, uWarm, horizonBand * (0.28 + 0.42 * sunAzimuth));
+
+        #ifdef PHYSICAL_SKY
+        {
+          // daytime: real scattering takes over from the painted gradient; clouds grey it out
+          float physW = smoothstep(-0.12, 0.08, uSunDir.y);
+          vec3 phys = physicalSky(normalize(vec3(dir.x, max(dir.y, 0.0), dir.z)), uSunDir, 2.0 + uOvercast * 6.0) * 0.12;
+          float lum = dot(phys, vec3(0.2126, 0.7152, 0.0722));
+          phys = mix(phys, vec3(lum) * vec3(0.92, 0.95, 1.0), uOvercast * 0.85);
+          col = mix(col, phys, physW);
+        }
+        #endif
 
         // Soft high cirrus bands, tinted by whatever light is left
         if (h > 0.08) {
@@ -197,9 +240,15 @@ function createAtmosphericSkyMaterial(sunDir: THREE.Vector3): THREE.ShaderMateri
         float innerHalo = pow(sunDot, 52.0) * 0.52;
         float sunDisc = smoothstep(0.9964, 0.9986, sunDot);
         vec3 sunTint = mix(uWarm, vec3(1.0, 0.92, 0.7), 0.55);
+        #ifdef PHYSICAL_SKY
+        // a small, very bright disc (the scattering already draws the halo)
+        float realDisc = smoothstep(0.99955, 0.99975, sunDot);
+        col += vec3(1.0, 0.94, 0.82) * (wideHalo * 0.25 + realDisc * 18.0) * uSunGlow * (1.0 - uOvercast * 0.9) * smoothstep(-0.04, 0.03, uSunDir.y);
+        #else
         col += sunTint * wideHalo * uSunGlow;
         col += sunTint * 1.15 * innerHalo * uSunGlow;
         col += sunTint * 2.3 * sunDisc * step(0.03, uSunGlow) * smoothstep(-0.06, 0.02, uSunDir.y);
+        #endif
 
         gl_FragColor = vec4(col, 1.0);
       }
@@ -2267,6 +2316,7 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
       sky.uSunGlow.value = a.sunGlow;
       sky.uMoonGlow.value = a.moonGlow;
       sky.uStars.value = a.stars;
+      sky.uOvercast.value = a.overcast;
       cloudMat.uniforms.uSunDir.value.copy(a.lightDir);
       cloudMat.uniforms.uTop.value.copy(a.cloudTop);
       cloudMat.uniforms.uUnder.value.copy(a.cloudUnder);

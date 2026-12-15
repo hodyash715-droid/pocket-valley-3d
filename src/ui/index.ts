@@ -1,4 +1,5 @@
 import { IS_APP_BUILD, createAppBar } from '../app/install';
+import { REALISTIC, getQualityLevel, getQualitySettings, setQualityLevel } from '../rendering/quality';
 import { speakerPortrait } from '../assets/portraits';
 import { CREATURE_LIST } from '../data/creatures';
 import { getZoneById } from '../data/worldLayout';
@@ -212,6 +213,26 @@ export function createUiController(
   });
 
   quickBar.append(partyQuickBtn, dexQuickBtn, questQuickBtn, gbQuickBtn, muteQuickBtn);
+
+  // Computers: picture quality switch (Ultra / High). Phones keep their own light picture.
+  if (REALISTIC) {
+    const gfxBtn = el('button', 'gb-btn hud-quick-btn');
+    gfxBtn.type = 'button';
+    gfxBtn.title = 'Picture quality: High is smooth on most computers, Ultra adds sharper shadows and finer contact shadows';
+    const gfxLabel = el('span', '', '');
+    gfxBtn.append(gfxLabel);
+    const refreshGfx = () => {
+      gfxLabel.textContent = `Graphics: ${getQualitySettings().label}`;
+    };
+    refreshGfx();
+    gfxBtn.addEventListener('click', () => {
+      audio.unlock();
+      audio.playSfx('ui-select');
+      setQualityLevel(getQualityLevel() === 'ultra' ? 'high' : 'ultra');
+      refreshGfx();
+    });
+    quickBar.append(gfxBtn);
+  }
 
   // Prominent 3-Mode Segmented Camera Switcher (Diorama | 3rd Person | Orbit)
   const camSwitcher = el('div', 'gb-panel-tight cam-switcher');

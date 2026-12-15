@@ -5,6 +5,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { N8AOPass } from 'n8ao';
+import { getQualitySettings, onQualityChange, type QualitySettings } from './quality';
 
 /**
  * Subtle Nintendo-Switch / Ghibli-inspired sunlit vibrancy & soft vignette grade.
@@ -187,14 +188,21 @@ export function createPostFxPipeline(
         aoRadius: 2.4,
         distanceFalloff: 1.0,
         intensity: 3.6,
-        aoSamples: 12,
-        denoiseSamples: 6,
-        denoiseRadius: 10,
-        halfRes: true,
         depthAwareUpsampling: true,
         color: new THREE.Color(0x0b0d10),
         gammaCorrection: false,
       });
+      const applyAoQuality = (q: QualitySettings): void => {
+        if (!aoPass) return;
+        Object.assign(aoPass.configuration, {
+          aoSamples: q.aoSamples,
+          denoiseSamples: q.aoDenoise,
+          denoiseRadius: q.aoHalfRes ? 10 : 12,
+          halfRes: q.aoHalfRes,
+        });
+      };
+      applyAoQuality(getQualitySettings());
+      onQualityChange(applyAoQuality);
       composer.addPass(aoPass);
       if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__pvAo = aoPass;
     } else {
