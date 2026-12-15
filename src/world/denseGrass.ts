@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { getQualityLevel, onQualityChange, type QualityLevel } from '../rendering/quality';
+import { wetUniform } from '../rendering/pbrSurfaces';
 
 /**
  * Realistic picture (computers only): a dense field of real grass blades around the camera.
@@ -22,7 +23,7 @@ const PRESETS: Record<QualityLevel, { blades: number; radius: number }> = {
 export interface DenseGrass {
   mesh: THREE.Mesh;
   /** Centre of the field (usually just ahead of the camera), hero position for parting, time. */
-  update(centreX: number, centreZ: number, heroX: number, heroZ: number, time: number): void;
+  update(centreX: number, centreZ: number, heroX: number, heroZ: number, time: number, camX?: number, camZ?: number): void;
   setVisible(on: boolean): void;
   dispose(): void;
 }
@@ -196,6 +197,8 @@ export function createDenseGrass(renderer: THREE.WebGLRenderer, scene: THREE.Sce
     uHero: { value: new THREE.Vector2(1e5, 1e5) },
     uRadius: { value: PRESETS.high.radius },
     uTime: { value: 0 },
+    uCam: { value: new THREE.Vector2(1e5, 1e5) },
+    uWet: wetUniform,
   };
   const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.82, metalness: 0, side: THREE.DoubleSide });
   mat.onBeforeCompile = (shader) => {
@@ -205,7 +208,7 @@ export function createDenseGrass(renderer: THREE.WebGLRenderer, scene: THREE.Sce
         '#include <common>',
         /* glsl */ `#include <common>
         uniform sampler2D uMask; uniform vec4 uBounds; uniform vec2 uCentre; uniform vec2 uHero;
-        uniform float uRadius; uniform float uTime;
+        uniform float uRadius; uniform float uTime; uniform vec2 uCam;
         attribute vec2 aOffset; attribute vec4 aRand;
         varying vec3 vGrassCol;
         varying float vGrassT;
@@ -229,7 +232,8 @@ export function createDenseGrass(renderer: THREE.WebGLRenderer, scene: THREE.Sce
         float keep = step(aRand.w, 1.0 - smoothstep(uRadius * 0.35, uRadius, gd) * 0.75);
         float edge = 1.0 - smoothstep(uRadius * 0.7, uRadius, gd);
         float clump = 0.55 + 0.9 * gNoise(gw * 0.35);
-        float gh = (0.13 + aRand.y * 0.22) * clump * edge * keep * isGrass;
+        float nearCam = smoothstep(0.9, 2.2, distance(gw, uCam)); // no blades brushing the lens
+        float gh = (0.13 + aRand.y * 0.22) * clump * edge * keep * isGrass * nearCam;
         float ang = aRand.x * 6.2831853;
         vec2 dir = vec2(cos(ang), sin(ang));
         vec3 objectNormal = normalize(vec3(-dir.y * 0.35, 1.0, dir.x * 0.35));
@@ -253,7 +257,8 @@ export function createDenseGrass(renderer: THREE.WebGLRenderer, scene: THREE.Sce
           + vec3(bend.x, tt * gh * droop, bend.y);`
       );
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vGrassCol;\nvarying float vGrassT;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vGrassCol;\nvarying float vGrassT;\nuniform float uWet;')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.35, uWet);')
       .replace(
         '#include <color_fragment>',
         /* glsl */ `#include <color_fragment>
@@ -262,7 +267,7 @@ export function createDenseGrass(renderer: THREE.WebGLRenderer, scene: THREE.Sce
           vec3 g = max(vGrassCol, vec3(0.01));
           vec3 rootCol = g * 0.45;
           vec3 tipCol = g * vec3(1.35, 1.4, 1.05) + vec3(0.02, 0.025, 0.0);
-          diffuseColor.rgb *= mix(rootCol, tipCol, smoothstep(0.0, 1.0, vGrassT));
+          diffuseColor.rgb *= mix(rootCol, tipCol, smoothstep(0.0, 1.0, vGrassT)) * (1.0 - 0.3 * uWet);
         }`
       );
   };
@@ -287,7 +292,8 @@ export function createDenseGrass(renderer: THREE.WebGLRenderer, scene: THREE.Sce
 
   return {
     mesh,
-    update(cx, cz, hx, hz, time) {
+    update(cx, cz, hx, hz, time, camX = 1e5, camZ = 1e5) {
+      uniforms.uCam.value.set(camX, camZ);
       uniforms.uCentre.value.set(cx, cz);
       uniforms.uHero.value.set(hx, hz);
       uniforms.uTime.value = time;

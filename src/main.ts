@@ -6,7 +6,7 @@ import { createFieldBattle } from './battle/fieldBattle';
 import { getRivalStarterId, getSpecies } from './data/creatures';
 import { getZoneAt, getZoneById, WORLD_LAYOUT } from './data/worldLayout';
 import { loadModelLibrary } from './assets/library';
-import { loadPbrSurfaces } from './rendering/pbrSurfaces';
+import { loadPbrSurfaces, rainTimeUniform, rainUniform, wetUniform } from './rendering/pbrSurfaces';
 import { createDenseGrass } from './world/denseGrass';
 import { startApp } from './app/install';
 import { modelsAndVfx } from './models';
@@ -365,6 +365,13 @@ function initGame(): void {
   // Computers: real grass blades around the camera, grown from the world's own grass surfaces
   const denseGrass = REALISTIC ? createDenseGrass(renderer, overworld.scene) : null;
   const grassAhead = new THREE.Vector3();
+  const volState = {
+    lightDir: new THREE.Vector3(0, 1, 0),
+    lightColor: new THREE.Color(),
+    ambient: new THREE.Color(),
+    density: 0.003,
+    shafts: 1,
+  };
 
   const postFx = createPostFxPipeline(
     renderer,
@@ -383,6 +390,7 @@ function initGame(): void {
       renderer, overworld, battle, gameStore, audio, ui,
       fightWild: (id: string, level: number) => runBattleSequence(createWildBattleContext(id, level)),
       setHour: (hour: number) => overworld.atmosphere.setHour(hour),
+      setWet: (v: number) => { wetUniform.value = v; },
       setWeather: (kind: 'clear' | 'cloudy' | 'rain' | 'storm' | null) => overworld.atmosphere.setWeather(kind, true),
       talkTo: (npcId: string) => {
         const npc = WORLD_LAYOUT.npcs.find((n) => n.id === npcId);
@@ -1084,11 +1092,33 @@ function initGame(): void {
       grassAhead.y = 0;
       if (grassAhead.lengthSq() > 1e-6) grassAhead.normalize();
       const hero = overworld.getPlayerPosition();
-      denseGrass.update(cam.position.x + grassAhead.x * 9, cam.position.z + grassAhead.z * 9, hero.x, hero.z, elapsed);
+      denseGrass.update(cam.position.x + grassAhead.x * 9, cam.position.z + grassAhead.z * 9, hero.x, hero.z, elapsed, cam.position.x, cam.position.z);
     }
     const air = overworld.atmosphere.state;
     renderer.toneMappingExposure = air.exposure * (REALISTIC ? REALISTIC_EXPOSURE * (0.9 + 0.1 * air.daylight) : 1);
     postFx.setDaylight(air.daylight);
+    if (REALISTIC) {
+      // haze: morning mist, a little evening haze, thicker in rain; light shafts by sun or moon
+      const h = air.hour;
+      const ss = (a: number, b: number, x: number) => Math.min(1, Math.max(0, (x - a) / (b - a)));
+      const dawn = ss(4.3, 6.0, h) * (1 - ss(7.6, 9.4, h));
+      const dusk = ss(17.2, 18.6, h) * (1 - ss(20.2, 21.5, h));
+      volState.density = 0.0022 + dawn * 0.009 + dusk * 0.001 + air.overcast * 0.006 + air.fall * 0.01 + (1 - air.daylight) * 0.002;
+      volState.lightDir.copy(air.lightDir);
+      // a low sun lights a long, thick path of air: hold it back so sunsets stay clear instead of milky
+      const sunUp = Math.min(1, Math.max(0, air.lightDir.y / 0.4));
+      volState.lightColor.copy(air.sunColor).multiplyScalar(air.sunIntensity * (0.45 + 0.65 * air.daylight) * (1 - air.overcast * 0.7) * (0.3 + 0.7 * sunUp));
+      volState.ambient.copy(air.horizon).multiplyScalar(0.12 + 0.22 * air.daylight);
+      volState.shafts = 1;
+      if ((window as unknown as { __pvNoVol?: boolean }).__pvNoVol) volState.density = 0;
+      // the ground soaks up rain within ~20 s and dries over ~2 minutes
+      const raining = air.precipitation === 'rain' ? air.fall : 0;
+      const wetRate = raining > wetUniform.value ? 0.05 : 0.008;
+      wetUniform.value += Math.sign(raining - wetUniform.value) * Math.min(Math.abs(raining - wetUniform.value), wetRate * dt);
+      rainUniform.value = raining;
+      rainTimeUniform.value = elapsed;
+      postFx.setVolumetrics(volState);
+    }
     if (skyEnv) {
       skyEnv.update(air, rawDt);
       overworld.scene.environment = skyEnv.texture;

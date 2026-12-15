@@ -110,6 +110,8 @@ function createAtmosphericSkyMaterial(sunDir: THREE.Vector3): THREE.ShaderMateri
     defines: REALISTIC ? { PHYSICAL_SKY: '' } : {},
     uniforms: {
       uOvercast: { value: 0 },
+      uCloudTop: { value: new THREE.Color(0.9, 0.9, 0.9) },
+      uCloudUnder: { value: new THREE.Color(0.5, 0.55, 0.65) },
       uSunDir: { value: sunDir.clone().normalize() },
       uMoonDir: { value: new THREE.Vector3(-0.4, 0.8, -0.3).normalize() },
       uTime: { value: 0 },
@@ -142,7 +144,22 @@ function createAtmosphericSkyMaterial(sunDir: THREE.Vector3): THREE.ShaderMateri
       uniform float uMoonGlow;
       uniform float uStars;
       uniform float uOvercast;
+      uniform vec3 uCloudTop;
+      uniform vec3 uCloudUnder;
       varying vec3 vDir;
+
+      #ifdef PHYSICAL_SKY
+      float cHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float cNoise(vec2 p) {
+        vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(cHash(i), cHash(i + vec2(1.0, 0.0)), f.x), mix(cHash(i + vec2(0.0, 1.0)), cHash(i + vec2(1.0, 1.0)), f.x), f.y);
+      }
+      float cFbm(vec2 p) {
+        float a = 0.5, s = 0.0;
+        for (int i = 0; i < 6; i++) { s += a * cNoise(p); p = p * 2.03 + vec2(1.7, 9.2); a *= 0.5; }
+        return s;
+      }
+      #endif
 
       #ifdef PHYSICAL_SKY
       // Preetham daylight model (after three.js Sky), evaluated per pixel for any sun height.
@@ -244,6 +261,22 @@ function createAtmosphericSkyMaterial(sunDir: THREE.Vector3): THREE.ShaderMateri
         // a small, very bright disc (the scattering already draws the halo)
         float realDisc = smoothstep(0.99955, 0.99975, sunDot);
         col += vec3(1.0, 0.94, 0.82) * (wideHalo * 0.25 + realDisc * 18.0) * uSunGlow * (1.0 - uOvercast * 0.9) * smoothstep(-0.04, 0.03, uSunDir.y);
+        // volumetric-looking cumulus: fbm cover, self-shadowed toward the sun, silver edges
+        if (h > 0.0) {
+          vec2 cuv = dir.xz / (h + 0.12) * 1.1 + vec2(uTime * 0.006, uTime * 0.0022);
+          float cov = mix(0.53, 0.27, uOvercast);
+          float n = cFbm(cuv);
+          float cloud = smoothstep(cov, cov + 0.13, n) * smoothstep(0.0, 0.14, h);
+          if (cloud > 0.001) {
+            vec2 toSun = normalize(uSunDir.xz + vec2(1e-4)) * 0.09;
+            float shade = smoothstep(cov - 0.05, cov + 0.45, cFbm(cuv + toSun));
+            float edge = 1.0 - smoothstep(cov, cov + 0.35, n);
+            vec3 lit = uCloudTop * (1.0 + pow(sunDot, 6.0) * edge * 2.2 * uSunGlow);
+            vec3 cc = mix(lit, uCloudUnder * 0.85, shade * 0.85);
+            cc = mix(cc, uHorizon, smoothstep(0.25, 0.0, h) * 0.6); // distance haze
+            col = mix(col, cc, cloud * 0.96);
+          }
+        }
         #else
         col += sunTint * wideHalo * uSunGlow;
         col += sunTint * 1.15 * innerHalo * uSunGlow;
@@ -694,6 +727,7 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
     const cloudGeo = mergeGeometries(puffParts, false);
     for (const part of puffParts) part.dispose();
     cg.add(new THREE.Mesh(cloudGeo, cloudMat));
+    cg.visible = !REALISTIC; // computers draw real cumulus in the sky itself
     const baseY = 27 + rand() * 14;
     cg.position.set(-105 + rand() * 195, baseY, -145 + rand() * 215);
     root.add(cg);
@@ -2317,6 +2351,8 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
       sky.uMoonGlow.value = a.moonGlow;
       sky.uStars.value = a.stars;
       sky.uOvercast.value = a.overcast;
+      sky.uCloudTop.value.copy(a.cloudTop).multiplyScalar(0.55 + 0.45 * a.daylight);
+      sky.uCloudUnder.value.copy(a.cloudUnder).multiplyScalar(0.45 + 0.4 * a.daylight);
       cloudMat.uniforms.uSunDir.value.copy(a.lightDir);
       cloudMat.uniforms.uTop.value.copy(a.cloudTop);
       cloudMat.uniforms.uUnder.value.copy(a.cloudUnder);
@@ -2337,7 +2373,8 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
       cloudShadeUniform.value = 0.06 + a.daylight * 0.2;
       ambientLife.setDaylight(a.daylight * (1 - a.lamps));
       beamStrength = Math.max(0, a.sunGlow - 0.25) / 0.75;
-      for (const sb of sunbeams) sb.mesh.visible = beamStrength > 0.02;
+      // realistic picture: the volumetric haze draws true shafts, so the painted cones stay hidden
+      for (const sb of sunbeams) sb.mesh.visible = !REALISTIC && beamStrength > 0.02;
     },
 
     emitGrassRustleBurst(x: number, z: number): void {

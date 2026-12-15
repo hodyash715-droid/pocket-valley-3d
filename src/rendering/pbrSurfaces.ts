@@ -47,6 +47,11 @@ const surfMean: THREE.Color[] = [];
 const surfRoughMean: number[] = [];
 /** Strength of the photo detail; Ultra/High share it. */
 export const surfaceDetail = { value: 1 };
+/** How wet the world is (0 dry .. 1 soaked); rises in rain and dries slowly afterwards. */
+export const wetUniform = { value: 0 };
+/** Strength of the rain falling right now (ripples in puddles) and a running clock for them. */
+export const rainUniform = { value: 0 };
+export const rainTimeUniform = { value: 0 };
 
 let loading: Promise<void> | null = null;
 let ready = false;
@@ -150,6 +155,56 @@ float pbrNoise(vec2 q) {
   f = f * f * (3.0 - 2.0 * f);
   return mix(mix(pbrHash(i), pbrHash(i + vec2(1.0, 0.0)), f.x), mix(pbrHash(i + vec2(0.0, 1.0)), pbrHash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
+uniform float uWet;
+uniform float uRain;
+uniform float uRainTime;
+// rain drop rings in standing water: returns a tangent-space slope
+vec2 pbrRipples(vec2 p, float t) {
+  vec2 acc = vec2(0.0);
+  for (int k = 0; k < 2; k++) {
+    float fk = float(k);
+    vec2 q = p * (2.4 + fk * 1.7) + fk * 7.13;
+    vec2 i = floor(q);
+    vec2 f = fract(q) - 0.5;
+    float r = pbrHash(i + fk * 3.7);
+    float ph = fract(t * (0.9 + r * 0.6) + r);
+    vec2 off = (vec2(pbrHash(i + 1.3), pbrHash(i + 8.9)) - 0.5) * 0.5;
+    vec2 d = f - off;
+    float dist = length(d);
+    float radius = ph * 0.45;
+    float ring = sin((dist - radius) * 46.0) * (1.0 - ph) * (1.0 - smoothstep(0.0, 0.08, abs(dist - radius)));
+    acc += d / max(dist, 1e-3) * ring;
+  }
+  return acc * 0.35;
+}
+// wet look: darker, glossier, and on flat ground standing puddles that mirror the sky
+float pbrPuddleAmt = 0.0;
+void pbrWet(inout vec3 albedo, inout float rough, inout vec3 worldN, vec3 geoN, float porous, float puddles) {
+  if (uWet < 0.002) return;
+  float up = smoothstep(0.55, 0.95, geoN.y);
+  float wet = uWet * mix(0.55, 1.0, up);
+  albedo *= mix(1.0, 0.58, wet * porous);
+  rough = mix(rough, rough * 0.32, wet);
+  float flatUp = smoothstep(0.93, 0.995, geoN.y) * puddles;
+  if (flatUp > 0.0) {
+    float pm = pbrNoise(vPbrPos.xz * 0.34 + 11.0) * 0.65 + pbrNoise(vPbrPos.xz * 1.3) * 0.35;
+    float lo = 0.69 - 0.08 * uWet;
+    float rim = flatUp * smoothstep(lo - 0.07, lo, pm) * smoothstep(0.35, 0.9, uWet);
+    float puddle = flatUp * smoothstep(lo, lo + 0.025, pm) * smoothstep(0.35, 0.9, uWet);
+    // soaked, darker band around each puddle, then the water itself
+    albedo *= 1.0 - 0.3 * rim;
+    rough = mix(rough, rough * 0.4, rim);
+    pbrPuddleAmt = puddle;
+    if (puddle > 0.001) {
+      albedo = mix(albedo, albedo * 0.18, puddle);
+      rough = mix(rough, 0.015, puddle);
+      vec2 rip = pbrRipples(vPbrPos.xz, uRainTime) * uRain;
+      vec3 still = normalize(vec3(rip.x, 1.0, -rip.y));
+      worldN = normalize(mix(worldN, still, puddle));
+    }
+  }
+}
+
 // Golus UDN triplanar normal blend: tangent normals per axis -> one world normal
 vec3 pbrTriNormal(vec3 nW, vec3 w, vec3 tX, vec3 tY, vec3 tZ) {
   tX = vec3(tX.xy + nW.zy, abs(nW.x));
@@ -170,6 +225,7 @@ uniform float uPbrLayer2;
 uniform float uPbrMix2;
 uniform vec3 uPbrTint2;
 uniform vec3 uCanvasMean;
+uniform float uPbrPuddles;
 `;
 
 /** Planar ground: two samples at different scales and angles, blended by noise, hide the tiling. */
@@ -238,6 +294,7 @@ vec3 pbrAlbedo; vec3 pbrWorldN; float pbrRough;
 `;
 
 const SURF_APPLY_MAP = /* glsl */ `
+pbrWet(pbrAlbedo, pbrRough, pbrWorldN, normalize(vPbrNrm), 1.0, uPbrPuddles);
 #ifdef USE_MAP
   vec4 sampledDiffuseColor = texture2D(map, vMapUv);
   diffuseColor.a *= sampledDiffuseColor.a;
@@ -316,13 +373,20 @@ function upgradeSurface(mat: THREE.MeshStandardMaterial, kind: SurfaceKind, canv
     shader.uniforms.uPbrMix2 = { value: patch ? patch[1] : 0 };
     shader.uniforms.uPbrTint2 = { value: tint2 };
     shader.uniforms.uCanvasMean = { value: canvasMean ?? new THREE.Color(0.5, 0.5, 0.5) };
+    // puddles collect on paths, plazas and bare ground, not in the grass
+    shader.uniforms.uPbrPuddles = { value: kind === 'dirt' || kind === 'cobble' || kind === 'blocks' ? 1 : 0 };
+    shader.uniforms.uWet = wetUniform;
+    shader.uniforms.uRain = rainUniform;
+    shader.uniforms.uRainTime = rainTimeUniform;
     shader.uniforms.uPbrDetail = surfaceDetail;
     patchVertex(shader);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${FRAG_COMMON}\n${SURF_COMMON}`)
       .replace('#include <map_fragment>', `${PLANAR[kind] ? SURF_PLANAR : SURF_TRIPLANAR}\n${SURF_APPLY_MAP}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${APPLY_ROUGH_SURF}`)
-      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${APPLY_NORMAL}`);
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${APPLY_NORMAL}`)
+      // still water reflects far more than its grazing Fresnel gives a single env sample credit for
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\nreflectedLight.indirectSpecular *= 1.0 + pbrPuddleAmt * 2.6;`);
   });
 }
 
@@ -426,6 +490,7 @@ vec3 kitDetail; vec3 pbrWorldN; float pbrRough;
   // R: brightness relative to the photo's mean (0.5), G: roughness, B: ambient occlusion
   diffuseColor.rgb *= mix(1.0, kitDetail.r * 2.0, 0.85 * k) * mix(1.0, kitDetail.b, 0.6 * k);
   pbrRough = kitDetail.g;
+  { vec3 a = diffuseColor.rgb; pbrWet(a, pbrRough, pbrWorldN, nW, 0.8, 0.0); diffuseColor.rgb = a; }
 }
 `;
 
@@ -439,6 +504,9 @@ export function upgradeKitMaterial(mat: THREE.MeshStandardMaterial): void {
   chainCompile(mat, 'pbr-kit', (shader) => {
     shader.uniforms.uKitLum = kitLum;
     shader.uniforms.uKitNrm = kitNrm;
+    shader.uniforms.uWet = wetUniform;
+    shader.uniforms.uRain = rainUniform;
+    shader.uniforms.uRainTime = rainTimeUniform;
     shader.uniforms.uPbrDetail = surfaceDetail;
     patchVertex(shader);
     shader.fragmentShader = shader.fragmentShader

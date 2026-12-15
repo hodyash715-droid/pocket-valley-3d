@@ -6,6 +6,7 @@ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { N8AOPass } from 'n8ao';
 import { getQualitySettings, onQualityChange, type QualitySettings } from './quality';
+import { createVolumetricPass, type VolumetricPass, type VolumetricState } from './volumetricFog';
 
 /**
  * Subtle Nintendo-Switch / Ghibli-inspired sunlit vibrancy & soft vignette grade.
@@ -132,6 +133,8 @@ export interface PostFxPipeline {
   setTint(tint: THREE.Color): void;
   /** Turns the glow pass on or off (phones drop it when the frame rate sags). */
   setBloomEnabled(on: boolean): void;
+  /** Realistic picture: haze and light shafts for this frame. */
+  setVolumetrics(state: VolumetricState): void;
   /** Realistic picture: colour fades at night the way eyes and cameras see it. */
   setDaylight(daylight: number): void;
   /** Turns the contact-shadow pass on or off (realistic picture only; a slow computer drops it). */
@@ -181,6 +184,8 @@ export function createPostFxPipeline(
     // Realistic picture: the contact-shadow pass draws the scene itself (multisampled, with a depth
     // texture it reads back), so it takes the place of the plain render pass.
     let aoPass: N8AOPass | null = null;
+    let volPass: VolumetricPass | null = null;
+    let volState: VolumetricState | null = null;
     if (realistic) {
       aoPass = new N8AOPass(initialScene, initialCamera, Math.max(1, width), Math.max(1, height));
       if (isWebGL2) aoPass.beautyRenderTarget.samples = 4;
@@ -204,6 +209,12 @@ export function createPostFxPipeline(
       applyAoQuality(getQualitySettings());
       onQualityChange(applyAoQuality);
       composer.addPass(aoPass);
+      volPass = createVolumetricPass();
+      volPass.setDepth(aoPass.beautyRenderTarget.depthTexture);
+      const applyVolQuality = (q: QualitySettings): void => volPass?.setSteps(q.label === 'Ultra' ? 24 : 12);
+      applyVolQuality(getQualitySettings());
+      onQualityChange(applyVolQuality);
+      composer.addPass(volPass.pass);
       if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__pvAo = aoPass;
     } else {
       composer.addPass(renderPass);
@@ -221,6 +232,13 @@ export function createPostFxPipeline(
           aoPass.camera = camera;
         }
         if (realistic) gradePass.uniforms.uTime.value = performance.now() / 1000;
+        if (volPass) {
+          volPass.pass.enabled = !!volState;
+          if (volState) {
+            volPass.setDepth(aoPass?.beautyRenderTarget.depthTexture ?? null);
+            volPass.update(camera, scene, volState, performance.now() / 1000);
+          }
+        }
         composer.render();
       },
       resize(w: number, h: number, pixelRatio?: number): void {
@@ -243,6 +261,9 @@ export function createPostFxPipeline(
       },
       setAoEnabled(on: boolean): void {
         if (aoPass) aoPass.enabled = on;
+      },
+      setVolumetrics(state: VolumetricState): void {
+        volState = state;
       },
       setDaylight(daylight: number): void {
         if (realistic) gradePass.uniforms.uSaturation.value = 0.72 + 0.34 * daylight;
@@ -276,6 +297,9 @@ export function createPostFxPipeline(
         // no-op
       },
       setDaylight(): void {
+        // no-op
+      },
+      setVolumetrics(): void {
         // no-op
       },
       dispose(): void {
