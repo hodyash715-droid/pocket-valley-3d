@@ -75,6 +75,12 @@ const KIT = 'env-kit';
 const kitBounds = new Map<string, THREE.Box3>();
 
 /** The kit is stored with compact integer vertex data; world batching wants plain floats. */
+let kitMaterial: THREE.MeshStandardMaterial | null = null;
+/** The palette material every kit piece shares (null until the library has loaded). */
+export function getKitMaterial(): THREE.MeshStandardMaterial | null {
+  return kitMaterial;
+}
+
 function prepareKit(scene: THREE.Object3D): void {
   let shared: THREE.MeshStandardMaterial | null = null;
   scene.traverse((o) => {
@@ -102,6 +108,7 @@ function prepareKit(scene: THREE.Object3D): void {
     }
     mesh.material = shared;
   });
+  kitMaterial = shared;
 }
 
 export function hasKitPiece(name: string): boolean {

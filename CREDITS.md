@@ -26,3 +26,6 @@ CC0 means the assets may be used, modified and redistributed freely, including c
   flames and the rest modelled with `tools/blender/evolve/`. The `.blend` files are in `blender/evolved/`.
 - **Mistfen Marsh families** (Sparkspore, Lumicap, Stormcap, Mirelet, Mirewade, Mirelord): six more forms designed the same
   way on top of the pack's mushroom and alien models (glowing spots, lanterns, thundercloud ruff, gills, lily-pad cape).
+
+## Photo surfaces (computer picture only)
+Grass001, Grass002, Grass004, Ground007, PavingStones006, PavingStones010, Bark012, Planks012, Rock010, PaintedPlaster017, RoofingTiles003, RoofingTiles011A from ambientCG (https://ambientcg.com), CC0 1.0. Resized and repacked into `src/assets/pbr/`.

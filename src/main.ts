@@ -6,6 +6,8 @@ import { createFieldBattle } from './battle/fieldBattle';
 import { getRivalStarterId, getSpecies } from './data/creatures';
 import { getZoneAt, getZoneById, WORLD_LAYOUT } from './data/worldLayout';
 import { loadModelLibrary } from './assets/library';
+import { loadPbrSurfaces } from './rendering/pbrSurfaces';
+import { createDenseGrass } from './world/denseGrass';
 import { startApp } from './app/install';
 import { modelsAndVfx } from './models';
 import { createDynamicSkyEnvironment, createSunlitEnvironmentMap } from './rendering/environment';
@@ -360,6 +362,9 @@ function initGame(): void {
   overworld.scene.environmentIntensity = 0.72;
 
   const battle = createFieldBattle(overworld, modelsAndVfx, audio, uiRoot);
+  // Computers: real grass blades around the camera, grown from the world's own grass surfaces
+  const denseGrass = REALISTIC ? createDenseGrass(renderer, overworld.scene) : null;
+  const grassAhead = new THREE.Vector3();
 
   const postFx = createPostFxPipeline(
     renderer,
@@ -1073,6 +1078,14 @@ function initGame(): void {
     const st = gameStore.getState();
     battle.update(dt, elapsed);
     overworld.update(dt, elapsed);
+    if (denseGrass) {
+      const cam = overworld.camera;
+      cam.getWorldDirection(grassAhead);
+      grassAhead.y = 0;
+      if (grassAhead.lengthSq() > 1e-6) grassAhead.normalize();
+      const hero = overworld.getPlayerPosition();
+      denseGrass.update(cam.position.x + grassAhead.x * 9, cam.position.z + grassAhead.z * 9, hero.x, hero.z, elapsed);
+    }
     const air = overworld.atmosphere.state;
     renderer.toneMappingExposure = air.exposure * (REALISTIC ? REALISTIC_EXPOSURE * (0.9 + 0.1 * air.daylight) : 1);
     postFx.setDaylight(air.daylight);
@@ -1129,7 +1142,7 @@ const bootNote = document.createElement('div');
 bootNote.id = 'boot-note';
 bootNote.textContent = 'Loading Pocket Valley...';
 document.body.appendChild(bootNote);
-loadModelLibrary()
+Promise.all([loadModelLibrary(), loadPbrSurfaces()])
   .then(() => {
     bootNote.remove();
     initGame();

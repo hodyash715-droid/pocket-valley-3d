@@ -53,6 +53,8 @@ const QUEST_NEW_COLOR = 0x6ee05a;
 const QUEST_READY_COLOR = 0xffc300;
 import { createWeatherFx } from './weatherFx';
 import { beginStaticBatch } from './staticBatch';
+import { upgradeKitMaterial, upgradeWorldSurfaces } from '../rendering/pbrSurfaces';
+import { getKitMaterial } from '../assets/library';
 import { toonRimUniform } from '../models/toon';
 import { REALISTIC, getQualitySettings, onQualityChange } from '../rendering/quality';
 
@@ -296,6 +298,16 @@ export function createOverworld(
       frostveil.update(t);
     }
     for (const b of batches) b.finish();
+  }
+  // Computers: photo-scanned ground, stone, bark and planks; fine surface detail on the model kit.
+  if (REALISTIC) {
+    upgradeWorldSurfaces(scene, [
+      [textures.grass, 'meadow'], [textures.forestGrass, 'forest'], [textures.dirtTrail, 'dirt'],
+      [textures.cobblestone, 'cobble'], [textures.gymStone, 'blocks'], [textures.treeBark, 'bark'],
+      [textures.woodPlanks, 'planks'],
+    ]);
+    const kitMat = getKitMaterial();
+    if (kitMat) upgradeKitMaterial(kitMat);
   }
   // Phones skip small scenery that is far away and almost lost in the haze: every object costs
   // a draw call, and draw calls are what a phone's processor runs out of first. Objects are moved
