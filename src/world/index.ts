@@ -54,6 +54,7 @@ const QUEST_READY_COLOR = 0xffc300;
 import { createWeatherFx } from './weatherFx';
 import { beginStaticBatch } from './staticBatch';
 import { toonRimUniform } from '../models/toon';
+import { REALISTIC } from '../rendering/quality';
 
 export { createWorldTextures } from '../textures/proceduralTextures';
 export { getGroundHeight } from './terrain';
@@ -190,10 +191,12 @@ export function createOverworld(
 
   const sunLight = new THREE.DirectionalLight(0xfff3d4, 1.48);
   sunLight.castShadow = true;
-  sunLight.shadow.mapSize.set(1024, 1024);
+  // Computers: a 4096 map over a wider square gives crisp, far-reaching shadows.
+  sunLight.shadow.mapSize.set(REALISTIC ? 4096 : 1024, REALISTIC ? 4096 : 1024);
   sunLight.shadow.camera.near = 2;
-  sunLight.shadow.camera.far = 96;
-  const shadowExtent = 24;
+  sunLight.shadow.camera.far = REALISTIC ? 120 : 96;
+  const shadowExtent = REALISTIC ? 34 : 24;
+  if (REALISTIC) sunLight.shadow.radius = 2.5;
   sunLight.shadow.camera.left = -shadowExtent;
   sunLight.shadow.camera.right = shadowExtent;
   sunLight.shadow.camera.top = shadowExtent;
@@ -234,12 +237,21 @@ export function createOverworld(
   const applyAtmosphere = (): void => {
     const a = atmosphere.state;
     sunLight.color.copy(a.sunColor);
-    sunLight.intensity = a.sunIntensity;
     hemiLight.color.copy(a.hemiSky);
     hemiLight.groundColor.copy(a.hemiGround);
-    hemiLight.intensity = a.hemiIntensity;
     skyRimLight.color.copy(a.rimColor);
-    skyRimLight.intensity = a.rimIntensity;
+    if (REALISTIC) {
+      // real light: a strong sun and much less flat fill, so form and shadow read like daylight;
+      // the sky reflection map and contact shadows give the shade its depth
+      // the boost belongs to sunlight: moonlight stays soft so nights stay dark
+      sunLight.intensity = a.sunIntensity * (1.1 + 1.4 * a.daylight);
+      hemiLight.intensity = a.hemiIntensity * 0.32;
+      skyRimLight.intensity = a.rimIntensity * 0.25;
+    } else {
+      sunLight.intensity = a.sunIntensity;
+      hemiLight.intensity = a.hemiIntensity;
+      skyRimLight.intensity = a.rimIntensity;
+    }
     lightOffset.copy(a.lightDir).multiplyScalar(42);
     const fog = scene.fog as THREE.Fog;
     fog.color.copy(a.fogColor);
@@ -247,7 +259,7 @@ export function createOverworld(
     fog.near = a.fogNear * (phoneView ? 0.9 : 1);
     fog.far = a.fogFar * (phoneView ? 0.8 : 1);
     (scene.background as THREE.Color).copy(a.fogColor);
-    scene.environmentIntensity = a.envIntensity;
+    scene.environmentIntensity = a.envIntensity * (REALISTIC ? 1.15 : 1);
     environment.applyAtmosphere(a);
     toonRimUniform.value = 0.3 + a.daylight * 0.7;
   };

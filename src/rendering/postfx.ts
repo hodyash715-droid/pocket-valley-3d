@@ -4,6 +4,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { N8AOPass } from 'n8ao';
 
 /**
  * Subtle Nintendo-Switch / Ghibli-inspired sunlit vibrancy & soft vignette grade.
@@ -57,6 +58,71 @@ const SunlitGradeShader = {
   `,
 };
 
+/**
+ * Filmic grade for the realistic (computer) picture: calmer colours, a gentle contrast curve
+ * around middle grey, cool shadows and warm highlights, a soft vignette and a fine moving grain.
+ * Runs in linear light before tone mapping, like the painted grade it replaces.
+ */
+const FilmGradeShader = {
+  uniforms: {
+    tDiffuse: { value: null as THREE.Texture | null },
+    uSaturation: { value: 1.06 },
+    uContrast: { value: 1.24 },
+    uVignette: { value: 0.34 },
+    uGrain: { value: 0.018 },
+    uTime: { value: 0 },
+    uTint: { value: new THREE.Color(1, 1, 1) },
+  },
+  vertexShader: SunlitGradeShader.vertexShader,
+  fragmentShader: /* glsl */ `
+    uniform sampler2D tDiffuse;
+    uniform float uSaturation;
+    uniform float uContrast;
+    uniform float uVignette;
+    uniform float uGrain;
+    uniform float uTime;
+    uniform vec3 uTint;
+    varying vec2 vUv;
+
+    float hash12(vec2 p) {
+      vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+      p3 += dot(p3, p3.yzx + 33.33);
+      return fract((p3.x + p3.y) * p3.z);
+    }
+
+    void main() {
+      vec4 tex = texture2D(tDiffuse, vUv);
+      vec3 col = max(tex.rgb, vec3(0.0));
+
+      float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
+      // calmer, more natural colour: strong primaries lose a little more than soft ones
+      float chroma = max(col.r, max(col.g, col.b)) - min(col.r, min(col.g, col.b));
+      col = mix(vec3(luma), col, uSaturation - chroma * 0.12);
+
+      // contrast around middle grey, in a log-like space so highlights do not clip
+      vec3 lg = log2(col + 1e-4) - log2(0.18);
+      col = exp2(lg * uContrast + log2(0.18)) - 1e-4;
+
+      // split tone: cool shadows, warm highlights
+      float l2 = dot(col, vec3(0.2126, 0.7152, 0.0722));
+      float hi = smoothstep(0.05, 0.9, l2);
+      col *= mix(vec3(0.94, 0.99, 1.06), vec3(1.05, 1.0, 0.93), hi);
+
+      col *= uTint;
+
+      vec2 c = vUv - 0.5;
+      float v = smoothstep(0.85, 0.2, length(c * vec2(1.0, 0.82)));
+      col *= mix(1.0 - uVignette, 1.0, v);
+
+      // grain, stronger in the darks the way film is
+      float n = hash12(gl_FragCoord.xy + fract(uTime * 13.7) * 431.0) - 0.5;
+      col += n * uGrain * (0.35 + 0.65 * (1.0 - smoothstep(0.0, 0.6, l2))) * (l2 + 0.03);
+
+      gl_FragColor = vec4(max(col, vec3(0.0)), tex.a);
+    }
+  `,
+};
+
 export interface PostFxPipeline {
   render(scene: THREE.Scene, camera: THREE.Camera): void;
   resize(width: number, height: number, pixelRatio?: number): void;
@@ -65,6 +131,10 @@ export interface PostFxPipeline {
   setTint(tint: THREE.Color): void;
   /** Turns the glow pass on or off (phones drop it when the frame rate sags). */
   setBloomEnabled(on: boolean): void;
+  /** Realistic picture: colour fades at night the way eyes and cameras see it. */
+  setDaylight(daylight: number): void;
+  /** Turns the contact-shadow pass on or off (realistic picture only; a slow computer drops it). */
+  setAoEnabled(on: boolean): void;
   dispose(): void;
 }
 
@@ -75,7 +145,9 @@ export function createPostFxPipeline(
   width: number,
   height: number,
   /** Phone profile: no multisampling, glow blurred at half size. Looks close, costs far less. */
-  lite = false
+  lite = false,
+  /** Computer profile: contact shadows (ambient occlusion) and the filmic grade. */
+  realistic = false
 ): PostFxPipeline {
   try {
     const isWebGL2 = renderer.capabilities.isWebGL2;
@@ -101,10 +173,33 @@ export function createPostFxPipeline(
       0.52, // radius
       0.94  // threshold
     );
-    const gradePass = new ShaderPass(SunlitGradeShader);
+    const gradePass = new ShaderPass(realistic ? FilmGradeShader : SunlitGradeShader);
+    if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__pvGrade = gradePass;
     const outputPass = new OutputPass();
 
-    composer.addPass(renderPass);
+    // Realistic picture: the contact-shadow pass draws the scene itself (multisampled, with a depth
+    // texture it reads back), so it takes the place of the plain render pass.
+    let aoPass: N8AOPass | null = null;
+    if (realistic) {
+      aoPass = new N8AOPass(initialScene, initialCamera, Math.max(1, width), Math.max(1, height));
+      if (isWebGL2) aoPass.beautyRenderTarget.samples = 4;
+      Object.assign(aoPass.configuration, {
+        aoRadius: 2.4,
+        distanceFalloff: 1.0,
+        intensity: 3.6,
+        aoSamples: 12,
+        denoiseSamples: 6,
+        denoiseRadius: 10,
+        halfRes: true,
+        depthAwareUpsampling: true,
+        color: new THREE.Color(0x0b0d10),
+        gammaCorrection: false,
+      });
+      composer.addPass(aoPass);
+      if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__pvAo = aoPass;
+    } else {
+      composer.addPass(renderPass);
+    }
     composer.addPass(bloomPass);
     composer.addPass(gradePass);
     composer.addPass(outputPass);
@@ -113,6 +208,11 @@ export function createPostFxPipeline(
       render(scene: THREE.Scene, camera: THREE.Camera): void {
         renderPass.scene = scene;
         renderPass.camera = camera;
+        if (aoPass) {
+          aoPass.scene = scene;
+          aoPass.camera = camera;
+        }
+        if (realistic) gradePass.uniforms.uTime.value = performance.now() / 1000;
         composer.render();
       },
       resize(w: number, h: number, pixelRatio?: number): void {
@@ -133,7 +233,14 @@ export function createPostFxPipeline(
       setBloomEnabled(on: boolean): void {
         bloomPass.enabled = on;
       },
+      setAoEnabled(on: boolean): void {
+        if (aoPass) aoPass.enabled = on;
+      },
+      setDaylight(daylight: number): void {
+        if (realistic) gradePass.uniforms.uSaturation.value = 0.72 + 0.34 * daylight;
+      },
       dispose(): void {
+        aoPass?.dispose();
         bloomPass.dispose();
         composer.dispose();
         renderTarget.dispose();
@@ -155,6 +262,12 @@ export function createPostFxPipeline(
         // no-op
       },
       setBloomEnabled(): void {
+        // no-op
+      },
+      setAoEnabled(): void {
+        // no-op
+      },
+      setDaylight(): void {
         // no-op
       },
       dispose(): void {

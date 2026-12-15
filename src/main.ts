@@ -8,7 +8,8 @@ import { getZoneAt, getZoneById, WORLD_LAYOUT } from './data/worldLayout';
 import { loadModelLibrary } from './assets/library';
 import { startApp } from './app/install';
 import { modelsAndVfx } from './models';
-import { createSunlitEnvironmentMap } from './rendering/environment';
+import { createDynamicSkyEnvironment, createSunlitEnvironmentMap } from './rendering/environment';
+import { REALISTIC } from './rendering/quality';
 import { createPostFxPipeline } from './rendering/postfx';
 import { gameStore } from './state/gameStore';
 import {
@@ -53,6 +54,9 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => window.setTimeout(resolve, ms));
 }
 
+/** AgX sits darker than ACES at the same exposure. */
+const REALISTIC_EXPOSURE = 1.12;
+
 function initGame(): void {
   const canvas = document.getElementById('game-canvas') as HTMLCanvasElement | null;
   const uiRoot = document.getElementById('ui-root');
@@ -72,7 +76,8 @@ function initGame(): void {
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = phone ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  // AgX keeps bright colours from turning into flat neon and rolls highlights off like a camera
+  renderer.toneMapping = REALISTIC ? THREE.AgXToneMapping : THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.06;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
 
@@ -347,9 +352,11 @@ function initGame(): void {
   };
 
   // --- Instantiate Modules ---
-  const envMap = createSunlitEnvironmentMap(renderer);
+  // Computers light the world from the sky as it is right now; phones keep the fixed sunny map.
+  const skyEnv = REALISTIC ? createDynamicSkyEnvironment(renderer) : null;
   const overworld = createOverworld(canvas, worldCallbacks, modelsAndVfx);
-  overworld.scene.environment = envMap;
+  if (skyEnv) skyEnv.update(overworld.atmosphere.state, 0);
+  overworld.scene.environment = skyEnv ? skyEnv.texture : createSunlitEnvironmentMap(renderer);
   overworld.scene.environmentIntensity = 0.72;
 
   const battle = createFieldBattle(overworld, modelsAndVfx, audio, uiRoot);
@@ -360,7 +367,8 @@ function initGame(): void {
     overworld.camera,
     window.innerWidth,
     window.innerHeight,
-    phone
+    phone,
+    REALISTIC
   );
   if (phone) postFx.resize(window.innerWidth, window.innerHeight, renderer.getPixelRatio());
   const ui = createUiController(uiRoot, uiCallbacks, audio, modelsAndVfx);
@@ -1056,7 +1064,12 @@ function initGame(): void {
     battle.update(dt, elapsed);
     overworld.update(dt, elapsed);
     const air = overworld.atmosphere.state;
-    renderer.toneMappingExposure = air.exposure;
+    renderer.toneMappingExposure = air.exposure * (REALISTIC ? REALISTIC_EXPOSURE * (0.78 + 0.22 * air.daylight) : 1);
+    postFx.setDaylight(air.daylight);
+    if (skyEnv) {
+      skyEnv.update(air, rawDt);
+      overworld.scene.environment = skyEnv.texture;
+    }
     postFx.setBloomStrength((st.mode === 'battle' ? 0.34 : 0.28) + air.bloomBoost);
     postFx.setTint(air.grade);
     if (st.mode !== 'title' && st.mode !== 'battle') {

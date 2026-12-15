@@ -96,3 +96,113 @@ export function createSunlitEnvironmentMap(renderer: THREE.WebGLRenderer): THREE
 
   return envRT.texture;
 }
+
+/** The parts of the sky the reflection map follows (the world's atmosphere state has them all). */
+export interface SkyLightState {
+  hour: number;
+  zenith: THREE.Color;
+  horizon: THREE.Color;
+  hemiGround: THREE.Color;
+  sunDir: THREE.Vector3;
+  sunColor: THREE.Color;
+  sunGlow: number;
+  overcast: number;
+  daylight: number;
+}
+
+export interface DynamicSkyEnvironment {
+  texture: THREE.Texture;
+  /** Re-bakes the reflection map when the sky has moved on enough to notice. */
+  update(sky: SkyLightState, dt: number): void;
+  dispose(): void;
+}
+
+/**
+ * Realistic picture: the light that bounces off every surface comes from the sky as it is right
+ * now (blue noon, orange dusk, dark night, grey rain) instead of one fixed sunny studio. The map is
+ * baked from a tiny gradient sky with a sun disc, and only again when the sky has changed.
+ */
+export function createDynamicSkyEnvironment(renderer: THREE.WebGLRenderer): DynamicSkyEnvironment {
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const envScene = new THREE.Scene();
+  const uniforms = {
+    uZenith: { value: new THREE.Color() },
+    uHorizon: { value: new THREE.Color() },
+    uGround: { value: new THREE.Color() },
+    uSunDir: { value: new THREE.Vector3(0, 1, 0) },
+    uSunColor: { value: new THREE.Color() },
+    uSun: { value: 1 },
+  };
+  const skyMat = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    uniforms,
+    vertexShader: /* glsl */ `
+      varying vec3 vDir;
+      void main() {
+        vDir = normalize(position);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uZenith; uniform vec3 uHorizon; uniform vec3 uGround;
+      uniform vec3 uSunDir; uniform vec3 uSunColor; uniform float uSun;
+      varying vec3 vDir;
+      void main() {
+        vec3 d = normalize(vDir);
+        float up = clamp(d.y, -1.0, 1.0);
+        vec3 sky = mix(uHorizon, uZenith, pow(max(up, 0.0), 0.55));
+        // the ground below the horizon is the lit valley floor, darker than the sky
+        vec3 ground = mix(uHorizon * 0.55, uGround * 0.6, smoothstep(0.0, 0.25, -up));
+        vec3 col = up >= 0.0 ? sky : ground;
+        float s = max(dot(d, normalize(uSunDir)), 0.0);
+        col += uSunColor * (pow(s, 900.0) * 60.0 + pow(s, 12.0) * 0.6) * uSun;
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `,
+  });
+  const skyGeo = new THREE.SphereGeometry(10, 48, 24);
+  envScene.add(new THREE.Mesh(skyGeo, skyMat));
+
+  let target: THREE.WebGLRenderTarget | null = null;
+  const proxy = new THREE.Texture();
+  const api: DynamicSkyEnvironment = {
+    texture: proxy,
+    update: () => undefined,
+    dispose: () => undefined,
+  };
+
+  let lastHour = -99;
+  let lastOvercast = -1;
+  let cooldown = 0;
+  const bake = (): void => {
+    const next = pmrem.fromScene(envScene, 0, 0.1, 100);
+    target?.dispose();
+    target = next;
+    api.texture = next.texture;
+  };
+
+  api.update = (sky: SkyLightState, dt: number): void => {
+    cooldown -= dt;
+    const hourMove = Math.abs(sky.hour - lastHour);
+    const moved = Math.min(hourMove, 24 - hourMove) > 0.2 || Math.abs(sky.overcast - lastOvercast) > 0.08;
+    if (!moved || cooldown > 0) return;
+    cooldown = 1.2;
+    lastHour = sky.hour;
+    lastOvercast = sky.overcast;
+    uniforms.uZenith.value.copy(sky.zenith);
+    uniforms.uHorizon.value.copy(sky.horizon);
+    uniforms.uGround.value.copy(sky.hemiGround);
+    uniforms.uSunDir.value.copy(sky.sunDir);
+    uniforms.uSunColor.value.copy(sky.sunColor);
+    uniforms.uSun.value = sky.sunGlow * (1 - sky.overcast * 0.85) * Math.max(0, Math.min(1, sky.sunDir.y * 4));
+    bake();
+  };
+  api.dispose = (): void => {
+    target?.dispose();
+    skyGeo.dispose();
+    skyMat.dispose();
+    pmrem.dispose();
+  };
+  return api;
+}

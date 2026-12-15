@@ -3,6 +3,7 @@ import { findClip, getModelAsset, instantiateModel } from '../assets/library';
 import type { CharacterModelHandle, NpcRole } from '../types/game';
 import { createContactShadow, createHdrGlowMat, createStdMat } from './materials';
 import { addOutline, applyToonShading } from './toon';
+import { REALISTIC } from '../rendering/quality';
 
 export interface CharacterModelOptions {
   isPlayer?: boolean;
@@ -222,9 +223,9 @@ export function createCharacterModel(options: CharacterModelOptions): CharacterM
     if (!mesh.isMesh) return;
     if (!material) {
       material = (mesh.material as THREE.MeshStandardMaterial).clone();
-      material.roughness = 0.82;
+      material.roughness = REALISTIC ? 0.7 : 0.82;
       material.metalness = 0;
-      applyToonShading(material, 0.25);
+      if (!REALISTIC) applyToonShading(material, 0.25);
       if (!look.original && material.map) material.map = getVariantTexture(material.map, look.body, options);
     }
     mesh.material = material;
@@ -236,7 +237,7 @@ export function createCharacterModel(options: CharacterModelOptions): CharacterM
   });
 
   // The hero gets an ink outline; townsfolk keep the painted shading only (one draw per mesh saved).
-  if (options.isPlayer) addOutline(body);
+  if (options.isPlayer && !REALISTIC) addOutline(body);
   const baseShadowRadius = 0.52;
   const shadowDisc = createContactShadow(baseShadowRadius);
   group.add(shadowDisc);

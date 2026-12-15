@@ -4,6 +4,7 @@ import { getSpecies } from '../data/creatures';
 import type { CreatureAnimState, CreatureAttackStyle, CreatureModelHandle } from '../types/game';
 import { applyGlowWhite, collectGlowMaterials, createContactShadow } from './materials';
 import { addOutline, applyToonShading } from './toon';
+import { REALISTIC } from '../rendering/quality';
 
 /**
  * Creatures are rigged, hand-animated models (see CREDITS.md). Three body plans share three
@@ -219,9 +220,9 @@ export function createCreatureModel(speciesId: string): CreatureModelHandle {
     const mesh = o as THREE.Mesh;
     if (!mesh.isMesh) return;
     const mat = (mesh.material as THREE.MeshStandardMaterial).clone();
-    mat.roughness = 0.78;
+    mat.roughness = REALISTIC ? 0.62 : 0.78;
     mat.metalness = 0;
-    applyToonShading(mat, 0.3);
+    if (!REALISTIC) applyToonShading(mat, 0.3);
     mesh.material = mat;
     mesh.castShadow = true;
     mesh.receiveShadow = false;
@@ -234,7 +235,7 @@ export function createCreatureModel(speciesId: string): CreatureModelHandle {
 
   const glowEntries = collectGlowMaterials(model);
   // Ink outline, added after the glow list so flashes only touch the real materials.
-  addOutline(model);
+  if (!REALISTIC) addOutline(model);
 
   // ==========================
   // SKELETAL ANIMATION
