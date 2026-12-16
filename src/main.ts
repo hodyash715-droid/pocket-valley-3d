@@ -12,6 +12,7 @@ import { startApp } from './app/install';
 import { modelsAndVfx } from './models';
 import { createDynamicSkyEnvironment, createSunlitEnvironmentMap } from './rendering/environment';
 import { REALISTIC, getQualitySettings, onQualityChange } from './rendering/quality';
+import { lensEvents } from './rendering/battleLens';
 import { createPostFxPipeline } from './rendering/postfx';
 import { gameStore } from './state/gameStore';
 import {
@@ -1075,6 +1076,8 @@ function initGame(): void {
   let lastMinimapFacing = Number.NaN;
   let minimapTimer = 0;
 
+  const lensMid = new THREE.Vector3();
+  const lensNdc = new THREE.Vector3();
   const tick = (now: number): void => {
     requestAnimationFrame(tick);
     const rawDt = (now - lastTime) / 1000;
@@ -1135,6 +1138,28 @@ function initGame(): void {
         ? { rain: 'Rain', storm: 'Thunderstorm', snow: 'Snowfall', ash: 'Falling ash' }[icon as 'rain' | 'storm' | 'snow' | 'ash']
         : icon === 'cloud' ? 'Cloudy' : night ? 'Clear night' : 'Clear skies';
       ui.setSky(air.hour, icon, label);
+    }
+    if (REALISTIC) {
+      // battle lens: keep the two fighters sharp, let the arena behind them go soft
+      const cam = overworld.camera;
+      const fld = overworld.field;
+      let focus: number | null = null;
+      if (st.mode === 'battle' && fld.focus) {
+        const a = fld.target ?? fld.focus;
+        const b = fld.lookAt ?? a;
+        lensMid.set((a.x + b.x) / 2, (a.y + b.y) / 2 + 0.5, (a.z + b.z) / 2);
+        focus = cam.position.distanceTo(lensMid);
+      }
+      postFx.setLens(cam, focus, dt);
+      const hit = lensEvents.pending;
+      if (hit) {
+        lensEvents.pending = null;
+        lensNdc.copy(hit.pos).project(cam);
+        // only blows that matter bend the lens; every blow still lights its spot
+        if (hit.power >= 0.5 && lensNdc.z < 1) {
+          postFx.lensHit(new THREE.Vector2(lensNdc.x * 0.5 + 0.5, lensNdc.y * 0.5 + 0.5), hit.power, hit.color);
+        }
+      }
     }
     postFx.render(overworld.scene, overworld.camera);
     if (st.mode !== 'battle') {

@@ -95,6 +95,8 @@ export interface FieldAccess {
   punch?(amount: number): void;
   /** Camera shake impulse (0..1). */
   shake?(amount: number): void;
+  /** A blow lands here: lights the spot and bends the lens (realistic picture; power 0..1). */
+  impact?(pos: THREE.Vector3, color: number, power: number): void;
   /** Ground dust puff. */
   dust?(x: number, z: number, count: number, power: number): void;
   /** Short gesture on the hero (throwing a seed, cheering a win). */

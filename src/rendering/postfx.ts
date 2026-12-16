@@ -6,6 +6,7 @@ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { N8AOPass } from 'n8ao';
 import { getQualitySettings, onQualityChange, type QualitySettings } from './quality';
+import { createBattleLens, type BattleLens } from './battleLens';
 import { createVolumetricPass, type VolumetricPass, type VolumetricState } from './volumetricFog';
 
 /**
@@ -139,6 +140,10 @@ export interface PostFxPipeline {
   setDaylight(daylight: number): void;
   /** Turns the contact-shadow pass on or off (realistic picture only; a slow computer drops it). */
   setAoEnabled(on: boolean): void;
+  /** Realistic picture: battle depth of field (distance to keep sharp, or null) and lens timing. */
+  setLens(camera: THREE.PerspectiveCamera, focus: number | null, dt: number): void;
+  /** Realistic picture: a heavy blow bends the lens at this screen point (0..1 uv). */
+  lensHit(uv: THREE.Vector2, power: number, color: number): void;
   dispose(): void;
 }
 
@@ -186,6 +191,9 @@ export function createPostFxPipeline(
     let aoPass: N8AOPass | null = null;
     let volPass: VolumetricPass | null = null;
     let volState: VolumetricState | null = null;
+    let lens: BattleLens | null = null;
+    let pixelW = Math.max(1, width) * Math.min(window.devicePixelRatio || 1, 2);
+    let pixelH = Math.max(1, height) * Math.min(window.devicePixelRatio || 1, 2);
     if (realistic) {
       aoPass = new N8AOPass(initialScene, initialCamera, Math.max(1, width), Math.max(1, height));
       if (isWebGL2) aoPass.beautyRenderTarget.samples = 4;
@@ -215,11 +223,19 @@ export function createPostFxPipeline(
       applyVolQuality(getQualitySettings());
       onQualityChange(applyVolQuality);
       composer.addPass(volPass.pass);
+      lens = createBattleLens();
+      lens.setDepth(aoPass.beautyRenderTarget.depthTexture);
+      const applyLensQuality = (q: QualitySettings): void =>
+        q.label === 'Ultra' ? lens?.setMaxBlur(12, 0.6) : lens?.setMaxBlur(9, 0.85);
+      applyLensQuality(getQualitySettings());
+      onQualityChange(applyLensQuality);
+      composer.addPass(lens.dof);
       if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__pvAo = aoPass;
     } else {
       composer.addPass(renderPass);
     }
     composer.addPass(bloomPass);
+    if (lens) composer.addPass(lens.impact);
     composer.addPass(gradePass);
     composer.addPass(outputPass);
 
@@ -239,6 +255,7 @@ export function createPostFxPipeline(
             volPass.update(camera, scene, volState, performance.now() / 1000);
           }
         }
+        lens?.setDepth(aoPass?.beautyRenderTarget.depthTexture ?? null);
         composer.render();
       },
       resize(w: number, h: number, pixelRatio?: number): void {
@@ -247,6 +264,8 @@ export function createPostFxPipeline(
         const ratio = pixelRatio ?? Math.min(window.devicePixelRatio || 1, 2);
         composer.setPixelRatio(ratio);
         composer.setSize(safeW, safeH);
+        pixelW = safeW * ratio;
+        pixelH = safeH * ratio;
         bloomPass.resolution.set(safeW, safeH);
         if (lite) bloomPass.setSize(Math.max(1, (safeW * ratio) / 2), Math.max(1, (safeH * ratio) / 2));
       },
@@ -264,6 +283,12 @@ export function createPostFxPipeline(
       },
       setVolumetrics(state: VolumetricState): void {
         volState = state;
+      },
+      setLens(camera: THREE.PerspectiveCamera, focus: number | null, dt: number): void {
+        lens?.update(camera, focus, dt, pixelW, pixelH);
+      },
+      lensHit(uv: THREE.Vector2, power: number, color: number): void {
+        lens?.hit(uv, power, color);
       },
       setDaylight(daylight: number): void {
         if (realistic) gradePass.uniforms.uSaturation.value = 0.72 + 0.34 * daylight;
@@ -300,6 +325,12 @@ export function createPostFxPipeline(
         // no-op
       },
       setVolumetrics(): void {
+        // no-op
+      },
+      setLens(): void {
+        // no-op
+      },
+      lensHit(): void {
         // no-op
       },
       dispose(): void {

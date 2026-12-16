@@ -1347,6 +1347,7 @@ export function createFieldBattle(
       d.rollV -= side * 5.5 * power;
       d.squashV += 3.4 * power;
       fx.spawnImpactStreaks?.(center(target.pos), kx / kl, kz / kl, new THREE.Color(TYPE_COLORS[move.type]).getHex(), strong);
+      field.impact?.(center(target.pos), new THREE.Color(TYPE_COLORS[move.type]).getHex(), signature ? 1 : strong ? 0.7 : 0.35);
     }
     const push = (signature ? 8 : strong ? 5.2 : 3.4) * (target === foe && ctx.kind !== 'wild' ? 0.7 : 1);
     target.knockX = (kx / kl) * push;
@@ -1804,5 +1805,16 @@ export function createFieldBattle(
     for (const mon of ctx.enemyParty) if (mon.currentHp > 1) mon.currentHp = 1;
   }
 
-  return { start, update, fillBurst, weakenFoes };
+  /** Dev helper: the lead partner's first damaging move lands on the opponent right now. */
+  function testHit() {
+    const f = allies[0];
+    if (!f || !foe) return false;
+    const index = Math.max(0, f.moves.findIndex((m) => m.power > 0));
+    const move = f.moves[index];
+    f.cast = { move, index, target: foe, aim: foe.pos.clone(), hit: clock, lock: ALLY_LOCK, fired: true, leapFrom: null, signature: false };
+    impact(f);
+    return true;
+  }
+
+  return { start, update, fillBurst, weakenFoes, testHit };
 }

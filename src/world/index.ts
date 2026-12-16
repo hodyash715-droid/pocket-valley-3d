@@ -57,6 +57,7 @@ import { upgradeKitMaterial, upgradeWorldSurfaces } from '../rendering/pbrSurfac
 import { getKitMaterial } from '../assets/library';
 import { toonRimUniform } from '../models/toon';
 import { livingFillUniform } from '../rendering/livingSurfaces';
+import { lensEvents } from '../rendering/battleLens';
 import { REALISTIC, getQualitySettings, onQualityChange } from '../rendering/quality';
 
 export { createWorldTextures } from '../textures/proceduralTextures';
@@ -465,7 +466,15 @@ export function createOverworld(
   let battlePitch = 0.5;
   let battleZoom = 0;
   let cameraShake = 0;
+  const WHITE_HOT = new THREE.Color(1, 0.95, 0.85);
   let cameraPunch = 0;
+  // Realistic picture: a blow lights its surroundings for a split second (one light, always present,
+  // so no shader ever has to be rebuilt when it fires)
+  const impactLight = REALISTIC ? new THREE.PointLight(0xffffff, 0, 11, 2) : null;
+  if (impactLight) {
+    impactLight.castShadow = false;
+    scene.add(impactLight);
+  }
   let punchApplied = 0;
   let battleBulk = 1;
   let shakeClock = 0;
@@ -762,6 +771,13 @@ export function createOverworld(
       cameraPunch = Math.min(1, Math.max(cameraPunch, amount));
     },
     dust: spawnDust,
+    impact(pos: THREE.Vector3, color: number, power: number) {
+      if (!impactLight) return;
+      impactLight.position.set(pos.x, pos.y + 0.4, pos.z);
+      impactLight.color.setHex(color).lerp(WHITE_HOT, 0.35);
+      impactLight.intensity = Math.max(impactLight.intensity, 26 + 60 * power);
+      lensEvents.pending = { pos: pos.clone(), color, power };
+    },
   };
 
   /** Finds the closest valid interactable within INTERACT_RANGE (2.9 units). */
@@ -1925,6 +1941,10 @@ export function createOverworld(
       // A heavy hit punches the lens in for a moment, on top of the eased field of view
       const punchNow = field.focus && cameraPunch > 0.004 ? cameraPunch * cameraPunch * 4.2 : 0;
       cameraPunch *= Math.exp(-6.5 * dt);
+      if (impactLight && impactLight.intensity > 0) {
+        impactLight.intensity *= Math.exp(-13 * dt);
+        if (impactLight.intensity < 0.05) impactLight.intensity = 0;
+      }
       const easedFov = camera.fov + punchApplied;
       if (Math.abs(easedFov - targetFov) > 0.02 || punchNow !== punchApplied) {
         const next = easedFov + (targetFov - easedFov) * (1 - Math.exp(-7.5 * dt));
@@ -2015,6 +2035,12 @@ export function createOverworld(
         camera.position.lerp(camGoalPos, 1 - Math.exp(-(cine ? 5.2 : 6.5) * dt));
         camTarget.lerp(camDesiredTarget, 1 - Math.exp(-9 * dt));
         camera.lookAt(camTarget);
+        if (REALISTIC) {
+          // a hand-held lens: a slow, barely-there drift so the duel never looks like a locked tripod
+          camera.rotateX(Math.sin(elapsed * 0.53) * 0.0032 + Math.sin(elapsed * 1.31 + 1.7) * 0.0014);
+          camera.rotateY(Math.sin(elapsed * 0.41 + 0.6) * 0.0038 + Math.sin(elapsed * 1.07 + 2.9) * 0.0012);
+          camera.rotateZ(Math.sin(elapsed * 0.37 + 4.1) * 0.0022);
+        }
         updateSunShadowFrustum(centerX, centerY, centerZ);
       } else if (cameraMode === 'diorama') {
         const lookAheadX = field.focus ? focusX : focusX + Math.sin(playerFacing) * 0.9;
