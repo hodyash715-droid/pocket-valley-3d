@@ -35,7 +35,8 @@ function appShell(outDir: string): Plugin {
         }
       };
       walk(outDir);
-      const kept = files.filter((file) => file !== 'sw.js' && file !== 'index.html').sort();
+      // high-detail creature models are for computers only: phones never download them up front
+      const kept = files.filter((file) => file !== 'sw.js' && file !== 'index.html' && !/(^|\/)hd-/.test(file)).sort();
       const hash = createHash('sha1');
       for (const file of ['index.html', ...kept]) hash.update(file).update(readFileSync(join(outDir, file)));
       const version = hash.digest('hex').slice(0, 12);
@@ -64,7 +65,11 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     caches.open(CACHE).then(async (cache) => {
       const hit = await cache.match(request.mode === 'navigate' ? './' : request, { ignoreSearch: true });
-      return hit || fetch(request);
+      if (hit) return hit;
+      const response = await fetch(request);
+      // computers fetch the high-detail models on first use; keep them for offline play
+      if (response.ok && /\/hd-[^/]*$/.test(new URL(request.url).pathname)) cache.put(request, response.clone());
+      return response;
     })
   );
 });

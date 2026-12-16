@@ -46,7 +46,10 @@ const DofShader = {
     // blur size in pixels: grows behind the fighters, and a little for things almost touching the lens
     float blurSize(float dist) {
       float far = clamp((dist - uFocus * 1.35) / (uFocus * 2.2), 0.0, 1.0);
-      float near = clamp((uFocus * 0.42 - dist) / (uFocus * 0.42), 0.0, 1.0) * 0.7;
+      // only things really close to the lens: with the camera swung in on a fighter, its own arm or belly
+      // can be well inside the focus distance and must stay sharp (it used to blur into a pale ghost)
+      float nearEdge = min(uFocus * 0.42, 1.2);
+      float near = clamp((nearEdge - dist) / nearEdge, 0.0, 1.0) * 0.7;
       return max(far, near) * uMaxBlur * uAmount;
     }
     void main() {

@@ -131,6 +131,7 @@ uniform vec3 uLsFillColor;
 uniform float uLsPeople;
 uniform float uLsMetalLook;
 uniform float uLsDetail;
+uniform float uLsTone;
 varying float vLsOcc;
 varying float vLsBody;
 // creatures: relief and colour detail only on the body's own colours; people keep it everywhere
@@ -271,7 +272,7 @@ const FRAG_MATERIAL = /* glsl */ `
     #endif
     // colour detail: no living thing is one flat paint colour
     vec3 lp2 = vLsRest * uLsScale;
-    float keepD = (1.0 - lsGloss) * uLsDetail * lsBodyMask();
+    float keepD = (1.0 - lsGloss) * uLsDetail * uLsTone * lsBodyMask();
     // broad mottling and a slight shift of shade across the body
     float mot = lsNoise(lp2 * 3.1) * 0.6 + lsNoise(lp2 * 7.7) * 0.4;
     float tone = 1.0 + (mot - 0.5) * 0.22 * keepD;
@@ -330,6 +331,8 @@ interface LivingOptions {
   people?: boolean;
   /** People only: how readily plain greys read as metal (armour). */
   metalLook?: number;
+  /** Rebuilt model with baked detail textures: no procedural relief or colour detail on top. */
+  baked?: boolean;
   /** Fur shell layer material: hair length in model units and strands per metre. */
   shell?: { furLen: number; strandFreq: number };
 }
@@ -340,7 +343,8 @@ export function makeLivingMaterial(src: THREE.MeshStandardMaterial, opts: Living
   const mat = new THREE.MeshPhysicalMaterial();
   THREE.MeshStandardMaterial.prototype.copy.call(mat, src);
   mat.metalness = 0;
-  mat.roughness = f.rough;
+  // a baked roughness map already holds the surface's own shine
+  mat.roughness = opts.baked && src.roughnessMap ? 1 : f.rough;
   mat.sheen = f.sheen;
   mat.sheenRoughness = f.sheenRough;
   mat.sheenColor.setRGB(1, 1, 1);
@@ -353,7 +357,7 @@ export function makeLivingMaterial(src: THREE.MeshStandardMaterial, opts: Living
   const uniforms = {
     uLsScale: { value: opts.worldScale },
     uLsBumpFreq: { value: f.bumpFreq },
-    uLsBump: { value: f.bump },
+    uLsBump: { value: opts.baked ? 0 : f.bump },
     uLsPattern: { value: f.pattern },
     uLsSss: { value: new THREE.Vector3(...f.sss) },
     uLsWrap: { value: f.wrap },
@@ -363,6 +367,7 @@ export function makeLivingMaterial(src: THREE.MeshStandardMaterial, opts: Living
     uLsPeople: { value: opts.people ? 1 : 0 },
     uLsMetalLook: { value: opts.metalLook ?? 0 },
     uLsDetail: { value: opts.people ? 0 : 1 },
+    uLsTone: { value: opts.baked ? 0 : 1 },
     uLsFurLen: { value: opts.shell?.furLen ?? 0 },
     uLsStrandFreq: { value: opts.shell?.strandFreq ?? 90 },
   };

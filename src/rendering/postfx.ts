@@ -238,7 +238,7 @@ export function createPostFxPipeline(
       applyLensQuality(getQualitySettings());
       onQualityChange(applyLensQuality);
       composer.addPass(lens.dof);
-      if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__pvAo = aoPass;
+      if (import.meta.env.DEV) Object.assign(window as unknown as Record<string, unknown>, { __pvAo: aoPass, __pvVol: volPass.pass, __pvDof: lens.dof });
     } else {
       composer.addPass(renderPass);
     }

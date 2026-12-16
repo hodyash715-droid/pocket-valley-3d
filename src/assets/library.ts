@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { REALISTIC } from '../rendering/quality';
 
 /**
  * Real, rigged and animated 3D models (glTF binaries in ./models).
@@ -12,7 +14,16 @@ export interface ModelAsset {
   clips: THREE.AnimationClip[];
 }
 
-const urls = import.meta.glob('./models/*.glb', { query: '?url', import: 'default', eager: true }) as Record<string, string>;
+const baseUrls = import.meta.glob('./models/*.glb', { query: '?url', import: 'default', eager: true }) as Record<string, string>;
+/**
+ * Computers with the realistic picture also load the rebuilt high-detail creatures (hd-<model>.glb).
+ * Only the app build and the dev server carry them: the one-file game stays its old size.
+ */
+const hdUrls: Record<string, string> =
+  import.meta.env.MODE === 'app' || import.meta.env.DEV
+    ? (import.meta.glob('./models-hd/*.glb', { query: '?url', import: 'default', eager: true }) as Record<string, string>)
+    : {};
+const urls: Record<string, string> = baseUrls;
 const assets = new Map<string, ModelAsset>();
 let loading: Promise<void> | null = null;
 
@@ -29,28 +40,56 @@ async function fetchBuffer(url: string): Promise<ArrayBuffer> {
   return response.arrayBuffer();
 }
 
+function makeLoader(): GLTFLoader {
+  const loader = new GLTFLoader();
+  loader.setMeshoptDecoder(MeshoptDecoder);
+  return loader;
+}
+
+function store(name: string, gltf: { scene: THREE.Object3D; animations: THREE.AnimationClip[] }): void {
+  gltf.scene.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    const mat = mesh.material as THREE.MeshStandardMaterial;
+    if (mat.map) mat.map.anisotropy = 4;
+  });
+  if (name === KIT) prepareKit(gltf.scene);
+  assets.set(name, { scene: gltf.scene, clips: gltf.animations });
+}
+
+const modelName = (path: string): string => path.slice(path.lastIndexOf('/') + 1).replace(/\.glb$/, '');
+
 export function loadModelLibrary(onProgress?: (done: number, total: number) => void): Promise<void> {
   loading ??= (async () => {
-    const loader = new GLTFLoader();
+    const loader = makeLoader();
     const entries = Object.entries(urls);
     let done = 0;
     await Promise.all(
       entries.map(async ([path, url]) => {
-        const name = path.slice(path.lastIndexOf('/') + 1).replace(/\.glb$/, '');
-        const gltf = await loader.parseAsync(await fetchBuffer(url), '');
-        gltf.scene.traverse((o) => {
-          const mesh = o as THREE.Mesh;
-          if (!mesh.isMesh) return;
-          const mat = mesh.material as THREE.MeshStandardMaterial;
-          if (mat.map) mat.map.anisotropy = 4;
-        });
-        if (name === KIT) prepareKit(gltf.scene);
-        assets.set(name, { scene: gltf.scene, clips: gltf.animations });
+        store(modelName(path), await loader.parseAsync(await fetchBuffer(url), ''));
         onProgress?.(++done, entries.length);
       })
     );
+    if (REALISTIC) void loadHighDetailModels();
   })();
   return loading;
+}
+
+/**
+ * The high-detail creatures arrive after the game has started, one by one, so they never delay boot.
+ * A creature built after its model arrived uses it; one already on screen keeps its usual model.
+ * A model that fails (offline, say) is skipped: the creature simply keeps its usual look.
+ */
+async function loadHighDetailModels(): Promise<void> {
+  const loader = makeLoader();
+  for (const [path, url] of Object.entries(hdUrls)) {
+    try {
+      store(modelName(path), await loader.parseAsync(await fetchBuffer(url), ''));
+    } catch {
+      /* keep the usual model */
+    }
+  }
+  (globalThis as { __pvHdReady?: boolean }).__pvHdReady = true;
 }
 
 export function hasModelAsset(name: string): boolean {

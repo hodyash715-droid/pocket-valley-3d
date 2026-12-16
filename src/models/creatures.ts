@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { findClip, getModelAsset, instantiateModel } from '../assets/library';
+import { findClip, getModelAsset, instantiateModel, hasModelAsset } from '../assets/library';
 import { getSpecies } from '../data/creatures';
 import type { CreatureAnimState, CreatureAttackStyle, CreatureModelHandle } from '../types/game';
 import { applyGlowWhite, collectGlowMaterials, createContactShadow } from './materials';
@@ -218,7 +218,10 @@ export function createCreatureModel(speciesId: string): CreatureModelHandle {
   // rigRoot carries the quick procedural impulses; the skeleton animates inside it.
   const rigRoot = new THREE.Group();
   group.add(rigRoot);
-  const model = instantiateModel(look.asset);
+  // computers: the rebuilt high-detail model when there is one (same skeleton, so the same clips play)
+  const hdName = `hd-${look.asset}`;
+  const hd = REALISTIC && hasModelAsset(hdName);
+  const model = instantiateModel(hd ? hdName : look.asset);
   model.scale.setScalar(fit.scale);
   model.position.y = fit.lift;
   rigRoot.add(model);
@@ -237,9 +240,9 @@ export function createCreatureModel(speciesId: string): CreatureModelHandle {
       mesh.getWorldScale(meshScale);
       const src = mesh.material as THREE.MeshStandardMaterial;
       // real surfaces: skin, fur, scales, wet hide, leaves, rock or crystal, by what the creature is
-      mesh.material = makeLivingMaterial(src, { family, worldScale: meshScale.x });
+      mesh.material = makeLivingMaterial(src, { family, worldScale: meshScale.x, baked: hd });
       const skinned = mesh as THREE.SkinnedMesh;
-      if (family === 'fur' && skinned.isSkinnedMesh) {
+      if (family === 'fur' && skinned.isSkinnedMesh && !hd) {
         // a real coat: thin layers over the skin that keep only the hairs, moving with the body
         const shell = new THREE.SkinnedMesh(
           makeShellGeometry(skinned.geometry, FUR_LAYERS),
