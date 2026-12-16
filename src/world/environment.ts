@@ -6,6 +6,7 @@ import { getKitBounds, getKitPiece } from '../assets/library';
 import type { AtmosphereState } from './atmosphere';
 import { isTouchDevice } from '../input/touch';
 import { REALISTIC } from '../rendering/quality';
+import { createRealisticWaterMaterial, registerWaterArea } from '../rendering/realisticWater';
 import { createAmbientLife } from './ambientLife';
 import { getGroundHeight, isInsideStoryGate, isWithinWalkableZones } from './terrain';
 
@@ -1195,9 +1196,11 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
   }
 
   // --- 4. Custom GLSL Stylized Animated Water (South Lake & Meadow Trail Pond) ---
-  const lakeWaterMat = createStylizedWaterMaterial(OVERWORLD_SUN_DIR, 'lake');
-  const pondWaterMat = createStylizedWaterMaterial(OVERWORLD_SUN_DIR, 'pond');
-  const fountainWaterMat = createStylizedWaterMaterial(OVERWORLD_SUN_DIR, 'fountain');
+  // computers with the realistic picture get mirroring water (rendering/realisticWater.ts)
+  const makeWater = REALISTIC ? createRealisticWaterMaterial : createStylizedWaterMaterial;
+  const lakeWaterMat = makeWater(OVERWORLD_SUN_DIR, 'lake');
+  const pondWaterMat = makeWater(OVERWORLD_SUN_DIR, 'pond');
+  const fountainWaterMat = makeWater(OVERWORLD_SUN_DIR, 'fountain');
   shaderMaterials.push(lakeWaterMat, pondWaterMat, fountainWaterMat);
 
   // Expansive sunlit South Bay Lake stretching out toward the misty southern bay headlands!
@@ -1206,6 +1209,7 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
   southLake.rotation.x = -Math.PI / 2;
   southLake.position.set(-14, -0.02, 68.5);
   root.add(southLake);
+  if (REALISTIC) registerWaterArea({ box: new THREE.Box3(new THREE.Vector3(-164, -0.2, 20.5), new THREE.Vector3(136, 0.2, 116.5)), mat: lakeWaterMat });
 
   // Warm sandy shoreline beach
   const sandMat = new THREE.MeshStandardMaterial({
@@ -1307,6 +1311,12 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
   pondWater.rotation.x = -Math.PI / 2;
   pondWater.position.y = 0.04;
   pondGroup.add(pondWater);
+  if (REALISTIC) {
+    registerWaterArea({
+      box: new THREE.Box3(new THREE.Vector3(pondDef.x - 3.3, -0.2, pondDef.z - 3.3), new THREE.Vector3(pondDef.x + 3.3, 0.2, pondDef.z + 3.3)),
+      mat: pondWaterMat,
+    });
+  }
 
   const rimRockMat = new THREE.MeshStandardMaterial({
     color: 0x8a8578,
@@ -2363,6 +2373,8 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
         mat.uniforms.uFogNear.value = a.fogNear;
         mat.uniforms.uFogFar.value = a.fogFar;
         mat.uniforms.uLight.value.copy(a.waterLight);
+        // realistic water: the glitter uses the same sun (or moon) the world is lit by
+        mat.uniforms.uSunColor?.value.copy(a.sunColor).multiplyScalar(a.sunIntensity * (1.1 + 1.4 * a.daylight));
       }
       // Lanterns smoulder by day and burn bright at night; fireflies take over from pollen.
       warmTrailLampMat.emissiveIntensity = 0.7 + a.lamps * 2.3;

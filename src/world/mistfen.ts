@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import type { WorldTextureSet } from '../textures/proceduralTextures';
 import { WORLD_LAYOUT } from '../data/worldLayout';
+import { REALISTIC } from '../rendering/quality';
+import { createRealisticWaterMaterial, registerWaterArea } from '../rendering/realisticWater';
 
 /*
  * Mistfen Marsh and Stormspire Hall, north of Sunlit Forest (open with the Ember Crest).
@@ -95,9 +97,17 @@ export function buildMistfen(textures: WorldTextureSet): MistfenHandle {
   }
 
   // ---------- Pools with lily pads and reeds ----------
-  const water = track(
-    new THREE.MeshStandardMaterial({ color: 0x2f6a63, roughness: 0.08, metalness: 0.15, transparent: true, opacity: 0.9, emissive: 0x0b2f33, emissiveIntensity: 0.3 })
+  // computers with the realistic picture: dark still marsh water that mirrors reeds and sky
+  const water: THREE.Material = track(
+    REALISTIC
+      ? createRealisticWaterMaterial(new THREE.Vector3(0.4, 0.8, 0.3), 'marsh')
+      : new THREE.MeshStandardMaterial({ color: 0x2f6a63, roughness: 0.08, metalness: 0.15, transparent: true, opacity: 0.9, emissive: 0x0b2f33, emissiveIntensity: 0.3 })
   );
+  if (REALISTIC && POOLS.length) {
+    const box = new THREE.Box3();
+    for (const p of POOLS) box.expandByPoint(new THREE.Vector3(p.x - p.w, -0.2, p.z - p.d)).expandByPoint(new THREE.Vector3(p.x + p.w, 0.2, p.z + p.d));
+    registerWaterArea({ box, mat: water });
+  }
   const padMat = std(0x4c9a47);
   const reedMat = std(0x6f8f3a);
   const cattailMat = std(0x6b4423);

@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import type { WorldTextureSet } from '../textures/proceduralTextures';
 import { isWithinWalkableZones } from './terrain';
+import { REALISTIC } from '../rendering/quality';
+import { createRealisticWaterMaterial, registerWaterArea } from '../rendering/realisticWater';
 
 /*
  * Frostveil Isle: a snowy island far north across the sea, reached only on Captain Merrow's ferry
@@ -81,8 +83,18 @@ export function buildFrostveil(textures: WorldTextureSet): FrostveilHandle {
   const { x: CX, z: CZ } = FROSTVEIL_CENTER;
 
   // ---------- Sea, shore and snow ----------
-  const sea = std(0x2d6b93, { roughness: 0.18, metalness: 0.25 });
-  flat(520, 520, sea, CX, -0.06, CZ);
+  // computers with the realistic picture: open sea with swell, mirror image and surf on the shore
+  let sea: THREE.Material = std(0x2d6b93, { roughness: 0.18, metalness: 0.25 });
+  if (REALISTIC) {
+    const seaMat = createRealisticWaterMaterial(new THREE.Vector3(0.4, 0.8, 0.3), 'sea');
+    seaMat.uniforms.uCenter.value.set(CX, CZ);
+    sea = track(seaMat);
+    registerWaterArea({ box: new THREE.Box3(new THREE.Vector3(CX - 260, -0.2, CZ - 260), new THREE.Vector3(CX + 260, 0.2, CZ + 260)), mat: seaMat });
+  }
+  const seaMesh = REALISTIC
+    ? add(track(new THREE.PlaneGeometry(520, 520, 104, 104)), sea, CX, -0.06, CZ)
+    : flat(520, 520, sea, CX, -0.06, CZ);
+  if (REALISTIC) seaMesh.rotation.set(-Math.PI / 2, 0, 0);
   const disc = track(new THREE.CircleGeometry(1, 72));
   const shore = add(disc, std(0x9fb2bd, { map: tex(textures.dirtTrail, 14, 14), roughness: 0.95 }), CX, -0.03, CZ);
   shore.rotation.x = -Math.PI / 2;

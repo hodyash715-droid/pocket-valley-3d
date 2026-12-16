@@ -8,6 +8,7 @@ import { getZoneAt, getZoneById, WORLD_LAYOUT } from './data/worldLayout';
 import { loadModelLibrary } from './assets/library';
 import { loadPbrSurfaces, rainTimeUniform, rainUniform, wetUniform } from './rendering/pbrSurfaces';
 import { createDenseGrass } from './world/denseGrass';
+import { createWaterMirror, setWaterEnvironment, setWaterRain } from './rendering/realisticWater';
 import { startApp } from './app/install';
 import { modelsAndVfx } from './models';
 import { createDynamicSkyEnvironment, createSunlitEnvironmentMap } from './rendering/environment';
@@ -365,6 +366,12 @@ function initGame(): void {
   const battle = createFieldBattle(overworld, modelsAndVfx, audio, uiRoot);
   // Computers: real grass blades around the camera, grown from the world's own grass surfaces
   const denseGrass = REALISTIC ? createDenseGrass(renderer, overworld.scene) : null;
+  // Computers: lakes, ponds and the sea mirror the world (one flipped render a frame, when water is near)
+  const waterMirror = REALISTIC ? createWaterMirror(renderer) : null;
+  if (waterMirror && denseGrass) {
+    const gm = denseGrass.mesh.material;
+    for (const m of Array.isArray(gm) ? gm : [gm]) waterMirror.hide.add(m);
+  }
   const grassAhead = new THREE.Vector3();
   const volState = {
     lightDir: new THREE.Vector3(0, 1, 0),
@@ -1162,12 +1169,14 @@ function initGame(): void {
       const wetRate = raining > wetUniform.value ? 0.05 : 0.008;
       wetUniform.value += Math.sign(raining - wetUniform.value) * Math.min(Math.abs(raining - wetUniform.value), wetRate * dt);
       rainUniform.value = raining;
+      setWaterRain(raining);
       rainTimeUniform.value = elapsed;
       postFx.setVolumetrics(volState);
     }
     if (skyEnv) {
       skyEnv.update(air, rawDt);
       overworld.scene.environment = skyEnv.texture;
+      setWaterEnvironment(skyEnv.texture, overworld.scene.environmentIntensity);
     }
     postFx.setBloomStrength((st.mode === 'battle' ? 0.34 : 0.28) + air.bloomBoost);
     postFx.setTint(air.grade);
@@ -1203,6 +1212,10 @@ function initGame(): void {
           postFx.lensHit(new THREE.Vector2(lensNdc.x * 0.5 + 0.5, lensNdc.y * 0.5 + 0.5), hit.power, hit.color);
         }
       }
+    }
+    if (waterMirror) {
+      const mirrorScale = (window as unknown as { __pvNoMirror?: boolean }).__pvNoMirror ? 0 : getQualitySettings().waterReflect;
+      waterMirror.render(overworld.scene, overworld.camera, mirrorScale);
     }
     postFx.render(overworld.scene, overworld.camera);
     if (fpsMeter && fpsMeter.style.display !== 'none') {
