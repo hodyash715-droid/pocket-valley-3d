@@ -6,6 +6,7 @@ import { applyGlowWhite, collectGlowMaterials, createContactShadow } from './mat
 import { addOutline, applyToonShading } from './toon';
 import { REALISTIC } from '../rendering/quality';
 import { creatureFamily, makeLivingMaterial } from '../rendering/livingSurfaces';
+import { bakeCreatureOcclusion, makeShellGeometry } from '../rendering/creatureDetail';
 
 /**
  * Creatures are rigged, hand-animated models (see CREDITS.md). Three body plans share three
@@ -198,6 +199,11 @@ function fitAsset(look: CreatureLook, speciesScale: number): AssetFit {
   return fit;
 }
 
+/** Fur coat on computers: layers, hair length in metres, hairs per metre. */
+const FUR_LAYERS = 16;
+const FUR_LENGTH = 0.07;
+const FUR_STRANDS = 42;
+
 export function createCreatureModel(speciesId: string): CreatureModelHandle {
   const species = getSpecies(speciesId);
   const look = LOOKS[species.id] ?? LOOKS.emberkit;
@@ -219,17 +225,37 @@ export function createCreatureModel(speciesId: string): CreatureModelHandle {
 
   model.updateMatrixWorld(true);
   const meshScale = new THREE.Vector3();
+  // computers: each model learns once where its own body shades itself (geometry is shared)
+  if (REALISTIC) bakeCreatureOcclusion(model);
+  const family = creatureFamily(look.asset, species.type);
+  const furShells: THREE.SkinnedMesh[] = [];
   model.traverse((o) => {
     const mesh = o as THREE.Mesh;
     if (!mesh.isMesh) return;
     if (REALISTIC) {
       // the relief is laid out on the mesh's own rest shape: find how big one of its units is in metres
       mesh.getWorldScale(meshScale);
+      const src = mesh.material as THREE.MeshStandardMaterial;
       // real surfaces: skin, fur, scales, wet hide, leaves, rock or crystal, by what the creature is
-      mesh.material = makeLivingMaterial(mesh.material as THREE.MeshStandardMaterial, {
-        family: creatureFamily(look.asset, species.type),
-        worldScale: meshScale.x,
-      });
+      mesh.material = makeLivingMaterial(src, { family, worldScale: meshScale.x });
+      const skinned = mesh as THREE.SkinnedMesh;
+      if (family === 'fur' && skinned.isSkinnedMesh) {
+        // a real coat: thin layers over the skin that keep only the hairs, moving with the body
+        const shell = new THREE.SkinnedMesh(
+          makeShellGeometry(skinned.geometry, FUR_LAYERS),
+          makeLivingMaterial(src, { family, worldScale: meshScale.x, shell: { furLen: FUR_LENGTH / meshScale.x, strandFreq: FUR_STRANDS } })
+        );
+        shell.name = `${mesh.name}-fur`;
+        shell.position.copy(mesh.position);
+        shell.quaternion.copy(mesh.quaternion);
+        shell.scale.copy(mesh.scale);
+        shell.frustumCulled = false;
+        shell.castShadow = false;
+        shell.receiveShadow = false;
+        shell.bind(skinned.skeleton, skinned.bindMatrix);
+        furShells.push(shell);
+        (shell.userData as { parentMesh?: THREE.Object3D }).parentMesh = mesh.parent ?? undefined;
+      }
     } else {
       const mat = (mesh.material as THREE.MeshStandardMaterial).clone();
       mat.roughness = 0.78;
@@ -241,6 +267,8 @@ export function createCreatureModel(speciesId: string): CreatureModelHandle {
     mesh.receiveShadow = false;
     mesh.frustumCulled = false;
   });
+
+  for (const shell of furShells) (shell.userData as { parentMesh?: THREE.Object3D }).parentMesh?.add(shell);
 
   const baseShadow = Math.max(0.3, fit.shadow);
   const shadowDisc = createContactShadow(baseShadow, baseShadow * 0.86);
