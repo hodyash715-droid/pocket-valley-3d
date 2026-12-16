@@ -5,6 +5,7 @@ import type { CreatureAnimState, CreatureAttackStyle, CreatureModelHandle } from
 import { applyGlowWhite, collectGlowMaterials, createContactShadow } from './materials';
 import { addOutline, applyToonShading } from './toon';
 import { REALISTIC } from '../rendering/quality';
+import { creatureFamily, makeLivingMaterial } from '../rendering/livingSurfaces';
 
 /**
  * Creatures are rigged, hand-animated models (see CREDITS.md). Three body plans share three
@@ -216,14 +217,26 @@ export function createCreatureModel(speciesId: string): CreatureModelHandle {
   model.position.y = fit.lift;
   rigRoot.add(model);
 
+  model.updateMatrixWorld(true);
+  const meshScale = new THREE.Vector3();
   model.traverse((o) => {
     const mesh = o as THREE.Mesh;
     if (!mesh.isMesh) return;
-    const mat = (mesh.material as THREE.MeshStandardMaterial).clone();
-    mat.roughness = REALISTIC ? 0.62 : 0.78;
-    mat.metalness = 0;
-    if (!REALISTIC) applyToonShading(mat, 0.3);
-    mesh.material = mat;
+    if (REALISTIC) {
+      // the relief is laid out on the mesh's own rest shape: find how big one of its units is in metres
+      mesh.getWorldScale(meshScale);
+      // real surfaces: skin, fur, scales, wet hide, leaves, rock or crystal, by what the creature is
+      mesh.material = makeLivingMaterial(mesh.material as THREE.MeshStandardMaterial, {
+        family: creatureFamily(look.asset, species.type),
+        worldScale: meshScale.x,
+      });
+    } else {
+      const mat = (mesh.material as THREE.MeshStandardMaterial).clone();
+      mat.roughness = 0.78;
+      mat.metalness = 0;
+      applyToonShading(mat, 0.3);
+      mesh.material = mat;
+    }
     mesh.castShadow = true;
     mesh.receiveShadow = false;
     mesh.frustumCulled = false;

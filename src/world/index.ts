@@ -56,6 +56,7 @@ import { beginStaticBatch } from './staticBatch';
 import { upgradeKitMaterial, upgradeWorldSurfaces } from '../rendering/pbrSurfaces';
 import { getKitMaterial } from '../assets/library';
 import { toonRimUniform } from '../models/toon';
+import { livingFillUniform } from '../rendering/livingSurfaces';
 import { REALISTIC, getQualitySettings, onQualityChange } from '../rendering/quality';
 
 export { createWorldTextures } from '../textures/proceduralTextures';
@@ -272,6 +273,7 @@ export function createOverworld(
     scene.environmentIntensity = a.envIntensity * (REALISTIC ? 1.15 : 1);
     environment.applyAtmosphere(a);
     toonRimUniform.value = 0.3 + a.daylight * 0.7;
+    livingFillUniform.value = REALISTIC ? (1 - a.daylight) * 0.34 : 0;
   };
   setHeldCrests(gateTokens(gameStore.getState()));
 

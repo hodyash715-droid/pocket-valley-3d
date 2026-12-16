@@ -4,6 +4,7 @@ import type { CharacterModelHandle, NpcRole } from '../types/game';
 import { createContactShadow, createHdrGlowMat, createStdMat } from './materials';
 import { addOutline, applyToonShading } from './toon';
 import { REALISTIC } from '../rendering/quality';
+import { makeLivingMaterial } from '../rendering/livingSurfaces';
 
 export interface CharacterModelOptions {
   isPlayer?: boolean;
@@ -218,14 +219,31 @@ export function createCharacterModel(options: CharacterModelOptions): CharacterM
 
   // One private material per person (shared geometry, optional repainted outfit).
   let material: THREE.MeshStandardMaterial | null = null;
+  body.updateMatrixWorld(true);
+  const meshScale = new THREE.Vector3();
   body.traverse((o) => {
     const mesh = o as THREE.Mesh;
     if (!mesh.isMesh) return;
     if (!material) {
-      material = (mesh.material as THREE.MeshStandardMaterial).clone();
-      material.roughness = REALISTIC ? 0.7 : 0.82;
-      material.metalness = 0;
-      if (!REALISTIC) applyToonShading(material, 0.25);
+      if (REALISTIC) {
+        // real surfaces: skin, cloth, leather and armour told apart by colour
+        const living = makeLivingMaterial(mesh.material as THREE.MeshStandardMaterial, {
+          family: 'skin',
+          worldScale: mesh.getWorldScale(meshScale).x,
+          people: true,
+          metalLook: look.body === 'knight' || look.body === 'barbarian' ? 1 : 0.25,
+        });
+        living.sheen = 0.6;
+        living.sheenRoughness = 0.55;
+        living.roughness = 0.8;
+        living.clearcoat = 0.001; // no lacquer on people: only eyes and dark leather catch a glint
+        material = living;
+      } else {
+        material = (mesh.material as THREE.MeshStandardMaterial).clone();
+        material.roughness = 0.82;
+        material.metalness = 0;
+        applyToonShading(material, 0.25);
+      }
       if (!look.original && material.map) material.map = getVariantTexture(material.map, look.body, options);
     }
     mesh.material = material;
