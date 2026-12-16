@@ -17,36 +17,59 @@ function pickRealistic(): boolean {
 
 export const REALISTIC: boolean = typeof window !== 'undefined' && pickRealistic();
 
-/** Computer picture presets. High is the default: smooth on an ordinary computer. */
-export type QualityLevel = 'ultra' | 'high';
+/** Computer picture presets, best first. High is the default: smooth on an ordinary computer. */
+export type QualityLevel = 'ultra' | 'high' | 'medium' | 'low';
+export const QUALITY_ORDER: readonly QualityLevel[] = ['ultra', 'high', 'medium', 'low'];
 
 export interface QualitySettings {
   label: string;
-  /** Size of the sun's shadow map (pixels per side). */
+  /** Size of the sun's shadow map (pixels per side), and how far round the player it reaches (metres). */
   shadowMap: number;
+  shadowExtent: number;
   /** Contact shadows: full or half resolution, and how many samples. */
   aoHalfRes: boolean;
   aoSamples: number;
   aoDenoise: number;
-  /** Highest render scale on sharp (high-DPI) screens. */
+  /** Edge smoothing samples for the main picture (0 = none). */
+  msaa: number;
+  /** Highest render scale on sharp (high-DPI) screens; below 1 draws fewer pixels than the screen has. */
   maxPixelRatio: number;
+  /** Haze and light shafts: march steps (0 = off, the plain distance fog stays). */
+  volSteps: number;
+  /** Battle depth of field: largest blur in pixels (0 = off). */
+  dofBlur: number;
 }
 
 export const QUALITY_SETTINGS: Record<QualityLevel, QualitySettings> = {
-  ultra: { label: 'Ultra', shadowMap: 4096, aoHalfRes: false, aoSamples: 16, aoDenoise: 8, maxPixelRatio: 2 },
-  high: { label: 'High', shadowMap: 2048, aoHalfRes: true, aoSamples: 10, aoDenoise: 6, maxPixelRatio: 1.5 },
+  ultra: { label: 'Ultra', shadowMap: 4096, shadowExtent: 34, aoHalfRes: false, aoSamples: 16, aoDenoise: 8, msaa: 4, maxPixelRatio: 2, volSteps: 24, dofBlur: 12 },
+  high: { label: 'High', shadowMap: 2048, shadowExtent: 34, aoHalfRes: true, aoSamples: 10, aoDenoise: 6, msaa: 4, maxPixelRatio: 1.5, volSteps: 12, dofBlur: 9 },
+  medium: { label: 'Medium', shadowMap: 2048, shadowExtent: 29, aoHalfRes: true, aoSamples: 6, aoDenoise: 4, msaa: 2, maxPixelRatio: 1, volSteps: 8, dofBlur: 6 },
+  low: { label: 'Low', shadowMap: 1024, shadowExtent: 24, aoHalfRes: true, aoSamples: 4, aoDenoise: 2, msaa: 0, maxPixelRatio: 0.85, volSteps: 0, dofBlur: 0 },
 };
 
 function readLevel(): QualityLevel {
   try {
-    const v = globalThis.localStorage?.getItem('pv-quality');
-    return v === 'ultra' ? 'ultra' : 'high';
+    const v = globalThis.localStorage?.getItem('pv-quality') as QualityLevel | null;
+    return v && v in QUALITY_SETTINGS ? v : 'high';
   } catch {
     return 'high';
   }
 }
 
+function readManual(): boolean {
+  try {
+    const v = globalThis.localStorage?.getItem('pv-quality-manual');
+    // a level saved before Auto existed was picked by hand with the old Ultra/High switch
+    if (v === null || v === undefined) return globalThis.localStorage?.getItem('pv-quality') != null;
+    return v === '1';
+  } catch {
+    return false;
+  }
+}
+
 let level: QualityLevel = readLevel();
+/** True once the player picked a level by hand: the game then never lowers it on its own. */
+let manual = readManual();
 const listeners = new Set<(s: QualitySettings, l: QualityLevel) => void>();
 
 export function getQualityLevel(): QualityLevel {
@@ -57,7 +80,44 @@ export function getQualitySettings(): QualitySettings {
   return QUALITY_SETTINGS[level];
 }
 
-export function setQualityLevel(next: QualityLevel): void {
+/** Next lower level, or null at Low. */
+export function lowerQualityLevel(l: QualityLevel = level): QualityLevel | null {
+  const i = QUALITY_ORDER.indexOf(l);
+  return i < QUALITY_ORDER.length - 1 ? QUALITY_ORDER[i + 1] : null;
+}
+
+/** Hand the level back to the game: starts at High and steps down by itself on a slow computer. */
+export function setQualityAuto(): void {
+  manual = false;
+  try {
+    globalThis.localStorage?.setItem('pv-quality-manual', '0');
+  } catch {
+    // private mode
+  }
+  setQualityLevel('high', false);
+}
+
+export function isQualityManual(): boolean {
+  return manual;
+}
+
+/** Switch level. `byPlayer` marks a hand-picked level, which the automatic step-down respects. */
+export function setQualityLevel(next: QualityLevel, byPlayer = true): void {
+  if (byPlayer && !manual) {
+    manual = true;
+    try {
+      globalThis.localStorage?.setItem('pv-quality-manual', '1');
+    } catch {
+      // private mode
+    }
+  }
+  if (!byPlayer && !manual) {
+    try {
+      globalThis.localStorage?.setItem('pv-quality-manual', '0');
+    } catch {
+      // private mode
+    }
+  }
   if (next === level) return;
   level = next;
   try {
@@ -68,7 +128,7 @@ export function setQualityLevel(next: QualityLevel): void {
   for (const fn of listeners) fn(QUALITY_SETTINGS[level], level);
 }
 
-/** Calls `fn` whenever the player switches between Ultra and High. */
+/** Calls `fn` whenever the picture level changes (by the player or the automatic step-down). */
 export function onQualityChange(fn: (s: QualitySettings, l: QualityLevel) => void): () => void {
   listeners.add(fn);
   return () => listeners.delete(fn);

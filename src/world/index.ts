@@ -200,6 +200,10 @@ export function createOverworld(
   sunLight.shadow.mapSize.set(shadowSize, shadowSize);
   if (REALISTIC) {
     onQualityChange((q) => {
+      const cam = sunLight.shadow.camera;
+      cam.left = cam.bottom = -q.shadowExtent;
+      cam.right = cam.top = q.shadowExtent;
+      cam.updateProjectionMatrix();
       sunLight.shadow.mapSize.set(q.shadowMap, q.shadowMap);
       sunLight.shadow.map?.dispose();
       sunLight.shadow.map = null; // rebuilt at the new size on the next frame
@@ -207,7 +211,7 @@ export function createOverworld(
   }
   sunLight.shadow.camera.near = 2;
   sunLight.shadow.camera.far = REALISTIC ? 120 : 96;
-  const shadowExtent = REALISTIC ? 34 : 24;
+  const shadowExtent = REALISTIC ? getQualitySettings().shadowExtent : 24;
   if (REALISTIC) sunLight.shadow.radius = 2;
   sunLight.shadow.camera.left = -shadowExtent;
   sunLight.shadow.camera.right = shadowExtent;

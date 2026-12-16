@@ -169,7 +169,7 @@ export function createBattleLens(): BattleLens {
       du.uNear.value = camera.near;
       du.uFar.value = camera.far;
       du.uTexel.value.set(1 / Math.max(1, width), 1 / Math.max(1, height));
-      dof.enabled = amount > 0.02 && !!du.tDepth.value;
+      dof.enabled = amount > 0.02 && !!du.tDepth.value && du.uMaxBlur.value > 0;
       if (impactT < 1) {
         impactT = Math.min(1, impactT + dt / IMPACT_TIME);
         iu.uT.value = impactT;

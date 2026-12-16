@@ -11,7 +11,7 @@ import { createDenseGrass } from './world/denseGrass';
 import { startApp } from './app/install';
 import { modelsAndVfx } from './models';
 import { createDynamicSkyEnvironment, createSunlitEnvironmentMap } from './rendering/environment';
-import { REALISTIC, getQualitySettings, onQualityChange } from './rendering/quality';
+import { REALISTIC, getQualitySettings, isQualityManual, lowerQualityLevel, onQualityChange, setQualityLevel } from './rendering/quality';
 import { lensEvents } from './rendering/battleLens';
 import { createPostFxPipeline } from './rendering/postfx';
 import { gameStore } from './state/gameStore';
@@ -388,7 +388,7 @@ function initGame(): void {
 
   if (import.meta.env.DEV) {
     (window as unknown as Record<string, unknown>).__pv = {
-      renderer, overworld, battle, gameStore, audio, ui,
+      renderer, overworld, battle, gameStore, audio, ui, postFx, denseGrass,
       fightWild: (id: string, level: number) => runBattleSequence(createWildBattleContext(id, level)),
       setHour: (hour: number) => overworld.atmosphere.setHour(hour),
       setWet: (v: number) => { wetUniform.value = v; },
@@ -1035,7 +1035,18 @@ function initGame(): void {
       slowFor = 0;
       fastFor = 0;
     }
-    if (slowFor > 1.2 && pixelRatio > 0.6) {
+    // Computers: a stalling game first gives up whole layers (one picture level at a time), which
+    // keeps the picture sharp; only at Low (or a level the player picked by hand) does it draw fewer pixels
+    if (REALISTIC && slowFor > 2.5 && !isQualityManual()) {
+      const lower = lowerQualityLevel();
+      if (lower) {
+        slowFor = 0;
+        setQualityLevel(lower, false);
+        ui.showToast(`Graphics lowered to ${getQualitySettings().label} for smoother play`);
+        return;
+      }
+    }
+    if (slowFor > 1.2 && pixelRatio > 0.6 && (!REALISTIC || isQualityManual() || !lowerQualityLevel())) {
       pixelRatio = Math.max(0.6, pixelRatio * 0.85);
       slowFor = 0;
       drops++;
@@ -1076,6 +1087,38 @@ function initGame(): void {
   let lastMinimapFacing = Number.NaN;
   let minimapTimer = 0;
 
+  // Computers: F8 shows the frame rate and the picture level in a small corner readout
+  const fpsMeter = phone ? null : document.createElement('div');
+  let fpsFrames = 0;
+  let fpsTime = 0;
+  if (fpsMeter) {
+    fpsMeter.className = 'pv-fps-meter';
+    Object.assign(fpsMeter.style, {
+      position: 'fixed', left: '50%', bottom: '8px', transform: 'translateX(-50%)', zIndex: '60',
+      font: '600 12px/1 system-ui, sans-serif', color: '#e8f0e0', background: 'rgba(10,14,12,0.62)',
+      padding: '5px 9px', borderRadius: '8px', pointerEvents: 'none', letterSpacing: '0.02em',
+    });
+    let shown = false;
+    try {
+      shown = localStorage.getItem('pv-fps') === '1';
+    } catch {
+      // private mode
+    }
+    fpsMeter.style.display = shown ? 'block' : 'none';
+    document.body.append(fpsMeter);
+    window.addEventListener('keydown', (e) => {
+      if (e.key !== 'F8') return;
+      e.preventDefault();
+      shown = !shown;
+      fpsMeter.style.display = shown ? 'block' : 'none';
+      try {
+        localStorage.setItem('pv-fps', shown ? '1' : '0');
+      } catch {
+        // private mode
+      }
+    });
+  }
+  const frameMsText = (sec: number): string => `${(sec * 1000).toFixed(1)} ms`;
   const lensMid = new THREE.Vector3();
   const lensNdc = new THREE.Vector3();
   const tick = (now: number): void => {
@@ -1162,6 +1205,16 @@ function initGame(): void {
       }
     }
     postFx.render(overworld.scene, overworld.camera);
+    if (fpsMeter && fpsMeter.style.display !== 'none') {
+      fpsFrames++;
+      fpsTime += rawDt;
+      if (fpsTime >= 0.5) {
+        const fps = Math.round(fpsFrames / fpsTime);
+        fpsMeter.textContent = `${fps} fps · ${frameMsText(fpsTime / fpsFrames)}${REALISTIC ? ` · ${getQualitySettings().label}` : ''}`;
+        fpsFrames = 0;
+        fpsTime = 0;
+      }
+    }
     if (st.mode !== 'battle') {
       if (st.mode !== 'title') {
         const pos = overworld.getPlayerPosition();

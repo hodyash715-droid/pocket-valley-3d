@@ -18,6 +18,8 @@ const MASK_RES = 2048;
 const PRESETS: Record<QualityLevel, { blades: number; radius: number }> = {
   ultra: { blades: 170_000, radius: 26 },
   high: { blades: 90_000, radius: 18 },
+  medium: { blades: 45_000, radius: 13 },
+  low: { blades: 0, radius: 1 },
 };
 
 export interface DenseGrass {
@@ -282,10 +284,13 @@ export function createDenseGrass(renderer: THREE.WebGLRenderer, scene: THREE.Sce
   scene.add(mesh);
 
   const indicesPerBlade = 9;
+  let hidden = false;
   const apply = (level: QualityLevel): void => {
     const p = PRESETS[level];
     uniforms.uRadius.value = p.radius;
     geo.setDrawRange(0, p.blades * indicesPerBlade);
+    if (p.blades === 0) mesh.visible = false;
+    else if (!hidden) mesh.visible = true;
   };
   apply(getQualityLevel());
   const off = onQualityChange((_, level) => apply(level));
@@ -299,7 +304,8 @@ export function createDenseGrass(renderer: THREE.WebGLRenderer, scene: THREE.Sce
       uniforms.uTime.value = time;
     },
     setVisible(on) {
-      mesh.visible = on;
+      hidden = !on;
+      mesh.visible = on && PRESETS[getQualityLevel()].blades > 0;
     },
     dispose() {
       off();

@@ -1,5 +1,5 @@
 import { IS_APP_BUILD, createAppBar } from '../app/install';
-import { REALISTIC, getQualityLevel, getQualitySettings, setQualityLevel } from '../rendering/quality';
+import { REALISTIC, getQualityLevel, getQualitySettings, isQualityManual, lowerQualityLevel, onQualityChange, setQualityAuto, setQualityLevel } from '../rendering/quality';
 import { speakerPortrait } from '../assets/portraits';
 import { CREATURE_LIST } from '../data/creatures';
 import { getZoneById } from '../data/worldLayout';
@@ -218,19 +218,26 @@ export function createUiController(
   if (REALISTIC) {
     const gfxBtn = el('button', 'gb-btn hud-quick-btn');
     gfxBtn.type = 'button';
-    gfxBtn.title = 'Picture quality: High is smooth on most computers, Ultra adds sharper shadows and finer contact shadows';
+    gfxBtn.title = 'Picture quality: Auto starts at High and lowers itself if the game stutters. Ultra, High, Medium and Low fix the level. F8 shows the frame rate.';
     const gfxLabel = el('span', '', '');
     gfxBtn.append(gfxLabel);
     const refreshGfx = () => {
-      gfxLabel.textContent = `Graphics: ${getQualitySettings().label}`;
+      gfxLabel.textContent = `Graphics: ${isQualityManual() ? getQualitySettings().label : `Auto (${getQualitySettings().label})`}`;
     };
     refreshGfx();
     gfxBtn.addEventListener('click', () => {
       audio.unlock();
       audio.playSfx('ui-select');
-      setQualityLevel(getQualityLevel() === 'ultra' ? 'high' : 'ultra');
+      // Auto -> Ultra -> High -> Medium -> Low -> Auto
+      if (!isQualityManual()) setQualityLevel('ultra');
+      else {
+        const lower = lowerQualityLevel(getQualityLevel());
+        if (lower) setQualityLevel(lower);
+        else setQualityAuto();
+      }
       refreshGfx();
     });
+    onQualityChange(refreshGfx); // the automatic step-down updates the label too
     quickBar.append(gfxBtn);
   }
 

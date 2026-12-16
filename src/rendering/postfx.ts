@@ -192,11 +192,12 @@ export function createPostFxPipeline(
     let volPass: VolumetricPass | null = null;
     let volState: VolumetricState | null = null;
     let lens: BattleLens | null = null;
+    let volSteps = 12;
     let pixelW = Math.max(1, width) * Math.min(window.devicePixelRatio || 1, 2);
     let pixelH = Math.max(1, height) * Math.min(window.devicePixelRatio || 1, 2);
     if (realistic) {
       aoPass = new N8AOPass(initialScene, initialCamera, Math.max(1, width), Math.max(1, height));
-      if (isWebGL2) aoPass.beautyRenderTarget.samples = 4;
+      if (isWebGL2) aoPass.beautyRenderTarget.samples = getQualitySettings().msaa;
       Object.assign(aoPass.configuration, {
         aoRadius: 2.4,
         distanceFalloff: 1.0,
@@ -207,6 +208,10 @@ export function createPostFxPipeline(
       });
       const applyAoQuality = (q: QualitySettings): void => {
         if (!aoPass) return;
+        if (isWebGL2 && aoPass.beautyRenderTarget.samples !== q.msaa) {
+          aoPass.beautyRenderTarget.samples = q.msaa;
+          aoPass.beautyRenderTarget.dispose(); // rebuilt with the new edge smoothing on the next frame
+        }
         Object.assign(aoPass.configuration, {
           aoSamples: q.aoSamples,
           denoiseSamples: q.aoDenoise,
@@ -219,14 +224,17 @@ export function createPostFxPipeline(
       composer.addPass(aoPass);
       volPass = createVolumetricPass();
       volPass.setDepth(aoPass.beautyRenderTarget.depthTexture);
-      const applyVolQuality = (q: QualitySettings): void => volPass?.setSteps(q.label === 'Ultra' ? 24 : 12);
+      const applyVolQuality = (q: QualitySettings): void => {
+        volSteps = q.volSteps;
+        if (q.volSteps > 0) volPass?.setSteps(q.volSteps);
+      };
       applyVolQuality(getQualitySettings());
       onQualityChange(applyVolQuality);
       composer.addPass(volPass.pass);
       lens = createBattleLens();
       lens.setDepth(aoPass.beautyRenderTarget.depthTexture);
       const applyLensQuality = (q: QualitySettings): void =>
-        q.label === 'Ultra' ? lens?.setMaxBlur(12, 0.6) : lens?.setMaxBlur(9, 0.85);
+        lens?.setMaxBlur(q.dofBlur, q.dofBlur > 10 ? 0.6 : 0.85);
       applyLensQuality(getQualitySettings());
       onQualityChange(applyLensQuality);
       composer.addPass(lens.dof);
@@ -249,8 +257,8 @@ export function createPostFxPipeline(
         }
         if (realistic) gradePass.uniforms.uTime.value = performance.now() / 1000;
         if (volPass) {
-          volPass.pass.enabled = !!volState;
-          if (volState) {
+          volPass.pass.enabled = !!volState && volSteps > 0;
+          if (volPass.pass.enabled && volState) {
             volPass.setDepth(aoPass?.beautyRenderTarget.depthTexture ?? null);
             volPass.update(camera, scene, volState, performance.now() / 1000);
           }
