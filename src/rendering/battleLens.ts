@@ -45,7 +45,7 @@ const DofShader = {
     }
     // blur size in pixels: grows behind the fighters, and a little for things almost touching the lens
     float blurSize(float dist) {
-      float far = clamp((dist - uFocus * 1.35) / (uFocus * 2.2), 0.0, 1.0);
+      float far = clamp((dist - max(uFocus * 1.35, uFocus + 2.0)) / (uFocus * 2.2), 0.0, 1.0);
       // only things really close to the lens: with the camera swung in on a fighter, its own arm or belly
       // can be well inside the focus distance and must stay sharp (it used to blur into a pale ghost)
       float nearEdge = min(uFocus * 0.42, 1.2);
@@ -166,7 +166,8 @@ export function createBattleLens(): BattleLens {
     update(camera, focus, dt, width, height) {
       const want = focus === null ? 0 : 1;
       amount += (want - amount) * (1 - Math.exp(-3 * dt));
-      if (focus !== null) focusDist += (focus - focusDist) * (1 - Math.exp(-6 * dt));
+      // follow the fighters closely: a lagging focus during a camera swing blurred their own bodies into pale patches
+      if (focus !== null) focusDist += (focus - focusDist) * (1 - Math.exp(-25 * dt));
       du.uAmount.value = amount;
       du.uFocus.value = focusDist;
       du.uNear.value = camera.near;
