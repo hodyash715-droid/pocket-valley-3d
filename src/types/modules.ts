@@ -24,6 +24,11 @@ import type {
 /** Contract for `src/models/` and `src/vfx/` (creature-artist) */
 export interface ModelsAndVfxContract {
   createCreatureModel(speciesId: string): CreatureModelHandle;
+  /** Computers only (no-ops elsewhere): high-detail creature models are fetched when the game asks for them. */
+  warmCreatureDetail(speciesIds: readonly string[], withEvolution?: boolean): void;
+  creatureDetailPending(speciesId: string): boolean;
+  creatureUpgradeReady(handle: CreatureModelHandle): boolean;
+  whenCreatureDetail(speciesId: string, capMs: number): Promise<void>;
   createCharacterModel(options: {
     isPlayer?: boolean;
     id?: string;

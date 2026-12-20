@@ -23,13 +23,21 @@ export function createCompanion(scene: THREE.Scene, models: ModelsAndVfxContract
     reset, dispose,
     take() { const lead = model; model = null; reset(); return lead; },
     update(species: string | undefined, player: THREE.Vector3, facing: number, dt: number, time: number) {
-      if (species !== model?.speciesId) {
+      // its high-detail model arrived after it was built: rebuild it where it stands
+      const upgrade = !!model && species === model.speciesId && models.creatureUpgradeReady(model);
+      const stood = upgrade && model ? { position: model.group.position.clone(), turn: model.group.rotation.y, trail: path.slice() } : null;
+      if (species !== model?.speciesId || upgrade) {
         dispose();
         if (species) {
           model = models.createCreatureModel(species);
           const bounds = new THREE.Box3().setFromObject(model.group).getSize(new THREE.Vector3());
           size = model.group.userData.fitted ? 0.92 : Math.min(1, 1.55 / Math.max(bounds.x, bounds.y, bounds.z, 0.01));
           scene.add(model.group);
+          if (stood) {
+            model.group.position.copy(stood.position);
+            model.group.rotation.y = stood.turn;
+            path.push(...stood.trail);
+          }
         }
       }
       if (!model) return;

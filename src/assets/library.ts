@@ -70,26 +70,46 @@ export function loadModelLibrary(onProgress?: (done: number, total: number) => v
         onProgress?.(++done, entries.length);
       })
     );
-    if (REALISTIC) void loadHighDetailModels();
   })();
   return loading;
 }
 
 /**
- * The high-detail creatures arrive after the game has started, one by one, so they never delay boot.
- * A creature built after its model arrived uses it; one already on screen keeps its usual model.
- * A model that fails (offline, say) is skipped: the creature simply keeps its usual look.
+ * The high-detail creatures are fetched one by one, and only the ones the game asks for: a party member,
+ * a creature roaming nearby, a rival's team. All of them together would hold over a gigabyte of textures.
+ * A model that fails (offline, say) is not tried again: the creature simply keeps its usual look.
  */
-async function loadHighDetailModels(): Promise<void> {
-  const loader = makeLoader();
-  for (const [path, url] of Object.entries(hdUrls)) {
-    try {
-      store(modelName(path), await loader.parseAsync(await fetchBuffer(url), ''));
-    } catch {
-      /* keep the usual model */
-    }
+const hdByName = new Map(Object.entries(hdUrls).map(([path, url]) => [modelName(path), url]));
+const hdPending = new Map<string, Promise<void>>();
+const hdFailed = new Set<string>();
+const HD_NOTHING = Promise.resolve();
+let hdQueue: Promise<void> = HD_NOTHING;
+let hdLoader: GLTFLoader | null = null;
+
+/** Starts fetching a high-detail model unless it is here, on its way or unavailable; resolves when settled. */
+export function requestHighDetail(name: string): Promise<void> {
+  const url = REALISTIC ? hdByName.get(name) : undefined;
+  if (!url || assets.has(name) || hdFailed.has(name)) return HD_NOTHING;
+  let job = hdPending.get(name);
+  if (!job) {
+    job = hdQueue = hdQueue.then(async () => {
+      try {
+        hdLoader ??= makeLoader();
+        store(name, await hdLoader.parseAsync(await fetchBuffer(url), ''));
+      } catch {
+        hdFailed.add(name);
+      } finally {
+        hdPending.delete(name);
+      }
+    });
+    hdPending.set(name, job);
   }
-  (globalThis as { __pvHdReady?: boolean }).__pvHdReady = true;
+  return job;
+}
+
+/** True while a requested high-detail model is still on its way. */
+export function highDetailPending(name: string): boolean {
+  return hdPending.has(name);
 }
 
 export function hasModelAsset(name: string): boolean {

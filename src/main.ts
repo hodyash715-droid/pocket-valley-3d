@@ -419,6 +419,8 @@ function initGame(): void {
   const syncAll = (): void => {
     const st = gameStore.getState();
     ui.syncState(st, st.mode === 'title' && gameStore.hasSaveData());
+    // computers: the party's detailed models (and what they evolve into) are fetched ahead of the first fight
+    modelsAndVfx.warmCreatureDetail(st.party.map((mon) => mon.speciesId), true);
     if (st.cameraMode !== lastCameraMode) {
       lastCameraMode = st.cameraMode;
       overworld.setCameraMode(st.cameraMode);
@@ -859,6 +861,12 @@ function initGame(): void {
 
     try {
       gameStore.save();
+      if (ctx.kind !== 'wild') {
+        // computers: a rival's first creature should step out in full detail; never hold the fight up for long
+        modelsAndVfx.warmCreatureDetail(ctx.enemyParty.map((mon) => mon.speciesId));
+        const first = ctx.enemyParty[ctx.enemyActiveIndex];
+        if (first) await modelsAndVfx.whenCreatureDetail(first.speciesId, 2000);
+      }
       gameStore.setMode('battle');
       const result = await battle.start(ctx);
 

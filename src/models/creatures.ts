@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { findClip, getModelAsset, instantiateModel, hasModelAsset } from '../assets/library';
+import { findClip, getModelAsset, instantiateModel, hasModelAsset, requestHighDetail, highDetailPending } from '../assets/library';
 import { getSpecies } from '../data/creatures';
 import type { CreatureAnimState, CreatureAttackStyle, CreatureModelHandle } from '../types/game';
 import { applyGlowWhite, collectGlowMaterials, createContactShadow } from './materials';
@@ -204,6 +204,39 @@ const FUR_LAYERS = 16;
 const FUR_LENGTH = 0.07;
 const FUR_STRANDS = 42;
 
+const highDetailName = (speciesId: string): string => `hd-${(LOOKS[getSpecies(speciesId).id] ?? LOOKS.emberkit).asset}`;
+
+/** Computers: fetch the high-detail models of these species ahead of need (and of what they evolve into). */
+export function warmCreatureDetail(speciesIds: readonly string[], withEvolution = false): void {
+  if (!REALISTIC) return;
+  for (const id of speciesIds) {
+    void requestHighDetail(highDetailName(id));
+    const next = withEvolution ? getSpecies(id).evolvesTo : undefined;
+    if (next) void requestHighDetail(highDetailName(next));
+  }
+}
+
+/** True while this species' high-detail model is on its way (a creature built now would get the plain one). */
+export function creatureDetailPending(speciesId: string): boolean {
+  return REALISTIC && highDetailPending(highDetailName(speciesId));
+}
+
+/** Resolves when this species' high-detail model has arrived or failed, or after `capMs` at the latest. */
+export function whenCreatureDetail(speciesId: string, capMs: number): Promise<void> {
+  if (!REALISTIC) return Promise.resolve();
+  return Promise.race([requestHighDetail(highDetailName(speciesId)), new Promise<void>((done) => setTimeout(done, capMs))]);
+}
+
+/** True when a creature built with its plain model could now be rebuilt in high detail. */
+export function creatureUpgradeReady(handle: CreatureModelHandle): boolean {
+  return REALISTIC && !handle.group.userData.highDetail && hasModelAsset(highDetailName(handle.speciesId));
+}
+
+if (import.meta.env.DEV) {
+  (globalThis as { __pvWarm?: (ids: string[]) => Promise<unknown> }).__pvWarm = (ids) =>
+    Promise.all(ids.map((id) => requestHighDetail(highDetailName(id))));
+}
+
 export function createCreatureModel(speciesId: string): CreatureModelHandle {
   const species = getSpecies(speciesId);
   const look = LOOKS[species.id] ?? LOOKS.emberkit;
@@ -222,6 +255,9 @@ export function createCreatureModel(speciesId: string): CreatureModelHandle {
   const hdName = `hd-${look.asset}`;
   const hd = REALISTIC && hasModelAsset(hdName);
   const model = instantiateModel(hd ? hdName : look.asset);
+  group.userData.highDetail = hd;
+  // not here yet: ask for it, so the next time this creature is built it has its detail
+  if (REALISTIC && !hd) void requestHighDetail(hdName);
   model.scale.setScalar(fit.scale);
   model.position.y = fit.lift;
   rigRoot.add(model);

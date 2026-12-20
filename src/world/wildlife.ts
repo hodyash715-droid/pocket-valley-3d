@@ -33,7 +33,7 @@ export interface Roamer {
 }
 
 export function createWildlife(scene: THREE.Scene, models: ModelsAndVfxContract, free: (x:number,z:number)=>boolean) {
-  const habitats = WORLD_LAYOUT.grassPatches.map(patch => ({patch, wait: 0, animal: null as Roamer | null}));
+  const habitats = WORLD_LAYOUT.grassPatches.map(patch => ({patch, wait: 0, warm: 0, animal: null as Roamer | null}));
   function release(h: typeof habitats[number]) {
     if (!h.animal) return;
     h.animal.model.group.removeFromParent();
@@ -51,11 +51,17 @@ export function createWildlife(scene: THREE.Scene, models: ModelsAndVfxContract,
           release(h);
           continue;
         }
+        // computers: fetch the detailed models of what lives here while the player is still walking up
+        if (!h.animal && distance < 64 && (h.warm -= dt) <= 0) {
+          h.warm = 4;
+          models.warmCreatureDetail(encountersFor(p, st.badges.length > 0, sky).map(e => e.speciesId));
+        }
         if (!h.animal && distance < 32 && !h.wait) {
           const x = p.x + (Math.random() - 0.5) * p.w * 0.78;
           const z = p.z + (Math.random() - 0.5) * p.d * 0.78;
           if (!free(x, z) || Math.hypot(x - player.x, z - player.z) < 2) continue;
           const roll = rollWild(p, st.badges.length > 0, sky);
+          if (models.creatureDetailPending(roll.speciesId)) continue; // a moment more and it appears in full detail
           const model = models.createCreatureModel(roll.speciesId);
           fitFieldModel(model);
           scene.add(model.group);

@@ -323,6 +323,12 @@ export function createStarterPreview3D(
     glowMat.opacity = 0.32 + Math.sin(elapsed * 2.4) * 0.09;
     ringMat.emissiveIntensity = 0.58 + Math.sin(elapsed * 2.4) * 0.16;
 
+    // computers: the detailed model arrived while the plain one was on show
+    if (currentHandle && models.creatureUpgradeReady(currentHandle)) {
+      const turn = turntable.rotation.y;
+      api.setSpecies(currentHandle.speciesId);
+      turntable.rotation.y = turn;
+    }
     currentHandle?.update(dt, elapsed);
 
     const cw = canvas.clientWidth;
@@ -340,7 +346,7 @@ export function createStarterPreview3D(
   };
   rafId = requestAnimationFrame(tick);
 
-  return {
+  const api = {
     setSpecies(speciesId: string) {
       if (disposed) return;
       if (currentPivot) {
@@ -419,6 +425,7 @@ export function createStarterPreview3D(
       renderer = null;
     },
   };
+  return api;
 }
 
 export interface BadgePreviewController {
