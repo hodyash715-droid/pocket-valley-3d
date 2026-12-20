@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { Script } from 'node:vm';
 import { defineConfig, type Plugin } from 'vite';
 
 /**
@@ -41,9 +42,7 @@ function appShell(outDir: string): Plugin {
       for (const file of ['index.html', ...kept]) hash.update(file).update(readFileSync(join(outDir, file)));
       const version = hash.digest('hex').slice(0, 12);
       const list = JSON.stringify(['./', ...kept]);
-      writeFileSync(
-        join(outDir, 'sw.js'),
-        `// Written by the build (vite.config.ts). Keeps the whole game on the device.
+      const worker = `// Written by the build (vite.config.ts). Keeps the whole game on the device.
 const CACHE = 'pocket-valley-${version}';
 const FILES = ${list};
 self.addEventListener('install', (event) => {
@@ -68,13 +67,15 @@ self.addEventListener('fetch', (event) => {
       if (hit) return hit;
       const response = await fetch(request);
       // computers fetch the high-detail models on first use; keep them for offline play
-      if (response.ok && /\/hd-[^/]*$/.test(new URL(request.url).pathname)) cache.put(request, response.clone());
+      if (response.ok && /\\/hd-[^/]*$/.test(new URL(request.url).pathname)) cache.put(request, response.clone());
       return response;
     })
   );
 });
-`
-      );
+`;
+      // a worker that does not parse leaves every installed copy stuck on its old version
+      new Script(worker, { filename: 'sw.js' });
+      writeFileSync(join(outDir, 'sw.js'), worker);
     },
   };
 }
