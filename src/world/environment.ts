@@ -7,6 +7,7 @@ import type { AtmosphereState } from './atmosphere';
 import { isTouchDevice } from '../input/touch';
 import { backdropReady } from './realisticBackdrop';
 import { createRealisticTrees, type RealisticTrees } from './realisticTrees';
+import { meadowState } from './meadowState';
 import { REALISTIC } from '../rendering/quality';
 import { createRealisticWaterMaterial, registerWaterArea } from '../rendering/realisticWater';
 import { createAmbientLife } from './ambientLife';
@@ -1468,13 +1469,15 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
   // --- 6. Animated Swaying Wind-Wave Tall Grass Patches (All 8 Patches) ---
   const grassClumps: GrassClumpRecord[] = [];
   const grassPadMat = new THREE.MeshStandardMaterial({ color: 0x226630, roughness: 0.95 });
+  // computers grow real blades in the valley's patches (realisticGrass.ts); the island keeps these
+  const paintedPatch = (z: number): boolean => !REALISTIC || z > 200;
 
   for (const patch of WORLD_LAYOUT.grassPatches) {
     const pad = new THREE.Mesh(new THREE.PlaneGeometry(patch.w + 0.4, patch.d + 0.4), grassPadMat);
     pad.rotation.x = -Math.PI / 2;
     pad.position.set(patch.x, 0.04, patch.z);
     pad.receiveShadow = true;
-    root.add(pad);
+    if (paintedPatch(patch.z)) root.add(pad);
 
     // Denser lush clumps for third-person immersion!
     const spacing = 0.72;
@@ -1484,7 +1487,7 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
       for (let c = 0; c < cols; c++) {
         const fx = patch.x - patch.w * 0.5 + (c + 0.5) * (patch.w / cols) + (rand() - 0.5) * 0.34;
         const fz = patch.z - patch.d * 0.5 + (r + 0.5) * (patch.d / rows) + (rand() - 0.5) * 0.34;
-        grassClumps.push({
+        const clump: GrassClumpRecord = {
           x: fx,
           y: getGroundHeight(fx, fz) + 0.02,
           z: fz,
@@ -1494,7 +1497,8 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
           rustle: 0,
           pushX: 0,
           pushZ: 0,
-        });
+        };
+        if (paintedPatch(patch.z)) grassClumps.push(clump);
       }
     }
   }
@@ -1508,7 +1512,7 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
     for (let k = 0; k < 3; k++) {
       const fx = tx + (rand() - 0.5) * 0.8;
       const fz = tz + (rand() - 0.5) * 0.8;
-      grassClumps.push({
+      const tuft: GrassClumpRecord = {
         x: fx,
         y: getGroundHeight(fx, fz) + 0.02,
         z: fz,
@@ -1518,7 +1522,8 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
         rustle: 0,
         pushX: 0,
         pushZ: 0,
-      });
+      };
+      if (paintedPatch(fz)) grassClumps.push(tuft);
     }
   }
 
@@ -2239,7 +2244,8 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
     flowerHeadInst.setColorAt(i, bloomColors[i % bloomColors.length]);
   }
   if (flowerHeadInst.instanceColor) flowerHeadInst.instanceColor.needsUpdate = true;
-  root.add(flowerStemInst, flowerHeadInst);
+  if (REALISTIC) meadowState.flowers = flowers; // real flowers grow there instead (realisticFlowers.ts)
+  else root.add(flowerStemInst, flowerHeadInst);
 
   // --- 13. Fluttering Painted Butterflies Dancing Across Meadows & Glades! ---
   const butterflies: ButterflyRecord[] = [];
@@ -2436,6 +2442,7 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
     },
 
     update(dt: number, elapsed: number, playerX: number, playerZ: number, playerMoving: boolean, battle?: THREE.Vector3 | null, camera?: THREE.Vector3, roamers: THREE.Vector3[] = []): void {
+      if (REALISTIC) Object.assign(meadowState, { fight: clearing, x: playerX, z: playerZ, roamers });
       // Lower only trees between the lens and the action. Restore the original
       // scale smoothly as the camera moves or the player returns to exploration.
       clearing += ((battle ? 1 : 0) - clearing) * Math.min(1,dt*10);
@@ -2551,7 +2558,7 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
       }
 
       // 7. Gentle breeze sway on blooming flower beds
-      for (let i = 0; i < flowers.length; i++) {
+      for (let i = 0; i < flowers.length && !REALISTIC; i++) {
         const fl = flowers[i];
         const swayX = Math.sin(elapsed * 2.2 + fl.phase) * 0.12;
         const swayZ = Math.cos(elapsed * 1.8 + fl.phase) * 0.08;

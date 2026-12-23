@@ -7,7 +7,7 @@ import { getRivalStarterId, getSpecies } from './data/creatures';
 import { getZoneAt, getZoneById, WORLD_LAYOUT } from './data/worldLayout';
 import { loadModelLibrary } from './assets/library';
 import { loadPbrSurfaces, rainTimeUniform, rainUniform, wetUniform } from './rendering/pbrSurfaces';
-import { createDenseGrass } from './world/denseGrass';
+import { createRealisticGrass } from './world/realisticGrass';
 import { loadBackdrop } from './world/realisticBackdrop';
 import { loadTrees } from './world/realisticTrees';
 import { createWaterMirror, setWaterEnvironment, setWaterRain } from './rendering/realisticWater';
@@ -367,14 +367,10 @@ function initGame(): void {
 
   const battle = createFieldBattle(overworld, modelsAndVfx, audio, uiRoot);
   // Computers: real grass blades around the camera, grown from the world's own grass surfaces
-  const denseGrass = REALISTIC ? createDenseGrass(renderer, overworld.scene) : null;
+  const grass = REALISTIC ? createRealisticGrass(renderer, overworld.scene) : null;
   // Computers: lakes, ponds and the sea mirror the world (one flipped render a frame, when water is near)
   const waterMirror = REALISTIC ? createWaterMirror(renderer) : null;
-  if (waterMirror && denseGrass) {
-    const gm = denseGrass.mesh.material;
-    for (const m of Array.isArray(gm) ? gm : [gm]) waterMirror.hide.add(m);
-  }
-  const grassAhead = new THREE.Vector3();
+  if (waterMirror && grass) for (const m of grass.materials) waterMirror.hide.add(m);
   const volState = {
     lightDir: new THREE.Vector3(0, 1, 0),
     lightColor: new THREE.Color(),
@@ -397,7 +393,7 @@ function initGame(): void {
 
   if (import.meta.env.DEV) {
     (window as unknown as Record<string, unknown>).__pv = {
-      renderer, overworld, battle, gameStore, audio, ui, postFx, denseGrass,
+      renderer, overworld, battle, gameStore, audio, ui, postFx, grass,
       fightWild: (id: string, level: number) => runBattleSequence(createWildBattleContext(id, level)),
       setHour: (hour: number) => overworld.atmosphere.setHour(hour),
       setWet: (v: number) => { wetUniform.value = v; },
@@ -1151,13 +1147,9 @@ function initGame(): void {
     const st = gameStore.getState();
     battle.update(dt, elapsed);
     overworld.update(dt, elapsed);
-    if (denseGrass) {
-      const cam = overworld.camera;
-      cam.getWorldDirection(grassAhead);
-      grassAhead.y = 0;
-      if (grassAhead.lengthSq() > 1e-6) grassAhead.normalize();
+    if (grass) {
       const hero = overworld.getPlayerPosition();
-      denseGrass.update(cam.position.x + grassAhead.x * 9, cam.position.z + grassAhead.z * 9, hero.x, hero.z, elapsed, cam.position.x, cam.position.z);
+      grass.update(overworld.camera, hero.x, hero.z, elapsed);
     }
     const air = overworld.atmosphere.state;
     renderer.toneMappingExposure = air.exposure * (REALISTIC ? REALISTIC_EXPOSURE * (0.9 + 0.1 * air.daylight) : 1);

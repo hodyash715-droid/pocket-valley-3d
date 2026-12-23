@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { REALISTIC } from './quality';
+import { GROUND_NOISE, groundCover } from './groundCover';
 
 /**
  * Realistic picture (computers only): photo-scanned surfaces (CC0, ambientCG) for the ground,
@@ -300,16 +301,45 @@ vec3 pbrAlbedo; vec3 pbrWorldN; float pbrRough;
 
 const SURF_APPLY_MAP = /* glsl */ `
 pbrWet(pbrAlbedo, pbrRough, pbrWorldN, normalize(vPbrNrm), 1.0, uPbrPuddles);
+#ifdef GROUND_PLANTS
+  // under the blades it is dark; where they are too far away to be drawn the lawn's own photo shows
+  vec2 plantAt = (vPbrPos.xz - uPlantBounds.xy) / uPlantBounds.z;
+  vec4 plantCover = texture2D(uPlantMap, vec2(plantAt.x, 1.0 - plantAt.y)) * step(0.0, plantAt.x) * step(plantAt.x, 1.0) * step(0.0, plantAt.y) * step(plantAt.y, 1.0);
+  {
+    float off = distance(vPbrPos, uPlantEye);
+    float lawnThere = uPlantReach.x > 0.0 ? 1.0 - smoothstep(uPlantReach.x * 0.35, uPlantReach.x * 0.95, off) : 0.0;
+    float tallThere = 1.0 - smoothstep(uPlantReach.y * 0.6, uPlantReach.y, off);
+    pbrAlbedo *= mix(1.0, 0.46, plantCover.r * lawnThere * (0.5 + 0.5 * plantCover.b));
+    pbrAlbedo *= mix(1.0, mix(0.62, 0.42, tallThere), plantCover.r * plantCover.g);
+  }
+#endif
 #ifdef USE_MAP
   vec4 sampledDiffuseColor = texture2D(map, vMapUv);
   diffuseColor.a *= sampledDiffuseColor.a;
   // painted details far from the painted average (flowers, clover, pebbles) stay on top
   float pbrDev = length(sampledDiffuseColor.rgb - uCanvasMean) / max(length(uCanvasMean), 0.05);
   float pbrKeep = smoothstep(1.1, 1.9, pbrDev);
+  #ifdef GROUND_PLANTS
+    pbrKeep *= 1.0 - plantCover.r; // real flowers and clover grow here instead of painted ones
+  #endif
   diffuseColor.rgb *= mix(pbrAlbedo * uPbrTint, sampledDiffuseColor.rgb, pbrKeep);
 #else
   diffuseColor.rgb *= pbrAlbedo * uPbrTint;
 #endif
+`;
+
+const PLANT_PARS = /* glsl */ `
+#define GROUND_PLANTS
+uniform sampler2D uPlantMap; uniform vec3 uPlantBounds; uniform vec3 uPlantEye; uniform vec2 uPlantReach;
+`;
+
+const TRAIL_COLOUR = /* glsl */ `
+#include <color_fragment>
+{
+  float edge = trailEdge(vColor.a, vPbrPos.xz);
+  diffuseColor.a = smoothstep(0.42, 0.58, edge);
+  diffuseColor.rgb *= mix(vec3(0.60, 0.56, 0.46), vec3(1.0), smoothstep(0.48, 0.92, edge)); // damp, dark soil at the sides
+}
 `;
 
 const APPLY_ROUGH_SURF = /* glsl */ `
@@ -367,7 +397,9 @@ function upgradeSurface(mat: THREE.MeshStandardMaterial, kind: SurfaceKind, canv
   const tint2 = patch ? tintFor(layer2).lerp(new THREE.Color(1, 1, 1), 0.3) : tint;
   mat.bumpMap = null;
   mat.userData.pbrKind = kind;
-  chainCompile(mat, `pbr-surf-${kind}`, (shader) => {
+  // a path that fades out at its sides: give it a worn, broken edge that the grass grows into
+  const trail = kind === 'dirt' && mat.transparent && mat.vertexColors;
+  chainCompile(mat, `pbr-surf-${kind}${trail ? '-trail' : ''}`, (shader) => {
     shader.uniforms.uPbrCol = surfCol;
     shader.uniforms.uPbrDat = surfDat;
     shader.uniforms.uPbrLayer = { value: layer };
@@ -384,9 +416,12 @@ function upgradeSurface(mat: THREE.MeshStandardMaterial, kind: SurfaceKind, canv
     shader.uniforms.uRain = rainUniform;
     shader.uniforms.uRainTime = rainTimeUniform;
     shader.uniforms.uPbrDetail = surfaceDetail;
+    Object.assign(shader.uniforms, { uPlantMap: groundCover.map, uPlantBounds: groundCover.bounds, uPlantEye: groundCover.eye, uPlantReach: groundCover.reach });
+    const plants = kind === 'meadow' || kind === 'forest' ? PLANT_PARS : '';
+    if (trail) shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', TRAIL_COLOUR);
     patchVertex(shader);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\n${FRAG_COMMON}\n${SURF_COMMON}`)
+      .replace('#include <common>', `#include <common>\n${FRAG_COMMON}\n${SURF_COMMON}\n${plants}\n${trail ? GROUND_NOISE : ''}`)
       .replace('#include <map_fragment>', `${PLANAR[kind] ? SURF_PLANAR : SURF_TRIPLANAR}\n${SURF_APPLY_MAP}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${APPLY_ROUGH_SURF}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${APPLY_NORMAL}`)

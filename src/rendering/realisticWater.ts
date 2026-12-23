@@ -27,6 +27,11 @@ const sharedEnv = { texture: { value: null as THREE.Texture | null }, intensity:
 const sharedRain = { value: 0 };
 const waterAreas: WaterArea[] = [];
 
+/** True for every surface made of the realistic water. */
+export function isWaterMaterial(m: THREE.Material): boolean {
+  return waterMaterials.has(m as THREE.ShaderMaterial);
+}
+
 /** Marks where water lies, so the mirror is drawn only when some of it is near and in view. */
 export function registerWaterArea(area: WaterArea): void {
   waterAreas.push(area);
