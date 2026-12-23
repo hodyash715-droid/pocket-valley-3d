@@ -29,3 +29,15 @@ CC0 means the assets may be used, modified and redistributed freely, including c
 
 ## Photo surfaces (computer picture only)
 Grass001, Grass002, Grass004, Ground007, PavingStones006, PavingStones010, Bark012, Planks012, Rock010, PaintedPlaster017, RoofingTiles003, RoofingTiles011A from ambientCG (https://ambientcg.com), CC0 1.0. Resized and repacked into `src/assets/pbr/`.
+
+## Realistic people (computer picture only)
+
+The hero, trainers and villagers in `src/assets/people/` were made for this game from public-domain sources (all CC0 1.0):
+
+- **Bodies, faces, skins, eyes, brows and lashes**: MakeHuman base mesh, targets and system assets, by the MakeHuman community.
+  Source: https://github.com/makehumancommunity/makehuman (assets are CC0) and https://github.com/Makehuman-2/MH2_Asset_Repository_CCO
+- **Boots**: "BootsViking" from the MakeHuman community's CC0 clothes.
+- **Motions**: "Universal Animation Library" 1 and 2 by Quaternius (quaternius.com). License: CC0.
+  Clip files taken from https://github.com/IAFahim/humanoid-clips
+
+Everything else (tunics, coats, robes, armour, packs, scarves, hats, fur and hair) was cut, draped and painted by script in Blender.

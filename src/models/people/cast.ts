@@ -33,7 +33,8 @@ export interface PersonWish {
 /** The world's doors, fences and creatures are built for people a touch taller than ours. */
 const WORLD_SCALE = 1.1;
 
-const HERO: PersonSheet = { sex: 'm', outfit: 'hero', head: 'hero_head', hair: 0x4a2412 };
+// the grey only lifts his painted colours a little
+const HERO: PersonSheet = { sex: 'm', outfit: 'hero', head: 'hero_head', hair: 0x4a2412, main: 0xdadada };
 
 const m = (outfit: string, head: string, hair: number, main: number, second: number, more: Partial<PersonSheet> = {}): PersonSheet => ({ sex: 'm', outfit, head, hair, main, second, ...more });
 const f = (outfit: string, head: string, hair: number, main: number, second: number, more: Partial<PersonSheet> = {}): PersonSheet => ({ sex: 'f', outfit, head, hair, main, second, ...more });
@@ -47,19 +48,19 @@ const MEDIC = 0x86b89a;
 const APRON = 0xd8d2c4;
 
 /** Everyone with a name in the world. */
-const PEOPLE: Record<string, PersonSheet> = {
+export const PEOPLE: Record<string, PersonSheet> = {
   'prof-cedar': f('coat_f', 'maren', 0x86868c, 0xd4d2ca, 0x4c6474, { idle: 'talking' }),
   'rival-kai': KAI,
   'kai-summit': KAI,
   'cup-kai': KAI,
   'nurse-joya': f('dress_f', 'asia_f', 0x241a18, 0xb87886, APRON),
   'clerk-sam': m('tunic_m', 'asia_m', 0x1c1614, 0x2c5a9c, 0x4a4438, { idle: 'talking' }),
-  'villager-pip': m('tunic_m', 'boy', 0x8a4420, 0x4a8a54, 0x5a4c3a, { scale: 0.96 }),
+  'villager-pip': m('tunic_m', 'boy', 0x703518, 0x4a8a54, 0x5a4c3a, { scale: 0.96 }),
   'villager-elder': m('robe_m', 'old_m', 0xd2d0ca, 0x6e563c, 0x8a7c62),
   'youngster-leo': m('trek_m', 'boy', 0x3e2818, 0xb0762e, 0x8e3a38, { hat: 'knit', hatDye: 0xb03a3c, scale: 0.97 }),
   'lass-maya': f('dress_f', 'girl_f', 0x301c12, 0x6a5288, 0xb4aa96, { idle: 'talking' }),
   'bug-catcher-toby': m('trek_m', 'beard_m', 0x4a3020, 0x58783e, 0xb8a47c, { hat: 'felt', hatDye: 0x9c7a42 }),
-  'gym-scout-rex': m('guard_m', 'plain_m', 0x221a14, 0x6e5440, 0x3c3028, { idle: 'folded' }),
+  'gym-scout-rex': m('guard_m', 'plain_m', 0x2a2018, 0x6e5440, 0x3c3028, { idle: 'folded' }),
   'leader-brockton': TESSA,
   'cup-tessa': TESSA,
   'trail-guard': m('guard_m', 'plain_m', 0x2c201a, 0x587846, 0xb8ac88),
@@ -69,7 +70,7 @@ const PEOPLE: Record<string, PersonSheet> = {
   'caretaker-ivo': m('tunic_m', 'asia_m', 0x2c201a, MEDIC, 0xb8b2a4),
   'clerk-dov': m('coat_m', 'plain_m', 0x2c201a, 0x2c5a9c, 0x38342e, { idle: 'talking' }),
   'ferry-ana': f('tunic_f', 'blond_f', 0x54341c, 0x2a8278, 0x5c5244),
-  'hall-scout-pell': f('guard_f', 'asia_f', 0x141c2a, 0x3a92ae, 0x1c3252, { idle: 'folded' }),
+  'hall-scout-pell': f('guard_f', 'asia_f', 0x18161a, 0x3a92ae, 0x1c3252, { idle: 'folded' }),
   'warden-nilo': NILO,
   'cup-nilo': NILO,
   'pass-guard': m('guard_m', 'beard_m', 0x6c2c14, 0x587846, 0x8c5c34),
@@ -105,11 +106,11 @@ const PEOPLE: Record<string, PersonSheet> = {
   'diver-sela': f('tunic_f', 'asia_f', 0x1c1816, 0x1c6078, 0x2c3a44),
   'skier-ylva': f('trek_f', 'blond_f', 0xc0a878, 0xb03c3c, 0xc4bcaa, { hat: 'knit', hatDye: 0xb03c3c }),
   'climber-tor': m('fur_m', 'beard_m', 0x6c3418, 0x5c4028, 0x7c5a3c, { fur: 0x5c4630, scale: 1.05 }),
-  'hall-scout-iver': m('guard_m', 'plain_m', 0x141c2a, 0x4696b4, 0x1c3252, { idle: 'folded' }),
+  'hall-scout-iver': m('guard_m', 'plain_m', 0x1e1a1a, 0x4088a4, 0x1c3252, { idle: 'folded' }),
   'warden-isolde': f('fur_f', 'pale_f', 0xdcdee2, 0x7ea8c4, 0xb8c4d0, { fur: 0xe4e6ea, idle: 'folded', scale: 1.05 }),
 };
 
-function sheetFor(w: PersonWish): PersonSheet | null {
+export function sheetFor(w: PersonWish): PersonSheet | null {
   if (w.isPlayer) return HERO;
   const known = w.id ? PEOPLE[w.id] : undefined;
   if (known) return known;
@@ -120,7 +121,7 @@ function sheetFor(w: PersonWish): PersonSheet | null {
 const failed = new Set<string>();
 let ready: Map<string, PersonPieces> | null = null;
 
-async function gather(w: PersonWish, sheet: PersonSheet): Promise<PersonPieces> {
+export async function gatherPerson(w: PersonWish, sheet: PersonSheet): Promise<PersonPieces> {
   const [outfit, head, hair, fur, hat, strands, motions] = await Promise.all([
     loadPart(sheet.outfit),
     loadPart(sheet.head),
@@ -148,6 +149,7 @@ async function gather(w: PersonWish, sheet: PersonSheet): Promise<PersonPieces> 
     idle: sheet.idle ?? 'idle',
     offset: w.isPlayer ? 0 : ((w.id ?? '').length * 0.137) % 1,
     isPlayer: w.isPlayer === true,
+    stance: /^(robe|dress)/.test(sheet.outfit) ? 0.7 : /^(coat|fur_f)/.test(sheet.outfit) ? 0.5 : 0.35,
   };
 }
 
@@ -155,7 +157,7 @@ async function gather(w: PersonWish, sheet: PersonSheet): Promise<PersonPieces> 
 export async function loadHero(): Promise<void> {
   if (!peopleAvailable()) return;
   try {
-    ready = new Map([['player', await gather({ isPlayer: true, shirtColor: 0, hairColor: 0 }, HERO)]]);
+    ready = new Map([['player', await gatherPerson({ isPlayer: true, shirtColor: 0, hairColor: 0 }, HERO)]]);
   } catch (err) {
     failed.add('player');
     console.warn('The realistic hero could not load; keeping the simple figure.', err);
@@ -185,7 +187,7 @@ export function whenPersonReady(w: PersonWish, place: THREE.Object3D, use: (pers
     place.getWorldPosition(spot);
     if (spot.distanceToSquared(visitor) > NEAR * NEAR) return;
     asked = true;
-    gather(w, sheet)
+    gatherPerson(w, sheet)
       .then((pieces) => use(new Person(pieces)))
       .catch((err) => {
         const name = `${sheet.outfit}/${sheet.head}`;

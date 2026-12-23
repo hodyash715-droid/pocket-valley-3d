@@ -25,6 +25,7 @@ void RE_Direct_Skin( const in IncidentLight directLight, const in vec3 geometryP
 const HAIR_LIGHT = /* glsl */ `
 vec3 hairAlong = vec3( 0.0, 1.0, 0.0 );
 float hairShift = 0.0;
+float hairGleam = 0.5;
 float strandShine( vec3 along, vec3 h, float power ) {
   float th = dot( along, h );
   return smoothstep( -1.0, 0.0, th ) * pow( sqrt( max( 0.0, 1.0 - th * th ) ), power );
@@ -37,7 +38,7 @@ void RE_Direct_Hair( const in IncidentLight directLight, const in vec3 geometryP
   float two = strandShine( normalize( hairAlong + geometryNormal * ( hairShift + 0.12 ) ), h, 16.0 );
   float back = pow( saturate( dot( geometryViewDir, -directLight.direction ) ), 4.0 );
   reflectedLight.directDiffuse += directLight.color * material.diffuseColor * ( lit + back * 0.5 ) * RECIPROCAL_PI;
-  reflectedLight.directSpecular += directLight.color * lit * ( vec3( 0.050 * one ) + material.diffuseColor * two * 0.42 ) * vHairShade;
+  reflectedLight.directSpecular += directLight.color * lit * ( vec3( 0.040 * one * hairGleam ) + material.diffuseColor * two * 0.30 ) * vHairShade;
 }
 #undef RE_Direct
 #define RE_Direct RE_Direct_Hair
@@ -75,13 +76,13 @@ export function personMaterial(
   if (kind === 'hair') {
     mat.alphaTest = 0.36;
     mat.roughness = 0.62;
-    mat.envMapIntensity = 0.55;
+    mat.envMapIntensity = 0.3;
   }
   const uniforms = {
     uFill: livingFillUniform,
     uFillColor: livingFillColor,
-    uDyeMain: { value: dyes.main ?? new THREE.Color(1, 1, 1) },
-    uDyeSecond: { value: dyes.second ?? new THREE.Color(1, 1, 1) },
+    uDyeMain: { value: dyes.main ?? new THREE.Color(0.5, 0.5, 0.5) },
+    uDyeSecond: { value: dyes.second ?? new THREE.Color(0.5, 0.5, 0.5) },
     uBand: { value: new THREE.Vector3(band?.y ?? 99, band?.z ?? 0, band?.lean ?? 0) },
     uHair: { value: dyes.hair ?? new THREE.Color(0.2, 0.1, 0.05) },
   };
@@ -120,7 +121,7 @@ export function personMaterial(
           // far away the thin strands average out: keep the head covered
           float far = max( length( dFdx( vMapUv ) ), length( dFdy( vMapUv ) ) ) * 1024.0;
           diffuseColor.a = strand.a * ( 1.0 + 0.12 * log2( max( far, 1.0 ) ) );
-          diffuseColor.rgb = uHair * ( 0.35 + 1.25 * strand.g ) * vHairShade;`
+          diffuseColor.rgb = uHair * ( 0.18 + 1.65 * strand.g ) * vHairShade;`
         )
         .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>\n${HAIR_LIGHT}`)
         .replace(
@@ -132,6 +133,7 @@ export function personMaterial(
             vec3 along = ( dy * ux.x - dx * uy.x ) * sign( ux.x * uy.y - ux.y * uy.x );
             hairAlong = normalize( along + vec3( 0.0, 1e-5, 0.0 ) );
             hairShift = ( strand.g - 0.5 ) * 0.5;
+            hairGleam = strand.g * strand.g * 1.6;
           }`
         );
       // hair normals follow the head, not each card's own side

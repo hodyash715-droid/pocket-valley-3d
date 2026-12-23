@@ -1,4 +1,5 @@
 import { WORLD_LAYOUT } from '../data/worldLayout';
+import { REALISTIC } from '../rendering/quality';
 
 /**
  * Rendered portraits (see CREDITS.md for the models they were rendered from).
@@ -15,6 +16,12 @@ const peopleFiles = import.meta.glob('./portraits/people/*.webp', {
   eager: true,
 }) as Record<string, string>;
 
+/** Portraits of the realistic people, for computers with the realistic picture (made by people-tools/portraits.mjs). */
+const realisticFiles: Record<string, string> =
+  REALISTIC && (import.meta.env.MODE === 'app' || import.meta.env.DEV)
+    ? (import.meta.glob('./people/portraits/hd-*.webp', { query: '?url', import: 'default', eager: true }) as Record<string, string>)
+    : {};
+
 function byStem(files: Record<string, string>): Map<string, string> {
   const out = new Map<string, string>();
   for (const [path, url] of Object.entries(files)) {
@@ -26,6 +33,7 @@ function byStem(files: Record<string, string>): Map<string, string> {
 
 const creatures = byStem(creatureFiles);
 const people = byStem(peopleFiles);
+for (const [stem, url] of byStem(realisticFiles)) people.set(stem.replace(/^hd-/, ''), url);
 
 const peopleByName = new Map<string, string>();
 for (const npc of WORLD_LAYOUT.npcs) {

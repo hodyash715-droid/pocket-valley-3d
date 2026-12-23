@@ -59,6 +59,8 @@ export interface PersonPieces {
   /** 0..1: shifts the idle so that a crowd does not breathe as one. */
   offset: number;
   isPlayer: boolean;
+  /** 0..1: how close together the feet stand; long skirts need it. */
+  stance: number;
 }
 
 /** Where the player stands: people turn their heads towards whoever comes close. */
@@ -92,6 +94,7 @@ export class Person {
     this.sprint = this.pose.motion('sprint');
     this.pose.start(this.pose.motion(p.idle), 0.001, p.offset);
     this.pose.play(0, 1, true);
+    this.pose.gather(p.stance);
     this.pose.build(1);
     this.skeleton = new PoseSkeleton(this.pose.matrices);
     const add = (mesh: PersonMesh, material: THREE.MeshStandardMaterial): BodyMesh => {
@@ -160,14 +163,21 @@ export class Person {
     this.wait = 0;
     this.seen--;
 
-    if (this.mode === 'move') this.move(step, state.running);
-    else if (this.mode === 'gesture' && this.gesture) {
+    if (this.mode === 'move') {
+      this.move(step, state.running);
+      // under a long skirt the steps stay short
+      if (p.stance > 0.6) pose.gather(0.55);
+    } else if (this.mode === 'gesture' && this.gesture) {
       if (pose.play(step, GESTURE_SPEED[this.gesture], false)) {
         this.gesture = null;
         this.enter('idle', 0.3);
         pose.play(0, 1, true);
+        pose.gather(p.stance);
       }
-    } else pose.play(step, 1, true);
+    } else {
+      pose.play(step, 1, true);
+      if (this.mode === 'idle') pose.gather(p.stance);
+    }
 
     this.glance(step);
     pose.build(step);

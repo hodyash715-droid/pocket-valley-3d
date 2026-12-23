@@ -24,6 +24,7 @@ export class PoseMixer {
   nod = 0;
   private readonly neck: number;
   private readonly head: number;
+  private readonly legs: number[];
 
   constructor(
     private readonly motions: Motions,
@@ -39,6 +40,7 @@ export class PoseMixer {
     for (let i = 0; i < this.n; i++) this.pose[i * 4 + 3] = 1;
     this.neck = motions.names.indexOf('neck');
     this.head = motions.names.indexOf('head');
+    this.legs = motions.names.flatMap((name, i) => (/^(hips|thigh|shin|foot|toe)/.test(name) ? [i] : []));
   }
 
   motion(name: string): Motion {
@@ -87,6 +89,21 @@ export class PoseMixer {
       const v = m.hips[a * 3 + k] * (1 - t) + m.hips[b * 3 + k] * t;
       pose[h + k] = weight >= 1 ? v : pose[h + k] + (v - pose[h + k]) * weight;
     }
+  }
+
+  /** Bring the feet under the hips: 0 leaves the stance alone, 1 stands to attention. */
+  gather(amount: number): void {
+    const { pose } = this;
+    for (const i of this.legs) {
+      const o = i * 4;
+      const s = pose[o + 3] < 0 ? -1 : 1;
+      pose[o] *= 1 - amount;
+      pose[o + 1] *= 1 - amount;
+      pose[o + 2] *= 1 - amount;
+      pose[o + 3] += (s - pose[o + 3]) * amount;
+    }
+    const h = this.n * 4;
+    for (let k = 0; k < 3; k++) pose[h + k] *= 1 - amount;
   }
 
   /** Finish the pose: ease from the old one, then build the bone matrices. */
