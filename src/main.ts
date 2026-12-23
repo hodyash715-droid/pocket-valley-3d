@@ -8,7 +8,7 @@ import { getZoneAt, getZoneById, WORLD_LAYOUT } from './data/worldLayout';
 import { loadModelLibrary } from './assets/library';
 import { loadPbrSurfaces, rainTimeUniform, rainUniform, wetUniform } from './rendering/pbrSurfaces';
 import { createDenseGrass } from './world/denseGrass';
-import { backdropReady, loadBackdrop } from './world/realisticBackdrop';
+import { loadBackdrop } from './world/realisticBackdrop';
 import { createWaterMirror, setWaterEnvironment, setWaterRain } from './rendering/realisticWater';
 import { startApp } from './app/install';
 import { modelsAndVfx } from './models';
@@ -1167,8 +1167,8 @@ function initGame(): void {
       const ss = (a: number, b: number, x: number) => Math.min(1, Math.max(0, (x - a) / (b - a)));
       const dawn = ss(4.3, 6.0, h) * (1 - ss(7.6, 9.4, h));
       const dusk = ss(17.2, 18.6, h) * (1 - ss(20.2, 21.5, h));
-      // (with the mountain landscape, distance has its own haze: the low mist can be thinner on a clear day)
-      volState.density = (backdropReady() ? 0.0013 : 0.0022) + dawn * 0.009 + dusk * 0.001 + air.overcast * 0.006 + air.fall * 0.01 + (1 - air.daylight) * 0.002;
+      // (among the mountains, distance has its own haze: the low mist can be thinner on a clear day)
+      volState.density = ((overworld.scene.fog as THREE.Fog).near < 0 ? 0.0013 : 0.0022) + dawn * 0.009 + dusk * 0.001 + air.overcast * 0.006 + air.fall * 0.01 + (1 - air.daylight) * 0.002;
       volState.lightDir.copy(air.lightDir);
       // a low sun lights a long, thick path of air: hold it back so sunsets stay clear instead of milky
       const sunUp = Math.min(1, Math.max(0, air.lightDir.y / 0.4));

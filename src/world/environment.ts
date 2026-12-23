@@ -131,6 +131,9 @@ function createAtmosphericSkyMaterial(sunDir: THREE.Vector3): THREE.ShaderMateri
       void main() {
         vDir = normalize(position);
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        #ifdef FAR_SKY
+          gl_Position.z = gl_Position.w * 0.999999;
+        #endif
       }
     `,
     fragmentShader: /* glsl */ `
@@ -699,7 +702,11 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
   shaderMaterials.push(skyMat);
   const skyDome = new THREE.Mesh(new THREE.SphereGeometry(245, 32, 20), skyMat);
   skyDome.position.set(-12, 0, -35);
-  if (backdropReady()) skyDome.renderOrder = -100; // the far range stands beyond the dome: paint the sky first
+  if (backdropReady()) {
+    // the far range stands beyond the dome: draw the sky last, behind everything already drawn
+    skyMat.defines.FAR_SKY = '';
+    skyDome.renderOrder = 100;
+  }
   root.add(skyDome);
 
   const clouds: CloudRecord[] = [];

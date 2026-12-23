@@ -36,7 +36,7 @@ const SECTORS = 12;
 const SUN_RES = 512;
 
 /** Share of the trees each picture level draws. */
-const TREE_SHARE: Record<QualityLevel, number> = { ultra: 1, high: 0.8, medium: 0.5, low: 0.28 };
+const TREE_SHARE: Record<QualityLevel, number> = { ultra: 1, high: 0.7, medium: 0.45, low: 0.25 };
 
 interface LandData {
   height: Float32Array;
@@ -184,8 +184,9 @@ export function loadBackdrop(): Promise<void> {
   return loading;
 }
 
+/** True when the landscape and the surface photos it wears are both there. */
 export function backdropReady(): boolean {
-  return land !== null;
+  return land !== null && getSurfaceTextures().colour.value !== null;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -284,6 +285,23 @@ float landRough = 0.95;
 
 float ldFbm(vec2 p) { return ldNoise(p) * 0.52 + ldNoise(p * 2.17 + 5.3) * 0.3 + ldNoise(p * 4.6 + 1.7) * 0.18; }
 
+// rock grain at two sizes; Medium and Low keep only the larger one
+const float RK = 5.0;
+float rockTone(vec2 q) {
+  float t = texture(tLandRock, vec3(q / 34.0 + 0.31, RK)).r;
+  #ifdef LAND_FULL
+    t = t * 0.45 + texture(tLandRock, vec3(q / 9.0, RK)).r * 0.55;
+  #endif
+  return t;
+}
+vec2 rockTilt(vec2 q) {
+  vec2 t = (texture(tLandRockN, vec3(q / 34.0 + 0.31, RK)).rg - 0.5) * 1.3;
+  #ifdef LAND_FULL
+    t += texture(tLandRockN, vec3(q / 9.0, RK)).rg - 0.5;
+  #endif
+  return t;
+}
+
 void landSurface(inout vec3 albedo) {
   vec3 p = vLandPos;
   vec2 uv = landUv(p.xz);
@@ -301,25 +319,26 @@ void landSurface(inout vec3 albedo) {
 
   // ---- rock: photo grain wrapped round the slope at two sizes, tilted beds, stains down the gullies
   vec3 w = pow(abs(N), vec3(4.0)); w /= (w.x + w.y + w.z);
-  float s1 = mix(7.5, 15.0, far), s2 = mix(26.0, 52.0, far);
   float lum = 0.0; vec3 tN = vec3(0.0);
-  const float RK = 5.0;
-  if (w.x > 0.04) {
-    lum += (texture(tLandRock, vec3(p.zy / s1, RK)).r * 0.55 + texture(tLandRock, vec3(p.zy / s2 + 0.31, RK)).r * 0.45) * w.x;
-    vec2 t = texture(tLandRockN, vec3(p.zy / s1, RK)).rg + texture(tLandRockN, vec3(p.zy / s2 + 0.31, RK)).rg * 1.3 - 1.15;
+  // meadows and shores show no rock; the lake's mirror image (its camera is under water) is too blurred for grain
+  bool gentle = N.y > 0.93 || cameraPosition.y < 0.0;
+  if (gentle) lum = 0.5;
+  if (!gentle && w.x > 0.04) {
+    lum += rockTone(p.zy) * w.x;
+    vec2 t = rockTilt(p.zy);
     tN += vec3(0.0, t.y, t.x) * w.x;
   }
-  if (w.y > 0.04) {
-    lum += (texture(tLandRock, vec3(p.xz / s1, RK)).r * 0.55 + texture(tLandRock, vec3(p.xz / s2 + 0.31, RK)).r * 0.45) * w.y;
-    vec2 t = texture(tLandRockN, vec3(p.xz / s1, RK)).rg + texture(tLandRockN, vec3(p.xz / s2 + 0.31, RK)).rg * 1.3 - 1.15;
+  if (!gentle && w.y > 0.04) {
+    lum += rockTone(p.xz) * w.y;
+    vec2 t = rockTilt(p.xz);
     tN += vec3(t.x, 0.0, t.y) * w.y;
   }
-  if (w.z > 0.04) {
-    lum += (texture(tLandRock, vec3(p.xy / s1, RK)).r * 0.55 + texture(tLandRock, vec3(p.xy / s2 + 0.31, RK)).r * 0.45) * w.z;
-    vec2 t = texture(tLandRockN, vec3(p.xy / s1, RK)).rg + texture(tLandRockN, vec3(p.xy / s2 + 0.31, RK)).rg * 1.3 - 1.15;
+  if (!gentle && w.z > 0.04) {
+    lum += rockTone(p.xy) * w.z;
+    vec2 t = rockTilt(p.xy);
     tN += vec3(t.x, t.y, 0.0) * w.z;
   }
-  lum = clamp(lum / (step(0.04, w.x) * w.x + step(0.04, w.y) * w.y + step(0.04, w.z) * w.z), 0.0, 1.0);
+  if (!gentle) lum = clamp(lum / (step(0.04, w.x) * w.x + step(0.04, w.y) * w.y + step(0.04, w.z) * w.z), 0.0, 1.0);
   float beds = p.y * 0.62 + p.x * 0.05 - p.z * 0.035 + broad * 5.0;
   float bed = ldNoise(vec2(beds, 3.7)) * 0.6 + ldNoise(vec2(beds * 2.9, 8.1)) * 0.4;
   vec3 rock = mix(vec3(0.118, 0.112, 0.110), vec3(0.285, 0.248, 0.205), smoothstep(0.22, 0.78, broad * 0.5 + bed * 0.5));
@@ -509,26 +528,37 @@ function buildLandGeometries(height: Float32Array): THREE.BufferGeometry[] {
   const h = cornerHeights(height);
   const errors = new Float32Array(GRID * GRID);
   const cell = SIZE / RES;
-  // allowed error grows with distance: 7 cm at the foot of the hills, about 40 cm on the far range
+  // allowed error grows with distance: 12 cm at the foot of the hills, about 70 cm on the far range
   const strict = (mx: number, mz: number): number => {
     const r = Math.hypot(MIN_X + mx * cell - CENTRE_X, MIN_Z + mz * cell - CENTRE_Z);
-    return 1 / (0.09 + Math.max(0, r - 70) * 0.0017);
+    return 1 / (0.12 + Math.max(0, r - 70) * 0.0022);
   };
-  const measure = (ax: number, ay: number, bx: number, by: number, cx: number, cy: number): number => {
+  // finest triangles first, so both sides of every edge have reported before a larger one is judged
+  const triangles = RES * RES * 2 - 2;
+  const parents = triangles - RES * RES;
+  for (let i = triangles - 1; i >= 0; i--) {
+    let id = i + 2;
+    let ax = 0, ay = 0, bx = 0, by = 0, cx = 0, cy = 0;
+    if (id & 1) bx = by = cx = RES;
+    else ax = ay = cy = RES;
+    while ((id >>= 1) > 1) {
+      const mx = (ax + bx) >> 1;
+      const my = (ay + by) >> 1;
+      if (id & 1) {
+        bx = ax; by = ay; ax = cx; ay = cy;
+      } else {
+        ax = bx; ay = by; bx = cx; by = cy;
+      }
+      cx = mx; cy = my;
+    }
     const mx = (ax + bx) >> 1;
     const my = (ay + by) >> 1;
     const m = my * GRID + mx;
-    let e = Math.abs((h[ay * GRID + ax] + h[by * GRID + bx]) / 2 - h[m]) * strict(mx, my);
-    if (Math.abs(ax - cx) + Math.abs(ay - cy) > 1) {
-      e = Math.max(e, measure(cx, cy, ax, ay, mx, my), measure(bx, by, cx, cy, mx, my));
+    let e = Math.max(errors[m], Math.abs((h[ay * GRID + ax] + h[by * GRID + bx]) / 2 - h[m]) * strict(mx, my));
+    if (i < parents) {
+      e = Math.max(e, errors[((ay + cy) >> 1) * GRID + ((ax + cx) >> 1)], errors[((by + cy) >> 1) * GRID + ((bx + cx) >> 1)]);
     }
-    if (e > errors[m]) errors[m] = e;
-    return errors[m];
-  };
-  // two sweeps: the second sees what the neighbour across each edge asked for
-  for (let k = 0; k < 2; k++) {
-    measure(0, 0, RES, RES, RES, 0);
-    measure(RES, RES, 0, 0, 0, RES);
+    errors[m] = e;
   }
   const vertexOf = new Int32Array(GRID * GRID).fill(-1);
   const verts: number[] = [];
@@ -736,7 +766,7 @@ export interface RealisticBackdrop {
 
 /** Builds the landscape, or returns null when its files are not there. */
 export function createRealisticBackdrop(): RealisticBackdrop | null {
-  if (!land || !getSurfaceTextures().colour.value) return null;
+  if (!land || !backdropReady()) return null;
   const data = land;
   const group = new THREE.Group();
   group.name = 'DistantHorizon';
@@ -761,6 +791,7 @@ export function createRealisticBackdrop(): RealisticBackdrop | null {
   const ground = buildLandGeometries(data.height).map((geo) => {
     const mesh = new THREE.Mesh(geo, groundMat);
     mesh.name = 'BackdropLand';
+    mesh.renderOrder = 3; // after everything nearer, so hidden slopes cost nothing
     still(mesh);
     return mesh;
   });
@@ -768,14 +799,21 @@ export function createRealisticBackdrop(): RealisticBackdrop | null {
   for (const w of woods) {
     const mesh = new THREE.Mesh(w.geometry, treeMat);
     mesh.name = 'BackdropTrees';
+    mesh.renderOrder = 2;
     mesh.userData.noGrassBake = true; // placed by its own shader: a plain top-down render would misplace it
     still(mesh);
   }
   const thin = (level: QualityLevel): void => {
     for (const w of woods) w.geometry.instanceCount = Math.ceil(w.count * TREE_SHARE[level]);
+    const full = level === 'ultra' || level === 'high';
+    if (full !== 'LAND_FULL' in groundMat.defines!) {
+      if (full) groundMat.defines!.LAND_FULL = '';
+      else delete groundMat.defines!.LAND_FULL;
+      groundMat.needsUpdate = true;
+    }
   };
   thin(getQualityLevel());
-  onQualityChange((_, level) => thin(level));
+  const forgetQuality = onQualityChange((_, level) => thin(level));
 
   if (import.meta.env.DEV) {
     (window as unknown as Record<string, unknown>).__pvBackdrop = {
@@ -808,6 +846,7 @@ export function createRealisticBackdrop(): RealisticBackdrop | null {
       group.visible = on;
     },
     dispose() {
+      forgetQuality();
       for (const m of ground) m.geometry.dispose();
       for (const w of woods) w.geometry.dispose();
       groundMat.dispose();
