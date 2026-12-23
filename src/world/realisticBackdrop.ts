@@ -339,11 +339,20 @@ void landSurface(inout vec3 albedo) {
     tN += vec3(t.x, t.y, 0.0) * w.z;
   }
   if (!gentle) lum = clamp(lum / (step(0.04, w.x) * w.x + step(0.04, w.y) * w.y + step(0.04, w.z) * w.z), 0.0, 1.0);
-  float beds = p.y * 0.62 + p.x * 0.05 - p.z * 0.035 + broad * 5.0;
-  float bed = ldNoise(vec2(beds, 3.7)) * 0.6 + ldNoise(vec2(beds * 2.9, 8.1)) * 0.4;
-  vec3 rock = mix(vec3(0.118, 0.112, 0.110), vec3(0.285, 0.248, 0.205), smoothstep(0.22, 0.78, broad * 0.5 + bed * 0.5));
-  rock *= 0.72 + 0.5 * bed;
-  rock *= mix(0.45, 1.65, lum);
+  lum = clamp(0.5 + (lum - 0.5) * 2.3, 0.0, 1.0);
+  // beds show only here and there and wander in thickness; upright joints break the faces into blocks
+  float beds = p.y * 0.5 + p.x * 0.05 - p.z * 0.035 + broad * 5.0 + mid * 1.1;
+  float bed = ldNoise(vec2(beds, 3.7)) * 0.55 + ldNoise(vec2(beds * 3.3, p.x * 0.05 + p.z * 0.04)) * 0.45;
+  bed = mix(0.5, bed, 0.2 + 0.55 * smoothstep(0.35, 0.7, ldNoise(p.xz * 0.09 + p.y * 0.06 + 31.0)));
+  vec3 rock = mix(vec3(0.125, 0.118, 0.115), vec3(0.285, 0.250, 0.208), smoothstep(0.2, 0.8, broad * 0.45 + bed * 0.35 + mid * 0.2));
+  if (!gentle) {
+    float along = w.x > w.z ? p.z : p.x;
+    float joint = abs(ldNoise(vec2(along * 0.42 + beds * 0.35, p.y * 0.16)) - 0.5);
+    float chip = abs(ldNoise(vec2(along * 1.15 + mid * 2.0, p.y * 0.95)) - 0.5);
+    rock *= mix(0.58, 1.0, smoothstep(0.0, 0.10, joint)) * mix(0.78, 1.06, smoothstep(0.0, 0.16, chip));
+  }
+  rock *= 0.84 + 0.32 * bed;
+  rock *= mix(0.42, 1.6, lum);
   rock *= 1.0 + hollow * 0.42;
   rock = mix(rock, rock * vec3(0.72, 0.78, 0.66), smoothstep(0.35, 0.75, mid) * smoothstep(48.0, 14.0, p.y) * 0.7); // lichen, low down
 
@@ -358,7 +367,7 @@ void landSurface(inout vec3 albedo) {
   vec3 floorCol = vec3(0.022, 0.036, 0.013) * (0.6 + 2.6 * crowns);
   float forest = smoothstep(0.12, 0.6, mk.r);
   vec3 ground = mix(grass, floorCol, forest * 0.9);
-  float slope = N.y + (mid - 0.5) * 0.2 + (lum - 0.5) * 0.22 - hollow * 0.06;
+  float slope = N.y + (mid - 0.5) * 0.2 + (lum - 0.5) * 0.12 - hollow * 0.06;
   float scree = smoothstep(0.86, 0.74, slope) * smoothstep(0.10, -0.25, hollow) * smoothstep(10.0, 30.0, p.y) * (1.0 - forest);
   ground = mix(ground, mix(vec3(0.17, 0.155, 0.135), rock, 0.4) * (0.7 + 0.6 * lum), scree * 0.8);
   float rockW = smoothstep(0.70 - forest * 0.12, 0.61 - forest * 0.12, slope);
@@ -367,11 +376,11 @@ void landSurface(inout vec3 albedo) {
   // ---- snow: settles on ledges and in gullies near the tops, slides off the walls
   float line = mix(43.0, 50.0, far);
   float snow = smoothstep(line - 5.0, line + 9.0, p.y + (mid - 0.5) * 20.0 - hollow * 5.0)
-             * smoothstep(mix(0.50, 0.40, far), mix(0.66, 0.58, far), N.y + (lum - 0.5) * 0.35 - hollow * 0.05);
+             * smoothstep(mix(0.50, 0.40, far), mix(0.66, 0.58, far), N.y + (lum - 0.5) * 0.18 - hollow * 0.05);
   albedo = mix(albedo, vec3(0.74, 0.77, 0.82), snow);
 
   // ---- the relief the mesh is too coarse to carry
-  float detail = mix(0.16, 0.95, max(rockW, scree * 0.7)) * (1.0 - snow * 0.7);
+  float detail = mix(0.16, 1.9, max(rockW, scree * 0.7)) * (1.0 - snow * 0.7);
   landN = normalize(N + tN * detail);
   landRough = mix(0.96, 0.62, snow * 0.6);
   albedo *= mix(1.0, 0.66, uLandWet * (1.0 - snow));
