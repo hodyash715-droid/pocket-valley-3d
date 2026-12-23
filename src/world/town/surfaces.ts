@@ -217,7 +217,7 @@ export function createRockMaterial(): THREE.MeshStandardMaterial {
           float w = smoothstep(0.36, 0.64, abs(up.x) / (abs(up.x) + abs(up.z) + 1e-4));
           vec2 a = vec2(vAt.z + 3.1, vAt.y) / 6.2, b = vec2(vAt.x, vAt.y + 1.7) / 6.2;
           vec3 photo = mix(texture(uTownCol, vec3(b, 7.0)).rgb, texture(uTownCol, vec3(a, 7.0)).rgb, w);
-          photo = mix(photo, vec3(0.36, 0.35, 0.33), 0.22);
+          photo = mix(photo, vec3(0.36, 0.35, 0.33), 0.30);
           vec3 da = texture(uTownDat, vec3(a, 7.0)).rgb, db = texture(uTownDat, vec3(b, 7.0)).rgb;
           vec2 q = mix(b, a, step(0.5, w)) * 5.3;
           vec2 g = texture(uTownFine, vec3(q, 5.0)).rg - 0.5;
@@ -232,14 +232,14 @@ export function createRockMaterial(): THREE.MeshStandardMaterial {
           float track = smoothstep(0.52, 0.80, groundNoise(vec2(along * 1.7, vAt.y * 0.14 + 3.0)) * 0.72 + 0.28 * groundNoise(vec2(along * 6.0, vAt.y * 0.4)));
           c *= 1.0 - 0.40 * track * side;
           // lichen, then turf
-          c = mix(c, vec3(0.40, 0.41, 0.30), smoothstep(0.62, 0.80, groundNoise(vAt.xy * 3.1 + vAt.z * 2.7)) * 0.28);
+          c = mix(c, vec3(0.42, 0.40, 0.32), smoothstep(0.62, 0.80, groundNoise(vAt.xy * 3.1 + vAt.z * 2.7)) * 0.24);
           float lie = up.y + (small - 0.5) * 0.22 + (mid - 0.5) * 0.26 + (0.5 - mix(db.y, da.y, w)) * 0.14;
           float turf = smoothstep(0.58, 0.74, lie);
           float dry = groundNoise(vAt.xz * 0.45);
           vec3 grass = texture(uTownTurf, vec3(vAt.xz * 0.42, 0.0)).rgb * mix(vec3(0.72, 0.86, 0.46), vec3(0.98, 0.94, 0.56), dry);
           vec3 moss = mix(vec3(0.045, 0.062, 0.016), vec3(0.13, 0.155, 0.040), groundNoise(vAt.xz * 29.0 + vAt.y * 23.0));
-          c *= vec3(1.07, 0.975, 0.93); // shade in this valley is lit green by the grass and blue by the sky
-          c = mix(c, moss, smoothstep(0.42, 0.64, lie) * 0.6 * smoothstep(0.34, 0.66, mid + 0.08));
+          c *= vec3(1.12, 0.955, 0.86); // shade in this valley is lit green by the grass and blue by the sky
+          c = mix(c, moss, smoothstep(0.50, 0.68, lie) * 0.5 * smoothstep(0.34, 0.66, mid + 0.04));
           c = mix(c, grass, turf);
           float high = vShade.y * 12.0;
           c = mix(c, c * vec3(0.60, 0.52, 0.40), smoothstep(0.9 + mid, 0.0, high) * 0.7);
