@@ -14,7 +14,7 @@ const stone = (b: TownBuilder, weather = 0.42): void => { b.wear({ layer: CASTLE
 const dressed = (b: TownBuilder, k = 1, weather = 0.4): void => { b.wear({ layer: CLIFF, metres: 2.6, tint: [DRESSED[0] * k, DRESSED[1] * k, DRESSED[2] * k], weather }); };
 
 /** Battlements along a straight wall: merlons with coping stones, and corbels below that carry the parapet. */
-function battlements(b: TownBuilder, x0: number, z0: number, x1: number, z1: number, y: number, out: THREE.Vector3): void {
+export function battlements(b: TownBuilder, x0: number, z0: number, x1: number, z1: number, y: number, out: THREE.Vector3): void {
   const len = Math.hypot(x1 - x0, z1 - z0), turn = Math.atan2(-(z1 - z0), x1 - x0);
   b.within(new THREE.Matrix4().makeRotationY(turn).setPosition(x0, y, z0), () => {
     // now the wall runs along +x; which side is outside?

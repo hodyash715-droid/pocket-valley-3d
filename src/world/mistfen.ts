@@ -3,6 +3,8 @@ import type { WorldTextureSet } from '../textures/proceduralTextures';
 import { WORLD_LAYOUT } from '../data/worldLayout';
 import { REALISTIC } from '../rendering/quality';
 import type { Town } from './realisticTown';
+import { stormRod, walkEdge } from './town/farlands';
+import { deck } from './town/props';
 import { createRealisticWaterMaterial, registerWaterArea } from '../rendering/realisticWater';
 
 /*
@@ -87,13 +89,17 @@ export function buildMistfen(textures: WorldTextureSet, town: Town | null = null
   flat(30, 34, bog, -39, 0.022, -85);
   const mud = std(0x5a4a38, { map: tex(textures.dirtTrail, 3, 3), roughness: 0.98 });
   const planks = std(0xa07a52, { map: tex(textures.woodPlanks, 1, 14) });
-  flat(3.2, 37.5, planks, -39, 0.05, -84.6);
+  if (town) for (let i = 0; i < 5; i++) {
+    const z = -84.6 + (i - 2) * 7.5;
+    town.craft(-39, 0, z, 0, (b) => deck(b, 3.2, 7.48, 0.07));
+    for (const x of [-40.7, -37.3]) for (const s of [-1, 1]) town.craft(x, 0, z + s * 1.875, 0, (b) => walkEdge(b, 3.75));
+  } else flat(3.2, 37.5, planks, -39, 0.05, -84.6);
   const beam = std(0x6b4a2e);
   const beamGeo = track(new THREE.BoxGeometry(0.16, 0.14, 37.5));
-  for (const x of [-40.62, -37.38]) add(beamGeo, beam, x, 0.07, -84.6);
+  if (!town) for (const x of [-40.62, -37.38]) add(beamGeo, beam, x, 0.07, -84.6);
   // stubby posts along the outer side of the beams (outside the walking line of the planks)
   const postGeo = track(new THREE.CylinderGeometry(0.09, 0.11, 0.55, 6));
-  for (let z = -68; z >= -102; z -= 3.4) {
+  if (!town) for (let z = -68; z >= -102; z -= 3.4) {
     for (const x of [-40.8, -37.2]) add(postGeo, beam, x, 0.27, z);
   }
 
@@ -214,6 +220,12 @@ export function buildMistfen(textures: WorldTextureSet, town: Town | null = null
   const orbMat = glowMat(0x7fe8ff, 2.0);
   const tops: THREE.Vector3[] = [];
   for (const [x, z] of RODS) {
+    tops.push(new THREE.Vector3(x, 6.1, z));
+    if (town) {
+      town.craft(x, 0, z, 0, stormRod);
+      add(track(new THREE.SphereGeometry(0.33, 24, 16)), orbMat, x, 6.12, z);
+      continue;
+    }
     add(track(new THREE.BoxGeometry(1.1, 0.5, 1.1)), baseMat, x, 0.25, z).castShadow = true;
     const pole = add(track(new THREE.CylinderGeometry(0.09, 0.16, 5.4, 8)), metal, x, 3.2, z);
     pole.castShadow = true;
@@ -222,7 +234,6 @@ export function buildMistfen(textures: WorldTextureSet, town: Town | null = null
       coil.rotation.x = Math.PI / 2;
     }
     add(track(new THREE.SphereGeometry(0.34, 14, 10)), orbMat, x, 6.1, z);
-    tops.push(new THREE.Vector3(x, 6.1, z));
   }
   // Arcs: thin zig-zag tubes that flash for a moment, one pair at a time.
   const arcMat = track(new THREE.MeshBasicMaterial({ color: 0xcff6ff, toneMapped: false }));

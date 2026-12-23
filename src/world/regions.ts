@@ -4,7 +4,9 @@ import { createTrophyModel } from '../models/trophy';
 import { createCloudBank, type CloudBank, type CloudSpot } from './cloudBank';
 import { isGateOpen, STORY_GATES } from './terrain';
 import type { Town } from './realisticTown';
-import { basalt, brazier, tidePillar } from './town/props';
+import { createCrowd, type Crowd } from './town/crowd';
+import { boulder, championsGate, cupStand, fallenStar, lavaFields, ropeBarrier, shrinePillar, stands, starCrystals, starHeart, type CrystalSpot } from './town/farlands';
+import { basalt, brazier, deck, tidePillar } from './town/props';
 
 /*
  * Eastern regions added for the three-crest journey:
@@ -127,7 +129,8 @@ export function buildEasternRegions(textures: WorldTextureSet, town: Town | null
   const wood = std(0x9c6b43, { map: tex(textures.woodPlanks, 1, 2) });
   const dock = new THREE.Mesh(track(new THREE.BoxGeometry(3, 0.2, 7)), wood);
   dock.position.set(62, 0.15, -69);
-  root.add(dock);
+  if (town) town.craft(62, 0, -69, 0, (b) => deck(b, 3, 7, 0.25));
+  else root.add(dock);
 
   // ---------- Tidewater Hall (round pool arena) ----------
   const hallX = 86;
@@ -190,7 +193,8 @@ export function buildEasternRegions(textures: WorldTextureSet, town: Town | null
     r.scale.set(s, s * (0.7 + rand() * 0.8), s);
     r.rotation.set(rand(), rand() * 3, rand());
     r.castShadow = true;
-    root.add(r);
+    if (town) town.craft(x, 0, z, i * 1.7, (b) => boulder(b, s, r.scale.y / s));
+    else root.add(r);
   }
   // Tall basalt columns framing the pass
   for (let i = 0; i < 26; i++) {
@@ -204,14 +208,22 @@ export function buildEasternRegions(textures: WorldTextureSet, town: Town | null
     if (town) town.craft(x, 0, z, i, (b) => basalt(b, h));
     else root.add(col);
   }
-  for (const [x, z, w, d, rot] of [
+  const streams = [
     [66, -90, 2.4, 18, 0.2],
     [98, -86, 2, 14, -0.15],
     [66.9, -112, 1.6, 15, 0.04],
     [100, -116, 2.2, 18, -0.1],
-  ] as const) {
-    flat(w, d, lavaMat, x, 0.05, z, rot);
-  }
+  ] as const;
+  if (town) {
+    const lava = lavaFields([
+      ...streams.map(([x, z, w, d, turn]) => ({ x, y: 0.05, z, w: w + 1.6, d, turn })),
+      // the ground of the pass has split here and there, beside the road
+      ...([[73.4, -83.2, 0.5], [90.6, -86.6, -0.7], [74.6, -93.6, -0.35], [90.2, -95.4, 0.9], [71.4, -104.4, 0.2], [92.8, -106.8, -0.3], [71.6, -118.6, -0.6], [92.4, -119.6, 0.7]] as const).map(([x, z, turn]) => ({ x, y: 0.045, z, w: 3.2, d: 5.6, turn, crack: true })),
+    ]);
+    track(lava.geometry);
+    track(lava.material as THREE.Material);
+    root.add(lava);
+  } else for (const [x, z, w, d, rot] of streams) flat(w, d, lavaMat, x, 0.05, z, rot);
   animated.push((t) => {
     lavaMat.emissiveIntensity = 1.4 + Math.sin(t * 2.2) * 0.35;
   });
@@ -289,7 +301,8 @@ export function buildEasternRegions(textures: WorldTextureSet, town: Town | null
     const p = new THREE.Mesh(track(new THREE.CylinderGeometry(0.28, 0.34, 3.2, 10)), shrineStone);
     p.position.set(shrineX + Math.cos(a) * 4.6, 1.6, shrineZ + Math.sin(a) * 4.6);
     p.castShadow = true;
-    root.add(p);
+    if (town) town.craft(p.position.x, 0, p.position.z, a, shrinePillar);
+    else root.add(p);
     const cap = new THREE.Mesh(track(new THREE.SphereGeometry(0.3, 12, 8)), skyGlow);
     cap.position.set(p.position.x, 3.35, p.position.z);
     root.add(cap);
@@ -323,6 +336,7 @@ export function buildEasternRegions(textures: WorldTextureSet, town: Town | null
   flat(17, 2.8, plateauPath, 60.5, 0.052, -135.2);
   flat(2.8, 10.6, std(0xd8cdb8, { map: tex(textures.dirtTrail, 1, 3), transparent: true, opacity: 0.95 }), 52, 0.052, -130.6);
 
+  if (town) town.craft(53.5, 0, -139.5, 0, fallenStar);
   // The fallen star: a dark, cracked stone in a shallow crater, still glowing.
   const starX = 53.5;
   const starZ = -139.5;
@@ -330,20 +344,27 @@ export function buildEasternRegions(textures: WorldTextureSet, town: Town | null
   craterRim.rotation.x = -Math.PI / 2;
   craterRim.scale.set(1, 1, 0.55);
   craterRim.position.set(starX, 0.05, starZ);
-  root.add(craterRim);
-  disc(2.2, std(0x4a4652), starX, 0.055, starZ, 24);
+  if (!town) root.add(craterRim);
+  if (!town) disc(2.2, std(0x4a4652), starX, 0.055, starZ, 24);
   const starRock = new THREE.Mesh(track(new THREE.IcosahedronGeometry(1.35, 0)), std(0x2f2b3a, { flatShading: true, roughness: 0.6, metalness: 0.25 }));
   starRock.position.set(starX, 0.75, starZ);
   starRock.rotation.set(0.4, 0.7, 0.2);
   starRock.scale.set(1.1, 0.95, 1);
   starRock.castShadow = true;
-  root.add(starRock);
+  if (!town) root.add(starRock);
   const starGlow = glowMat(0x8fe9ff, 2.2);
-  const starCore = new THREE.Mesh(track(new THREE.OctahedronGeometry(0.62, 0)), starGlow);
+  const starCore: THREE.Mesh<THREE.BufferGeometry, THREE.Material> = new THREE.Mesh(track(new THREE.OctahedronGeometry(0.62, 0)), starGlow);
   starCore.position.set(starX + 0.15, 1.85, starZ + 0.1);
   starCore.scale.set(0.8, 1.5, 0.8);
   starCore.userData.dynamic = true;
+  if (town) {
+    const heart = starHeart();
+    starCore.geometry = track(heart.geometry);
+    starCore.material = track(heart.material);
+    starCore.scale.setScalar(1);
+  }
   root.add(starCore);
+  const crystals: CrystalSpot[] = [];
   const shardGeo = track(new THREE.OctahedronGeometry(0.3, 0));
   for (let i = 0; i < 9; i++) {
     const a = (i / 9) * Math.PI * 2 + 0.3;
@@ -352,7 +373,8 @@ export function buildEasternRegions(textures: WorldTextureSet, town: Town | null
     shard.position.set(starX + Math.cos(a) * d, 0.35 + (i % 2) * 0.35, starZ + Math.sin(a) * d * 0.85);
     shard.scale.set(0.5, 1.2 + (i % 3) * 0.5, 0.5);
     shard.rotation.set(Math.cos(a) * 0.5, a, Math.sin(a) * 0.5);
-    root.add(shard);
+    if (town) crystals.push({ x: starX + Math.cos(a) * (d + 0.25), y: 0.12, z: starZ + Math.sin(a) * (d + 0.25) * 0.9, tall: 0.55 + (i % 3) * 0.28, wide: 0.10 + (i % 2) * 0.04, count: 4, hue: i % 4 === 3 ? 0 : 1 });
+    else root.add(shard);
   }
 
   // Star crystals growing along the plateau's rim.
@@ -371,9 +393,11 @@ export function buildEasternRegions(textures: WorldTextureSet, town: Town | null
       c.position.set(cx + (rand() - 0.5) * 1.3, c.scale.y * 0.7, cz + (rand() - 0.5) * 1.0);
       c.rotation.set((rand() - 0.5) * 0.7, rand() * 3, (rand() - 0.5) * 0.7);
       c.castShadow = true;
-      root.add(c);
+      if (!town) root.add(c);
     }
+    if (town) crystals.push({ x: cx, y: 0, z: cz, tall: 1.9 + ((i * 5) % 4) * 0.42, wide: 0.24 + (i % 3) * 0.05, count: 7 + (i % 3) * 2, hue: i % 3 });
   });
+  for (const m of town ? starCrystals(crystals) : []) { track(m.geometry); track(m.material as THREE.Material); root.add(m); }
 
   // Cloud sea along the plateau's north and west edges.
   const bankClouds: { m: THREE.Mesh; x: number; y: number; z: number; p: number }[] = [];
@@ -479,7 +503,7 @@ export function buildEasternRegions(textures: WorldTextureSet, town: Town | null
       const stepBox = new THREE.Mesh(track(new THREE.BoxGeometry(1.3, h, 18.4)), standStone);
       stepBox.position.set(sx, h / 2, arZ);
       stepBox.castShadow = true;
-      root.add(stepBox);
+      if (!town) root.add(stepBox);
       for (let k = 0; k < 12; k++) {
         if ((k * 7 + tier * 3 + (side > 0 ? 1 : 0)) % 6 === 0) continue; // a few empty seats
         crowdSpots.push({ x: sx, y: h, z: arZ - 8.2 + k * 1.49 + (tier % 2) * 0.5, face: side > 0 ? -Math.PI / 2 : Math.PI / 2, p: rand() * 6.28 });
@@ -489,9 +513,10 @@ export function buildEasternRegions(textures: WorldTextureSet, town: Town | null
     const wall = new THREE.Mesh(track(new THREE.BoxGeometry(0.5, 2.6, 18.8)), standStone);
     wall.position.set(arX + side * 14.3, 1.3, arZ);
     wall.castShadow = true;
-    root.add(wall);
+    if (town) town.craft(arX + side * 10.1, 0, arZ, side > 0 ? 0 : Math.PI, stands);
+    else root.add(wall);
     const bannerColors = [0xb08968, 0x48cae4, 0xff6b1a, 0xf2c14e];
-    bannerColors.forEach((color, i) => {
+    if (!town) bannerColors.forEach((color, i) => {
       const bz = arZ - 6.6 + i * 4.4;
       const pole = new THREE.Mesh(track(new THREE.CylinderGeometry(0.07, 0.09, 5.2, 6)), std(0x6b4a2f));
       pole.position.set(arX + side * 14.3, 2.6 + 2.4, bz);
@@ -537,9 +562,11 @@ export function buildEasternRegions(textures: WorldTextureSet, town: Town | null
   crowdBody.frustumCulled = false;
   crowdHead.frustumCulled = false;
   crowdBody.castShadow = true;
-  root.add(crowdBody, crowdHead);
+  const crowd: Crowd | null = town ? createCrowd(crowdSpots) : null;
+  if (crowd) { root.add(crowd.group); track(crowd); } else root.add(crowdBody, crowdHead);
   const seat = new THREE.Object3D();
   animated.push((t) => {
+    if (crowd) { crowd.update(t); return; }
     crowdSpots.forEach((c, i) => {
       const hop = Math.max(0, Math.sin(t * 5.2 + c.p)) ** 3 * 0.22;
       seat.position.set(c.x, c.y + 0.37 + hop, c.z);
@@ -560,6 +587,7 @@ export function buildEasternRegions(textures: WorldTextureSet, town: Town | null
     const seg = new THREE.Mesh(track(new THREE.BoxGeometry(8.6, 2.6, 1.3)), wallStone);
     seg.position.set(wx, 1.3, -126);
     seg.castShadow = true;
+    if (town) continue;
     root.add(seg);
     for (let i = 0; i < 5; i++) {
       const merlon = new THREE.Mesh(track(new THREE.BoxGeometry(0.9, 0.55, 1.3)), wallStone);
@@ -571,6 +599,7 @@ export function buildEasternRegions(textures: WorldTextureSet, town: Town | null
     const pillar = new THREE.Mesh(track(new THREE.BoxGeometry(1.5, 4.6, 1.7)), wallStone);
     pillar.position.set(px, 2.3, -126);
     pillar.castShadow = true;
+    if (town) continue;
     root.add(pillar);
     const cap = new THREE.Mesh(track(new THREE.ConeGeometry(1.2, 1.1, 4)), goldStone);
     cap.position.set(px, 5.15, -126);
@@ -580,21 +609,23 @@ export function buildEasternRegions(textures: WorldTextureSet, town: Town | null
   const lintel = new THREE.Mesh(track(new THREE.BoxGeometry(9.7, 0.7, 1.2)), wallStone);
   lintel.position.set(52, 4.45, -126);
   lintel.castShadow = true;
-  root.add(lintel);
+  if (town) town.craft(52, 0, -126, 0, championsGate);
+  else root.add(lintel);
   const archCrown = new THREE.Mesh(track(new THREE.TorusGeometry(0.7, 0.13, 8, 24)), crownGlow);
   archCrown.position.set(52, 5.6, -126);
-  root.add(archCrown);
+  if (!town) root.add(archCrown);
   for (let i = -1; i <= 1; i++) {
     const tip = new THREE.Mesh(track(new THREE.ConeGeometry(0.2, 0.6, 4)), crownGlow);
     tip.position.set(52 + i * 0.55, 6.45 + (i === 0 ? 0.15 : 0), -126);
-    root.add(tip);
+    if (!town) root.add(tip);
   }
 
   // The Cup itself, turning slowly on its pedestal inside the gate.
   const pedestal = new THREE.Mesh(track(new THREE.CylinderGeometry(0.62, 0.75, 1.0, 8)), wallStone);
   pedestal.position.set(52, 0.5, -121.2);
   pedestal.castShadow = true;
-  root.add(pedestal);
+  if (town) town.craft(52, 0, -121.2, 0, cupStand);
+  else root.add(pedestal);
   const cupModel = createTrophyModel();
   cupModel.position.set(52, 1.0, -121.2);
   cupModel.scale.setScalar(0.95);
@@ -623,6 +654,12 @@ export function buildEasternRegions(textures: WorldTextureSet, town: Town | null
     const span = horizontal ? g.maxX - g.minX : g.maxZ - g.minZ;
     grp.position.set(cx, 0, cz);
     if (!horizontal) grp.rotation.y = Math.PI / 2;
+    if (town) {
+      grp.add(...town.piece((b) => ropeBarrier(b, span)));
+      root.add(grp);
+      grp.userData.dynamic = true;
+      return { id: g.id, grp };
+    }
     for (let i = 0; i <= 4; i++) {
       const post = new THREE.Mesh(track(new THREE.CylinderGeometry(0.12, 0.14, 1.3, 8)), fenceMat);
       post.position.set(-span / 2 + (span * i) / 4, 0.65, 0);

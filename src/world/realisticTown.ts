@@ -57,6 +57,8 @@ export interface Town {
   raiseCliffs(): TreeSpot[];
   /** Any other small thing built with the same tools. Its lamps do not count: the caller lights those places already. */
   craft(x: number, y: number, z: number, turn: number, fn: (b: TownBuilder) => void): void;
+  /** Something the caller hangs in a group of its own (a gate that opens): built once, in full. */
+  piece(fn: (b: TownBuilder) => void): THREE.Mesh[];
   /** The floor of a battle arena, `top` metres above the ground at `y`. */
   arena(kind: ArenaKind, x: number, y: number, z: number, top: number): void;
   /** An open fire, `size` = 1 for a flame about two metres high. */
@@ -86,7 +88,7 @@ export function createTown(): Town | null {
   /** Small things, gathered by neighbourhood so that each neighbourhood is one or two draws. */
   const small = new Map<string, { place: THREE.Matrix4; y: number; fn: (b: TownBuilder) => void }[]>();
   const fires: { p: THREE.Vector3; size: number }[] = [];
-  const floors: THREE.Mesh[] = [];
+  const floors: THREE.Mesh[] = [], pieces: THREE.Mesh[] = [];
   let near = NEAR[getQualityLevel()];
   let seed = 1;
 
@@ -167,6 +169,14 @@ export function createTown(): Town | null {
       return true;
     },
     craft: put,
+    piece(fn) {
+      const b = new TownBuilder(true, seeded(seed++), 0);
+      fn(b);
+      const list = meshes(b, 'piece');
+      for (const m of list) m.removeFromParent();
+      pieces.push(...list);
+      return list;
+    },
     arena(kind, x, y, z, top) {
       const floor = createArenaFloor(kind);
       floor.position.set(x, y + top, z);
@@ -243,6 +253,7 @@ export function createTown(): Town | null {
     dispose() {
       stop();
       group.traverse((o) => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).geometry.dispose(); });
+      for (const p of pieces) p.geometry.dispose();
       for (const f of floors) (f.material as THREE.Material).dispose();
       hard.dispose();
       rock.dispose();
