@@ -410,30 +410,34 @@ vec4 gi = textureLod(uInfo, guv, 0.0);
 float away = distance(vec3(gw.x, gg.a, gw.y), uEye);
 float tall = gi.g;
 // how many of the blades stand at this distance, and how much wider the rest must be
-float share = uField.x * pow(min(1.0, uField.y / away), ${FALL.toFixed(2)}) * mix(uField.w, 0.72, step(0.5, tall));
+vec3 press = fieldPress(gw);
+float share = uField.x * pow(min(1.0, uField.y / away), ${FALL.toFixed(2)}) * mix(uField.w, mix(0.72, 1.0, press.z), step(0.5, tall));
 float live = smoothstep(0.0, 0.22 * share + 1e-4, share - aPlace.w);
 live *= 1.0 - smoothstep(uField.z * 0.82, uField.z, away);
 live *= step(0.08 + aShape.w * 0.8, gi.r) * smoothstep(0.7, 1.9, away);
 float wild = groundNoise(gw * 0.11 + 3.0);
-float lawn = mix(0.055, 0.115 + 0.13 * wild * wild, gi.b) * (0.55 + aShape.x * 0.95) * (0.72 + 0.56 * groundNoise(gw * 0.9));
+float lawn = mix(0.095, 0.145 + 0.13 * wild * wild, gi.b) * (0.6 + aShape.x * 0.9) * (0.72 + 0.56 * groundNoise(gw * 0.9));
 float reed = (0.44 + aShape.x * 0.44) * (0.82 + 0.36 * groundNoise(gw * 0.6 + 9.0));
 float gh = mix(lawn, reed, tall);
-vec3 press = fieldPress(gw);
-gh *= live * (1.0 - press.z * mix(0.45, 0.78, tall));
+float down = press.z; // pressed blades keep most of their length but lie on the ground
+gh *= live * (1.0 - down * mix(0.25, 0.42, tall));
 vec2 lead = vec2(cos(aPlace.z), sin(aPlace.z));
-vec2 bend = lead * aShape.y * mix(1.0, 0.8, tall) + fieldWind(gw, aShape.w) * mix(0.75, 1.0, tall) + press.xy * 1.5;
+vec2 bend = lead * aShape.y * mix(1.45, 0.8, tall) + fieldWind(gw, aShape.w) * mix(0.75, 1.0, tall) * (1.0 - 0.7 * down) + press.xy * 1.5;
 float bb = dot(bend, bend);
 bend /= sqrt(1.0 + bb * 0.35);
+float swirl = groundNoise(gw * 0.35 + 21.0) * 12.6 + aPlace.z * 0.32;
+bend = mix(bend, vec2(cos(swirl), sin(swirl)) * (0.75 + 0.35 * aShape.w), down * mix(0.55, 0.95, tall));
 bb = dot(bend, bend);
+float lay = 1.0 - down * mix(0.35, 0.72, tall) * (0.75 + 0.5 * aShape.x * aShape.w);
 float tt = position.y;
 // far blades turn their flat side to the camera: fewer of them cover the same ground
 vec2 across = vec2(-lead.y, lead.x);
 vec2 toEye = normalize(uEye.xz - gw + 1e-4);
 vec2 facing = vec2(-toEye.y, toEye.x);
 across = normalize(mix(across, facing * (dot(across, facing) < 0.0 ? -1.0 : 1.0), 0.25 + 0.6 * smoothstep(8.0, 22.0, away)));
-float wide = (0.0036 + 0.0026 * aShape.w) * mix(1.0, 1.55, tall) * pow(max(share, 1e-3), -0.66);
+float wide = (0.0046 + 0.0030 * aShape.w) * mix(1.0, 1.4, tall) * pow(max(share, 1e-3), -0.66);
 wide = max(wide, away * uPixel * 0.62) * smoothstep(0.0, 0.04, gh);
-vec3 along = normalize(vec3(bend.x * 2.0 * tt, max(0.12, 1.0 - 0.72 * bb * tt), bend.y * 2.0 * tt) + vec3(0.0, 1e-3, 0.0));
+vec3 along = normalize(vec3(bend.x * 2.0 * tt, max(0.12, 1.0 - 0.72 * bb * tt) * lay, bend.y * 2.0 * tt) + vec3(0.0, 1e-3, 0.0));
 vec3 flank = vec3(across.x, 0.0, across.y);
 vec3 face = normalize(cross(flank, along));
 vec3 look = normalize(uEye - vec3(gw.x, gg.a + gh * tt, gw.y));
@@ -445,7 +449,7 @@ vLook = vec4(sign(position.x), aShape.z, tall * (1.0 - press.z * 0.7), gi.b);
 
 const BLADE_PLACE = /* glsl */ `
 vec3 transformed = vec3(gw.x, gg.a - 0.012, gw.y)
-  + vec3(bend.x * tt, 1.0 - 0.36 * bb * tt, bend.y * tt) * (gh * tt)
+  + vec3(bend.x * tt, (1.0 - 0.36 * bb * tt) * lay, bend.y * tt) * (gh * tt)
   + flank * position.x * wide;
 `;
 
@@ -510,8 +514,12 @@ export function dressFieldFragment(shader: THREE.WebGLProgramParametersWithUnifo
     .replace('#include <normal_fragment_begin>', BLADE_NORMAL)
     .replace('#include <normal_fragment_maps>', '')
     .replace('#include <lights_physical_pars_fragment>', FIELD_LIGHT)
-    .replace('#include <aomap_fragment>', FIELD_AO);
+    .replace('#include <aomap_fragment>', FIELD_AO)
+    .replace('#include <dithering_fragment>', `#include <dithering_fragment>\ngl_FragColor.a = ${GRASS_ALPHA};`);
 }
+
+/** Tells the contact-shadow pass that this pixel is grass (see spareGrass in postfx.ts). */
+export const GRASS_ALPHA = 0.2;
 
 export type FieldUniforms = Record<string, THREE.IUniform>;
 

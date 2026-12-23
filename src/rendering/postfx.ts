@@ -147,6 +147,32 @@ export interface PostFxPipeline {
   dispose(): void;
 }
 
+/**
+ * Contact shadows are worked out from the depth picture, which turns blades of grass a pixel wide into
+ * black scratches. Grass shades its own foot instead and marks its pixels with a low alpha (GRASS_ALPHA);
+ * the pass that mixes the contact shadows in goes easy on those.
+ */
+function spareGrass(pass: N8AOPass): void {
+  const ao = pass as unknown as { configureEffectCompositer(...a: unknown[]): void; standardCompositerMaterial?: THREE.ShaderMaterial };
+  const patch = (): void => {
+    const mat = ao.standardCompositerMaterial;
+    if (!mat || mat.fragmentShader.includes('grassPixel')) return;
+    mat.fragmentShader = mat.fragmentShader.replace(
+      'finalAo = mix(finalAo, 1.0, fogFactor);',
+      `finalAo = mix(finalAo, 1.0, fogFactor);
+        float grassPixel = 1.0 - smoothstep(0.2, 0.42, sceneTexel.a);
+        finalAo = mix(finalAo, 1.0, grassPixel * 0.7);`
+    );
+    mat.needsUpdate = true;
+  };
+  const configure = ao.configureEffectCompositer.bind(pass);
+  ao.configureEffectCompositer = (...a) => {
+    configure(...a);
+    patch();
+  };
+  patch();
+}
+
 export function createPostFxPipeline(
   renderer: THREE.WebGLRenderer,
   initialScene: THREE.Scene,
@@ -198,6 +224,7 @@ export function createPostFxPipeline(
     if (realistic) {
       aoPass = new N8AOPass(initialScene, initialCamera, Math.max(1, width), Math.max(1, height));
       if (isWebGL2) aoPass.beautyRenderTarget.samples = getQualitySettings().msaa;
+      spareGrass(aoPass);
       Object.assign(aoPass.configuration, {
         aoRadius: 2.4,
         distanceFalloff: 1.0,

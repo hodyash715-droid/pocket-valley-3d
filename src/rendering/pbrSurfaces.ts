@@ -309,8 +309,8 @@ pbrWet(pbrAlbedo, pbrRough, pbrWorldN, normalize(vPbrNrm), 1.0, uPbrPuddles);
     float off = distance(vPbrPos, uPlantEye);
     float lawnThere = uPlantReach.x > 0.0 ? 1.0 - smoothstep(uPlantReach.x * 0.35, uPlantReach.x * 0.95, off) : 0.0;
     float tallThere = 1.0 - smoothstep(uPlantReach.y * 0.6, uPlantReach.y, off);
-    pbrAlbedo *= mix(1.0, 0.46, plantCover.r * lawnThere * (0.5 + 0.5 * plantCover.b));
-    pbrAlbedo *= mix(1.0, mix(0.62, 0.42, tallThere), plantCover.r * plantCover.g);
+    pbrAlbedo *= mix(1.0, 0.5, plantCover.r * lawnThere);
+    pbrAlbedo *= mix(1.0, mix(0.62, 0.5, tallThere), plantCover.r * plantCover.g);
   }
 #endif
 #ifdef USE_MAP
@@ -322,7 +322,11 @@ pbrWet(pbrAlbedo, pbrRough, pbrWorldN, normalize(vPbrNrm), 1.0, uPbrPuddles);
   #ifdef GROUND_PLANTS
     pbrKeep *= 1.0 - plantCover.r; // real flowers and clover grow here instead of painted ones
   #endif
-  diffuseColor.rgb *= mix(pbrAlbedo * uPbrTint, sampledDiffuseColor.rgb, pbrKeep);
+  vec3 pbrTinted = pbrAlbedo * uPbrTint;
+  #ifdef GROUND_PLANTS
+    pbrTinted = mix(pbrTinted, dot(pbrTinted, vec3(0.25, 0.65, 0.10)) * vec3(1.05, 1.13, 0.42), 0.55); // the same olive greens as the blades
+  #endif
+  diffuseColor.rgb *= mix(pbrTinted, sampledDiffuseColor.rgb, pbrKeep);
 #else
   diffuseColor.rgb *= pbrAlbedo * uPbrTint;
 #endif

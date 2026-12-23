@@ -258,7 +258,7 @@ const PLANT_BODY = /* glsl */ `
   float here = groundNoise(gw * 0.16 + kind * 17.3) * 0.7 + groundNoise(gw * 0.5 + kind * 5.1) * 0.3;
   float stand = kind < 0.5 ? step(0.55, tall) : step(tall, 0.25) * step(0.35, calm) * step(0.60 - 0.16 * aShape.z, here) * uField.w;
   stand *= step(0.6, gi.r) * smoothstep(0.9, 2.2, off) * (1.0 - smoothstep(uPlants * 0.7, uPlants, off + seed * uPlants * 0.2));
-  float gh = kind < 0.5 ? 0.70 + 0.36 * aShape.x : 0.12 + 0.12 * aShape.x;
+  float gh = kind < 0.5 ? 0.70 + 0.36 * aShape.x : 0.15 + 0.12 * aShape.x;
 #endif
 vec3 press = fieldPress(gw);
 gh *= stand * (1.0 - press.z * mix(0.35, 0.78, tall));
@@ -285,7 +285,7 @@ const PLANT_PLACE = /* glsl */ `
 #ifdef BED
   float swell = PLANT_SWELL * gh / 0.42;
 #else
-  float swell = step(0.001, gh) * (kind < 0.5 ? 1.25 : 1.55) * max(1.0, off * 0.11);
+  float swell = step(0.001, gh) * (kind < 0.5 ? 1.25 : 1.9) * max(1.0, off * 0.11);
 #endif
 vec3 transformed = vec3(gw.x, floorY - 0.01, gw.y)
   + vec3(bend.x * tt, 1.0 - 0.36 * bb * tt, bend.y * tt) * (gh * tt)
@@ -302,7 +302,7 @@ export function plantMaterial(uniforms: FieldUniforms, bed = false): THREE.MeshS
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\n${FIELD_VERT}\n${PLANT_PARS}\nuniform float uPlants;\n#define PLANT_SWELL 1.25`)
+      .replace('#include <common>', `#include <common>\n${FIELD_VERT}\n${PLANT_PARS}\nuniform float uPlants;\n#define PLANT_SWELL 1.75`)
       .replace('#include <beginnormal_vertex>', PLANT_BODY)
       .replace('#include <begin_vertex>', PLANT_PLACE);
     dressFieldFragment(shader, PLANT_COLOUR);
@@ -335,7 +335,7 @@ export function createFlowerBeds(spots: FlowerSpot[], uniforms: FieldUniforms, h
       // neighbours mostly share a kind
       const kind = roll(s.x, s.z, 11 + k) < 0.3 ? Math.floor(roll(x, z, 21) * FLOWER_KINDS) : i % FLOWER_KINDS;
       const shape = (kind % FLOWER_KINDS) * 2 + (roll(x, z, 31) < 0.5 ? 0 : 1);
-      plants.push({ x, y: height(x, z), z, turn: roll(x, z, 41) * Math.PI * 2, tall: 0.3 + 0.17 * roll(x, z, 51) * s.scale, seed: roll(x, z, 61), shape });
+      plants.push({ x, y: height(x, z), z, turn: roll(x, z, 41) * Math.PI * 2, tall: 0.38 + 0.2 * roll(x, z, 51) * s.scale, seed: roll(x, z, 61), shape });
     }
   });
   const make = (shape: number, coarse: boolean) => {
