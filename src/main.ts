@@ -8,6 +8,7 @@ import { getZoneAt, getZoneById, WORLD_LAYOUT } from './data/worldLayout';
 import { loadModelLibrary } from './assets/library';
 import { loadPbrSurfaces, rainTimeUniform, rainUniform, wetUniform } from './rendering/pbrSurfaces';
 import { createDenseGrass } from './world/denseGrass';
+import { backdropReady, loadBackdrop } from './world/realisticBackdrop';
 import { createWaterMirror, setWaterEnvironment, setWaterRain } from './rendering/realisticWater';
 import { startApp } from './app/install';
 import { modelsAndVfx } from './models';
@@ -1138,7 +1139,9 @@ function initGame(): void {
   const lensNdc = new THREE.Vector3();
   const tick = (now: number): void => {
     requestAnimationFrame(tick);
-    const rawDt = (now - lastTime) / 1000;
+    // The first frame can carry a time from before the world was built. Counting that as time running
+    // backwards threw the camera's field of view far off for the first seconds.
+    const rawDt = REALISTIC ? Math.max(0, now - lastTime) / 1000 : (now - lastTime) / 1000;
     const dt = Math.min(rawDt, 0.05);
     lastTime = now;
     governQuality(rawDt);
@@ -1164,7 +1167,8 @@ function initGame(): void {
       const ss = (a: number, b: number, x: number) => Math.min(1, Math.max(0, (x - a) / (b - a)));
       const dawn = ss(4.3, 6.0, h) * (1 - ss(7.6, 9.4, h));
       const dusk = ss(17.2, 18.6, h) * (1 - ss(20.2, 21.5, h));
-      volState.density = 0.0022 + dawn * 0.009 + dusk * 0.001 + air.overcast * 0.006 + air.fall * 0.01 + (1 - air.daylight) * 0.002;
+      // (with the mountain landscape, distance has its own haze: the low mist can be thinner on a clear day)
+      volState.density = (backdropReady() ? 0.0013 : 0.0022) + dawn * 0.009 + dusk * 0.001 + air.overcast * 0.006 + air.fall * 0.01 + (1 - air.daylight) * 0.002;
       volState.lightDir.copy(air.lightDir);
       // a low sun lights a long, thick path of air: hold it back so sunsets stay clear instead of milky
       const sunUp = Math.min(1, Math.max(0, air.lightDir.y / 0.4));
@@ -1221,6 +1225,7 @@ function initGame(): void {
         }
       }
     }
+    overworld.prepareFrame?.(renderer, elapsed);
     if (waterMirror) {
       const mirrorScale = (window as unknown as { __pvNoMirror?: boolean }).__pvNoMirror ? 0 : getQualitySettings().waterReflect;
       waterMirror.render(overworld.scene, overworld.camera, mirrorScale);
@@ -1271,7 +1276,7 @@ const bootNote = document.createElement('div');
 bootNote.id = 'boot-note';
 bootNote.textContent = 'Loading Pocket Valley...';
 document.body.appendChild(bootNote);
-Promise.all([loadModelLibrary(), loadPbrSurfaces()])
+Promise.all([loadModelLibrary(), loadPbrSurfaces(), loadBackdrop()])
   .then(() => {
     bootNote.remove();
     initGame();

@@ -86,6 +86,11 @@ function makeArray(layers: Uint8ClampedArray[], size: number, srgb: boolean): TH
   return tex;
 }
 
+/** The loaded photo layers, for the mountains (null until loaded): surfaces, kit tone, kit normals. */
+export function getSurfaceTextures(): { colour: { value: THREE.DataArrayTexture | null }; kitTone: { value: THREE.DataArrayTexture | null }; kitNormal: { value: THREE.DataArrayTexture | null } } {
+  return { colour: surfCol, kitTone: kitLum, kitNormal: kitNrm };
+}
+
 const toLinear = (c: number): number => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
 
 /** Loads the surface photos (computers only). Safe to call more than once. */

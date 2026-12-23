@@ -5,6 +5,7 @@ import type { WorldTextureSet } from '../textures/proceduralTextures';
 import { getKitBounds, getKitPiece } from '../assets/library';
 import type { AtmosphereState } from './atmosphere';
 import { isTouchDevice } from '../input/touch';
+import { backdropReady } from './realisticBackdrop';
 import { REALISTIC } from '../rendering/quality';
 import { createRealisticWaterMaterial, registerWaterArea } from '../rendering/realisticWater';
 import { createAmbientLife } from './ambientLife';
@@ -15,7 +16,7 @@ export interface EnvironmentHandle {
   emitGrassRustleBurst(x: number, z: number): void;
   update(dt: number, elapsed: number, playerX: number, playerZ: number, playerMoving: boolean, battle?: THREE.Vector3 | null, camera?: THREE.Vector3, roamers?: THREE.Vector3[]): void;
   /** Recolours sky, clouds, water, lamps and fireflies for the current time of day and weather. */
-  applyAtmosphere(a: AtmosphereState): void;
+  applyAtmosphere(a: AtmosphereState, openAir?: boolean): void;
   /** Moves the sky dome (Frostveil Isle lies far outside the valley's dome); no argument puts it back. */
   setSkyCentre(centre?: { x: number; z: number; scale: number }): void;
   /** Where the lanterns of the old valley stand: the world lights the nearest ones at night. */
@@ -698,6 +699,7 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
   shaderMaterials.push(skyMat);
   const skyDome = new THREE.Mesh(new THREE.SphereGeometry(245, 32, 20), skyMat);
   skyDome.position.set(-12, 0, -35);
+  if (backdropReady()) skyDome.renderOrder = -100; // the far range stands beyond the dome: paint the sky first
   root.add(skyDome);
 
   const clouds: CloudRecord[] = [];
@@ -905,7 +907,9 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
     }
   }
   horizonGroup.add(pineInst);
-  root.add(horizonGroup);
+  // computers with the realistic picture get real mountains instead (see realisticBackdrop.ts); the
+  // painted ones above are still laid out, so every random placement after them stays the same
+  if (!backdropReady()) root.add(horizonGroup);
 
   // --- 3. Connected Ground Terrain, Forest Floor, Organic Blended Trails & Plazas ---
   // The meadow stops at the south beach (z 21.4): beyond it lies the open lake.
@@ -2348,7 +2352,7 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
       skyDome.updateMatrixWorld();
     },
 
-    applyAtmosphere(a) {
+    applyAtmosphere(a, openAir) {
       const sky = skyMat.uniforms;
       sky.uSunDir.value.copy(a.sunDir);
       sky.uMoonDir.value.copy(a.moonDir);
@@ -2370,7 +2374,7 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
       for (const mat of waterMats) {
         mat.uniforms.uSunDir.value.copy(a.lightDir);
         mat.uniforms.uFogColor.value.copy(a.fogColor);
-        mat.uniforms.uFogNear.value = a.fogNear;
+        mat.uniforms.uFogNear.value = openAir ? -1 : a.fogNear;
         mat.uniforms.uFogFar.value = a.fogFar;
         mat.uniforms.uLight.value.copy(a.waterLight);
         // realistic water: the glitter uses the same sun (or moon) the world is lit by

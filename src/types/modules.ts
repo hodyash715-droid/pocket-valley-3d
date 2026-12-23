@@ -125,6 +125,8 @@ export interface OverworldController {
   walkNpcTowardPlayer(npcId: string): Promise<void>;
   showNpcAlert(npcId: string, visible: boolean): void;
   update(dt: number, elapsed: number): void;
+  /** Computers: anything the world must draw off-screen before the frame (mountain shadows). */
+  prepareFrame?(renderer: THREE.WebGLRenderer, elapsed: number): void;
   resize(width: number, height: number): void;
   dispose(): void;
 }

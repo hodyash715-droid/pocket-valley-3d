@@ -105,6 +105,11 @@ function bakeMask(renderer: THREE.WebGLRenderer, scene: THREE.Scene): THREE.WebG
   scene.traverse((o) => {
     const mesh = o as THREE.Mesh;
     if (!o.visible) return;
+    if (o.userData.noGrassBake) {
+      hidden.push(o);
+      o.visible = false;
+      return;
+    }
     if ((o as THREE.Points).isPoints || (o as THREE.Line).isLine || (o as THREE.Sprite).isSprite || (mesh as unknown as THREE.SkinnedMesh).isSkinnedMesh) {
       hidden.push(o);
       o.visible = false;

@@ -1,0 +1,818 @@
+import * as THREE from 'three';
+import { getQualityLevel, onQualityChange, REALISTIC, type QualityLevel } from '../rendering/quality';
+import { getSurfaceTextures } from '../rendering/pbrSurfaces';
+import type { AtmosphereState } from './atmosphere';
+
+/**
+ * Realistic picture (computers only): the mountains and forests around the valley.
+ *
+ * One continuous landscape, eroded offline by running water (see hd-land-*.webp), takes the place of
+ * the painted cones and domes. It stays under the ground wherever anyone can walk or anything already
+ * stands, rises from there in wooded foothills, and ends in two ranges, one behind the other.
+ *
+ *  - hd-land-height: height (16 bits in red and green) and distance from the valley floor (blue)
+ *  - hd-land-mask:   openness to the sky, where trees can stand, where water runs
+ *  - hd-trees-col / hd-trees-nrm: four tree pictures with their normals, drawn as standing cards
+ *
+ * If any of them is missing (phones, the one-file game, an offline first visit) the valley keeps its
+ * painted backdrop.
+ */
+
+const urls: Record<string, string> =
+  import.meta.env.MODE === 'app' || import.meta.env.DEV
+    ? (import.meta.glob('../assets/backdrop/hd-*.webp', { query: '?url', import: 'default', eager: true }) as Record<string, string>)
+    : {};
+
+/** The square the landscape images cover, in metres. */
+const SIZE = 680;
+const MIN_X = 22 - SIZE / 2;
+const MIN_Z = -58 - SIZE / 2;
+const RES = 1024;
+const CENTRE_X = 22;
+const CENTRE_Z = -58;
+/** Where the first range ends and the far one begins (metres from the centre). */
+const FAR_RING = 205;
+const SECTORS = 12;
+const SUN_RES = 512;
+
+/** Share of the trees each picture level draws. */
+const TREE_SHARE: Record<QualityLevel, number> = { ultra: 1, high: 0.8, medium: 0.5, low: 0.28 };
+
+interface LandData {
+  height: Float32Array;
+  normal: THREE.DataTexture;
+  mask: THREE.DataTexture;
+  heightTex: THREE.DataTexture;
+  forest: Uint8Array;
+  away: Uint8Array;
+  treeCol: THREE.Texture;
+  treeNrm: THREE.Texture;
+}
+let land: LandData | null = null;
+let loading: Promise<void> | null = null;
+
+async function bitmap(name: string): Promise<ImageBitmap> {
+  const hit = Object.entries(urls).find(([p]) => p.endsWith(`/${name}.webp`));
+  if (!hit) throw new Error(`Missing ${name}`);
+  const res = await fetch(hit[1]);
+  if (!res.ok) throw new Error(`Could not load ${name}`);
+  return createImageBitmap(await res.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+}
+
+function pixels(bmp: ImageBitmap): Uint8ClampedArray {
+  const canvas = document.createElement('canvas');
+  canvas.width = bmp.width;
+  canvas.height = bmp.height;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) throw new Error('2D canvas unavailable');
+  ctx.drawImage(bmp, 0, 0);
+  bmp.close();
+  return ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+}
+
+/** Three-tap box blur along both axes, `reach` cells each way. */
+function boxBlur(src: Float32Array, n: number, reach: number): Float32Array {
+  const pass = (from: Float32Array, step: number, line: number): Float32Array => {
+    const out = new Float32Array(n * n);
+    const w = 1 / (reach * 2 + 1);
+    for (let l = 0; l < n; l++) {
+      const o = l * line;
+      let sum = 0;
+      for (let k = -reach; k <= reach; k++) sum += from[o + Math.min(n - 1, Math.max(0, k)) * step];
+      for (let i = 0; i < n; i++) {
+        out[o + i * step] = sum * w;
+        sum += from[o + Math.min(n - 1, i + reach + 1) * step] - from[o + Math.max(0, i - reach) * step];
+      }
+    }
+    return out;
+  };
+  return pass(pass(src, 1, n), n, 1);
+}
+
+function dataTexture(data: Uint8Array<ArrayBuffer>, mipmaps: boolean): THREE.DataTexture {
+  const tex = new THREE.DataTexture(data, RES, RES, THREE.RGBAFormat, THREE.UnsignedByteType);
+  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = mipmaps ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter;
+  tex.generateMipmaps = mipmaps;
+  tex.anisotropy = 8;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function treeTexture(bmp: ImageBitmap, srgb: boolean): THREE.Texture {
+  const tex = new THREE.Texture(bmp);
+  tex.flipY = false; // an ImageBitmap is never flipped on upload: the shader reads it top-down
+  tex.premultiplyAlpha = false;
+  tex.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.generateMipmaps = true;
+  tex.anisotropy = 4;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/** Loads the landscape (computers with the realistic picture only). Never rejects. */
+export function loadBackdrop(): Promise<void> {
+  if (!REALISTIC || Object.keys(urls).length === 0) return Promise.resolve();
+  loading ??= (async () => {
+    const [heightPx, maskPx, treeCol, treeNrm] = await Promise.all([
+      bitmap('hd-land-height').then(pixels),
+      bitmap('hd-land-mask').then(pixels),
+      bitmap('hd-trees-col'),
+      bitmap('hd-trees-nrm'),
+    ]);
+    const count = RES * RES;
+    if (heightPx.length !== count * 4 || maskPx.length !== count * 4) throw new Error('Unexpected landscape size');
+    const height = new Float32Array(count);
+    const forest = new Uint8Array(count);
+    const away = new Uint8Array(count);
+    for (let i = 0; i < count; i++) {
+      height[i] = ((heightPx[i * 4] * 256 + heightPx[i * 4 + 1]) / 65535) * 132 - 4;
+      away[i] = heightPx[i * 4 + 2];
+      forest[i] = maskPx[i * 4 + 1];
+    }
+    // slope, openness and hollows, read per pixel by the ground shader
+    const broad = boxBlur(boxBlur(height, RES, 4), RES, 4);
+    const nrm = new Uint8Array(count * 4);
+    const cell = SIZE / RES;
+    for (let z = 0; z < RES; z++) {
+      const up = Math.max(0, z - 1) * RES;
+      const down = Math.min(RES - 1, z + 1) * RES;
+      for (let x = 0; x < RES; x++) {
+        const i = z * RES + x;
+        const gx = (height[z * RES + Math.max(0, x - 1)] - height[z * RES + Math.min(RES - 1, x + 1)]) / (2 * cell);
+        const gz = (height[up + x] - height[down + x]) / (2 * cell);
+        const len = 1 / Math.sqrt(gx * gx + gz * gz + 1);
+        nrm[i * 4] = Math.round((gx * len * 0.5 + 0.5) * 255);
+        nrm[i * 4 + 1] = Math.round((gz * len * 0.5 + 0.5) * 255);
+        nrm[i * 4 + 2] = maskPx[i * 4];
+        nrm[i * 4 + 3] = Math.min(255, Math.max(0, Math.round(127.5 + (height[i] - broad[i]) * 26)));
+      }
+    }
+    const msk = new Uint8Array(count * 4);
+    for (let i = 0; i < count; i++) {
+      msk[i * 4] = forest[i];
+      msk[i * 4 + 1] = maskPx[i * 4 + 2];
+      msk[i * 4 + 2] = away[i];
+      msk[i * 4 + 3] = 255;
+    }
+    // half-size heights for the pass that works out which slopes the sun reaches
+    const half = RES / 2;
+    const coarse = new Uint16Array(half * half);
+    for (let z = 0; z < half; z++) {
+      for (let x = 0; x < half; x++) {
+        const i = z * 2 * RES + x * 2;
+        coarse[z * half + x] = THREE.DataUtils.toHalfFloat((height[i] + height[i + 1] + height[i + RES] + height[i + RES + 1]) / 4);
+      }
+    }
+    const heightTex = new THREE.DataTexture(coarse, half, half, THREE.RedFormat, THREE.HalfFloatType);
+    heightTex.magFilter = THREE.LinearFilter;
+    heightTex.minFilter = THREE.LinearFilter;
+    heightTex.needsUpdate = true;
+    land = {
+      height, forest, away, heightTex,
+      normal: dataTexture(nrm, true),
+      mask: dataTexture(msk, true),
+      treeCol: treeTexture(treeCol, true),
+      treeNrm: treeTexture(treeNrm, false),
+    };
+    installAirFog();
+  })().catch((err) => {
+    console.warn('The mountain landscape could not load; keeping the painted backdrop.', err);
+  });
+  return loading;
+}
+
+export function backdropReady(): boolean {
+  return land !== null;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Air between the eye and the hills
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * How much of a far surface is lost in the air: clear close by, then deeper and deeper, never a hard
+ * wall. `far` is the weather's fog distance (155 m in clear air, about 90 m in a downpour).
+ */
+export const AIR_FOG_GLSL = /* glsl */ `
+float airFog(float dist, float far) {
+  float k = 0.0026 * pow(155.0 / max(far, 1.0), 2.0);
+  return 1.0 - exp(-pow(max(dist, 0.0) * k, 1.5));
+}
+`;
+
+let airFogInstalled = false;
+/**
+ * The whole world shares that air, or near trees would be paler than the mountains behind them. A
+ * negative fog distance on the scene asks for it; Frostveil Isle keeps the plain fog wall, which hides
+ * the edge of its sea.
+ */
+function installAirFog(): void {
+  if (airFogInstalled) return;
+  airFogInstalled = true;
+  THREE.ShaderChunk.fog_pars_fragment = `${THREE.ShaderChunk.fog_pars_fragment}\n#if defined( USE_FOG ) && ! defined( FOG_EXP2 )\n${AIR_FOG_GLSL}\n#endif\n`;
+  THREE.ShaderChunk.fog_fragment = THREE.ShaderChunk.fog_fragment.replace(
+    'float fogFactor = smoothstep( fogNear, fogFar, vFogDepth );',
+    'float fogFactor = fogNear < 0.0 ? airFog( vFogDepth, fogFar ) : smoothstep( fogNear, fogFar, vFogDepth );'
+  );
+}
+
+// ---------------------------------------------------------------------------------------------
+// Shared shader pieces
+// ---------------------------------------------------------------------------------------------
+
+/** For vertex and fragment shaders: sunlight on the landscape. */
+const LAND_COMMON = /* glsl */ `
+uniform sampler2D tLandSun;
+uniform float uLandTime;
+uniform float uLandCloud;
+float ldHash(vec2 q) { return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453); }
+float ldNoise(vec2 q) {
+  vec2 i = floor(q); vec2 f = fract(q);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(ldHash(i), ldHash(i + vec2(1.0, 0.0)), f.x), mix(ldHash(i + vec2(0.0, 1.0)), ldHash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+vec2 landUv(vec2 p) { return (p - vec2(${MIN_X.toFixed(1)}, ${MIN_Z.toFixed(1)})) / ${SIZE.toFixed(1)}; }
+// sunlight left after the ridges between here and the sun, and the clouds drifting over
+float landSun(vec2 p) {
+  float s = texture2D(tLandSun, landUv(p)).r;
+  float c = ldNoise(p * 0.017 + vec2(uLandTime * 0.013, uLandTime * 0.008)) * 0.7
+          + ldNoise(p * 0.041 + vec2(uLandTime * 0.02, -uLandTime * 0.006)) * 0.3;
+  return s * (1.0 - smoothstep(0.46, 0.68, c) * uLandCloud);
+}
+`;
+
+const LAND_AIR = /* glsl */ `
+uniform vec3 uLandSunDir;
+uniform vec3 uLandGlow;
+uniform float uLandWet;
+vec3 landAir(vec3 col, vec3 wp, vec3 air, float far) {
+  vec3 ray = wp - cameraPosition;
+  float d = length(ray);
+  // the air thins with height, so summits stand clearer than their feet
+  float f = airFog(d * mix(1.0, 0.74, smoothstep(12.0, 85.0, wp.y)), far);
+  float toSun = pow(max(dot(ray / max(d, 0.001), uLandSunDir), 0.0), 5.0);
+  // scattered skylight: far shade turns blue before it turns pale
+  return mix(col, air * vec3(0.76, 0.87, 0.98) + uLandGlow * toSun, f);
+}
+`;
+
+/** Lets the first directional light (the sun or the moon) be shadowed by the landscape. */
+const LIGHTS_WITH_LAND_SUN = (): string =>
+  THREE.ShaderChunk.lights_fragment_begin.replace(
+    'getDirectionalLightInfo( directionalLight, directLight );',
+    `getDirectionalLightInfo( directionalLight, directLight );
+		#if UNROLLED_LOOP_INDEX == 0
+		directLight.color *= landLit;
+		#endif`
+  );
+
+const GROUND_FRAG = /* glsl */ `
+varying vec3 vLandPos;
+uniform sampler2D tLandNrm;
+uniform sampler2D tLandMask;
+uniform highp sampler2DArray tLandCol;
+uniform highp sampler2DArray tLandRock;
+uniform highp sampler2DArray tLandRockN;
+uniform vec3 uGrassTint;
+vec3 landN = vec3(0.0, 1.0, 0.0);
+float landLit = 1.0;
+float landAo = 1.0;
+float landRough = 0.95;
+
+float ldFbm(vec2 p) { return ldNoise(p) * 0.52 + ldNoise(p * 2.17 + 5.3) * 0.3 + ldNoise(p * 4.6 + 1.7) * 0.18; }
+
+void landSurface(inout vec3 albedo) {
+  vec3 p = vLandPos;
+  vec2 uv = landUv(p.xz);
+  vec4 nt = texture2D(tLandNrm, uv);
+  vec4 mk = texture2D(tLandMask, uv);
+  vec3 N;
+  N.xz = nt.xy * 2.0 - 1.0;
+  N.y = sqrt(max(0.03, 1.0 - dot(N.xz, N.xz)));
+  N = normalize(N);
+  float camD = length(p - cameraPosition);
+  float broad = ldFbm(p.xz * 0.045);
+  float mid = ldFbm(p.xz * 0.21 + 9.1);
+  float hollow = nt.a * 2.0 - 1.0;          // below 0 in gullies, above 0 on ribs and ridges
+  float far = smoothstep(${(FAR_RING - 15).toFixed(1)}, ${(FAR_RING + 35).toFixed(1)}, length(p.xz - vec2(${CENTRE_X.toFixed(1)}, ${CENTRE_Z.toFixed(1)})));
+
+  // ---- rock: photo grain wrapped round the slope at two sizes, tilted beds, stains down the gullies
+  vec3 w = pow(abs(N), vec3(4.0)); w /= (w.x + w.y + w.z);
+  float s1 = mix(7.5, 15.0, far), s2 = mix(26.0, 52.0, far);
+  float lum = 0.0; vec3 tN = vec3(0.0);
+  const float RK = 5.0;
+  if (w.x > 0.04) {
+    lum += (texture(tLandRock, vec3(p.zy / s1, RK)).r * 0.55 + texture(tLandRock, vec3(p.zy / s2 + 0.31, RK)).r * 0.45) * w.x;
+    vec2 t = texture(tLandRockN, vec3(p.zy / s1, RK)).rg + texture(tLandRockN, vec3(p.zy / s2 + 0.31, RK)).rg * 1.3 - 1.15;
+    tN += vec3(0.0, t.y, t.x) * w.x;
+  }
+  if (w.y > 0.04) {
+    lum += (texture(tLandRock, vec3(p.xz / s1, RK)).r * 0.55 + texture(tLandRock, vec3(p.xz / s2 + 0.31, RK)).r * 0.45) * w.y;
+    vec2 t = texture(tLandRockN, vec3(p.xz / s1, RK)).rg + texture(tLandRockN, vec3(p.xz / s2 + 0.31, RK)).rg * 1.3 - 1.15;
+    tN += vec3(t.x, 0.0, t.y) * w.y;
+  }
+  if (w.z > 0.04) {
+    lum += (texture(tLandRock, vec3(p.xy / s1, RK)).r * 0.55 + texture(tLandRock, vec3(p.xy / s2 + 0.31, RK)).r * 0.45) * w.z;
+    vec2 t = texture(tLandRockN, vec3(p.xy / s1, RK)).rg + texture(tLandRockN, vec3(p.xy / s2 + 0.31, RK)).rg * 1.3 - 1.15;
+    tN += vec3(t.x, t.y, 0.0) * w.z;
+  }
+  lum = clamp(lum / (step(0.04, w.x) * w.x + step(0.04, w.y) * w.y + step(0.04, w.z) * w.z), 0.0, 1.0);
+  float beds = p.y * 0.62 + p.x * 0.05 - p.z * 0.035 + broad * 5.0;
+  float bed = ldNoise(vec2(beds, 3.7)) * 0.6 + ldNoise(vec2(beds * 2.9, 8.1)) * 0.4;
+  vec3 rock = mix(vec3(0.118, 0.112, 0.110), vec3(0.285, 0.248, 0.205), smoothstep(0.22, 0.78, broad * 0.5 + bed * 0.5));
+  rock *= 0.72 + 0.5 * bed;
+  rock *= mix(0.45, 1.65, lum);
+  rock *= 1.0 + hollow * 0.42;
+  rock = mix(rock, rock * vec3(0.72, 0.78, 0.66), smoothstep(0.35, 0.75, mid) * smoothstep(48.0, 14.0, p.y) * 0.7); // lichen, low down
+
+  // ---- soil and plants: meadow, dry alpine turf, forest floor, loose stones under the cliffs
+  vec2 g = vec2(p.x, -p.z);
+  vec3 photo = mix(texture(tLandCol, vec3(g / 3.1, 0.0)).rgb, texture(tLandCol, vec3(g / 11.0 + 0.4, 0.0)).rgb, 0.45);
+  vec3 grass = photo * uGrassTint * (0.72 + 0.56 * broad);
+  float gl = dot(grass, vec3(0.3, 0.6, 0.1));
+  vec3 turf = vec3(1.32, 1.12, 0.5) * gl * (0.8 + 0.4 * mid);
+  grass = mix(grass, turf, smoothstep(8.0, 34.0, p.y + (mid - 0.5) * 16.0) * 0.85);
+  float crowns = ldNoise(p.xz * 1.7) * ldNoise(p.xz * 0.83 + 4.0);
+  vec3 floorCol = vec3(0.022, 0.036, 0.013) * (0.6 + 2.6 * crowns);
+  float forest = smoothstep(0.12, 0.6, mk.r);
+  vec3 ground = mix(grass, floorCol, forest * 0.9);
+  float slope = N.y + (mid - 0.5) * 0.2 + (lum - 0.5) * 0.22 - hollow * 0.06;
+  float scree = smoothstep(0.86, 0.74, slope) * smoothstep(0.10, -0.25, hollow) * smoothstep(10.0, 30.0, p.y) * (1.0 - forest);
+  ground = mix(ground, mix(vec3(0.17, 0.155, 0.135), rock, 0.4) * (0.7 + 0.6 * lum), scree * 0.8);
+  float rockW = smoothstep(0.70 - forest * 0.12, 0.61 - forest * 0.12, slope);
+  albedo = mix(ground, rock, rockW);
+
+  // ---- snow: settles on ledges and in gullies near the tops, slides off the walls
+  float line = mix(43.0, 50.0, far);
+  float snow = smoothstep(line - 5.0, line + 9.0, p.y + (mid - 0.5) * 20.0 - hollow * 5.0)
+             * smoothstep(mix(0.50, 0.40, far), mix(0.66, 0.58, far), N.y + (lum - 0.5) * 0.35 - hollow * 0.05);
+  albedo = mix(albedo, vec3(0.74, 0.77, 0.82), snow);
+
+  // ---- the relief the mesh is too coarse to carry
+  float detail = mix(0.16, 0.95, max(rockW, scree * 0.7)) * (1.0 - snow * 0.7);
+  landN = normalize(N + tN * detail);
+  landRough = mix(0.96, 0.62, snow * 0.6);
+  albedo *= mix(1.0, 0.66, uLandWet * (1.0 - snow));
+  landAo = clamp(pow(nt.b, 0.8) * 1.15, 0.0, 1.0) * mix(1.0, 0.62, forest * (1.0 - rockW));
+  landLit = landSun(p.xz) * mix(1.0, 0.6, forest * (1.0 - rockW));
+}
+`;
+
+const TREE_VERT = /* glsl */ `
+attribute vec3 aTree;     // foot of the tree
+attribute vec4 aLook;     // height, picture (0..3), tint, mirrored
+varying vec2 vTreeUv;
+varying vec3 vTreePos;
+varying vec3 vTreeRight;
+varying vec3 vTreeFace;
+varying vec4 vTreeTone;   // sunlight at its foot, tint, height above the snow line, up the trunk
+`;
+
+const TREE_FRAG = /* glsl */ `
+varying vec2 vTreeUv;
+varying vec3 vTreePos;
+varying vec3 vTreeRight;
+varying vec3 vTreeFace;
+varying vec4 vTreeTone;
+uniform sampler2D tTreeNrm;
+float landLit = 1.0;
+float landAo = 1.0;
+vec3 landN = vec3(0.0, 1.0, 0.0);
+`;
+
+interface SharedUniforms {
+  tLandSun: { value: THREE.Texture | null };
+  uLandTime: { value: number };
+  uLandCloud: { value: number };
+  uLandSunDir: { value: THREE.Vector3 };
+  uLandGlow: { value: THREE.Color };
+  uLandWet: { value: number };
+}
+
+const NORMAL_FROM_LAND = 'normal = normalize((viewMatrix * vec4(landN, 0.0)).xyz);\nnonPerturbedNormal = normal;';
+const LAND_AO = '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= landAo;\nreflectedLight.indirectSpecular *= landAo;';
+const LAND_FOG = '#ifdef USE_FOG\n gl_FragColor.rgb = landAir(gl_FragColor.rgb, LAND_AT, fogColor, fogFar);\n#endif';
+
+function groundMaterial(shared: SharedUniforms, data: LandData): THREE.MeshStandardMaterial {
+  const photos = getSurfaceTextures();
+  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, metalness: 0 });
+  mat.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, shared, {
+      tLandNrm: { value: data.normal },
+      tLandMask: { value: data.mask },
+      tLandCol: photos.colour,
+      tLandRock: photos.kitTone,
+      tLandRockN: photos.kitNormal,
+      uGrassTint: { value: new THREE.Color(0.78, 1.0, 0.5) },
+    });
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vLandPos;')
+      .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.0, 1.0, 0.0);')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLandPos = transformed;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <fog_pars_fragment>', `#include <fog_pars_fragment>\n${LAND_COMMON}\n${LAND_AIR}\n${GROUND_FRAG}`)
+      .replace('#include <map_fragment>', 'landSurface(diffuseColor.rgb);')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = landRough;')
+      .replace('#include <normal_fragment_maps>', NORMAL_FROM_LAND)
+      .replace('#include <lights_fragment_begin>', LIGHTS_WITH_LAND_SUN())
+      .replace('#include <aomap_fragment>', LAND_AO)
+      .replace('#include <fog_fragment>', LAND_FOG.replace('LAND_AT', 'vLandPos'));
+  };
+  mat.customProgramCacheKey = () => 'backdrop-ground';
+  return mat;
+}
+
+function treeMaterial(shared: SharedUniforms, data: LandData): THREE.MeshStandardMaterial {
+  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92, metalness: 0, map: data.treeCol, alphaTest: 0.42 });
+  mat.alphaToCoverage = true; // soft needle edges out of the picture's own edge smoothing
+  mat.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, shared, { tTreeNrm: { value: data.treeNrm } });
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>\n${LAND_COMMON}\n${TREE_VERT}`)
+      .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.0, 1.0, 0.0);')
+      .replace('#include <begin_vertex>', /* glsl */ `
+        vec2 away = cameraPosition.xz - aTree.xz;
+        vTreeFace = normalize(vec3(away.x, 0.0, away.y));
+        vTreeRight = vec3(vTreeFace.z, 0.0, -vTreeFace.x);
+        // one picture is 1 wide and 2 high; its tree fills 1.93 of that
+        float tall = aLook.x / (aLook.y > 2.5 ? 1.6 : 1.93);
+        vec3 transformed = aTree + vTreeRight * position.x * tall + vec3(0.0, position.y * 2.0 * tall - 0.03 * aLook.x, 0.0);
+        vTreePos = transformed;
+        float side = aLook.w > 0.5 ? 0.5 - position.x : 0.5 + position.x;
+        vTreeRight *= aLook.w > 0.5 ? -1.0 : 1.0;
+        vTreeUv = vec2((aLook.y + 0.004 + 0.992 * side) * 0.25, 1.0 - (0.002 + 0.996 * position.y));
+        vTreeTone = vec4(landSun(aTree.xz), aLook.z, aTree.y, position.y);
+      `);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <fog_pars_fragment>', `#include <fog_pars_fragment>\n${LAND_COMMON}\n${LAND_AIR}\n${TREE_FRAG}`)
+      .replace('#include <map_fragment>', /* glsl */ `
+        {
+          vec4 t = texture2D(map, vTreeUv);
+          // small copies of the picture lose their thin branches: give the coverage back
+          vec2 px = fwidth(vTreeUv) * vec2(1024.0, 512.0);
+          float lod = max(0.0, log2(max(px.x, px.y)));
+          diffuseColor.a = t.a * (1.0 + lod * 0.28);
+          vec3 n = texture2D(tTreeNrm, vTreeUv).rgb;
+          vec2 nxy = n.xy * 2.0 - 1.0;
+          landN = normalize(vTreeRight * nxy.x + vec3(0.0, nxy.y + 0.12, 0.0) + vTreeFace * sqrt(max(0.05, 1.0 - dot(nxy, nxy))));
+          vec3 c = t.rgb * mix(vec3(0.70, 0.80, 0.66), vec3(1.22, 1.12, 0.86), vTreeTone.y);
+          float snow = smoothstep(34.0, 50.0, vTreeTone.z + (vTreeTone.y - 0.5) * 8.0) * smoothstep(0.15, 0.7, landN.y);
+          diffuseColor.rgb = mix(c, vec3(0.7, 0.74, 0.8), snow * 0.85) * mix(1.0, 0.72, uLandWet);
+          // neighbours shade the lower branches
+          float up = vTreeTone.w;
+          landAo = n.z * mix(0.42, 1.0, smoothstep(0.0, 0.75, up));
+          landLit = vTreeTone.x * mix(0.35, 1.0, smoothstep(0.05, 0.6, up)) * mix(0.5, 1.0, n.z);
+        }`)
+      .replace('#include <normal_fragment_maps>', NORMAL_FROM_LAND)
+      .replace('#include <lights_fragment_begin>', LIGHTS_WITH_LAND_SUN())
+      .replace('#include <aomap_fragment>', LAND_AO)
+      .replace('#include <fog_fragment>', LAND_FOG.replace('LAND_AT', 'vTreePos'));
+  };
+  mat.customProgramCacheKey = () => 'backdrop-trees';
+  return mat;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Landscape mesh: a triangle mesh that is fine where the relief needs it and coarse elsewhere
+// ---------------------------------------------------------------------------------------------
+
+const GRID = RES + 1;
+
+/** Heights at the corners of the image's cells. */
+function cornerHeights(height: Float32Array): Float32Array {
+  const out = new Float32Array(GRID * GRID);
+  for (let z = 0; z < GRID; z++) {
+    const z0 = Math.max(0, z - 1) * RES;
+    const z1 = Math.min(RES - 1, z) * RES;
+    for (let x = 0; x < GRID; x++) {
+      const x0 = Math.max(0, x - 1);
+      const x1 = Math.min(RES - 1, x);
+      out[z * GRID + x] = (height[z0 + x0] + height[z0 + x1] + height[z1 + x0] + height[z1 + x1]) / 4;
+    }
+  }
+  return out;
+}
+
+const sectorOf = (x: number, z: number): number => {
+  const a = Math.atan2(z - CENTRE_Z, x - CENTRE_X) / (Math.PI * 2) + 0.5;
+  return (Math.min(SECTORS - 1, Math.floor(a * SECTORS)) % SECTORS) + (Math.hypot(x - CENTRE_X, z - CENTRE_Z) > FAR_RING ? SECTORS : 0);
+};
+
+/**
+ * Right-triangle mesh (after Evans et al., as in Mapbox's Martini): every split point knows the error
+ * of leaving it out, children pass theirs up, so neighbours always agree and no cracks appear.
+ */
+function buildLandGeometries(height: Float32Array): THREE.BufferGeometry[] {
+  const h = cornerHeights(height);
+  const errors = new Float32Array(GRID * GRID);
+  const cell = SIZE / RES;
+  // allowed error grows with distance: 7 cm at the foot of the hills, about 40 cm on the far range
+  const strict = (mx: number, mz: number): number => {
+    const r = Math.hypot(MIN_X + mx * cell - CENTRE_X, MIN_Z + mz * cell - CENTRE_Z);
+    return 1 / (0.09 + Math.max(0, r - 70) * 0.0017);
+  };
+  const measure = (ax: number, ay: number, bx: number, by: number, cx: number, cy: number): number => {
+    const mx = (ax + bx) >> 1;
+    const my = (ay + by) >> 1;
+    const m = my * GRID + mx;
+    let e = Math.abs((h[ay * GRID + ax] + h[by * GRID + bx]) / 2 - h[m]) * strict(mx, my);
+    if (Math.abs(ax - cx) + Math.abs(ay - cy) > 1) {
+      e = Math.max(e, measure(cx, cy, ax, ay, mx, my), measure(bx, by, cx, cy, mx, my));
+    }
+    if (e > errors[m]) errors[m] = e;
+    return errors[m];
+  };
+  // two sweeps: the second sees what the neighbour across each edge asked for
+  for (let k = 0; k < 2; k++) {
+    measure(0, 0, RES, RES, RES, 0);
+    measure(RES, RES, 0, 0, 0, RES);
+  }
+  const vertexOf = new Int32Array(GRID * GRID).fill(-1);
+  const verts: number[] = [];
+  const buckets: number[][] = Array.from({ length: SECTORS * 2 }, () => []);
+  const vertex = (x: number, y: number): number => {
+    const i = y * GRID + x;
+    if (vertexOf[i] < 0) {
+      vertexOf[i] = verts.length / 3;
+      verts.push(MIN_X + x * cell, h[i], MIN_Z + y * cell);
+    }
+    return vertexOf[i];
+  };
+  const HIDDEN = -0.6; // wholly under the meadow or the lake bed
+  const emit = (ax: number, ay: number, bx: number, by: number, cx: number, cy: number): void => {
+    const mx = (ax + bx) >> 1;
+    const my = (ay + by) >> 1;
+    if (Math.abs(ax - cx) + Math.abs(ay - cy) > 1 && errors[my * GRID + mx] > 1) {
+      emit(cx, cy, ax, ay, mx, my);
+      emit(bx, by, cx, cy, mx, my);
+      return;
+    }
+    if (h[ay * GRID + ax] < HIDDEN && h[by * GRID + bx] < HIDDEN && h[cy * GRID + cx] < HIDDEN) return;
+    const x = MIN_X + ((ax + bx + cx) / 3) * cell;
+    const z = MIN_Z + ((ay + by + cy) / 3) * cell;
+    buckets[sectorOf(x, z)].push(vertex(ax, ay), vertex(bx, by), vertex(cx, cy));
+  };
+  emit(0, 0, RES, RES, RES, 0);
+  emit(RES, RES, 0, 0, 0, RES);
+
+  const position = new THREE.BufferAttribute(new Float32Array(verts), 3);
+  const box = new THREE.Box3();
+  const v = new THREE.Vector3();
+  return buckets.filter((b) => b.length > 0).map((b) => {
+    // each triangle must face up whichever way the split ran
+    const geo = new THREE.BufferGeometry();
+    for (let i = 0; i < b.length; i += 3) {
+      const [a, c, d] = [b[i] * 3, b[i + 1] * 3, b[i + 2] * 3];
+      const up = (verts[c + 2] - verts[a + 2]) * (verts[d] - verts[a]) - (verts[c] - verts[a]) * (verts[d + 2] - verts[a + 2]);
+      if (up < 0) [b[i + 1], b[i + 2]] = [b[i + 2], b[i + 1]];
+    }
+    geo.setAttribute('position', position);
+    geo.setIndex(new THREE.BufferAttribute(new Uint32Array(b), 1));
+    box.makeEmpty();
+    for (const i of b) box.expandByPoint(v.fromArray(verts, i * 3));
+    geo.boundingBox = box.clone();
+    geo.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+    return geo;
+  });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Forests
+// ---------------------------------------------------------------------------------------------
+
+function seeded(seed: number): () => number {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Trees by sector, each list in random order so any leading share of it is an even thinning. */
+function plantTrees(data: LandData): { geometry: THREE.InstancedBufferGeometry; count: number }[] {
+  const rnd = seeded(20261223);
+  const lists: number[][] = Array.from({ length: SECTORS * 2 }, () => []);
+  const STEP = 1.3;
+  const n = Math.floor(SIZE / STEP);
+  for (let gz = 0; gz < n; gz++) {
+    for (let gx = 0; gx < n; gx++) {
+      const x = MIN_X + (gx + rnd()) * STEP;
+      const z = MIN_Z + (gz + rnd()) * STEP;
+      const pick = rnd();
+      const size = rnd();
+      const kind = rnd();
+      const tint = rnd();
+      const flip = rnd();
+      const fx = ((x - MIN_X) / SIZE) * RES - 0.5;
+      const fz = ((z - MIN_Z) / SIZE) * RES - 0.5;
+      const ix = Math.floor(fx);
+      const iz = Math.floor(fz);
+      if (ix < 1 || iz < 1 || ix > RES - 3 || iz > RES - 3) continue;
+      const i = iz * RES + ix;
+      const wood = data.forest[i] / 255;
+      if (wood < 0.08) continue;
+      const u = fx - ix;
+      const v = fz - iz;
+      const y = (data.height[i] * (1 - u) + data.height[i + 1] * u) * (1 - v) + (data.height[i + RES] * (1 - u) + data.height[i + RES + 1] * u) * v;
+      if (y < 0.12) continue;
+      // full-grown near the valley, smaller with distance and height, which makes the mountains tall
+      const reach = Math.min(1, Math.max(0, (data.away[i] - 6) / 80));
+      const climb = Math.min(1, Math.max(0, (y - 6) / 34));
+      const base = 4.9 - 2.5 * reach - 0.9 * climb;
+      const spacing = base * 0.46;
+      if (pick > wood * Math.min(1, (STEP * STEP) / (spacing * spacing))) continue;
+      const tall = base * (0.68 + 0.6 * size * size + 0.12 * size);
+      // broadleaves by the valley floor, spruce and fir above, wind-bent pines near the tree line
+      const leafy = 0.34 * (1 - climb) * (1 - 0.6 * reach);
+      const kindIndex = kind < leafy ? 3 : kind < leafy + 0.1 + 0.2 * climb ? 2 : kind < leafy + 0.55 ? 1 : 0;
+      lists[sectorOf(x, z)].push(x, y, z, tall, kindIndex, tint, flip);
+    }
+  }
+  const quad = new THREE.BufferAttribute(new Float32Array([-0.5, 0, 0, 0.5, 0, 0, 0.5, 1, 0, -0.5, 1, 0]), 3);
+  const quadIndex = new THREE.BufferAttribute(new Uint16Array([0, 1, 2, 0, 2, 3]), 1);
+  return lists.filter((l) => l.length > 0).map((list) => {
+    const count = list.length / 7;
+    for (let i = count - 1; i > 0; i--) {
+      const j = Math.floor(rnd() * (i + 1));
+      for (let k = 0; k < 7; k++) [list[i * 7 + k], list[j * 7 + k]] = [list[j * 7 + k], list[i * 7 + k]];
+    }
+    const foot = new Float32Array(count * 3);
+    const look = new Float32Array(count * 4);
+    const box = new THREE.Box3();
+    const p = new THREE.Vector3();
+    for (let i = 0; i < count; i++) {
+      foot.set(list.slice(i * 7, i * 7 + 3), i * 3);
+      look.set(list.slice(i * 7 + 3, i * 7 + 7), i * 4);
+      box.expandByPoint(p.fromArray(foot, i * 3));
+    }
+    box.max.y += 7;
+    box.expandByScalar(3);
+    const geometry = new THREE.InstancedBufferGeometry();
+    geometry.setAttribute('position', quad);
+    geometry.setIndex(quadIndex);
+    geometry.setAttribute('aTree', new THREE.InstancedBufferAttribute(foot, 3));
+    geometry.setAttribute('aLook', new THREE.InstancedBufferAttribute(look, 4));
+    geometry.boundingBox = box;
+    geometry.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+    return { geometry, count };
+  });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Which slopes the sun reaches
+// ---------------------------------------------------------------------------------------------
+
+function sunPass(data: LandData): { target: THREE.WebGLRenderTarget; render(renderer: THREE.WebGLRenderer, dir: THREE.Vector3): void; dispose(): void } {
+  const target = new THREE.WebGLRenderTarget(SUN_RES, SUN_RES, { depthBuffer: false, magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter });
+  const uniforms = { tH: { value: data.heightTex }, uDir: { value: new THREE.Vector3(0, 1, 0) } };
+  const material = new THREE.ShaderMaterial({
+    uniforms,
+    depthTest: false,
+    depthWrite: false,
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: /* glsl */ `
+      varying vec2 vUv;
+      uniform highp sampler2D tH;
+      uniform vec3 uDir;
+      void main() {
+        float h0 = max(texture2D(tH, vUv).r, 0.0);
+        float flatLen = max(length(uDir.xz), 0.02);
+        vec2 way = uDir.xz / flatLen;
+        float rise = uDir.y / flatLen;
+        float lit = 1.0, d = 2.0;
+        for (int i = 0; i < 44; i++) {
+          vec2 uv = vUv + way * d / ${SIZE.toFixed(1)};
+          if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) break;
+          float over = h0 + 0.5 + rise * d - texture2D(tH, uv).r;
+          // the sun is a disc: far ridges throw softer edges
+          lit = min(lit, 0.5 + over / (0.9 + d * 0.05));
+          if (lit <= 0.0 || h0 + rise * d > 105.0) break;
+          d += 1.3 + d * 0.075;
+        }
+        lit = clamp(lit, 0.0, 1.0);
+        gl_FragColor = vec4(vec3(lit * lit * (3.0 - 2.0 * lit)), 1.0);
+      }
+    `,
+  });
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
+  quad.frustumCulled = false;
+  const scene = new THREE.Scene();
+  scene.add(quad);
+  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  return {
+    target,
+    render(renderer, dir) {
+      uniforms.uDir.value.copy(dir);
+      const before = renderer.getRenderTarget();
+      renderer.setRenderTarget(target);
+      renderer.render(scene, camera);
+      renderer.setRenderTarget(before);
+    },
+    dispose() {
+      target.dispose();
+      material.dispose();
+      quad.geometry.dispose();
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+
+export interface RealisticBackdrop {
+  group: THREE.Group;
+  /** Colours, haze and sun for the hour and the weather. */
+  applyAtmosphere(a: AtmosphereState): void;
+  /** Once per frame before drawing: drifting cloud shade, and new mountain shadows when the sun has moved. */
+  prepare(renderer: THREE.WebGLRenderer, elapsed: number, wet: number): void;
+  setVisible(on: boolean): void;
+  dispose(): void;
+}
+
+/** Builds the landscape, or returns null when its files are not there. */
+export function createRealisticBackdrop(): RealisticBackdrop | null {
+  if (!land || !getSurfaceTextures().colour.value) return null;
+  const data = land;
+  const group = new THREE.Group();
+  group.name = 'DistantHorizon';
+  const sun = sunPass(data);
+  const shared: SharedUniforms = {
+    tLandSun: { value: sun.target.texture },
+    uLandTime: { value: 0 },
+    uLandCloud: { value: 0.4 },
+    uLandSunDir: { value: new THREE.Vector3(0.4, 0.8, 0.3) },
+    uLandGlow: { value: new THREE.Color(0, 0, 0) },
+    uLandWet: { value: 0 },
+  };
+  const groundMat = groundMaterial(shared, data);
+  const treeMat = treeMaterial(shared, data);
+  const still = (mesh: THREE.Mesh): void => {
+    mesh.matrixAutoUpdate = false;
+    mesh.castShadow = false;
+    mesh.receiveShadow = false;
+    mesh.userData.dynamic = true; // already merged: the static batch leaves it alone
+    group.add(mesh);
+  };
+  const ground = buildLandGeometries(data.height).map((geo) => {
+    const mesh = new THREE.Mesh(geo, groundMat);
+    mesh.name = 'BackdropLand';
+    still(mesh);
+    return mesh;
+  });
+  const woods = plantTrees(data);
+  for (const w of woods) {
+    const mesh = new THREE.Mesh(w.geometry, treeMat);
+    mesh.name = 'BackdropTrees';
+    mesh.userData.noGrassBake = true; // placed by its own shader: a plain top-down render would misplace it
+    still(mesh);
+  }
+  const thin = (level: QualityLevel): void => {
+    for (const w of woods) w.geometry.instanceCount = Math.ceil(w.count * TREE_SHARE[level]);
+  };
+  thin(getQualityLevel());
+  onQualityChange((_, level) => thin(level));
+
+  if (import.meta.env.DEV) {
+    (window as unknown as Record<string, unknown>).__pvBackdrop = {
+      group, shared,
+      triangles: ground.reduce((n, m) => n + (m.geometry.index?.count ?? 0) / 3, 0),
+      trees: woods.reduce((n, w) => n + w.count, 0),
+    };
+  }
+
+  const wanted = new THREE.Vector3(0.4, 0.8, 0.3).normalize();
+  const drawn = new THREE.Vector3(0, -1, 0);
+  return {
+    group,
+    applyAtmosphere(a) {
+      wanted.copy(a.lightDir).normalize();
+      shared.uLandSunDir.value.copy(wanted);
+      shared.uLandCloud.value = (0.18 + 0.4 * a.daylight) * (1 - a.overcast * 0.8);
+      shared.uLandGlow.value.copy(a.sunColor).multiplyScalar(a.sunIntensity * 0.055 * a.daylight * (1 - a.overcast * 0.85));
+    },
+    prepare(renderer, elapsed, wet) {
+      if (!group.visible) return;
+      shared.uLandTime.value = elapsed;
+      shared.uLandWet.value = wet;
+      if (drawn.dot(wanted) < 0.99997) {
+        drawn.copy(wanted);
+        sun.render(renderer, wanted);
+      }
+    },
+    setVisible(on) {
+      group.visible = on;
+    },
+    dispose() {
+      for (const m of ground) m.geometry.dispose();
+      for (const w of woods) w.geometry.dispose();
+      groundMat.dispose();
+      treeMat.dispose();
+      sun.dispose();
+    },
+  };
+}

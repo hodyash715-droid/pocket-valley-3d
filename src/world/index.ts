@@ -53,12 +53,13 @@ const QUEST_NEW_COLOR = 0x6ee05a;
 const QUEST_READY_COLOR = 0xffc300;
 import { createWeatherFx } from './weatherFx';
 import { beginStaticBatch } from './staticBatch';
-import { upgradeKitMaterial, upgradeWorldSurfaces } from '../rendering/pbrSurfaces';
+import { upgradeKitMaterial, upgradeWorldSurfaces, wetUniform } from '../rendering/pbrSurfaces';
 import { getKitMaterial } from '../assets/library';
 import { toonRimUniform } from '../models/toon';
 import { livingFillUniform } from '../rendering/livingSurfaces';
 import { lensEvents } from '../rendering/battleLens';
 import { REALISTIC, getQualitySettings, onQualityChange } from '../rendering/quality';
+import { createRealisticBackdrop } from './realisticBackdrop';
 
 export { createWorldTextures } from '../textures/proceduralTextures';
 export { getGroundHeight } from './terrain';
@@ -232,6 +233,9 @@ export function createOverworld(
   const buildings = buildAllBuildings(textures, models);
   const environment = buildWorldEnvironment(textures);
   scene.add(environment.group);
+  // Computers with the realistic picture: eroded mountains and forests round the valley (null = painted ones)
+  const backdrop = createRealisticBackdrop();
+  if (backdrop) scene.add(backdrop.group);
   scene.add(buildings.group);
   const regions = buildEasternRegions(textures);
   scene.add(regions.group);
@@ -276,7 +280,12 @@ export function createOverworld(
     fog.far = a.fogFar * (phoneView ? 0.8 : 1);
     (scene.background as THREE.Color).copy(a.fogColor);
     scene.environmentIntensity = a.envIntensity * (REALISTIC ? 1.15 : 1);
-    environment.applyAtmosphere(a);
+    // the valley's air grows hazier with distance, with no hard wall; the isle keeps the plain fog
+    // that hides the edge of its sea (a negative distance is the signal, see realisticBackdrop.ts)
+    const openAir = !!backdrop?.group.visible;
+    if (openAir) fog.near = -1;
+    environment.applyAtmosphere(a, openAir);
+    backdrop?.applyAtmosphere(a);
     toonRimUniform.value = 0.3 + a.daylight * 0.7;
     livingFillUniform.value = REALISTIC ? (1 - a.daylight) * 0.34 : 0;
   };
@@ -1858,6 +1867,7 @@ export function createOverworld(
         onIsland = island;
         environment.setSkyCentre(island ? { x: FROSTVEIL_CENTER.x, z: FROSTVEIL_CENTER.z, scale: 0.75 } : undefined);
         camera.far = island ? 240 : 480;
+        backdrop?.setVisible(!island);
         camera.updateProjectionMatrix();
       }
       for (const npc of npcs.values()) {
@@ -2147,6 +2157,10 @@ export function createOverworld(
       camera.updateProjectionMatrix();
     },
 
+    prepareFrame(renderer: THREE.WebGLRenderer, elapsed: number): void {
+      backdrop?.prepare(renderer, elapsed, wetUniform.value);
+    },
+
     dispose(): void {
       if (disposed) return;
       disposed = true;
@@ -2190,6 +2204,7 @@ export function createOverworld(
 
       buildings.dispose();
       environment.dispose();
+      backdrop?.dispose();
       regions.dispose();
       mistfen.dispose();
       frostveil.dispose();

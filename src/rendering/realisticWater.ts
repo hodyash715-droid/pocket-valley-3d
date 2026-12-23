@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { AIR_FOG_GLSL } from '../world/realisticBackdrop';
 
 /**
  * Realistic picture (computers only): water that mirrors the world around it.
@@ -129,6 +130,7 @@ export function createRealisticWaterMaterial(sunDir: THREE.Vector3, mode: Realis
       varying vec3 vWorldPos;
       varying vec2 vUv;
 
+      ${AIR_FOG_GLSL}
       float h21(vec2 q) { return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453); }
       float vnoise(vec2 q) {
         vec2 i = floor(q); vec2 f = fract(q);
@@ -278,8 +280,8 @@ export function createRealisticWaterMaterial(sunDir: THREE.Vector3, mode: Realis
         col = mix(col, vec3(0.72) * (skyIrr + sunE * 0.8), foam * 0.85);
 
         // ---- distance fog, as the rest of the world gets ----
-        float fogFactor = smoothstep(uFogNear, uFogFar, camDist);
-        col = mix(col, uFogColor, fogFactor * 0.85);
+        float fogFactor = uFogNear < 0.0 ? airFog(camDist, uFogFar) : smoothstep(uFogNear, uFogFar, camDist) * 0.85;
+        col = mix(col, uFogColor, fogFactor);
 
         float alpha = mix(0.9, 1.0, max(F, depthT));
         gl_FragColor = vec4(col, alpha);
