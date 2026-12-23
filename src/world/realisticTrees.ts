@@ -177,6 +177,7 @@ const FRAG_PARS = /* glsl */ `
 varying vec3 vTree;
 uniform sampler2D uLeafDat;
 uniform vec4 uTreeLook; // light that reaches the heart of a crown, sun through leaves, brightness, sun kept in hollows
+float treeSnow = 0.0;
 `;
 
 /** Small leaves vanish when the picture shrinks: give them back what the averaging took. */
@@ -205,6 +206,14 @@ vec3 leafDat = texture2D(uLeafDat, vMapUv).xyz;
   vec2 d = (leafDat.xy * 2.0 - 1.0) * (gl_FrontFacing ? 1.0 : -1.0) * mix(1.0, 0.85, vTree.y);
   normal = normalize(normal + T * d.x - B * d.y); // v runs downwards
 }
+#ifdef TREE_SNOW
+{
+  // snow lies on every bough that faces the sky, thickest at the tips
+  float up = dot(normal, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
+  treeSnow = smoothstep(-0.05, 0.42, up * 0.85 + (leafDat.z - 0.5) * 0.55 + (fract(vTree.z * 13.7) - 0.5) * 0.45 + (vTree.x - 0.62) * 0.8) * vTree.y;
+  diffuseColor.rgb = mix(diffuseColor.rgb * vec3(0.60, 0.74, 0.80), vec3(0.665, 0.715, 0.785), treeSnow * 0.94);
+}
+#endif
 `;
 
 const LEAF_LIGHT = /* glsl */ `
@@ -216,7 +225,7 @@ void RE_Direct_Leaf(const in IncidentLight directLight, const in vec3 geometryPo
   float behind = saturate(0.35 - 0.65 * dot(geometryNormal, directLight.direction));
   float into = saturate(-dot(geometryViewDir, directLight.direction));
   into *= into;
-  reflectedLight.directDiffuse += directLight.color * BRDF_Lambert(material.diffuseColor) * vec3(1.10, 1.12, 0.42) * uTreeLook.y * (vTree.y * vTree.x * (behind * 0.55 + into * 0.95));
+  reflectedLight.directDiffuse += directLight.color * BRDF_Lambert(material.diffuseColor) * mix(vec3(1.10, 1.12, 0.42), vec3(0.30, 0.42, 0.55), treeSnow) * uTreeLook.y * (vTree.y * vTree.x * (behind * 0.55 + into * 0.95));
 }
 #define RE_Direct RE_Direct_Leaf
 `;
@@ -246,7 +255,7 @@ function patchVertex(shader: THREE.WebGLProgramParametersWithUniforms, shared: S
     .replace('#include <begin_vertex>', VERT_BODY);
 }
 
-function leafMaterial(a: TreeAssets, shared: Shared, span: THREE.IUniform<THREE.Vector3>, far = false): THREE.MeshStandardMaterial {
+function leafMaterial(a: TreeAssets, shared: Shared, span: THREE.IUniform<THREE.Vector3>, far = false, snow = false): THREE.MeshStandardMaterial {
   const mat = new THREE.MeshStandardMaterial({ map: a.leafCol, roughness: 0.66, side: THREE.DoubleSide, alphaTest: 0.42, alphaToCoverage: true });
   mat.shadowSide = THREE.DoubleSide;
   mat.onBeforeCompile = (shader) => {
@@ -259,8 +268,8 @@ function leafMaterial(a: TreeAssets, shared: Shared, span: THREE.IUniform<THREE.
       .replace('#include <lights_physical_pars_fragment>', LEAF_LIGHT)
       .replace('#include <aomap_fragment>', LEAF_AO);
   };
-  mat.defines = { ...mat.defines, ...(far ? { TREE_FAR: '' } : {}) };
-  mat.customProgramCacheKey = () => `pv-tree-leaf-${far ? 'far' : 'near'}`;
+  mat.defines = { ...mat.defines, ...(far ? { TREE_FAR: '' } : {}), ...(snow ? { TREE_SNOW: '' } : {}) };
+  mat.customProgramCacheKey = () => `pv-tree-leaf-${far ? 'far' : 'near'}${snow ? '-snow' : ''}`;
   return mat;
 }
 
@@ -327,7 +336,8 @@ function pickShape(s: TreeSpot, shapes: TreeShape[]): number {
   return of[Math.floor(roll(s.x, s.z, 2) * of.length) % of.length];
 }
 
-export function createRealisticTrees(spots: TreeSpot[]): RealisticTrees | null {
+/** `snow`: a wood of spruces under fresh snow, for Frostveil Isle. */
+export function createRealisticTrees(spots: TreeSpot[], snow = false): RealisticTrees | null {
   if (!assets) return null;
   const a = assets;
   const group = new THREE.Group();
@@ -342,9 +352,9 @@ export function createRealisticTrees(spots: TreeSpot[]): RealisticTrees | null {
     uTreeLook: { value: new THREE.Vector4(0.66, 2.1, 1.6, 0.85) },
   };
   const spans = { full: { value: new THREE.Vector3() }, light: { value: new THREE.Vector3() }, far: { value: new THREE.Vector3() } };
-  const leafFull = leafMaterial(a, shared, spans.full);
-  const leafLight = leafMaterial(a, shared, spans.light);
-  const leafFar = leafMaterial(a, shared, spans.far, true);
+  const leafFull = leafMaterial(a, shared, spans.full, false, snow);
+  const leafLight = leafMaterial(a, shared, spans.light, false, snow);
+  const leafFar = leafMaterial(a, shared, spans.far, true, snow);
   const woods: Record<Bark, THREE.MeshStandardMaterial> = {
     oak: woodMaterial(a, 'oak', shared, spans.full),
     birch: woodMaterial(a, 'birch', shared, spans.full),
@@ -360,8 +370,9 @@ export function createRealisticTrees(spots: TreeSpot[]): RealisticTrees | null {
   const heights = new Float32Array(spots.length); // full height scale
   const byShape: number[][] = a.shapes.map(() => []);
   const dummy = new THREE.Object3D();
+  const spruces = a.shapes.flatMap((t, i) => (t.bark === 'spruce' ? [i] : []));
   spots.forEach((s, i) => {
-    const shape = pickShape(s, a.shapes);
+    const shape = snow ? spruces[Math.floor(roll(s.x, s.z, 2) * spruces.length) % spruces.length] : pickShape(s, a.shapes);
     byShape[shape].push(i);
     const size = s.scale * (0.80 + 0.22 * roll(s.x, s.z, 3));
     dummy.position.set(s.x, s.y, s.z);
@@ -435,7 +446,7 @@ export function createRealisticTrees(spots: TreeSpot[]): RealisticTrees | null {
   applyLevel(getQualityLevel());
   const forgetQuality = onQualityChange((_, level) => applyLevel(level));
 
-  if (import.meta.env.DEV) (window as unknown as { __pvTrees?: unknown }).__pvTrees = { group, shared, spans, materials, batches };
+  if (import.meta.env.DEV) (window as unknown as Record<string, unknown>)[snow ? '__pvIsleTrees' : '__pvTrees'] = { group, shared, spans, materials, batches };
   const near: number[] = [];
   const distance = new Float32Array(spots.length);
   const frustum = new THREE.Frustum();

@@ -24,6 +24,8 @@ export interface EnvironmentHandle {
   applyAtmosphere(a: AtmosphereState, openAir?: boolean): void;
   /** Moves the sky dome (Frostveil Isle lies far outside the valley's dome); no argument puts it back. */
   setSkyCentre(centre?: { x: number; z: number; scale: number }): void;
+  /** The sky itself, which stays when the rest of the valley is out of sight. */
+  sky: THREE.Object3D;
   /** Where the lanterns of the old valley stand: the world lights the nearest ones at night. */
   lampSpots: THREE.Vector3[];
   /** The detailed trees of the realistic picture, when they loaded (computers only). */
@@ -2416,6 +2418,7 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
     group: root,
     lampSpots,
     trees: realTrees,
+    sky: skyDome,
 
     setSkyCentre(centre) {
       if (centre) {

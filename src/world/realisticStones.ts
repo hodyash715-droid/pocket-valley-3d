@@ -59,7 +59,7 @@ function stoneGeometry(seed: number, detail: number, cuts: number): THREE.Buffer
   return geo;
 }
 
-function stoneMaterial(): THREE.MeshStandardMaterial {
+function stoneMaterial(snow: boolean): THREE.MeshStandardMaterial {
   const tex = getSurfaceTextures();
   const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });
   mat.onBeforeCompile = (shader) => {
@@ -100,11 +100,19 @@ function stoneMaterial(): THREE.MeshStandardMaterial {
           stoneMoss = smoothstep(0.36, 0.66, up.y * 0.62 + (n - 0.5) * 0.85 + (vStone.x - 0.62) * 0.85);
           vec3 turf = texture(uStoneTurf, vec3(vStoneAt.xz * 1.7, 1.0)).rgb;
           vec3 moss = mix(vec3(0.055, 0.085, 0.018), vec3(0.15, 0.19, 0.045), sp * 0.6 + dot(turf, vec3(0.8)));
+          #ifdef STONE_SNOW
+            // cold bare rock, with snow in place of the moss
+            rock = dot(rock, vec3(0.3, 0.6, 0.1)) * vec3(0.82, 0.92, 1.06);
+            stoneMoss = smoothstep(0.42, 0.56, up.y * 0.66 + (n - 0.5) * 0.55 + (vStone.x - 0.62) * 0.85);
+            moss = vec3(0.665, 0.715, 0.785) * (0.95 + 0.08 * sp);
+          #endif
           rock = mix(rock, moss, stoneMoss);
           stoneN = normalize(mix(stoneN, up + (vec3(sp, 0.5, li) - 0.5) * 0.7, stoneMoss));
           // splashed soil and shade round the foot
           float foot = smoothstep(-0.25, 0.75, (vStoneAt.y - vStone.w) / max(vStoneTall, 0.01));
+          #ifndef STONE_SNOW
           rock *= mix(vec3(0.42, 0.37, 0.29), vec3(1.0), foot);
+          #endif
           diffuseColor.rgb = rock * (1.0 - 0.4 * uWet);
         }`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(0.62 + 0.35 * stoneTone.g, 0.97, stoneMoss), 0.3, uWet * 0.75);')
@@ -116,7 +124,8 @@ function stoneMaterial(): THREE.MeshStandardMaterial {
           totalEmissiveRadiance += vec3(0.03, 0.72, 0.25) * stoneMoss * stoneMoss * vStone.y * cell * cell * smoothstep(0.1, 0.9, drift) * uMossGlow;
         }`);
   };
-  mat.customProgramCacheKey = () => 'pv-stone-1';
+  if (snow) mat.defines = { ...mat.defines, STONE_SNOW: '' };
+  mat.customProgramCacheKey = () => `pv-stone-1${snow ? '-snow' : ''}`;
   return mat;
 }
 
@@ -130,10 +139,10 @@ const CELL = 24;
 const PEBBLES_REACH = 38;
 
 /** Builds every stone of the list: instanced by shape and by map cell, so that only what is in view is drawn. */
-export function createStones(spots: StoneSpot[]): Stones {
+export function createStones(spots: StoneSpot[], snow = false): Stones {
   const group = new THREE.Group();
   group.name = 'RealisticStones';
-  const mat = stoneMaterial();
+  const mat = stoneMaterial(snow);
   const roll = (s: StoneSpot, k = 1): number => {
     const v = Math.sin(s.x * 12.9898 + s.z * 78.233 + k * 37.7) * 43758.5453;
     return v - Math.floor(v);

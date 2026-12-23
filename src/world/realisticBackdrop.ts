@@ -12,6 +12,8 @@ import type { AtmosphereState } from './atmosphere';
  *
  *  - hd-land-height: height (16 bits in red and green) and distance from the valley floor (blue)
  *  - hd-land-mask:   openness to the sky, where trees can stand, where water runs
+ *  - hd-isle-height, hd-isle-mask: the ice mountains round Frostveil Isle, made the same way; the last
+ *    mask channel marks its glaciers. They are only fetched when the ferry sails.
  *  - hd-trees-col / hd-trees-nrm: four tree pictures with their normals, drawn as standing cards
  *
  * If any of them is missing (phones, the one-file game, an offline first visit) the valley keeps its
@@ -25,11 +27,13 @@ const urls: Record<string, string> =
 
 /** The square the landscape images cover, in metres. */
 const SIZE = 680;
-const MIN_X = 22 - SIZE / 2;
-const MIN_Z = -58 - SIZE / 2;
 const RES = 1024;
-const CENTRE_X = 22;
-const CENTRE_Z = -58;
+
+/** One landscape: where its images lie in the world. */
+interface Region { key: 'valley' | 'isle'; files: string; x: number; z: number; minX: number; minZ: number; icy: boolean }
+const region = (key: Region['key'], files: string, x: number, z: number, icy: boolean): Region => ({ key, files, x, z, minX: x - SIZE / 2, minZ: z - SIZE / 2, icy });
+const REGIONS = { valley: region('valley', 'hd-land', 22, -58, false), isle: region('isle', 'hd-isle', 0, 410, true) };
+export type LandName = keyof typeof REGIONS;
 /** Where the first range ends and the far one begins (metres from the centre). */
 const FAR_RING = 205;
 const SECTORS = 12;
@@ -48,8 +52,9 @@ interface LandData {
   treeCol: THREE.Texture;
   treeNrm: THREE.Texture;
 }
-let land: LandData | null = null;
-let loading: Promise<void> | null = null;
+const lands: Partial<Record<LandName, LandData>> = {};
+const loading: Partial<Record<LandName, Promise<void>>> = {};
+let treePictures: Promise<[THREE.Texture, THREE.Texture]> | null = null;
 
 async function bitmap(name: string): Promise<ImageBitmap> {
   const hit = Object.entries(urls).find(([p]) => p.endsWith(`/${name}.webp`));
@@ -112,15 +117,15 @@ function treeTexture(bmp: ImageBitmap, srgb: boolean): THREE.Texture {
   return tex;
 }
 
-/** Loads the landscape (computers with the realistic picture only). Never rejects. */
-export function loadBackdrop(): Promise<void> {
+/** Loads a landscape (computers with the realistic picture only). Never rejects. */
+export function loadBackdrop(name: LandName = 'valley'): Promise<void> {
   if (!REALISTIC || Object.keys(urls).length === 0) return Promise.resolve();
-  loading ??= (async () => {
-    const [heightPx, maskPx, treeCol, treeNrm] = await Promise.all([
-      bitmap('hd-land-height').then(pixels),
-      bitmap('hd-land-mask').then(pixels),
-      bitmap('hd-trees-col'),
-      bitmap('hd-trees-nrm'),
+  return (loading[name] ??= (async () => {
+    treePictures ??= Promise.all([bitmap('hd-trees-col').then((b) => treeTexture(b, true)), bitmap('hd-trees-nrm').then((b) => treeTexture(b, false))]);
+    const [heightPx, maskPx, [treeCol, treeNrm]] = await Promise.all([
+      bitmap(`${REGIONS[name].files}-height`).then(pixels),
+      bitmap(`${REGIONS[name].files}-mask`).then(pixels),
+      treePictures,
     ]);
     const count = RES * RES;
     if (heightPx.length !== count * 4 || maskPx.length !== count * 4) throw new Error('Unexpected landscape size');
@@ -170,23 +175,22 @@ export function loadBackdrop(): Promise<void> {
     heightTex.magFilter = THREE.LinearFilter;
     heightTex.minFilter = THREE.LinearFilter;
     heightTex.needsUpdate = true;
-    land = {
+    lands[name] = {
       height, forest, away, heightTex,
       normal: dataTexture(nrm, true),
       mask: dataTexture(msk, true),
-      treeCol: treeTexture(treeCol, true),
-      treeNrm: treeTexture(treeNrm, false),
+      treeCol,
+      treeNrm,
     };
     installAirFog();
   })().catch((err) => {
     console.warn('The mountain landscape could not load; keeping the painted backdrop.', err);
-  });
-  return loading;
+  }));
 }
 
 /** True when the landscape and the surface photos it wears are both there. */
-export function backdropReady(): boolean {
-  return land !== null && getSurfaceTextures().colour.value !== null;
+export function backdropReady(name: LandName = 'valley'): boolean {
+  return !!lands[name] && getSurfaceTextures().colour.value !== null;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -225,7 +229,8 @@ function installAirFog(): void {
 // ---------------------------------------------------------------------------------------------
 
 /** For vertex and fragment shaders: sunlight on the landscape. */
-const LAND_COMMON = /* glsl */ `
+const landCommon = (r: Region): string => /* glsl */ `
+${r.icy ? '#define LAND_ICE' : ''}
 uniform sampler2D tLandSun;
 uniform float uLandTime;
 uniform float uLandCloud;
@@ -235,7 +240,7 @@ float ldNoise(vec2 q) {
   f = f * f * (3.0 - 2.0 * f);
   return mix(mix(ldHash(i), ldHash(i + vec2(1.0, 0.0)), f.x), mix(ldHash(i + vec2(0.0, 1.0)), ldHash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
-vec2 landUv(vec2 p) { return (p - vec2(${MIN_X.toFixed(1)}, ${MIN_Z.toFixed(1)})) / ${SIZE.toFixed(1)}; }
+vec2 landUv(vec2 p) { return (p - vec2(${r.minX.toFixed(1)}, ${r.minZ.toFixed(1)})) / ${SIZE.toFixed(1)}; }
 // sunlight left after the ridges between here and the sun, and the clouds drifting over
 float landSun(vec2 p) {
   float s = texture2D(tLandSun, landUv(p)).r;
@@ -273,7 +278,7 @@ const LIGHTS_WITH_LAND_SUN = (): string =>
 		#endif`
   );
 
-const GROUND_FRAG = /* glsl */ `
+const groundFrag = (r: Region): string => /* glsl */ `
 varying vec3 vLandPos;
 uniform sampler2D tLandNrm;
 uniform sampler2D tLandMask;
@@ -318,7 +323,7 @@ void landSurface(inout vec3 albedo) {
   float broad = ldFbm(p.xz * 0.045);
   float mid = ldFbm(p.xz * 0.21 + 9.1);
   float hollow = nt.a * 2.0 - 1.0;          // below 0 in gullies, above 0 on ribs and ridges
-  float far = smoothstep(${(FAR_RING - 15).toFixed(1)}, ${(FAR_RING + 35).toFixed(1)}, length(p.xz - vec2(${CENTRE_X.toFixed(1)}, ${CENTRE_Z.toFixed(1)})));
+  float far = smoothstep(${(FAR_RING - 15).toFixed(1)}, ${(FAR_RING + 35).toFixed(1)}, length(p.xz - vec2(${r.x.toFixed(1)}, ${r.z.toFixed(1)})));
 
   // ---- rock: photo grain wrapped round the slope at two sizes, tilted beds, stains down the gullies
   vec3 w = pow(abs(N), vec3(4.0)); w /= (w.x + w.y + w.z);
@@ -359,6 +364,32 @@ void landSurface(inout vec3 albedo) {
   rock *= 1.0 + hollow * 0.42;
   rock = mix(rock, rock * vec3(0.72, 0.78, 0.66), smoothstep(0.35, 0.75, mid) * smoothstep(48.0, 14.0, p.y) * 0.7); // lichen, low down
 
+#ifdef LAND_ICE
+  // ---- the frozen north: cold dark rock, wind-packed snow on everything that can hold it, blue glaciers
+  float forest = smoothstep(0.12, 0.6, mk.r);
+  rock = mix(rock, dot(rock, vec3(0.3, 0.6, 0.1)) * vec3(0.88, 0.95, 1.08), 0.72) * 0.92;
+  float slope = N.y + (mid - 0.5) * 0.16 + (lum - 0.5) * 0.24 - hollow * 0.10 + (bed - 0.5) * 0.10;
+  float rockW = smoothstep(0.66, 0.50, slope);
+  float fine = ldFbm(p.xz * 1.1 + 3.0);
+  vec3 snowC = vec3(0.66, 0.705, 0.765) * (0.93 + 0.10 * broad + 0.05 * fine);
+  snowC *= mix(vec3(1.0), vec3(0.78, 0.89, 1.0), smoothstep(0.05, -0.55, hollow) * 0.7);
+  albedo = mix(snowC, rock, rockW);
+  albedo = mix(albedo, snowC * vec3(0.60, 0.68, 0.74), forest * 0.6 * (1.0 - rockW));
+  // glacier: snow lies on its back, clear old ice shows in the crevasses and on the front above the sea
+  float ice = smoothstep(0.35, 0.6, mk.g);
+  float bare = ice * smoothstep(0.90, 0.66, N.y + hollow * 0.12 + (fine - 0.5) * 0.14);
+  float layer = ldNoise(vec2(p.y * 1.3 + broad * 4.0 + mid * 1.4, 7.7)) * 0.6 + ldNoise(vec2(p.y * 4.7 + mid * 3.0, 2.1)) * 0.4;
+  vec3 iceC = mix(vec3(0.09, 0.32, 0.50), vec3(0.46, 0.68, 0.79), smoothstep(0.25, 0.8, layer * 0.6 + fine * 0.4));
+  iceC = mix(iceC, vec3(0.24, 0.27, 0.29), smoothstep(0.70, 0.78, layer) * 0.45); // bands of dust from old summers
+  iceC *= mix(0.62, 1.12, lum);
+  albedo = mix(albedo, iceC, bare);
+  rockW *= 1.0 - ice;
+  float detail = mix(0.10, 1.9, max(rockW, bare * 0.45));
+  landN = normalize(N + tN * detail);
+  landRough = mix(mix(0.80, 0.93, rockW), 0.28, bare);
+  landAo = clamp(pow(nt.b, 0.8) * 1.15, 0.0, 1.0) * mix(1.0, 0.7, forest * (1.0 - rockW));
+  landLit = landSun(p.xz) * mix(1.0, 0.72, forest * (1.0 - rockW));
+#else
   // ---- soil and plants: meadow, dry alpine turf, forest floor, loose stones under the cliffs
   vec2 g = vec2(p.x, -p.z);
   vec3 photo = mix(texture(tLandCol, vec3(g / 3.1, 0.0)).rgb, texture(tLandCol, vec3(g / 11.0 + 0.4, 0.0)).rgb, 0.45);
@@ -390,6 +421,7 @@ void landSurface(inout vec3 albedo) {
   albedo *= mix(1.0, 0.66, uLandWet * (1.0 - snow));
   landAo = clamp(pow(nt.b, 0.8) * 1.15, 0.0, 1.0) * mix(1.0, 0.62, forest * (1.0 - rockW));
   landLit = landSun(p.xz) * mix(1.0, 0.6, forest * (1.0 - rockW));
+#endif
 }
 `;
 
@@ -429,7 +461,7 @@ const NORMAL_FROM_LAND = 'normal = normalize((viewMatrix * vec4(landN, 0.0)).xyz
 const LAND_AO = '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= landAo;\nreflectedLight.indirectSpecular *= landAo;';
 const LAND_FOG = '#ifdef USE_FOG\n gl_FragColor.rgb = landAir(gl_FragColor.rgb, LAND_AT, fogColor, fogFar);\n#endif';
 
-function groundMaterial(shared: SharedUniforms, data: LandData): THREE.MeshStandardMaterial {
+function groundMaterial(shared: SharedUniforms, data: LandData, r: Region): THREE.MeshStandardMaterial {
   const photos = getSurfaceTextures();
   const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, metalness: 0 });
   mat.onBeforeCompile = (shader) => {
@@ -446,7 +478,7 @@ function groundMaterial(shared: SharedUniforms, data: LandData): THREE.MeshStand
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.0, 1.0, 0.0);')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLandPos = transformed;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <fog_pars_fragment>', `#include <fog_pars_fragment>\n${LAND_COMMON}\n${LAND_AIR}\n${GROUND_FRAG}`)
+      .replace('#include <fog_pars_fragment>', `#include <fog_pars_fragment>\n${landCommon(r)}\n${LAND_AIR}\n${groundFrag(r)}`)
       .replace('#include <map_fragment>', 'landSurface(diffuseColor.rgb);')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = landRough;')
       .replace('#include <normal_fragment_maps>', NORMAL_FROM_LAND)
@@ -454,17 +486,17 @@ function groundMaterial(shared: SharedUniforms, data: LandData): THREE.MeshStand
       .replace('#include <aomap_fragment>', LAND_AO)
       .replace('#include <fog_fragment>', LAND_FOG.replace('LAND_AT', 'vLandPos'));
   };
-  mat.customProgramCacheKey = () => 'backdrop-ground';
+  mat.customProgramCacheKey = () => `backdrop-ground-${r.key}`;
   return mat;
 }
 
-function treeMaterial(shared: SharedUniforms, data: LandData): THREE.MeshStandardMaterial {
+function treeMaterial(shared: SharedUniforms, data: LandData, r: Region): THREE.MeshStandardMaterial {
   const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92, metalness: 0, map: data.treeCol, alphaTest: 0.42 });
   mat.alphaToCoverage = true; // soft needle edges out of the picture's own edge smoothing
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, shared, { tTreeNrm: { value: data.treeNrm } });
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\n${LAND_COMMON}\n${TREE_VERT}`)
+      .replace('#include <common>', `#include <common>\n${landCommon(r)}\n${TREE_VERT}`)
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.0, 1.0, 0.0);')
       .replace('#include <begin_vertex>', /* glsl */ `
         vec2 away = cameraPosition.xz - aTree.xz;
@@ -480,7 +512,7 @@ function treeMaterial(shared: SharedUniforms, data: LandData): THREE.MeshStandar
         vTreeTone = vec4(landSun(aTree.xz), aLook.z, aTree.y, position.y);
       `);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <fog_pars_fragment>', `#include <fog_pars_fragment>\n${LAND_COMMON}\n${LAND_AIR}\n${TREE_FRAG}`)
+      .replace('#include <fog_pars_fragment>', `#include <fog_pars_fragment>\n${landCommon(r)}\n${LAND_AIR}\n${TREE_FRAG}`)
       .replace('#include <map_fragment>', /* glsl */ `
         {
           vec4 t = texture2D(map, vTreeUv);
@@ -493,7 +525,12 @@ function treeMaterial(shared: SharedUniforms, data: LandData): THREE.MeshStandar
           landN = normalize(vTreeRight * nxy.x + vec3(0.0, nxy.y + 0.12, 0.0) + vTreeFace * sqrt(max(0.05, 1.0 - dot(nxy, nxy))));
           vec3 c = t.rgb * mix(vec3(0.70, 0.80, 0.66), vec3(1.22, 1.12, 0.86), vTreeTone.y);
           float snow = smoothstep(36.0, 52.0, vTreeTone.z + (vTreeTone.y - 0.5) * 8.0 + 46.0 * landCold(vTreePos.xz)) * smoothstep(0.15, 0.7, landN.y);
-          diffuseColor.rgb = mix(c, vec3(0.7, 0.74, 0.8), snow * 0.85) * mix(1.0, 0.72, uLandWet);
+          #ifdef LAND_ICE
+            // boughs bent under snow: white above, dark needles in the hollows between
+            snow = smoothstep(-0.25, 0.45, landN.y + (n.z - 0.55) * 0.9 + (vTreeTone.y - 0.5) * 0.3);
+            c *= vec3(0.62, 0.74, 0.80);
+          #endif
+          diffuseColor.rgb = mix(c, vec3(0.66, 0.705, 0.765), snow * 0.85) * mix(1.0, 0.72, uLandWet);
           // neighbours shade the lower branches
           float up = vTreeTone.w;
           landAo = n.z * mix(0.42, 1.0, smoothstep(0.0, 0.75, up));
@@ -504,7 +541,7 @@ function treeMaterial(shared: SharedUniforms, data: LandData): THREE.MeshStandar
       .replace('#include <aomap_fragment>', LAND_AO)
       .replace('#include <fog_fragment>', LAND_FOG.replace('LAND_AT', 'vTreePos'));
   };
-  mat.customProgramCacheKey = () => 'backdrop-trees';
+  mat.customProgramCacheKey = () => `backdrop-trees-${r.key}`;
   return mat;
 }
 
@@ -529,22 +566,22 @@ function cornerHeights(height: Float32Array): Float32Array {
   return out;
 }
 
-const sectorOf = (x: number, z: number): number => {
-  const a = Math.atan2(z - CENTRE_Z, x - CENTRE_X) / (Math.PI * 2) + 0.5;
-  return (Math.min(SECTORS - 1, Math.floor(a * SECTORS)) % SECTORS) + (Math.hypot(x - CENTRE_X, z - CENTRE_Z) > FAR_RING ? SECTORS : 0);
+const sectorOf = (r: Region, x: number, z: number): number => {
+  const a = Math.atan2(z - r.z, x - r.x) / (Math.PI * 2) + 0.5;
+  return (Math.min(SECTORS - 1, Math.floor(a * SECTORS)) % SECTORS) + (Math.hypot(x - r.x, z - r.z) > FAR_RING ? SECTORS : 0);
 };
 
 /**
  * Right-triangle mesh (after Evans et al., as in Mapbox's Martini): every split point knows the error
  * of leaving it out, children pass theirs up, so neighbours always agree and no cracks appear.
  */
-function buildLandGeometries(height: Float32Array): THREE.BufferGeometry[] {
+function buildLandGeometries(height: Float32Array, land: Region): THREE.BufferGeometry[] {
   const h = cornerHeights(height);
   const errors = new Float32Array(GRID * GRID);
   const cell = SIZE / RES;
   // allowed error grows with distance: 12 cm at the foot of the hills, about 70 cm on the far range
   const strict = (mx: number, mz: number): number => {
-    const r = Math.hypot(MIN_X + mx * cell - CENTRE_X, MIN_Z + mz * cell - CENTRE_Z);
+    const r = Math.hypot(land.minX + mx * cell - land.x, land.minZ + mz * cell - land.z);
     return 1 / (0.12 + Math.max(0, r - 70) * 0.0022);
   };
   // finest triangles first, so both sides of every edge have reported before a larger one is judged
@@ -581,7 +618,7 @@ function buildLandGeometries(height: Float32Array): THREE.BufferGeometry[] {
     const i = y * GRID + x;
     if (vertexOf[i] < 0) {
       vertexOf[i] = verts.length / 3;
-      verts.push(MIN_X + x * cell, h[i], MIN_Z + y * cell);
+      verts.push(land.minX + x * cell, h[i], land.minZ + y * cell);
     }
     return vertexOf[i];
   };
@@ -595,9 +632,9 @@ function buildLandGeometries(height: Float32Array): THREE.BufferGeometry[] {
       return;
     }
     if (h[ay * GRID + ax] < HIDDEN && h[by * GRID + bx] < HIDDEN && h[cy * GRID + cx] < HIDDEN) return;
-    const x = MIN_X + ((ax + bx + cx) / 3) * cell;
-    const z = MIN_Z + ((ay + by + cy) / 3) * cell;
-    buckets[sectorOf(x, z)].push(vertex(ax, ay), vertex(bx, by), vertex(cx, cy));
+    const x = land.minX + ((ax + bx + cx) / 3) * cell;
+    const z = land.minZ + ((ay + by + cy) / 3) * cell;
+    buckets[sectorOf(land, x, z)].push(vertex(ax, ay), vertex(bx, by), vertex(cx, cy));
   };
   emit(0, 0, RES, RES, RES, 0);
   emit(RES, RES, 0, 0, 0, RES);
@@ -639,22 +676,22 @@ function seeded(seed: number): () => number {
 }
 
 /** Trees by sector, each list in random order so any leading share of it is an even thinning. */
-function plantTrees(data: LandData): { geometry: THREE.InstancedBufferGeometry; count: number }[] {
+function plantTrees(data: LandData, land: Region): { geometry: THREE.InstancedBufferGeometry; count: number }[] {
   const rnd = seeded(20261223);
   const lists: number[][] = Array.from({ length: SECTORS * 2 }, () => []);
   const STEP = 1.3;
   const n = Math.floor(SIZE / STEP);
   for (let gz = 0; gz < n; gz++) {
     for (let gx = 0; gx < n; gx++) {
-      const x = MIN_X + (gx + rnd()) * STEP;
-      const z = MIN_Z + (gz + rnd()) * STEP;
+      const x = land.minX + (gx + rnd()) * STEP;
+      const z = land.minZ + (gz + rnd()) * STEP;
       const pick = rnd();
       const size = rnd();
       const kind = rnd();
       const tint = rnd();
       const flip = rnd();
-      const fx = ((x - MIN_X) / SIZE) * RES - 0.5;
-      const fz = ((z - MIN_Z) / SIZE) * RES - 0.5;
+      const fx = ((x - land.minX) / SIZE) * RES - 0.5;
+      const fz = ((z - land.minZ) / SIZE) * RES - 0.5;
       const ix = Math.floor(fx);
       const iz = Math.floor(fz);
       if (ix < 1 || iz < 1 || ix > RES - 3 || iz > RES - 3) continue;
@@ -673,9 +710,9 @@ function plantTrees(data: LandData): { geometry: THREE.InstancedBufferGeometry; 
       if (pick > wood * Math.min(1, (STEP * STEP) / (spacing * spacing))) continue;
       const tall = base * (0.68 + 0.6 * size * size + 0.12 * size);
       // broadleaves by the valley floor, spruce and fir above, wind-bent pines near the tree line
-      const leafy = 0.34 * (1 - climb) * (1 - 0.6 * reach);
+      const leafy = land.icy ? 0 : 0.34 * (1 - climb) * (1 - 0.6 * reach);
       const kindIndex = kind < leafy ? 3 : kind < leafy + 0.1 + 0.2 * climb ? 2 : kind < leafy + 0.55 ? 1 : 0;
-      lists[sectorOf(x, z)].push(x, y, z, tall, kindIndex, tint, flip);
+      lists[sectorOf(land, x, z)].push(x, y, z, tall, kindIndex, tint, flip);
     }
   }
   const quad = new THREE.BufferAttribute(new Float32Array([-0.5, 0, 0, 0.5, 0, 0, 0.5, 1, 0, -0.5, 1, 0]), 3);
@@ -736,7 +773,7 @@ function sunPass(data: LandData): { target: THREE.WebGLRenderTarget; render(rend
           float over = h0 + 0.5 + rise * d - texture2D(tH, uv).r;
           // the sun is a disc: far ridges throw softer edges
           lit = min(lit, 0.5 + over / (0.9 + d * 0.05));
-          if (lit <= 0.0 || h0 + rise * d > 105.0) break;
+          if (lit <= 0.0 || h0 + rise * d > 127.0) break;
           d += 1.3 + d * 0.075;
         }
         lit = clamp(lit, 0.0, 1.0);
@@ -778,10 +815,11 @@ export interface RealisticBackdrop {
   dispose(): void;
 }
 
-/** Builds the landscape, or returns null when its files are not there. */
-export function createRealisticBackdrop(): RealisticBackdrop | null {
-  if (!land || !backdropReady()) return null;
-  const data = land;
+/** Builds a landscape, or returns null when its files are not there. */
+export function createRealisticBackdrop(name: LandName = 'valley'): RealisticBackdrop | null {
+  const data = lands[name];
+  const land = REGIONS[name];
+  if (!data || !backdropReady(name)) return null;
   const group = new THREE.Group();
   group.name = 'DistantHorizon';
   const sun = sunPass(data);
@@ -794,8 +832,8 @@ export function createRealisticBackdrop(): RealisticBackdrop | null {
     uLandAir: { value: new THREE.Color(0.76, 0.87, 0.98) },
     uLandWet: { value: 0 },
   };
-  const groundMat = groundMaterial(shared, data);
-  const treeMat = treeMaterial(shared, data);
+  const groundMat = groundMaterial(shared, data, land);
+  const treeMat = treeMaterial(shared, data, land);
   const still = (mesh: THREE.Mesh): void => {
     mesh.matrixAutoUpdate = false;
     mesh.castShadow = false;
@@ -803,14 +841,14 @@ export function createRealisticBackdrop(): RealisticBackdrop | null {
     mesh.userData.dynamic = true; // already merged: the static batch leaves it alone
     group.add(mesh);
   };
-  const ground = buildLandGeometries(data.height).map((geo) => {
+  const ground = buildLandGeometries(data.height, land).map((geo) => {
     const mesh = new THREE.Mesh(geo, groundMat);
     mesh.name = 'BackdropLand';
     mesh.renderOrder = 3; // after everything nearer, so hidden slopes cost nothing
     still(mesh);
     return mesh;
   });
-  const woods = plantTrees(data);
+  const woods = plantTrees(data, land);
   for (const w of woods) {
     const mesh = new THREE.Mesh(w.geometry, treeMat);
     mesh.name = 'BackdropTrees';
@@ -830,7 +868,7 @@ export function createRealisticBackdrop(): RealisticBackdrop | null {
   thin(getQualityLevel());
   const forgetQuality = onQualityChange((_, level) => thin(level));
 
-  if (import.meta.env.DEV) {
+  if (import.meta.env.DEV && name === 'valley') {
     (window as unknown as Record<string, unknown>).__pvBackdrop = {
       group, shared,
       triangles: ground.reduce((n, m) => n + (m.geometry.index?.count ?? 0) / 3, 0),

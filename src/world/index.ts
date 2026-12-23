@@ -60,6 +60,7 @@ import { livingFillUniform } from '../rendering/livingSurfaces';
 import { lensEvents } from '../rendering/battleLens';
 import { REALISTIC, getQualitySettings, onQualityChange } from '../rendering/quality';
 import { createRealisticBackdrop } from './realisticBackdrop';
+import { createRealisticIsle } from './realisticIsle';
 
 export { createWorldTextures } from '../textures/proceduralTextures';
 export { getGroundHeight } from './terrain';
@@ -243,6 +244,10 @@ export function createOverworld(
   scene.add(mistfen.group);
   const frostveil = buildFrostveil(textures);
   scene.add(frostveil.group);
+  // Computers: the detailed island, built when the ferry first sails there (until then the plain one shows)
+  const realIsle = REALISTIC ? createRealisticIsle() : null;
+  if (realIsle) scene.add(realIsle.group);
+  if (import.meta.env.DEV && realIsle) (window as unknown as Record<string, unknown>).__pvIsle = realIsle;
 
   // Time of day and weather. The save keeps the hour, so the valley wakes up where it left off.
   const atmosphere: Atmosphere = createAtmosphere(gameStore.getState().timeOfDay ?? 9);
@@ -282,10 +287,11 @@ export function createOverworld(
     scene.environmentIntensity = a.envIntensity * (REALISTIC ? 1.15 : 1);
     // the valley's air grows hazier with distance, with no hard wall; the isle keeps the plain fog
     // that hides the edge of its sea (a negative distance is the signal, see realisticBackdrop.ts)
-    const openAir = !!backdrop?.group.visible;
+    const openAir = !!backdrop?.group.visible || !!realIsle?.group.visible;
     if (openAir) fog.near = -1;
     environment.applyAtmosphere(a, openAir);
     backdrop?.applyAtmosphere(a);
+    realIsle?.applyAtmosphere(a);
     toonRimUniform.value = 0.3 + a.daylight * 0.7;
     livingFillUniform.value = REALISTIC ? (1 - a.daylight) * 0.34 : 0;
   };
@@ -333,6 +339,24 @@ export function createOverworld(
   let playerFacing = initState.playerFacing;
   let currentZoneId: ZoneId = getZoneAt(playerX, playerZ).id;
   let onIsland = false;
+  let onRealIsle = false;
+  /** Everything of the valley except its sky: out of sight (but still running) while the hero is on the detailed island. */
+  let valleyParts: THREE.Object3D[] | null = null;
+  const showValley = (on: boolean): void => {
+    if (!valleyParts) {
+      valleyParts = [];
+      for (const g of [environment.group, buildings.group, regions.group]) {
+        g.traverse((o) => {
+          if (o !== environment.sky && ((o as THREE.Mesh).isMesh || (o as THREE.Points).isPoints || (o as THREE.Sprite).isSprite || (o as THREE.Line).isLine)) valleyParts!.push(o);
+        });
+      }
+    }
+    for (const o of valleyParts) {
+      if (on) o.layers.enable(0);
+      else o.layers.disable(0);
+    }
+    if (environment.trees) environment.trees.group.visible = on;
+  };
 
   const playerModel = models.createCharacterModel({
     isPlayer: true,
@@ -1869,6 +1893,28 @@ export function createOverworld(
         camera.far = island ? 240 : 480;
         backdrop?.setVisible(!island);
         camera.updateProjectionMatrix();
+        if (island) void realIsle?.prepare();
+      }
+      const real = island && !!realIsle?.ready;
+      if (realIsle && real !== onRealIsle) {
+        onRealIsle = real;
+        realIsle.show(real);
+        showValley(!real);
+        // the ice mountains stand up to 340 m away, and the sea reaches the horizon
+        camera.far = real ? 900 : island ? 240 : 480;
+        camera.updateProjectionMatrix();
+        if (real) environment.setSkyCentre({ x: FROSTVEIL_CENTER.x, z: FROSTVEIL_CENTER.z, scale: 1 });
+        else if (island) environment.setSkyCentre({ x: FROSTVEIL_CENTER.x, z: FROSTVEIL_CENTER.z, scale: 0.75 });
+      }
+      if (real) {
+        frostveil.group.visible = false;
+        realIsle!.update(elapsed, {
+          hero: { x: playerX, z: playerZ },
+          roamers: wildlife.positions(),
+          fight: field.focus,
+          ally: field.focus ? field.target ?? null : null,
+          foe: field.focus ? field.lookAt ?? null : null,
+        });
       }
       for (const npc of npcs.values()) {
         // Level of detail: people far from the camera are neither animated nor drawn,
@@ -2161,6 +2207,7 @@ export function createOverworld(
       backdrop?.prepare(renderer, elapsed, wetUniform.value);
       const at = field.focus ?? playerModel.group.position;
       environment.trees?.prepare(camera, at, !!field.focus, elapsed);
+      realIsle?.prepareFrame(renderer, camera, at, !!field.focus, elapsed, wetUniform.value);
     },
 
     dispose(): void {
@@ -2210,6 +2257,7 @@ export function createOverworld(
       regions.dispose();
       mistfen.dispose();
       frostveil.dispose();
+      realIsle?.dispose();
       lamps.dispose();
       weatherFx.dispose();
       textures.dispose();

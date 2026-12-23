@@ -85,6 +85,9 @@ const WALKABLE_RECTS: readonly { minX: number; maxX: number; minZ: number; maxZ:
   { minX: -15.0, maxX: 15.0, minZ: 428.0, maxZ: 454.0 },
 ];
 
+/** The walkable land of Frostveil Isle, for the scenery that grows round it. */
+export const ISLE_RECTS = WALKABLE_RECTS.filter((r) => r.minZ > 300);
+
 /** Token that opens the road west of Cloud Summit once the story has been finished. */
 export const CHAMPION_TOKEN = 'Valley Champion';
 
