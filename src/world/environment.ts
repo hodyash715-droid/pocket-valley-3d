@@ -1823,7 +1823,8 @@ export function buildWorldEnvironment(textures: WorldTextureSet, town: Town | nu
   emblemFloor.rotation.x = -Math.PI / 2;
   emblemFloor.position.set(0, 1.225, -81.8);
   emblemFloor.receiveShadow = true;
-  root.add(emblemFloor);
+  if (!town) root.add(emblemFloor);
+  town?.arena('stone', 0, 1.2, -81.8, 0.025);
 
   const daisSteps = 4;
   for (let i = 0; i < daisSteps; i++) {

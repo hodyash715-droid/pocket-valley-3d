@@ -246,7 +246,7 @@ export function createOverworld(
   scene.add(buildings.group);
   const regions = buildEasternRegions(textures, town);
   scene.add(regions.group);
-  const mistfen = buildMistfen(textures);
+  const mistfen = buildMistfen(textures, town);
   scene.add(mistfen.group);
   if (town) {
     LAMP_POSTS.forEach(([x, z], i) => town.craft(x, getGroundHeight(x, z), z, i * 2.4, lampPost));

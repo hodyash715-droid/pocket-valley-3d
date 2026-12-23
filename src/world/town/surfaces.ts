@@ -21,8 +21,9 @@ export const PLAIN = -1, GLASS = -2, FLAME = -3, EMBER = -4;
 /** Night and time, shared by everything here. */
 export const townLight = { glow: { value: 0 }, time: { value: 0 } };
 
-const col = { value: null as THREE.DataArrayTexture | null };
-const dat = { value: null as THREE.DataArrayTexture | null };
+/** The eight photos, for the other town materials: colour, and slope + roughness. */
+export const townPhotos = { col: { value: null as THREE.DataArrayTexture | null }, dat: { value: null as THREE.DataArrayTexture | null } };
+const { col, dat } = townPhotos;
 let ready = false;
 let loading: Promise<void> | null = null;
 

@@ -133,19 +133,20 @@ export function buildEasternRegions(textures: WorldTextureSet, town: Town | null
   const ring = new THREE.Mesh(track(new THREE.CylinderGeometry(7.2, 7.4, 0.18, 48)), rim);
   ring.position.set(hallX, 0.09, hallZ);
   ring.receiveShadow = true;
-  root.add(ring);
+  if (!town) root.add(ring);
   const poolMat = track(new THREE.MeshStandardMaterial({ color: 0x48cae4, emissive: 0x0096c7, emissiveIntensity: 0.35, roughness: 0.1, transparent: true, opacity: 0.85 }));
   const pool = new THREE.Mesh(track(new THREE.RingGeometry(5.6, 6.8, 48)), poolMat);
   pool.rotation.x = -Math.PI / 2;
   pool.position.set(hallX, 0.2, hallZ);
-  root.add(pool);
+  if (!town) root.add(pool);
   const centerMat = std(0xf8fbfc, { map: tex(textures.cobblestone, 3, 3) });
-  disc(5.6, centerMat, hallX, 0.19, hallZ);
+  if (!town) disc(5.6, centerMat, hallX, 0.19, hallZ);
+  town?.arena('tide', hallX, 0, hallZ, 0.06);
   const waveEmblem = glowMat(0x00b4d8, 0.9);
   const emblem = new THREE.Mesh(track(new THREE.TorusGeometry(1.6, 0.14, 8, 40, Math.PI * 1.4)), waveEmblem);
   emblem.rotation.x = -Math.PI / 2;
   emblem.position.set(hallX, 0.22, hallZ);
-  root.add(emblem);
+  if (!town) root.add(emblem);
   const pillarMat = std(0xdfe7ea);
   const orbMat = glowMat(0x90e0ef, 1.6);
   const tideOrbs: THREE.Mesh[] = [];
@@ -219,22 +220,23 @@ export function buildEasternRegions(textures: WorldTextureSet, town: Town | null
   const dais = new THREE.Mesh(track(new THREE.CylinderGeometry(8.4, 8.8, 0.2, 48)), obsidian);
   dais.position.set(ehX, 0.1, ehZ);
   dais.receiveShadow = true;
-  root.add(dais);
+  if (!town) root.add(dais);
+  town?.arena('ember', ehX, 0, ehZ, 0.06);
   const lavaRing = new THREE.Mesh(track(new THREE.RingGeometry(7.2, 7.9, 48)), lavaMat);
   lavaRing.rotation.x = -Math.PI / 2;
   lavaRing.position.set(ehX, 0.22, ehZ);
-  root.add(lavaRing);
+  if (!town) root.add(lavaRing);
   const sunEmblem = glowMat(0xffb703, 1.1);
   const sun = new THREE.Mesh(track(new THREE.RingGeometry(1.0, 1.5, 24)), sunEmblem);
   sun.rotation.x = -Math.PI / 2;
   sun.position.set(ehX, 0.23, ehZ);
-  root.add(sun);
+  if (!town) root.add(sun);
   for (let i = 0; i < 8; i++) {
     const ray = new THREE.Mesh(track(new THREE.ConeGeometry(0.3, 1.2, 4)), sunEmblem);
     const a = (i / 8) * Math.PI * 2;
     ray.position.set(ehX + Math.cos(a) * 2.2, 0.24, ehZ + Math.sin(a) * 2.2);
     ray.rotation.set(-Math.PI / 2, 0, -a + Math.PI / 2);
-    root.add(ray);
+    if (!town) root.add(ray);
   }
   const braziers: THREE.Mesh[] = [];
   const brazierBowl = std(0x3d3330, { metalness: 0.4, roughness: 0.5 });
@@ -272,12 +274,13 @@ export function buildEasternRegions(textures: WorldTextureSet, town: Town | null
   const shrineStone = std(0xf1f4f8, { map: tex(textures.gymStone, 2, 2) });
   const shrineBase = new THREE.Mesh(track(new THREE.CylinderGeometry(3.4, 3.8, 0.5, 32)), shrineStone);
   shrineBase.position.set(shrineX, 0.25, shrineZ);
-  root.add(shrineBase);
+  if (!town) root.add(shrineBase);
+  town?.arena('sky', shrineX, 0, shrineZ, 0.5);
   const skyGlow = glowMat(0xffd6f6, 1.2);
   const halo = new THREE.Mesh(track(new THREE.TorusGeometry(2.6, 0.12, 10, 48)), skyGlow);
   halo.rotation.x = -Math.PI / 2;
   halo.position.set(shrineX, 0.55, shrineZ);
-  root.add(halo);
+  if (!town) root.add(halo);
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2;
     const p = new THREE.Mesh(track(new THREE.CylinderGeometry(0.28, 0.34, 3.2, 10)), shrineStone);
@@ -412,26 +415,28 @@ export function buildEasternRegions(textures: WorldTextureSet, town: Town | null
   const plaza = std(0xe9d9b6, { map: tex(textures.cobblestone, 7, 7), bumpMap: tex(textures.cobbleBump, 7, 7), bumpScale: 0.03 });
   flat(27.4, 28.4, plaza, arX, 0.046, arZ);
   const ringSand = std(0xf0deb0, { map: tex(textures.dirtTrail, 3, 3), roughness: 1 });
-  disc(8.2, ringSand, arX, 0.058, arZ, 56);
+  if (!town) disc(8.2, ringSand, arX, 0.058, arZ, 56);
+  town?.arena('crown', arX, 0, arZ, 0.058);
   const goldStone = std(0xd9a441, { roughness: 0.45, metalness: 0.35 });
   const ringEdge = new THREE.Mesh(track(new THREE.RingGeometry(8.2, 8.75, 56)), goldStone);
   ringEdge.rotation.x = -Math.PI / 2;
   ringEdge.position.set(arX, 0.062, arZ);
-  root.add(ringEdge);
+  if (!town) root.add(ringEdge);
   const midLine = flat(0.22, 16.2, std(0xffffff, { roughness: 0.9 }), arX, 0.064, arZ, Math.PI / 2);
   midLine.receiveShadow = false;
+  if (town) root.remove(midLine);
   // Crown emblem in the middle of the ring
   const crownGlow = glowMat(0xffc94a, 0.9);
   const crownRing = new THREE.Mesh(track(new THREE.RingGeometry(1.45, 1.8, 40)), crownGlow);
   crownRing.rotation.x = -Math.PI / 2;
   crownRing.position.set(arX, 0.066, arZ);
-  root.add(crownRing);
+  if (!town) root.add(crownRing);
   for (let i = 0; i < 5; i++) {
     const a = (i / 5) * Math.PI * 2 - Math.PI / 2;
     const point = new THREE.Mesh(track(new THREE.CircleGeometry(0.5, 3)), crownGlow);
     point.rotation.set(-Math.PI / 2, 0, -a - Math.PI / 2);
     point.position.set(arX + Math.cos(a) * 2.45, 0.066, arZ + Math.sin(a) * 2.45);
-    root.add(point);
+    if (!town) root.add(point);
   }
 
   // Stepped stands on both sides, with a cheering crowd.

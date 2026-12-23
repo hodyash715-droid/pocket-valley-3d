@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { WorldTextureSet } from '../textures/proceduralTextures';
 import { WORLD_LAYOUT } from '../data/worldLayout';
 import { REALISTIC } from '../rendering/quality';
+import type { Town } from './realisticTown';
 import { createRealisticWaterMaterial, registerWaterArea } from '../rendering/realisticWater';
 
 /*
@@ -47,7 +48,7 @@ const RODS: readonly [number, number][] = [
 /** Marsh pools: the two ponds added after the older ones in WORLD_LAYOUT.ponds. */
 const POOLS = WORLD_LAYOUT.ponds.filter((p) => p.x < -26 && p.z < -72);
 
-export function buildMistfen(textures: WorldTextureSet): MistfenHandle {
+export function buildMistfen(textures: WorldTextureSet, town: Town | null = null): MistfenHandle {
   const root = new THREE.Group();
   root.name = 'MistfenMarsh';
   const disposables: { dispose(): void }[] = [];
@@ -182,9 +183,12 @@ export function buildMistfen(textures: WorldTextureSet): MistfenHandle {
   const darkStone = std(0x2c3150, { map: tex(textures.gymStone, 4, 4), roughness: 0.45, metalness: 0.2 });
   const dais = add(track(new THREE.CylinderGeometry(7.2, 7.5, 0.2, 48)), darkStone, HALL_X, 0.1, HALL_Z);
   dais.receiveShadow = true;
+  if (town) root.remove(dais);
+  town?.arena('storm', HALL_X, 0, HALL_Z, 0.06);
   const voltMat = glowMat(0xffd23a, 1.2);
   const ring = add(track(new THREE.RingGeometry(6.3, 6.8, 48)), voltMat, HALL_X, 0.215, HALL_Z);
   ring.rotation.x = -Math.PI / 2;
+  if (town) root.remove(ring);
   // the storm emblem: a bolt inside a circle
   const bolt = new THREE.Shape();
   bolt.moveTo(0.35, 2.0);
@@ -196,8 +200,10 @@ export function buildMistfen(textures: WorldTextureSet): MistfenHandle {
   bolt.closePath();
   const emblem = add(track(new THREE.ShapeGeometry(bolt)), voltMat, HALL_X, 0.22, HALL_Z);
   emblem.rotation.x = -Math.PI / 2;
+  if (town) root.remove(emblem);
   const emblemRing = add(track(new THREE.RingGeometry(2.5, 2.8, 40)), voltMat, HALL_X, 0.22, HALL_Z);
   emblemRing.rotation.x = -Math.PI / 2;
+  if (town) root.remove(emblemRing);
   animated.push((t) => {
     voltMat.emissiveIntensity = 1.0 + Math.max(0, Math.sin(t * 2.3)) * 0.5;
   });

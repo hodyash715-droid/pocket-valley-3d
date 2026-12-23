@@ -6,6 +6,7 @@ import { chimneySmoke } from './isle/timber';
 import { seeded, TownBuilder, V } from './town/craft';
 import type { TreeSpot } from './realisticTrees';
 import { isWithinWalkableZones } from './terrain';
+import { arenaKerb, createArenaFloor, type ArenaKind } from './town/arenas';
 import { castle, tower } from './town/castle';
 import { raiseCliffs, type Hollow, type RockMass } from './town/cliffs';
 import { HOUSES, millSails, millWheel } from './town/houses';
@@ -56,6 +57,8 @@ export interface Town {
   raiseCliffs(): TreeSpot[];
   /** Any other small thing built with the same tools. Its lamps do not count: the caller lights those places already. */
   craft(x: number, y: number, z: number, turn: number, fn: (b: TownBuilder) => void): void;
+  /** The floor of a battle arena, `top` metres above the ground at `y`. */
+  arena(kind: ArenaKind, x: number, y: number, z: number, top: number): void;
   /** An open fire, `size` = 1 for a flame about two metres high. */
   fire(x: number, y: number, z: number, size: number): void;
   /** Call once everything has been added. */
@@ -83,6 +86,7 @@ export function createTown(): Town | null {
   /** Small things, gathered by neighbourhood so that each neighbourhood is one or two draws. */
   const small = new Map<string, { place: THREE.Matrix4; y: number; fn: (b: TownBuilder) => void }[]>();
   const fires: { p: THREE.Vector3; size: number }[] = [];
+  const floors: THREE.Mesh[] = [];
   let near = NEAR[getQualityLevel()];
   let seed = 1;
 
@@ -163,6 +167,13 @@ export function createTown(): Town | null {
       return true;
     },
     craft: put,
+    arena(kind, x, y, z, top) {
+      const floor = createArenaFloor(kind);
+      floor.position.set(x, y + top, z);
+      group.add(floor);
+      floors.push(floor);
+      put(x, y, z, 0, arenaKerb(kind, top));
+    },
     fire(x, y, z, size) {
       fires.push({ p: V(x, y, z), size });
     },
@@ -232,6 +243,7 @@ export function createTown(): Town | null {
     dispose() {
       stop();
       group.traverse((o) => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).geometry.dispose(); });
+      for (const f of floors) (f.material as THREE.Material).dispose();
       hard.dispose();
       rock.dispose();
       soft.dispose();
