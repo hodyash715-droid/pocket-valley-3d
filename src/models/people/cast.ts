@@ -149,7 +149,7 @@ export async function gatherPerson(w: PersonWish, sheet: PersonSheet): Promise<P
     idle: sheet.idle ?? 'idle',
     offset: w.isPlayer ? 0 : ((w.id ?? '').length * 0.137) % 1,
     isPlayer: w.isPlayer === true,
-    stance: /^(robe|dress)/.test(sheet.outfit) ? 0.7 : /^(coat|fur_f)/.test(sheet.outfit) ? 0.5 : 0.35,
+    stance: /^(robe|dress)/.test(sheet.outfit) ? 0.7 : /^(coat|fur_f)/.test(sheet.outfit) ? 0.6 : 0.58,
   };
 }
 

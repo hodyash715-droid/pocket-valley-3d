@@ -4,9 +4,13 @@ import { livingFillColor, livingFillUniform } from '../../rendering/livingSurfac
 /** The three surfaces of a person: outfit, skin (with eyes and lashes) and hair. */
 export type PersonSurface = 'outfit' | 'skin' | 'hair';
 
-const FILL = /* glsl */ `
+const fill = (warmth: string): string => /* glsl */ `
+reflectedLight.indirectDiffuse *= vec3( ${warmth} );
 reflectedLight.indirectDiffuse += material.diffuseColor * uFillColor * uFill * ( 0.55 + 0.45 * normalize( vWorldN ).y );
 `;
+
+/** In the shade only blue sky light is left. Real ground and neighbours send warm light back, so people stay human. */
+const SHADE_TINT: Record<PersonSurface, string> = { skin: '1.32, 1.0, 0.70', outfit: '1.12, 1.0, 0.84', hair: '1.12, 1.0, 0.84' };
 
 /** Light that enters the skin comes out a little further round, and redder. */
 const SKIN_LIGHT = /* glsl */ `
@@ -99,7 +103,7 @@ export function personMaterial(
         '#include <common>',
         '#include <common>\nvarying vec3 vWorldN;\nuniform float uFill;\nuniform vec3 uFillColor, uDyeMain, uDyeSecond, uHair;\n#ifdef PERSON_HAIR\nuniform vec3 uBand;\nvarying float vHairShade;\nvarying vec3 vRest;\n#endif'
       )
-      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${FILL}`);
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${fill(SHADE_TINT[kind])}`);
     if (kind === 'outfit') {
       f = f.replace(
         '#include <map_fragment>',
@@ -142,6 +146,6 @@ export function personMaterial(
     shader.fragmentShader = f;
   };
   if (kind === 'hair') mat.defines = { ...mat.defines, PERSON_HAIR: '' };
-  mat.customProgramCacheKey = () => `person-v1-${kind}`;
+  mat.customProgramCacheKey = () => `person-v2-${kind}`;
   return mat;
 }
