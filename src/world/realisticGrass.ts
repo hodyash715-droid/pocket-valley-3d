@@ -211,7 +211,7 @@ function bakeMaps(renderer: THREE.WebGLRenderer, scene: THREE.Scene): GrassMaps 
   const raw = bakeRaw(renderer, scene);
   const ground = makeTarget(MASK_RES, THREE.HalfFloatType, THREE.LinearFilter);
   const info = makeTarget(MASK_RES, THREE.UnsignedByteType, THREE.LinearFilter);
-  const stats = makeTarget(TILES, THREE.HalfFloatType, THREE.NearestFilter);
+  const stats = makeTarget(TILES, THREE.FloatType, THREE.NearestFilter); // (the one float type every browser can read back)
 
   const patches = WORLD_LAYOUT.grassPatches.map((p) => new THREE.Vector4(p.x, p.z, p.w / 2, p.d / 2));
   const vert = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
@@ -304,10 +304,10 @@ function bakeMaps(renderer: THREE.WebGLRenderer, scene: THREE.Scene): GrassMaps 
     { uGround: { value: ground.texture }, uInfo: { value: info.texture } },
     stats
   );
-  const px = new Uint16Array(TILES * TILES * 4);
-  renderer.readRenderTargetPixels(stats, 0, 0, TILES, TILES, px);
-  const tiles = new Float32Array(px.length);
-  for (let i = 0; i < px.length; i++) tiles[i] = THREE.DataUtils.fromHalfFloat(px[i]);
+  const tiles = new Float32Array(TILES * TILES * 4);
+  renderer.readRenderTargetPixels(stats, 0, 0, TILES, TILES, tiles);
+  // nothing came back: draw every tile and let the blades themselves find out where they grow
+  if (!tiles.some((v) => v > 0)) for (let i = 0; i < tiles.length; i += 4) tiles.set([1, -1, 9, 1], i);
 
   raw.dispose();
   stats.dispose();
@@ -430,7 +430,7 @@ float wild = groundNoise(gw * 0.11 + 3.0);
 float lawn = mix(0.095, 0.145 + 0.13 * wild * wild, gi.b) * (0.6 + aShape.x * 0.9) * (0.72 + 0.56 * groundNoise(gw * 0.9)) * (1.0 + 0.9 * gi.a);
 float reed = (0.44 + aShape.x * 0.44) * (0.82 + 0.36 * groundNoise(gw * 0.6 + 9.0));
 float gh = mix(lawn, reed, tall);
-float down = press.z; // pressed blades keep most of their length but lie on the ground
+float down = press.z * mix(0.4, 1.0, tall); // pressed blades keep most of their length but lie on the ground
 gh *= live * (1.0 - down * mix(0.25, 0.42, tall));
 vec2 lead = vec2(cos(aPlace.z), sin(aPlace.z));
 vec2 bend = lead * aShape.y * mix(1.45, 0.8, tall) + fieldWind(gw, aShape.w) * mix(0.75, 1.0, tall) * (1.0 - 0.7 * down) + press.xy * 1.5;
@@ -480,7 +480,7 @@ const BLADE_COLOUR = /* glsl */ `
   g = mix(g, g * vec3(1.55, 1.2, 0.72), smoothstep(0.72, 1.0, t) * (0.25 + 0.5 * hue)); // sun-bleached tips
   g = mix(g * vec3(0.80, 0.78, 0.62), g, smoothstep(0.0, 0.35, t));
   g *= 1.0 - 0.18 * (1.0 - smoothstep(0.0, 0.35, abs(vLook.x)));   // crease along the middle
-  diffuseColor.rgb = g * mix(0.90, 0.66, vLook.z) * (1.0 - 0.32 * uWet);
+  diffuseColor.rgb = g * mix(0.90, 0.60, vLook.z) * (1.0 - 0.32 * uWet);
 }
 `;
 

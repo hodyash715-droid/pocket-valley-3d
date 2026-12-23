@@ -253,7 +253,7 @@ const PLANT_BODY = /* glsl */ `
   float off = distance(vec3(gw.x, floorY, gw.y), uEye);
   // every kind keeps to its own patches of the meadow
   float here = groundNoise(gw * 0.16 + kind * 17.3) * 0.7 + groundNoise(gw * 0.5 + kind * 5.1) * 0.3;
-  float stand = kind < 0.5 ? step(0.55, tall) : step(tall, 0.25) * step(0.35, calm) * step(0.60 - 0.16 * aShape.z, here) * uField.w;
+  float stand = kind < 0.5 ? step(0.55, tall) : step(tall, 0.25) * step(0.35, calm) * step(0.60 - 0.15 * aShape.z + 0.06 * smoothstep(6.0, 18.0, off), here) * uField.w;
   stand *= step(0.6, gi.r) * smoothstep(0.9, 2.2, off) * (1.0 - smoothstep(uPlants * 0.7, uPlants, off + seed * uPlants * 0.2));
   float gh = kind < 0.5 ? 0.70 + 0.36 * aShape.x : 0.15 + 0.12 * aShape.x;
 #endif
@@ -282,7 +282,7 @@ const PLANT_PLACE = /* glsl */ `
 #ifdef BED
   float swell = PLANT_SWELL * gh / 0.42;
 #else
-  float swell = step(0.001, gh) * (kind < 0.5 ? 1.25 : 1.9) * max(1.0, off * 0.11);
+  float swell = step(0.001, gh) * (kind < 0.5 ? 1.25 : 1.9) * max(1.0, off * 0.08);
 #endif
 vec3 transformed = vec3(gw.x, floorY - 0.01, gw.y)
   + vec3(bend.x * tt, 1.0 - 0.36 * bb * tt, bend.y * tt) * (gh * tt)

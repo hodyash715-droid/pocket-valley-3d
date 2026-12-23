@@ -6,7 +6,7 @@ import { createFieldBattle } from './battle/fieldBattle';
 import { getRivalStarterId, getSpecies } from './data/creatures';
 import { getZoneAt, getZoneById, WORLD_LAYOUT } from './data/worldLayout';
 import { loadModelLibrary } from './assets/library';
-import { loadPbrSurfaces, rainTimeUniform, rainUniform, wetUniform } from './rendering/pbrSurfaces';
+import { groundPhotosReady, loadPbrSurfaces, rainTimeUniform, rainUniform, wetUniform } from './rendering/pbrSurfaces';
 import { createRealisticGrass } from './world/realisticGrass';
 import { loadBackdrop } from './world/realisticBackdrop';
 import { loadTrees } from './world/realisticTrees';
@@ -367,7 +367,7 @@ function initGame(): void {
 
   const battle = createFieldBattle(overworld, modelsAndVfx, audio, uiRoot);
   // Computers: real grass blades around the camera, grown from the world's own grass surfaces
-  const grass = REALISTIC ? createRealisticGrass(renderer, overworld.scene) : null;
+  const grass = groundPhotosReady() ? createRealisticGrass(renderer, overworld.scene) : null;
   // Computers: lakes, ponds and the sea mirror the world (one flipped render a frame, when water is near)
   const waterMirror = REALISTIC ? createWaterMirror(renderer) : null;
   if (waterMirror && grass) for (const m of grass.materials) waterMirror.hide.add(m);

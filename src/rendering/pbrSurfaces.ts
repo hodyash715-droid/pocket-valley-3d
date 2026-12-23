@@ -57,6 +57,11 @@ export const rainTimeUniform = { value: 0 };
 let loading: Promise<void> | null = null;
 let ready = false;
 
+/** True once the surface photos are here: only then do real grass and stones replace the painted ones. */
+export function groundPhotosReady(): boolean {
+  return REALISTIC && ready;
+}
+
 async function decode(name: string, size: number): Promise<Uint8ClampedArray> {
   const res = await fetch(url(name));
   const bmp = await createImageBitmap(await res.blob());
