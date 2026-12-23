@@ -61,6 +61,7 @@ import { lensEvents } from '../rendering/battleLens';
 import { REALISTIC, getQualitySettings, onQualityChange } from '../rendering/quality';
 import { createRealisticBackdrop } from './realisticBackdrop';
 import { createRealisticIsle } from './realisticIsle';
+import { createTown } from './realisticTown';
 import { ISLE_LAMP_POSTS } from './isle/land';
 
 export { createWorldTextures } from '../textures/proceduralTextures';
@@ -232,13 +233,20 @@ export function createOverworld(
 
   // --- 2. Build Procedural Textures, Buildings & Connected World Diorama ---
   const textures = createWorldTextures();
-  const buildings = buildAllBuildings(textures, models);
-  const environment = buildWorldEnvironment(textures);
+  // Computers: detailed houses, castles and cliffs stand where the model kit's simple ones would
+  const town = REALISTIC ? createTown() : null;
+  const buildings = buildAllBuildings(textures, models, town);
+  const environment = buildWorldEnvironment(textures, town);
   scene.add(environment.group);
   // Computers with the realistic picture: eroded mountains and forests round the valley (null = painted ones)
   const backdrop = createRealisticBackdrop();
   if (backdrop) scene.add(backdrop.group);
   scene.add(buildings.group);
+  if (town) {
+    town.finish();
+    scene.add(town.group);
+    environment.lampSpots.push(...town.lights);
+  }
   const regions = buildEasternRegions(textures);
   scene.add(regions.group);
   const mistfen = buildMistfen(textures);
@@ -295,6 +303,7 @@ export function createOverworld(
     environment.applyAtmosphere(a, openAir);
     backdrop?.applyAtmosphere(a);
     realIsle?.applyAtmosphere(a);
+    town?.applyAtmosphere(a);
     toonRimUniform.value = 0.3 + a.daylight * 0.7;
     livingFillUniform.value = REALISTIC ? (1 - a.daylight) * 0.34 : 0;
   };
@@ -361,6 +370,7 @@ export function createOverworld(
       else o.layers.disable(0);
     }
     if (environment.trees) environment.trees.group.visible = on;
+    if (town) town.group.visible = on;
   };
 
   const playerModel = models.createCharacterModel({
@@ -2224,6 +2234,7 @@ export function createOverworld(
       backdrop?.prepare(renderer, elapsed, wetUniform.value);
       const at = field.focus ?? playerModel.group.position;
       environment.trees?.prepare(camera, at, !!field.focus, elapsed);
+      town?.update(camera.position, elapsed);
       realIsle?.prepareFrame(renderer, camera, at, !!field.focus, elapsed, wetUniform.value);
     },
 

@@ -5,6 +5,7 @@ import type { BuildingDefinition } from '../types/game';
 import type { ModelsAndVfxContract } from '../types/modules';
 import { getKitBounds, getKitPiece } from '../assets/library';
 import { getGroundHeight } from './terrain';
+import type { Town } from './realisticTown';
 
 export interface BuildingsHandle {
   group: THREE.Group;
@@ -88,7 +89,8 @@ function enableShadows(obj: THREE.Object3D, cast = true, receive = true): void {
 
 export function buildAllBuildings(
   textures: WorldTextureSet,
-  models: ModelsAndVfxContract
+  models: ModelsAndVfxContract,
+  town: Town | null = null
 ): BuildingsHandle {
   const root = new THREE.Group();
   root.name = 'WorldBuildings';
@@ -144,9 +146,10 @@ export function buildAllBuildings(
 
   /** Builds a deeply recessed framed mullioned window with warm glowing glass & optional flower box. */
   /** Drops a ready-made kit building into `g`: base on the ground, front (south) face on `frontZ`. */
-  const placeShell = (g: THREE.Group, piece: string, scale: number, frontZ: number): THREE.Object3D => {
-    const shell = getKitPiece(piece);
+  const placeShell = (g: THREE.Group, piece: string, scale: number, frontZ: number): THREE.Object3D | null => {
     const box = getKitBounds(piece);
+    if (town?.add(piece, g.position.x - ((box.min.x + box.max.x) / 2) * scale, g.position.y, g.position.z + frontZ - box.max.z * scale, scale, 0)) return null;
+    const shell = getKitPiece(piece);
     shell.scale.setScalar(scale);
     shell.position.set(-((box.min.x + box.max.x) / 2) * scale, 0, frontZ - box.max.z * scale);
     // Kit geometry and material belong to the model library, not to this module.
@@ -191,6 +194,7 @@ export function buildAllBuildings(
 
     const look = COTTAGE_LOOKS[b.id] ?? { piece: 'home_A_blue', scale: 7 };
     const shell = placeShell(g, look.piece, look.scale, b.d * 0.5);
+    if (!shell) return g; // the detailed house has a chimney of its own
     const chimneyTop = shellPeak(g, shell);
 
     for (let i = 0; i < 5; i++) {
@@ -224,8 +228,8 @@ export function buildAllBuildings(
     // The lab is a windmill: its sails turn slowly over the starter table.
     const frontZ = 2.55;
     const mill = placeShell(g, 'windmill_blue', 7, frontZ);
-    const fan = mill.getObjectByName('building_windmill_top_fan_blue');
-    if (fan?.parent) {
+    const fan = mill?.getObjectByName('building_windmill_top_fan_blue');
+    if (mill && fan?.parent) {
       // Spin around the hub: re-parent the sails under a pivot placed at their centre.
       mill.updateMatrixWorld(true);
       const hub = new THREE.Box3().setFromObject(fan).getCenter(new THREE.Vector3());

@@ -552,7 +552,7 @@ function ship(b: Builder, panes: Builder, glow: Builder): void {
 }
 
 /** Smoke from the chimneys: soft puffs that rise, spread and drift with the wind. */
-function chimneySmoke(from: THREE.Vector3[]): THREE.Mesh {
+export function chimneySmoke(from: THREE.Vector3[]): THREE.Mesh {
   const PER = 16;
   const geo = new THREE.InstancedBufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3));

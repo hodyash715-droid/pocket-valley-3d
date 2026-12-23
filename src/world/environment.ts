@@ -12,6 +12,7 @@ import { groundPhotosReady } from '../rendering/pbrSurfaces';
 import { meadowState } from './meadowState';
 import { createStones, earthBank, type StoneSpot } from './realisticStones';
 import { REALISTIC } from '../rendering/quality';
+import type { Town } from './realisticTown';
 import { createRealisticWaterMaterial, registerWaterArea } from '../rendering/realisticWater';
 import { createAmbientLife } from './ambientLife';
 import { getGroundHeight, isInsideStoryGate, isWithinWalkableZones } from './terrain';
@@ -687,7 +688,7 @@ function buildUpperCanopyGeometry(light = false): THREE.BufferGeometry {
   return merged;
 }
 
-export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHandle {
+export function buildWorldEnvironment(textures: WorldTextureSet, town: Town | null = null): EnvironmentHandle {
   const root = new THREE.Group();
   root.name = 'WorldEnvironment';
   /** Computers grow real grass, flowers and stones; phones (and a failed download) keep the painted ones. */
@@ -707,7 +708,8 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
     scale: number | [number, number, number],
     rotY = 0,
     y = getGroundHeight(x, z)
-  ): THREE.Object3D => {
+  ): void => {
+    if (typeof scale === 'number' && town?.add(piece, x, y, z, scale, rotY)) return;
     const obj = getKitPiece(piece);
     if (typeof scale === 'number') obj.scale.setScalar(scale);
     else obj.scale.set(scale[0], scale[1], scale[2]);
@@ -723,7 +725,6 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
       }
     });
     root.add(obj);
-    return obj;
   };
 
   const trackTex = (tex: THREE.CanvasTexture, rx: number, ry: number): THREE.CanvasTexture => {
