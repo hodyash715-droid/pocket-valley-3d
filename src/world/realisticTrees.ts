@@ -51,7 +51,7 @@ async function picture(name: string, srgb: boolean, repeat: boolean): Promise<TH
   tex.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
   tex.minFilter = THREE.LinearMipmapLinearFilter;
   tex.generateMipmaps = true;
-  tex.anisotropy = 8;
+  tex.anisotropy = repeat ? 8 : 1; // leaf cards face every way: sharper filtering costs a lot and shows nothing
   if (repeat) tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.needsUpdate = true;
   return tex;
@@ -149,12 +149,17 @@ vec3 transformed = position;
     } else {
       k = step(uTreeSpan.x, away) * step(away, uTreeSpan.y);
     }
+  #else
+    // a crown throws the same shade with a good part of its cards left out
+    if (aLeaf.w > 0.5) k = step(fract(aLeaf.z * 61.7), TREE_SHADOW);
   #endif
   if (aLeaf.w > 0.5) {
     k *= treeGrow(clamp((keep - 0.14) / 0.8, 0.0, 1.0), aLeaf.z);
     transformed = position - off * (1.0 - k);
     transformed.y /= max(keep, 0.05); // leaves stay in their place while the trunk sinks
   } else {
+    // a tree that would hide a fight loses its boughs and sinks to a stump
+    if (aLeaf.y > 0.004) transformed.xz *= smoothstep(0.13, 0.7, keep);
     transformed *= k;
   }
   // wind: the whole tree leans a little, boughs nod, leaves tremble
@@ -272,9 +277,9 @@ function woodMaterial(a: TreeAssets, bark: Bark, shared: Shared, span: THREE.IUn
   return mat;
 }
 
-function shadowMaterial(shared: Shared, span: THREE.IUniform<THREE.Vector3>): THREE.MeshDepthMaterial {
+function shadowMaterial(shared: Shared, span: THREE.IUniform<THREE.Vector3>, share: string): THREE.MeshDepthMaterial {
   const mat = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
-  mat.defines = { TREE_SHADOW: '' };
+  mat.defines = { TREE_SHADOW: share };
   mat.onBeforeCompile = (shader) => patchVertex(shader, shared, span);
   mat.customProgramCacheKey = () => 'pv-tree-shadow-1';
   return mat;
@@ -295,12 +300,15 @@ export interface RealisticTrees {
   dispose(): void;
 }
 
-/** Metres from the camera at which the full version ends and the very light one begins. */
-const RANGES: Record<QualityLevel, { full: number; light: number; shadow: number; shadowFar: boolean }> = {
-  ultra: { full: 26, light: 64, shadow: 42, shadowFar: false },
-  high: { full: 18, light: 48, shadow: 40, shadowFar: false },
-  medium: { full: 11, light: 32, shadow: 34, shadowFar: true },
-  low: { full: 0, light: 20, shadow: 28, shadowFar: true },
+/**
+ * Metres from the camera at which the full version ends and the very light one begins, and metres from
+ * the hero within which trees cast shadows: finely drawn ones first, then from the very light version.
+ */
+const RANGES: Record<QualityLevel, { full: number; light: number; fineShadow: number; shadow: number }> = {
+  ultra: { full: 26, light: 62, fineShadow: 22, shadow: 42 },
+  high: { full: 18, light: 44, fineShadow: 11, shadow: 35 },
+  medium: { full: 11, light: 30, fineShadow: 0, shadow: 30 },
+  low: { full: 0, light: 20, fineShadow: 0, shadow: 24 },
 };
 
 const roll = (x: number, z: number, k: number): number => {
@@ -342,8 +350,9 @@ export function createRealisticTrees(spots: TreeSpot[]): RealisticTrees | null {
     birch: woodMaterial(a, 'birch', shared, spans.full),
     spruce: woodMaterial(a, 'spruce', shared, spans.full),
   };
-  const depth = shadowMaterial(shared, spans.light);
-  const materials: THREE.Material[] = [leafFull, leafLight, leafFar, ...Object.values(woods), depth];
+  const depthFine = shadowMaterial(shared, spans.light, '0.7');
+  const depthFar = shadowMaterial(shared, spans.light, '0.5');
+  const materials: THREE.Material[] = [leafFull, leafLight, leafFar, ...Object.values(woods), depthFine, depthFar];
 
   // one record per tree
   const matrices = new Float32Array(spots.length * 16);
@@ -370,8 +379,8 @@ export function createRealisticTrees(spots: TreeSpot[]): RealisticTrees | null {
 
   interface Batch { mesh: THREE.InstancedMesh; extra: THREE.InstancedMesh | null; level: 0 | 1 | 2; shape: number }
   const batches: Batch[] = [];
-  const casters: { mesh: THREE.InstancedMesh; shape: number; ready: number }[] = [];
-  const instanced = (geo: THREE.BufferGeometry, mat: THREE.Material, count: number, name: string): THREE.InstancedMesh => {
+  const casters: { mesh: THREE.InstancedMesh; shape: number; fine: boolean; ready: number }[] = [];
+  const instanced = (geo: THREE.BufferGeometry, mat: THREE.Material, count: number, name: string, order: number): THREE.InstancedMesh => {
     const mesh = new THREE.InstancedMesh(geo, mat, count);
     mesh.name = name;
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -380,6 +389,7 @@ export function createRealisticTrees(spots: TreeSpot[]): RealisticTrees | null {
     mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e4);
     mesh.receiveShadow = true;
     mesh.userData.sharedAsset = true;
+    mesh.renderOrder = order;
     group.add(mesh);
     return mesh;
   };
@@ -387,27 +397,29 @@ export function createRealisticTrees(spots: TreeSpot[]): RealisticTrees | null {
     const n = byShape[k].length;
     if (n === 0) return;
     for (const level of [0, 1, 2] as const) {
-      const mesh = instanced([shape.leaf, shape.mid, shape.far][level], [leafFull, leafLight, leafFar][level], n, `Tree-${k}-${level}`);
+      const mesh = instanced([shape.leaf, shape.mid, shape.far][level], [leafFull, leafLight, leafFar][level], n, `Tree-${k}-${level}`, level - 4);
       const colour = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
       colour.setUsage(THREE.DynamicDrawUsage);
       mesh.instanceColor = colour;
       let extra: THREE.InstancedMesh | null = null;
       if (level === 0) {
-        extra = instanced(shape.wood, woods[shape.bark], n, `Tree-${k}-wood`);
+        extra = instanced(shape.wood, woods[shape.bark], n, `Tree-${k}-wood`, -5);
         extra.instanceMatrix = mesh.instanceMatrix; // same trees, same places
       }
       batches.push({ mesh, extra, level, shape: k });
     }
-    // Shadows come from the lighter version of every tree near the hero, seen or not. The mesh has no
-    // trees in it except while the shadow map is drawn, so it costs nothing in the picture itself.
-    const caster = instanced(shape.mid, leafLight, n, `Tree-${k}-shadow`);
-    caster.castShadow = true;
-    caster.receiveShadow = false;
-    caster.customDepthMaterial = depth;
-    const record = { mesh: caster, shape: k, ready: 0 };
-    caster.onBeforeShadow = () => { caster.count = record.ready; };
-    caster.onAfterShadow = () => { caster.count = 0; };
-    casters.push(record);
+    // Shadows come from the lighter versions of every tree near the hero, seen or not. The meshes have no
+    // trees in them except while the shadow map is drawn, so they cost nothing in the picture itself.
+    for (const fine of [true, false]) {
+      const caster = instanced(fine ? shape.mid : shape.far, leafLight, n, `Tree-${k}-shadow-${fine ? 'fine' : 'far'}`, 0);
+      caster.castShadow = true;
+      caster.receiveShadow = false;
+      caster.customDepthMaterial = fine ? depthFine : depthFar;
+      const record = { mesh: caster, shape: k, fine, ready: 0 };
+      caster.onBeforeShadow = () => { caster.count = record.ready; };
+      caster.onAfterShadow = () => { caster.count = 0; };
+      casters.push(record);
+    }
   });
 
   let range = RANGES[getQualityLevel()];
@@ -418,13 +430,14 @@ export function createRealisticTrees(spots: TreeSpot[]): RealisticTrees | null {
     spans.full.value.set(-1e3, range.full, b0);
     spans.light.value.set(range.full > 0 ? range.full : -1e3, range.light, 3);
     spans.far.value.set(range.light, 1e5, 3);
-    for (const c of casters) c.mesh.geometry = range.shadowFar ? a.shapes[c.shape].far : a.shapes[c.shape].mid;
     stale = true;
   };
   applyLevel(getQualityLevel());
   const forgetQuality = onQualityChange((_, level) => applyLevel(level));
 
   if (import.meta.env.DEV) (window as unknown as { __pvTrees?: unknown }).__pvTrees = { group, shared, spans, materials, batches };
+  const near: number[] = [];
+  const distance = new Float32Array(spots.length);
   const frustum = new THREE.Frustum();
   const viewProj = new THREE.Matrix4();
   const lastView = new THREE.Matrix4();
@@ -462,7 +475,8 @@ export function createRealisticTrees(spots: TreeSpot[]): RealisticTrees | null {
           const out = c.mesh.instanceMatrix.array as Float32Array;
           let n = 0;
           for (const i of byShape[c.shape]) {
-            if (Math.hypot(matrices[i * 16 + 12] - focus.x, matrices[i * 16 + 14] - focus.z) > range.shadow) continue;
+            const d = Math.hypot(matrices[i * 16 + 12] - focus.x, matrices[i * 16 + 14] - focus.z);
+            if (d > range.shadow || d < range.fineShadow !== c.fine) continue;
             out.set(matrices.subarray(i * 16, i * 16 + 16), n++ * 16);
           }
           c.ready = n;
@@ -480,7 +494,7 @@ export function createRealisticTrees(spots: TreeSpot[]): RealisticTrees | null {
         const to = b.level === 0 ? range.full + (range.full > 0 ? 3 : -1) : b.level === 1 ? range.light + 3 : 1e5;
         const out = b.mesh.instanceMatrix.array as Float32Array;
         const tint = b.mesh.instanceColor!.array as Float32Array;
-        let n = 0;
+        near.length = 0;
         for (const i of byShape[b.shape]) {
           const o = i * 16;
           const x = matrices[o + 12];
@@ -489,10 +503,16 @@ export function createRealisticTrees(spots: TreeSpot[]): RealisticTrees | null {
           if (d < from || d > to || d > camera.far) continue;
           ball.center.set(x, matrices[o + 13] + 3, z);
           if (!frustum.intersectsSphere(ball)) continue;
-          out.set(matrices.subarray(o, o + 16), n * 16);
-          tint.set(colours.subarray(i * 3, i * 3 + 3), n * 3);
-          n++;
+          distance[i] = d;
+          near.push(i);
         }
+        // nearest first: what stands behind is then skipped instead of painted over
+        near.sort((p, q) => distance[p] - distance[q]);
+        const n = near.length;
+        near.forEach((i, k) => {
+          out.set(matrices.subarray(i * 16, i * 16 + 16), k * 16);
+          tint.set(colours.subarray(i * 3, i * 3 + 3), k * 3);
+        });
         b.mesh.count = n;
         if (b.extra) b.extra.count = n;
         if (n > 0) {
