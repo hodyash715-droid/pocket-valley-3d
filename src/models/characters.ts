@@ -332,7 +332,12 @@ export function createCharacterModel(options: CharacterModelOptions): CharacterM
       body.removeFromParent();
       group.add(real.root);
       alertHeight = 2.45;
+      shadowDisc.visible = true;
+    }, () => {
+      body.visible = shadowDisc.visible = true;
     });
+    // nobody is seen changing from one figure into the other
+    if (awaitPerson) body.visible = shadowDisc.visible = false;
   }
 
   const setMoving = (moving: boolean, running = false): void => {

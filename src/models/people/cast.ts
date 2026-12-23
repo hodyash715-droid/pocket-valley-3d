@@ -168,11 +168,14 @@ export async function loadHero(): Promise<void> {
 const NEAR = 95;
 const spot = new THREE.Vector3();
 
+/** With a slow connection the simple figure stands in after this many milliseconds. */
+const PATIENCE = 8000;
+
 /**
- * Hands over the realistic body once its files are here; never calls when there is none.
+ * Hands over the realistic body once its files are here. `standIn` is called when they are missing or slow.
  * Returns what to call now and then until that happens, or null when there is nothing to wait for.
  */
-export function whenPersonReady(w: PersonWish, place: THREE.Object3D, use: (person: Person) => void): (() => void) | null {
+export function whenPersonReady(w: PersonWish, place: THREE.Object3D, use: (person: Person) => void, standIn: () => void): (() => void) | null {
   if (!peopleAvailable() || w.role === 'legend') return null;
   if (w.isPlayer) {
     const have = ready?.get('player');
@@ -187,9 +190,15 @@ export function whenPersonReady(w: PersonWish, place: THREE.Object3D, use: (pers
     place.getWorldPosition(spot);
     if (spot.distanceToSquared(visitor) > NEAR * NEAR) return;
     asked = true;
+    const slow = setTimeout(standIn, PATIENCE);
     gatherPerson(w, sheet)
-      .then((pieces) => use(new Person(pieces)))
+      .then((pieces) => {
+        clearTimeout(slow);
+        use(new Person(pieces));
+      })
       .catch((err) => {
+        clearTimeout(slow);
+        standIn();
         const name = `${sheet.outfit}/${sheet.head}`;
         if (!failed.has(name)) console.warn(`A realistic person (${name}) could not load; keeping the simple figure.`, err);
         failed.add(name);
