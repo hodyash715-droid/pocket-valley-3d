@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { butterflyWings, wingCorners } from './realisticButterflies';
 
 /**
  * Small daytime life that costs two draw calls: butterflies that wander round the player and a
@@ -21,14 +22,27 @@ function seeded(seed: number): () => number {
   return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
 }
 
-function buildButterflies(count: number): THREE.Mesh {
+function buildButterflies(count: number, fine: boolean): THREE.Mesh {
   const rand = seeded(7421);
-  const pos: number[] = [], centre: number[] = [], seed: number[] = [], color: number[] = [];
+  const pos: number[] = [], centre: number[] = [], seed: number[] = [], color: number[] = [], uv: number[] = [];
   const tint = new THREE.Color();
   for (let i = 0; i < count; i++) {
     const cx = (rand() * 2 - 1) * RANGE, cy = 0.55 + rand() * 1.5, cz = (rand() * 2 - 1) * RANGE;
     const phase = rand() * 100, size = 0.2 + rand() * 0.1;
     tint.setHex(BUTTERFLY_COLORS[Math.floor(rand() * BUTTERFLY_COLORS.length)]);
+    if (fine) {
+      const wing = wingCorners(i % 4);
+      for (const side of [-1, 1]) {
+        for (const [a, b, u, v] of wing) {
+          pos.push(a * side * size * 0.26, 0, b * size * 0.26);
+          centre.push(cx, cy, cz);
+          seed.push(phase, side);
+          color.push(1, 1, 1);
+          uv.push(u, v);
+        }
+      }
+      continue;
+    }
     // Two wings, each a triangle pair. position = (wing side, along the body, distance from the body)
     for (const side of [-1, 1]) {
       const quad = [
@@ -48,9 +62,11 @@ function buildButterflies(count: number): THREE.Mesh {
   geo.setAttribute('aCentre', new THREE.Float32BufferAttribute(centre, 3));
   geo.setAttribute('aSeed', new THREE.Float32BufferAttribute(seed, 2));
   geo.setAttribute('aTint', new THREE.Float32BufferAttribute(color, 3));
+  if (fine) geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   const mat = new THREE.ShaderMaterial({
     side: THREE.DoubleSide,
-    uniforms: { uTime: { value: 0 }, uPlayer: { value: new THREE.Vector2() }, uShow: { value: 1 } },
+    ...(fine ? { defines: { WINGS: '' } } : {}),
+    uniforms: { uTime: { value: 0 }, uPlayer: { value: new THREE.Vector2() }, uShow: { value: 1 }, ...(fine ? { uWings: { value: butterflyWings() } } : {}) },
     vertexShader: /* glsl */ `
       uniform float uTime;
       uniform vec2 uPlayer;
@@ -59,6 +75,9 @@ function buildButterflies(count: number): THREE.Mesh {
       attribute vec2 aSeed;
       attribute vec3 aTint;
       varying vec3 vTint;
+      #ifdef WINGS
+        varying vec2 vWing; varying float vLit;
+      #endif
       void main() {
         float ph = aSeed.x;
         // Home spot wraps round the player, so the same few butterflies are always nearby
@@ -79,12 +98,27 @@ function buildButterflies(count: number): THREE.Mesh {
         float land = 1.0 - step(20.5, home.y);
         world = mix(at, world, uShow * edge * land);
         vTint = aTint;
+        #ifdef WINGS
+          vWing = uv;
+          vLit = 0.55 + 0.35 * abs(cos(flap));
+        #endif
         gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
       }
     `,
     fragmentShader: /* glsl */ `
       varying vec3 vTint;
-      void main() { gl_FragColor = vec4(vTint, 1.0); }
+      #ifdef WINGS
+        varying vec2 vWing; varying float vLit;
+        uniform sampler2D uWings;
+      #endif
+      void main() {
+        gl_FragColor = vec4(vTint, 1.0);
+        #ifdef WINGS
+          vec4 wing = texture2D(uWings, vWing);
+          if (wing.a < 0.5) discard;
+          gl_FragColor.rgb = wing.rgb * vLit;
+        #endif
+      }
     `,
   });
   const mesh = new THREE.Mesh(geo, mat);
@@ -152,11 +186,11 @@ function buildBirds(count: number): THREE.Mesh {
   return mesh;
 }
 
-export function createAmbientLife(light: boolean): AmbientLifeHandle {
+export function createAmbientLife(light: boolean, fine = false): AmbientLifeHandle {
   const group = new THREE.Group();
   group.name = 'AmbientLife';
   group.userData.dynamic = true;
-  const butterflies = buildButterflies(light ? 36 : 70);
+  const butterflies = buildButterflies(light ? 36 : 70, fine);
   const birds = buildBirds(9);
   group.add(butterflies, birds);
   const bMat = butterflies.material as THREE.ShaderMaterial;

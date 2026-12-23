@@ -403,7 +403,9 @@ function upgradeSurface(mat: THREE.MeshStandardMaterial, kind: SurfaceKind, canv
   mat.userData.pbrKind = kind;
   // a path that fades out at its sides: give it a worn, broken edge that the grass grows into
   const trail = kind === 'dirt' && mat.transparent && mat.vertexColors;
-  chainCompile(mat, `pbr-surf-${kind}${trail ? '-trail' : ''}`, (shader) => {
+  // earth on a slope: wrap the photo round it instead of dropping it from above
+  const steep = !!mat.userData.steep;
+  chainCompile(mat, `pbr-surf-${kind}${trail ? '-trail' : ''}${steep ? '-steep' : ''}`, (shader) => {
     shader.uniforms.uPbrCol = surfCol;
     shader.uniforms.uPbrDat = surfDat;
     shader.uniforms.uPbrLayer = { value: layer };
@@ -426,7 +428,7 @@ function upgradeSurface(mat: THREE.MeshStandardMaterial, kind: SurfaceKind, canv
     patchVertex(shader);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${FRAG_COMMON}\n${SURF_COMMON}\n${plants}\n${trail ? GROUND_NOISE : ''}`)
-      .replace('#include <map_fragment>', `${PLANAR[kind] ? SURF_PLANAR : SURF_TRIPLANAR}\n${SURF_APPLY_MAP}`)
+      .replace('#include <map_fragment>', `${PLANAR[kind] && !steep ? SURF_PLANAR : SURF_TRIPLANAR}\n${SURF_APPLY_MAP}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${APPLY_ROUGH_SURF}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${APPLY_NORMAL}`)
       // still water reflects far more than its grazing Fresnel gives a single env sample credit for

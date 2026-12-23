@@ -30,6 +30,9 @@ const TILES = BOUNDS.size / TILE;
 /** Blades in one full tile: the densest lawn is this many per 4 square metres. */
 const BLADES = 1680;
 const MAX_TILES = 2600;
+const MAX_PLANT_TILES = 400;
+/** Metres to which the small plants are drawn in full detail. */
+const PLANTS_FINE = 7;
 
 /** share = part of the full blade count, reach = metres to the last blade, near = metres of full density. */
 const PRESETS: Record<QualityLevel, { share: number; near: number; reach: number; lawn: number; plants: number }> = {
@@ -190,9 +193,9 @@ function bakeRaw(renderer: THREE.WebGLRenderer, scene: THREE.Scene): THREE.WebGL
 interface GrassMaps {
   /** rgb = colour of the grass, a = height of the ground under it. */
   ground: THREE.WebGLRenderTarget;
-  /** r = grass grows here, g = tall patch, b = how far from the next edge (0 at the edge .. 1). */
+  /** r = grass grows here, g = tall patch, b = how far from the next edge (0 at the edge .. 1), a = steepness. */
   info: THREE.WebGLRenderTarget;
-  /** Per tile: [grows, lowest, highest, tall]. */
+  /** Per tile: [0 = bare, 1 = some lawn, 2 = tall patch all over; lowest, highest, tall]. */
   tiles: Float32Array;
 }
 
@@ -269,7 +272,13 @@ function bakeMaps(renderer: THREE.WebGLRenderer, scene: THREE.Scene): GrassMaps 
         float d = length(max(q + 0.7, 0.0)) + min(max(q.x, q.y) + 0.7, 0.0) - 0.7; // rounded corners
         tall = max(tall, 1.0 - smoothstep(-0.35, 0.3, d + (rough - 0.5) * 1.5));
       }
-      gl_FragColor = vec4(cover, tall, calm, 1.0);
+      vec2 slope = vec2(0.0);
+      for (int k = 0; k < 2; k++) {
+        ivec2 o = k == 0 ? ivec2(2, 0) : ivec2(0, 2);
+        vec4 a = texelFetch(uRaw, clamp(at + o, ivec2(0), textureSize(uRaw, 0) - 1), 0), b = texelFetch(uRaw, clamp(at - o, ivec2(0), textureSize(uRaw, 0) - 1), 0);
+        if (abs(a.a - c.a) < 0.45 && abs(b.a - c.a) < 0.45) slope[k] = (a.a - b.a) * ${(MASK_RES / BOUNDS.size / 4).toFixed(4)};
+      }
+      gl_FragColor = vec4(cover, tall, calm, min(1.0, length(slope)));
     }`,
     { uRaw: { value: raw.texture }, uPatch: { value: patches }, uBounds: { value: new THREE.Vector3(BOUNDS.minX, BOUNDS.minZ, BOUNDS.size) } },
     info
@@ -280,14 +289,16 @@ function bakeMaps(renderer: THREE.WebGLRenderer, scene: THREE.Scene): GrassMaps 
     uniform sampler2D uGround; uniform sampler2D uInfo; varying vec2 vUv;
     void main() {
       ivec2 from = ivec2(floor((gl_FragCoord.xy - 0.5) * ${(MASK_RES / TILES).toFixed(6)}));
-      vec4 o = vec4(0.0, 1e4, -1e4, 0.0);
+      vec4 o = vec4(0.0, 1e4, -1e4, 0.0); float least = 1.0;
       for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) {
         ivec2 at = min(from + ivec2(x, y), ivec2(${MASK_RES - 1}));
         vec4 i = texelFetch(uInfo, at, 0);
         if (i.r < 0.05) continue;
         float h = texelFetch(uGround, at, 0).a;
         o = vec4(1.0, min(o.y, h), max(o.z, h), max(o.w, i.g));
+        least = min(least, i.g);
       }
+      if (o.x > 0.5 && least > 0.3) o.x = 2.0; // nothing but tall grass
       gl_FragColor = o;
     }`,
     { uGround: { value: ground.texture }, uInfo: { value: info.texture } },
@@ -416,7 +427,7 @@ float live = smoothstep(0.0, 0.22 * share + 1e-4, share - aPlace.w);
 live *= 1.0 - smoothstep(uField.z * 0.82, uField.z, away);
 live *= step(0.08 + aShape.w * 0.8, gi.r) * smoothstep(0.7, 1.9, away);
 float wild = groundNoise(gw * 0.11 + 3.0);
-float lawn = mix(0.095, 0.145 + 0.13 * wild * wild, gi.b) * (0.6 + aShape.x * 0.9) * (0.72 + 0.56 * groundNoise(gw * 0.9));
+float lawn = mix(0.095, 0.145 + 0.13 * wild * wild, gi.b) * (0.6 + aShape.x * 0.9) * (0.72 + 0.56 * groundNoise(gw * 0.9)) * (1.0 + 0.9 * gi.a);
 float reed = (0.44 + aShape.x * 0.44) * (0.82 + 0.36 * groundNoise(gw * 0.6 + 9.0));
 float gh = mix(lawn, reed, tall);
 float down = press.z; // pressed blades keep most of their length but lie on the ground
@@ -435,7 +446,7 @@ vec2 across = vec2(-lead.y, lead.x);
 vec2 toEye = normalize(uEye.xz - gw + 1e-4);
 vec2 facing = vec2(-toEye.y, toEye.x);
 across = normalize(mix(across, facing * (dot(across, facing) < 0.0 ? -1.0 : 1.0), 0.25 + 0.6 * smoothstep(8.0, 22.0, away)));
-float wide = (0.0046 + 0.0030 * aShape.w) * mix(1.0, 1.4, tall) * pow(max(share, 1e-3), -0.66);
+float wide = (0.0046 + 0.0030 * aShape.w) * mix(1.0, 1.4, tall) * pow(max(share, 1e-3), -0.66) * (1.0 + 0.5 * gi.a);
 wide = max(wide, away * uPixel * 0.62) * smoothstep(0.0, 0.04, gh);
 vec3 along = normalize(vec3(bend.x * 2.0 * tt, max(0.12, 1.0 - 0.72 * bb * tt) * lay, bend.y * 2.0 * tt) + vec3(0.0, 1e-3, 0.0));
 vec3 flank = vec3(across.x, 0.0, across.y);
@@ -469,7 +480,7 @@ const BLADE_COLOUR = /* glsl */ `
   g = mix(g, g * vec3(1.55, 1.2, 0.72), smoothstep(0.72, 1.0, t) * (0.25 + 0.5 * hue)); // sun-bleached tips
   g = mix(g * vec3(0.80, 0.78, 0.62), g, smoothstep(0.0, 0.35, t));
   g *= 1.0 - 0.18 * (1.0 - smoothstep(0.0, 0.35, abs(vLook.x)));   // crease along the middle
-  diffuseColor.rgb = g * GRASS_BRIGHT * (1.0 - 0.32 * uWet);
+  diffuseColor.rgb = g * mix(0.90, 0.66, vLook.z) * (1.0 - 0.32 * uWet);
 }
 `;
 
@@ -496,7 +507,7 @@ const FIELD_AO = /* glsl */ `
 {
   // the foot of a blade sits in the shade of its neighbours, deeper in tall grass
   float up = vBlade.w;
-  float open = mix(0.30, 1.0, smoothstep(0.0, mix(0.85, 1.0, vLook.z), up));
+  float open = mix(mix(0.30, 0.16, vLook.z), 1.0, smoothstep(0.0, mix(0.85, 1.05, vLook.z), up));
   open = mix(1.0, open, 0.35 + 0.65 * vLook.w);
   reflectedLight.indirectDiffuse *= open;
   reflectedLight.indirectSpecular *= open * open * 0.7;
@@ -508,7 +519,7 @@ const FIELD_AO = /* glsl */ `
 /** Applies the grass light to a standard material whose vertex code fills vBlade and vLook. */
 export function dressFieldFragment(shader: THREE.WebGLProgramParametersWithUniforms, colour: string): void {
   shader.fragmentShader = shader.fragmentShader
-    .replace('#include <common>', `#include <common>\n${FIELD_FRAG}\n#define GRASS_BRIGHT 1.0`)
+    .replace('#include <common>', `#include <common>\n${FIELD_FRAG}`)
     .replace('#include <color_fragment>', `#include <color_fragment>\n${colour}`)
     .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.3, uWet);')
     .replace('#include <normal_fragment_begin>', BLADE_NORMAL)
@@ -578,18 +589,23 @@ export function createRealisticGrass(renderer: THREE.WebGLRenderer, scene: THREE
   group.userData.noGrassBake = true;
   const laid = layBlades();
   const mat = bladeMaterial(uniforms);
-  const rowsPerStep = [4, 2, 2, 1];
+  const rowsPerStep = [3, 2, 2, 1];
   const tileData = rowsPerStep.map(() => new THREE.InstancedBufferAttribute(new Float32Array(MAX_TILES * 4), 4).setUsage(THREE.DynamicDrawUsage) as THREE.InstancedBufferAttribute);
   const meshes = rowsPerStep.map((rows, k) => {
     const mesh = new THREE.Mesh(bladeGeometry(laid, rows, tileData[k]), mat);
     mesh.name = `GrassBlades${k}`;
     return mesh;
   });
-  const plantTiles = new THREE.InstancedBufferAttribute(new Float32Array(600 * 4), 4).setUsage(THREE.DynamicDrawUsage) as THREE.InstancedBufferAttribute;
   const plantMat = plantMaterial(uniforms);
-  const plants = new THREE.Mesh(buildMeadowPlants(plantTiles), plantMat);
-  plants.name = 'MeadowPlants';
-  for (const m of [...meshes, plants]) {
+  // seed heads near and far, flowers near and far
+  const plants = (['heads', 'heads', 'flowers', 'flowers'] as const).map((what, k) => {
+    const tiles = new THREE.InstancedBufferAttribute(new Float32Array(MAX_PLANT_TILES * 4), 4).setUsage(THREE.DynamicDrawUsage) as THREE.InstancedBufferAttribute;
+    const mesh = new THREE.Mesh(buildMeadowPlants(tiles, what, k % 2 === 1), plantMat);
+    mesh.name = `MeadowPlants${k}`;
+    return { mesh, tiles, count: 0 };
+  });
+  const all = [...meshes, ...plants.map((p) => p.mesh)];
+  for (const m of all) {
     m.frustumCulled = false;
     m.receiveShadow = true;
     m.castShadow = false;
@@ -599,6 +615,7 @@ export function createRealisticGrass(renderer: THREE.WebGLRenderer, scene: THREE
   const beds = createFlowerBeds(meadowState.flowers, uniforms, getGroundHeight);
   group.add(beds.group);
   scene.add(group);
+  if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__pvGrass = { maps, uniforms, group, BOUNDS, MASK_RES };
 
   let preset = PRESETS[getQualityLevel()];
   let shown = true;
@@ -661,12 +678,15 @@ export function createRealisticGrass(renderer: THREE.WebGLRenderer, scene: THREE
   };
 
   const counts = [0, 0, 0, 0];
+  const sow = (p: (typeof plants)[number], x: number, z: number, turn: number): void => {
+    if (p.count < MAX_PLANT_TILES) p.tiles.setXYZW(p.count++, x, z, turn, 0);
+  };
   const pickTiles = (camera: THREE.PerspectiveCamera): void => {
     const eye = uniforms.uEye.value;
     viewProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     frustum.setFromProjectionMatrix(viewProj);
     counts.fill(0);
-    let nPlants = 0;
+    for (const p of plants) p.count = 0;
     const r = Math.ceil(preset.reach / TILE);
     const ci = Math.floor((eye.x - BOUNDS.minX) / TILE), cj = Math.floor((eye.z - BOUNDS.minZ) / TILE);
     for (let j = Math.max(0, cj - r); j <= Math.min(TILES - 1, cj + r); j++) {
@@ -684,7 +704,11 @@ export function createRealisticGrass(renderer: THREE.WebGLRenderer, scene: THREE
         const k = d < STEPS[0] ? 0 : d < STEPS[1] ? 1 : d < STEPS[2] ? 2 : 3;
         const turn = Math.abs((i * 7 + j * 13 + ((i * j) % 5)) % 4);
         if (counts[k] < MAX_TILES) tileData[k].setXYZW(counts[k]++, x, z, turn, ((i * 131 + j * 71) % 97) / 97);
-        if (d < preset.plants && nPlants < 600) plantTiles.setXYZW(nPlants++, x, z, turn, ((i * 131 + j * 71) % 97) / 97);
+        if (d < preset.plants) {
+          const far = d < PLANTS_FINE ? 0 : 1, patch = maps.tiles[s + 3];
+          if (patch > 0.5) sow(plants[far], x, z, turn);
+          if (maps.tiles[s] < 1.5) sow(plants[2 + far], x, z, turn);
+        }
       }
     }
     meshes.forEach((m, k) => {
@@ -694,11 +718,13 @@ export function createRealisticGrass(renderer: THREE.WebGLRenderer, scene: THREE
       tileData[k].addUpdateRange(0, counts[k] * 4);
       tileData[k].needsUpdate = true;
     });
-    (plants.geometry as THREE.InstancedBufferGeometry).instanceCount = nPlants;
-    plants.visible = nPlants > 0;
-    plantTiles.clearUpdateRanges();
-    plantTiles.addUpdateRange(0, nPlants * 4);
-    plantTiles.needsUpdate = true;
+    for (const p of plants) {
+      (p.mesh.geometry as THREE.InstancedBufferGeometry).instanceCount = p.count;
+      p.mesh.visible = p.count > 0;
+      p.tiles.clearUpdateRanges();
+      p.tiles.addUpdateRange(0, p.count * 4);
+      p.tiles.needsUpdate = true;
+    }
   };
 
   return {
@@ -725,7 +751,7 @@ export function createRealisticGrass(renderer: THREE.WebGLRenderer, scene: THREE
     dispose() {
       off();
       scene.remove(group);
-      for (const m of [...meshes, plants]) m.geometry.dispose();
+      for (const m of all) m.geometry.dispose();
       mat.dispose();
       plantMat.dispose();
       beds.dispose();

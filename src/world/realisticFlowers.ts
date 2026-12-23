@@ -149,8 +149,8 @@ function bedFlower(kind: number, seed: number, coarse: boolean): PlantMesh {
 }
 
 /** Small plants among the grass: 0 = seed head, 1 daisy, 2 buttercup, 3 clover, 4 speedwell. */
-function meadowPlant(kind: number, rnd: () => number): PlantMesh {
-  const m = new PlantMesh();
+function meadowPlant(kind: number, rnd: () => number, coarse: boolean): PlantMesh {
+  const m = new PlantMesh(coarse);
   if (kind === 0) {
     const straw = rgb([0xb79a5c, 0xa8925c, 0x9a7f66][Math.floor(rnd() * 3)]);
     stem(m, 0.0024, 4, rgb(0x7d8a45));
@@ -159,7 +159,7 @@ function meadowPlant(kind: number, rnd: () => number): PlantMesh {
       const a = c * Math.PI * 2, w = fat * Math.sin(Math.PI * (0.06 + 0.9 * r));
       return new THREE.Vector3(Math.cos(a) * w, 0, Math.sin(a) * w);
     }, (r) => straw.clone().multiplyScalar(0.75 + 0.35 * r), (r) => from + (1.0 - from) * r, 0.2);
-    for (let i = 0; i < 11; i++) { // awns
+    for (let i = 0; i < (coarse ? 4 : 11); i++) { // awns
       const a = rnd() * Math.PI * 2, at = from + (1 - from) * rnd() * 0.95, l = 0.028 + rnd() * 0.022;
       const d = new THREE.Vector3(Math.cos(a), 0, Math.sin(a)), s = new THREE.Vector3(-d.z, 0, d.x);
       const n = d.clone().setY(0.7).normalize(), c = straw.clone().multiplyScalar(1.05 + rnd() * 0.3);
@@ -215,18 +215,15 @@ function toGeometry(parts: { mesh: PlantMesh; place: number[]; shape: number[] }
   return geo;
 }
 
-/** One tile of small plants, drawn once per visible tile near the camera. */
-export function buildMeadowPlants(tiles: THREE.InstancedBufferAttribute): THREE.InstancedBufferGeometry {
-  const rnd = seeded(90210);
+/** One tile of small plants (seed heads for the tall patches, or flowers for the lawn), drawn once per visible tile. */
+export function buildMeadowPlants(tiles: THREE.InstancedBufferAttribute, what: 'heads' | 'flowers', coarse: boolean): THREE.InstancedBufferGeometry {
+  const rnd = seeded(what === 'heads' ? 90210 : 4711);
   const parts: { mesh: PlantMesh; place: number[]; shape: number[] }[] = [];
   const sow = (kind: number, n: number): void => {
-    for (let i = 0; i < n; i++) parts.push({ mesh: meadowPlant(kind, rnd), place: [rnd(), rnd(), rnd() * Math.PI * 2, rnd()], shape: [rnd(), 0.08 + rnd() * 0.3, rnd(), kind] });
+    for (let i = 0; i < n; i++) parts.push({ mesh: meadowPlant(kind, rnd, coarse), place: [rnd(), rnd(), rnd() * Math.PI * 2, rnd()], shape: [rnd(), 0.08 + rnd() * 0.3, rnd(), kind] });
   };
-  sow(0, 44);
-  sow(1, 9);
-  sow(2, 8);
-  sow(3, 8);
-  sow(4, 7);
+  if (what === 'heads') sow(0, 44);
+  else [9, 8, 8, 7].forEach((n, i) => sow(i + 1, n));
   const geo = toGeometry(parts);
   geo.setAttribute('aTile', tiles);
   return geo;
@@ -362,12 +359,12 @@ export function createFlowerBeds(spots: FlowerSpot[], uniforms: FieldUniforms, h
       for (const pair of shapes) for (const d of pair) d.count = 0;
       for (const p of plants) {
         const off = Math.hypot(p.x - eye.x, p.z - eye.z);
-        if (off > BED_REACH || off < 0.7) continue;
+        if (off > BED_REACH || off < 1.5) continue;
         ball.center.set(p.x, p.y + 0.25, p.z);
         if (!view.intersectsSphere(ball)) continue;
         const d = shapes[p.shape][off < BED_FINE ? 0 : 1];
         // the last ones shrink away instead of vanishing
-        const grown = p.tall * (1 - THREE.MathUtils.smoothstep(off, BED_REACH * 0.8, BED_REACH));
+        const grown = p.tall * (1 - THREE.MathUtils.smoothstep(off, BED_REACH * 0.8, BED_REACH)) * THREE.MathUtils.smoothstep(off, 1.5, 3);
         d.spot.setXYZW(d.count, p.x, p.y, p.z, p.turn);
         d.grow.setXY(d.count++, grown, p.seed);
       }

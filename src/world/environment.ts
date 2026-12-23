@@ -8,6 +8,7 @@ import { isTouchDevice } from '../input/touch';
 import { backdropReady } from './realisticBackdrop';
 import { createRealisticTrees, type RealisticTrees } from './realisticTrees';
 import { meadowState } from './meadowState';
+import { createStones, earthBank, setMossGlow, type StoneSpot } from './realisticStones';
 import { REALISTIC } from '../rendering/quality';
 import { createRealisticWaterMaterial, registerWaterArea } from '../rendering/realisticWater';
 import { createAmbientLife } from './ambientLife';
@@ -488,7 +489,8 @@ function buildFeatheredPathRibbon(
   halfWidth: number,
   featherWidth: number,
   y: number,
-  segments = 48
+  segments = 48,
+  fadeEnd = 0
 ): THREE.BufferGeometry {
   const vec3s = points.map(([px, pz]) => new THREE.Vector3(px, y, pz));
   const curve = new THREE.CatmullRomCurve3(vec3s);
@@ -499,6 +501,7 @@ function buildFeatheredPathRibbon(
   const colors: number[] = [];
   const indices: number[] = [];
   let dist = 0;
+  const total = fadeEnd ? curve.getLength() : 0;
 
   const offsets = [
     -(halfWidth + featherWidth),
@@ -521,10 +524,11 @@ function buildFeatheredPathRibbon(
     const nz = tx / len;
 
     const vCoord = dist * 0.24;
+    const solid = fadeEnd ? Math.min(1, (total - dist) / fadeEnd) : 1; // a path that ends in the open thins out
     for (let k = 0; k < 4; k++) {
       positions.push(p.x + nx * offsets[k], y, p.z + nz * offsets[k]);
       uvs.push(uVals[k] * 1.4, vCoord);
-      colors.push(1.0, 1.0, 1.0, alphas[k]);
+      colors.push(1.0, 1.0, 1.0, alphas[k] * solid);
     }
 
     if (i < sampled.length - 1) {
@@ -544,6 +548,30 @@ function buildFeatheredPathRibbon(
   geo.setIndex(indices);
   geo.computeVertexNormals();
   return geo;
+}
+
+/** Loose stones along both sides of a path, thicker in some places than in others. */
+function trailPebbles(points: [number, number][], halfWidth: number): StoneSpot[] {
+  const curve = new THREE.CatmullRomCurve3(points.map(([x, z]) => new THREE.Vector3(x, 0, z)));
+  const roll = (k: number, n: number): number => {
+    const v = Math.sin(k * 12.9898 + n * 78.233 + points[0][0] * 3.1 + points[0][1] * 1.7) * 43758.5453;
+    return v - Math.floor(v);
+  };
+  const out: StoneSpot[] = [];
+  const n = Math.round(curve.getLength() * 9);
+  const at = new THREE.Vector3(), dir = new THREE.Vector3();
+  for (let i = 0; i < n; i++) {
+    const t = roll(i, 1);
+    if (Math.sin(t * curve.getLength() * 1.1 + points[0][1]) + roll(i, 2) * 1.6 < 0.5) continue;
+    curve.getPointAt(t, at);
+    curve.getTangentAt(t, dir);
+    const side = roll(i, 3) < 0.5 ? -1 : 1;
+    const off = halfWidth + 0.42 + (roll(i, 4) + roll(i, 5) - 1) * 0.75;
+    const x = at.x - dir.z * side * off, z = at.z + dir.x * side * off;
+    const s = 0.022 + 0.075 * roll(i, 6) ** 2.4;
+    out.push({ x, y: getGroundHeight(x, z) + 0.03 + s * 0.25, z, sx: s * (0.9 + 0.5 * roll(i, 7)), sy: s * (0.55 + 0.3 * roll(i, 8)), sz: s, turn: roll(i, 9) * 6.28, moss: 0.1 });
+  }
+  return out;
 }
 
 /** Merges multiple non-indexed or indexed BufferGeometries sharing position/normal/uv into one BufferGeometry. */
@@ -1004,8 +1032,11 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
     depthWrite: false,
   });
 
-  const addFeatheredTrail = (pts: [number, number][], halfW: number, y: number, segs: number) => {
-    const mesh = new THREE.Mesh(buildFeatheredPathRibbon(pts, halfW, 0.72, y, segs), dirtMat);
+  /** Stones of the realistic picture (computers only), collected while the valley is laid out. */
+  const stones: StoneSpot[] = [];
+  const addFeatheredTrail = (pts: [number, number][], halfW: number, y: number, segs: number, fadeEnd = 0) => {
+    if (REALISTIC) stones.push(...trailPebbles(pts, halfW));
+    const mesh = new THREE.Mesh(buildFeatheredPathRibbon(pts, halfW, 0.72, y, segs, REALISTIC ? fadeEnd : 0), dirtMat);
     mesh.receiveShadow = true;
     root.add(mesh);
   };
@@ -1077,7 +1108,8 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
     ],
     1.5,
     0.036,
-    22
+    22,
+    2.6
   );
 
   // Rounded trail-border curb stones & wooden trail guideposts so paths feel handcrafted!
@@ -1110,9 +1142,11 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
     rockDummy.scale.setScalar(0.75 + rand() * 0.55);
     rockDummy.updateMatrix();
     trailRockInst.setMatrixAt(i, rockDummy.matrix);
+    const s = rockDummy.scale.x;
+    stones.push({ x: rx, y: 0.05, z: rz, sx: 0.33 * s, sy: 0.24 * s, sz: 0.28 * s, turn: rockDummy.rotation.y, moss: 0.35 + 0.3 * s });
   }
   trailRockInst.instanceMatrix.needsUpdate = true;
-  root.add(trailRockInst);
+  if (!REALISTIC) root.add(trailRockInst);
 
   // Charming wooden trail guideposts with tiny warm glowing trail lanterns along key bends
   const trailPostMat = new THREE.MeshStandardMaterial({
@@ -1348,11 +1382,14 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
     rock.rotation.y = rand() * Math.PI;
     rock.castShadow = true;
     rock.receiveShadow = true;
-    pondGroup.add(rock);
+    if (REALISTIC) {
+      const size = (rock.geometry as THREE.DodecahedronGeometry).parameters.radius;
+      stones.push({ x: pondDef.x + rock.position.x, y: 0.08, z: pondDef.z + rock.position.z, sx: size * 1.15, sy: size * 0.62, sz: size * 1.05, turn: rock.rotation.y, moss: 0.62 });
+    } else pondGroup.add(rock);
   }
 
   // Sculpted floating lily pads + multi-petal pink lotus blossoms
-  const lilyMat = new THREE.MeshStandardMaterial({ color: 0x42a44c, roughness: 0.62 });
+  const lilyMat = new THREE.MeshStandardMaterial({ color: REALISTIC ? 0x47703a : 0x42a44c, roughness: REALISTIC ? 0.38 : 0.62 });
   const lotusPetalMat = new THREE.MeshStandardMaterial({ color: 0xff86a8, roughness: 0.45 });
   const lotusCenterMat = new THREE.MeshStandardMaterial({
     color: 0xffdf6b,
@@ -1551,9 +1588,9 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
   root.add(tallGrassMesh);
 
   const leafParticles: LeafBurstParticle[] = [];
-  const leafGeo = new THREE.PlaneGeometry(0.24, 0.14);
+  const leafGeo = REALISTIC ? new THREE.PlaneGeometry(0.12, 0.016) : new THREE.PlaneGeometry(0.24, 0.14);
   const leafMat = new THREE.MeshStandardMaterial({
-    color: 0x62d64c,
+    color: REALISTIC ? 0x6f9440 : 0x62d64c,
     side: THREE.DoubleSide,
     roughness: 0.6,
   });
@@ -1573,6 +1610,8 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
     bumpScale: 0.04,
     roughness: 0.85,
   });
+  const ledgeTurfMat = new THREE.MeshStandardMaterial({ map: trackTex(textures.grass, 2.5, 0.8), roughness: 0.92 });
+  if (REALISTIC) ledgeDirtMat.userData.steep = true;
   const ledgeShadowMat = new THREE.MeshBasicMaterial({
     color: 0x281e10,
     transparent: true,
@@ -1583,6 +1622,21 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
   for (const ledge of WORLD_LAYOUT.ledges) {
     const lg = new THREE.Group();
     lg.position.set(ledge.x, 0, ledge.z);
+    if (REALISTIC) {
+      // computers: a grown-over earth bank with stones at both ends
+      const bank = earthBank(ledge.width, ledge.x + ledge.z);
+      for (const [geo, mat] of [[bank.turf, ledgeTurfMat], [bank.soil, ledgeDirtMat]] as const) {
+        const part = new THREE.Mesh(geo, mat);
+        part.castShadow = true;
+        part.receiveShadow = true;
+        lg.add(part);
+      }
+      for (const [dx, dz, s] of [[-0.5, 0.18, 0.44], [0.5, 0.12, 0.4], [-0.5, 0.75, 0.2], [0.5, 0.7, 0.24], [-0.17, 0.62, 0.2], [0.23, 0.66, 0.15], [0.31, 0.72, 0.11]]) {
+        stones.push({ x: ledge.x + dx * ledge.width, y: s * 0.32, z: ledge.z + dz, sx: s * 1.1, sy: s * 0.8, sz: s, turn: dx * 9 + ledge.z, moss: 0.6 });
+      }
+      root.add(lg);
+      continue;
+    }
 
     const dropShadow = new THREE.Mesh(new THREE.PlaneGeometry(ledge.width + 0.25, 0.72), ledgeShadowMat);
     dropShadow.rotation.x = -Math.PI / 2;
@@ -1693,8 +1747,13 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
     mossCap.scale.set(1.15, 0.38, 0.95);
     mossCap.position.set(0.06, 0.68 * sc, -0.05);
     rg.add(mossCap);
-    root.add(rg);
+    if (REALISTIC) {
+      stones.push({ x: rx, y: 0.22 * sc, z: rz, sx: 0.95 * sc, sy: 0.72 * sc, sz: 0.8 * sc, turn: boulder.rotation.y, moss: 0.95, glow: 1 });
+      stones.push({ x: rx + 0.95 * sc, y: 0.06, z: rz + 0.5 * sc, sx: 0.36 * sc, sy: 0.26 * sc, sz: 0.3 * sc, turn: rx, moss: 0.85, glow: 0.8 });
+    } else root.add(rg);
   }
+  const realStones = REALISTIC ? createStones(stones) : null;
+  if (realStones) root.add(realStones.group);
 
   // --- 9. Stonecrest Hall Summit: Grand Staircase, Canyon Cliffs, Emblem Arena, Dais & HDR Stone Lanterns ---
   const gymStoneMat = new THREE.MeshStandardMaterial({
@@ -2288,7 +2347,7 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
     bg.add(leftWing, rightWing);
     const by = getGroundHeight(bx, bz) + 1.15 + rand() * 1.1;
     bg.position.set(bx, by, bz);
-    root.add(bg);
+    if (!REALISTIC) root.add(bg);
 
     butterflies.push({
       group: bg,
@@ -2349,7 +2408,7 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
   root.add(pollenPoints);
 
   // Butterflies near the player and a flock of birds high over the valley (daytime only)
-  const ambientLife = createAmbientLife(isTouchDevice());
+  const ambientLife = createAmbientLife(isTouchDevice(), REALISTIC);
   root.add(ambientLife.group);
 
   const matrixDummy = new THREE.Object3D();
@@ -2406,6 +2465,7 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
       warmTrailLampMat.emissiveIntensity = 0.7 + a.lamps * 2.3;
       lanternCoreMat.emissiveIntensity = 0.7 + a.lamps * 2.4;
       glowMossMat.emissiveIntensity = 1.0 + a.lamps * 1.3;
+      setMossGlow(a.lamps * 1.1);
       pollenMat.color.copy(pollenDay).lerp(pollenNight, a.lamps);
       pollenMat.size = 0.44 + a.lamps * 0.22;
       cloudShadeUniform.value = 0.06 + a.daylight * 0.2;
@@ -2442,6 +2502,7 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
     },
 
     update(dt: number, elapsed: number, playerX: number, playerZ: number, playerMoving: boolean, battle?: THREE.Vector3 | null, camera?: THREE.Vector3, roamers: THREE.Vector3[] = []): void {
+      if (camera) realStones?.update(camera);
       if (REALISTIC) Object.assign(meadowState, { fight: clearing, x: playerX, z: playerZ, roamers });
       // Lower only trees between the lens and the action. Restore the original
       // scale smoothly as the camera moves or the player returns to exploration.
