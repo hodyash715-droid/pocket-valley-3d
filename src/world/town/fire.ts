@@ -34,9 +34,9 @@ export function flames(at: readonly { p: THREE.Vector3; size: number }[]): THREE
         float tongue = a * 0.68 + b * 0.32;
         float body = 1.0 - abs(x) * (1.30 + 1.55 * y) - pow(y, 1.25) * 1.12;
         float f = clamp(body * 1.25 + (tongue - 0.52) * 1.25 * (0.35 + y), 0.0, 1.0) * smoothstep(0.0, 0.10, y) * smoothstep(1.0, 0.8, y);
-        vec3 c = mix(vec3(0.95, 0.12, 0.012), vec3(1.0, 0.42, 0.07), smoothstep(0.05, 0.42, f));
-        c = mix(c, vec3(1.0, 0.78, 0.36), smoothstep(0.38, 0.85, f));
-        gl_FragColor = vec4(c * smoothstep(0.02, 0.45, f) * (1.55 + 0.75 * uGlow), 1.0);
+        vec3 c = mix(vec3(0.95, 0.09, 0.008), vec3(1.0, 0.24, 0.022), smoothstep(0.05, 0.50, f));
+        c = mix(c, vec3(1.0, 0.44, 0.085), smoothstep(0.45, 0.95, f));
+        gl_FragColor = vec4(c * smoothstep(0.02, 0.45, f) * (1.7 - 0.55 * uGlow), 1.0);
       }`,
   });
   const mesh = new THREE.InstancedMesh(sheet, mat, at.length);

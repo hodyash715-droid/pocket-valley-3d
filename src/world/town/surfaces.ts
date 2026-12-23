@@ -160,14 +160,14 @@ export function createTownMaterial(): THREE.MeshStandardMaterial {
             vec2 e = vMetres;
             float curtain = smoothstep(0.42, 0.30, abs(e.x - 0.5)) * 0.65 + 0.35;
             float lamp = exp(-dot(e - vec2(0.5 + 0.2 * sin(vMat.y), 0.55), e - vec2(0.5, 0.55)) * 3.2);
-            townGlowNow = mix(vec3(1.0, 0.44, 0.13), vec3(1.0, 0.70, 0.36), lamp) * (0.35 + 1.35 * lamp) * curtain * vTint.r * (0.02 + 1.55 * uTownGlow) * (0.95 + 0.05 * sin(uTownTime * 2.3 + vMat.y));
+            townGlowNow = mix(vec3(1.0, 0.23, 0.035), vec3(1.0, 0.38, 0.08), lamp) * (0.32 + 0.78 * lamp) * curtain * vTint.r * (0.02 + 0.98 * uTownGlow) * (0.95 + 0.05 * sin(uTownTime * 2.3 + vMat.y));
             c = mix(vec3(0.018, 0.024, 0.030), vec3(0.10, 0.085, 0.07), (1.0 - curtain) * 0.8);
             townDat.xy = vec2(0.5) + (vec2(groundNoise(vAt.xy * 7.0 + vAt.z * 7.0), groundNoise(vAt.zy * 7.0 + 9.0 + vAt.x * 7.0)) - 0.5) * 0.09;
             townRough = 0.09;
           } else {
             bool ember = layer < -3.5;
             float beat = 0.90 + 0.10 * sin(uTownTime * 7.0 + vAt.x * 3.0) * sin(uTownTime * 4.3 + vAt.z);
-            townGlowNow = vTint.rgb * beat * (ember ? 2.4 * (0.4 + 0.9 * small) : 0.35 + 2.9 * uTownGlow);
+            townGlowNow = (ember ? vTint.rgb * 2.2 * (0.4 + 0.9 * small) : mix(vTint.rgb * 0.35, vec3(1.0, 0.35, 0.065) * 1.9, uTownGlow)) * beat;
             townRough = 0.4;
           }
           diffuseColor.rgb = c;

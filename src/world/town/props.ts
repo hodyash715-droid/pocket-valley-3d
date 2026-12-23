@@ -386,17 +386,17 @@ export function tidePillar(b: TownBuilder): void {
 
 /** A stand of basalt: six-sided columns that broke off at different heights; `h` is the tallest. */
 export function basalt(b: TownBuilder, h: number): void {
-  const R = 0.50;
-  for (const [i, j] of [[0, 0], [1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1], [2, -1], [-2, 1]]) {
-    const x = (i + j * 0.5) * R * 1.70, z = j * R * 1.47, d = Math.hypot(x, z);
-    const top = Math.max(0.5, h * (1 - d * 0.34) * (0.78 + b.rnd() * 0.34)), v = 0.78 + b.rnd() * 0.4;
-    b.wear({ layer: CLIFF, metres: 3.4, tint: [0.40 * v, 0.375 * v, 0.36 * v], weather: 0.42 });
-    // the drums a column is made of are never quite in line
+  const R = 0.36;
+  for (const [i, j] of [[0, 0], [1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1], [2, -1], [-2, 1], [1, 1], [-1, 2], [-2, 0], [2, 0], [0, -2], [1, -2], [0, 2], [-1, -1]]) {
+    const x = (i + j * 0.5) * R * 1.72, z = j * R * 1.49, d = Math.hypot(x, z);
+    const top = Math.max(0.4, h * (1 - d * 0.42) * (0.74 + b.rnd() * 0.40)), v = 0.76 + b.rnd() * 0.42;
+    b.wear({ layer: CLIFF, metres: 3.6, tint: [0.50 * v, 0.43 * v, 0.375 * v], weather: 0.40 });
+    // cross joints here and there; the drums are never quite in line
     let y = -0.3;
     while (y < top) {
-      const e = Math.min(top, y + 0.7 + b.rnd() * 1.1), r = R * (0.96 + b.rnd() * 0.05), ox = x + (b.rnd() - 0.5) * 0.05, oz = z + (b.rnd() - 0.5) * 0.05;
-      b.lathe(ox, oz, [[r * 0.96, y], [r, y + 0.05], [r, e - 0.05], [r * 0.95, e]], 6, { smooth: false });
-      if (e === top) b.within(new THREE.Matrix4().makeRotationZ((b.rnd() - 0.5) * 0.3).setPosition(ox, e, oz), () => { b.lathe(0, 0, [[r * 0.99, -0.06], [0.001, 0.03]], 6, { smooth: false }); });
+      const e = Math.min(top, y + 1.3 + b.rnd() * 2.2), r = R * (0.97 + b.rnd() * 0.05), ox = x + (b.rnd() - 0.5) * 0.035, oz = z + (b.rnd() - 0.5) * 0.035;
+      b.lathe(ox, oz, [[r * 0.975, y], [r, y + 0.03], [r, e - 0.03], [r * 0.96, e]], 6, { smooth: false });
+      if (e === top) b.within(new THREE.Matrix4().makeRotationZ((b.rnd() - 0.5) * 0.42).setPosition(ox, e, oz), () => { b.lathe(0, 0, [[r * 0.99, -0.08], [0.001, 0.02]], 6, { smooth: false }); });
       y = e;
     }
   }
