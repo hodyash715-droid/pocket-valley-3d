@@ -2,12 +2,13 @@ import * as THREE from 'three';
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import { getQualityLevel, onQualityChange, type QualityLevel } from '../rendering/quality';
 import { wetUniform } from '../rendering/pbrSurfaces';
-import { GROUND_NOISE, groundCover, MOSS_LIGHT } from '../rendering/groundCover';
+import { GROUND_NOISE, groundCover, MOSS_LIGHT, GRASS_ALPHA } from '../rendering/groundCover';
 import { isWaterMaterial } from '../rendering/realisticWater';
 import { WORLD_LAYOUT } from '../data/worldLayout';
 import { getGroundHeight } from './terrain';
 import { meadowState } from './meadowState';
 import { buildMeadowPlants, createFlowerBeds, plantMaterial } from './realisticFlowers';
+import { createWaterside } from './waterside';
 
 /**
  * Realistic picture (computers only): the valley's grass, blade by blade.
@@ -534,9 +535,6 @@ export function dressFieldFragment(shader: THREE.WebGLProgramParametersWithUnifo
     .replace('#include <dithering_fragment>', `#include <dithering_fragment>\ngl_FragColor.a = ${GRASS_ALPHA};`);
 }
 
-/** Tells the contact-shadow pass that this pixel is grass (see spareGrass in postfx.ts). */
-export const GRASS_ALPHA = 0.2;
-
 export type FieldUniforms = Record<string, THREE.IUniform>;
 
 function bladeMaterial(uniforms: FieldUniforms): THREE.MeshStandardMaterial {
@@ -619,6 +617,9 @@ export function createRealisticGrass(renderer: THREE.WebGLRenderer, scene: THREE
   }
   const beds = createFlowerBeds(meadowState.flowers, uniforms, getGroundHeight);
   group.add(beds.group);
+  // not listed under `materials`, so the water mirrors it
+  const waterside = createWaterside(meadowState.reeds, meadowState.pads, uniforms);
+  group.add(waterside.group);
   scene.add(group);
   if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__pvGrass = { maps, uniforms, group, BOUNDS, MASK_RES };
 
@@ -748,6 +749,7 @@ export function createRealisticGrass(renderer: THREE.WebGLRenderer, scene: THREE
       updatePress(dt, heroX, heroZ);
       pickTiles(camera);
       beds.update(uniforms.uEye.value, frustum);
+      waterside.update(uniforms.uEye.value, frustum);
     },
     setVisible(on) {
       shown = on;
@@ -760,6 +762,7 @@ export function createRealisticGrass(renderer: THREE.WebGLRenderer, scene: THREE
       mat.dispose();
       plantMat.dispose();
       beds.dispose();
+      waterside.dispose();
       pressMap.dispose();
       maps.ground.dispose();
       maps.info.dispose();

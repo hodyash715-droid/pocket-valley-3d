@@ -5,6 +5,11 @@ import { buildFeatheredPathRibbon } from './environment';
 import { createCloudBank, type CloudBank, type CloudSpot } from './cloudBank';
 import { isGateOpen, STORY_GATES } from './terrain';
 import type { Town } from './realisticTown';
+import { groundPhotosReady } from '../rendering/pbrSurfaces';
+import { meadowState } from './meadowState';
+import { shoreSand } from './shoreSand';
+import { REALISTIC } from '../rendering/quality';
+import { createRealisticWaterMaterial, registerWaterArea } from '../rendering/realisticWater';
 import { createCrowd, type Crowd } from './town/crowd';
 import { boulder, championsGate, cupStand, fallenStar, lavaFields, ropeBarrier, shrinePillar, stands, starCrystals, starHeart, type CrystalSpot } from './town/farlands';
 import { basalt, brazier, deck, tidePillar } from './town/props';
@@ -103,14 +108,20 @@ export function buildEasternRegions(textures: WorldTextureSet, town: Town | null
   const water = track(
     new THREE.MeshStandardMaterial({ color: 0x3c9be0, roughness: 0.12, metalness: 0.1, transparent: true, opacity: 0.88, emissive: 0x0d3b66, emissiveIntensity: 0.2 })
   );
-  const lake = new THREE.Mesh(track(new THREE.CircleGeometry(1, 48)), water);
+  const grown = groundPhotosReady(); // computers: real sand, reeds and lilies (shoreSand.ts, waterside.ts)
+  // computers: water that mirrors the mill, the trees and the sky
+  const mere = REALISTIC ? track(createRealisticWaterMaterial(new THREE.Vector3(0.4, 0.8, 0.3), 'mere')) : null;
+  if (mere) registerWaterArea({ box: new THREE.Box3(new THREE.Vector3(28, -0.2, -80), new THREE.Vector3(62, 0.2, -64)), mat: mere });
+  const lake = new THREE.Mesh(track(new THREE.CircleGeometry(1, REALISTIC ? 96 : 48)), mere ?? water);
   lake.rotation.x = -Math.PI / 2;
   lake.scale.set(17, 8, 1);
   lake.position.set(45, 0.05, -72);
   root.add(lake);
-  const sand = new THREE.Mesh(track(new THREE.CircleGeometry(1, 48)), std(0xe8d7a8));
+  const inOval = (a: number, b: number): string => `(length((w - vec2(45.0, -72.0)) / vec2(${a.toFixed(2)}, ${b.toFixed(2)})) - 1.0)`;
+  const sand = new THREE.Mesh(track(new THREE.CircleGeometry(1, grown ? 96 : 48)), grown ? track(shoreSand(`${inOval(17, 8)} * 9.5`, `-${inOval(19, 9.9)} * 11.5`)) : std(0xe8d7a8));
   sand.rotation.x = -Math.PI / 2;
-  sand.scale.set(18.5, 9.4, 1);
+  sand.scale.set(grown ? 19 : 18.5, grown ? 9.9 : 9.4, 1);
+  if (grown) sand.receiveShadow = true;
   sand.position.set(45, 0.04, -72);
   root.add(sand);
   // reeds and lily pads
@@ -121,12 +132,22 @@ export function buildEasternRegions(textures: WorldTextureSet, town: Town | null
     const x = 45 + Math.cos(a) * 17.5;
     const z = -72 + Math.sin(a) * 8.6;
     if (z > -64.2) continue;
+    if (grown) {
+      rand(), rand();
+      meadowState.reeds.push({ x: 45 + (x - 45) * 0.955, y: 0.02, z: -72 + (z + 72) * 0.93, r: 0.5 });
+      continue;
+    }
     const r = new THREE.Mesh(track(new THREE.CylinderGeometry(0.03, 0.05, 1 + rand() * 0.8, 5)), reed);
     r.position.set(x, 0.5, z);
     r.rotation.z = (rand() - 0.5) * 0.3;
     root.add(r);
   }
   for (let i = 0; i < 12; i++) {
+    if (grown) {
+      rand();
+      meadowState.pads.push({ x: 36 + rand() * 18, y: 0.06, z: -76 + rand() * 7, bloom: i % 2 === 0 });
+      continue;
+    }
     const p = new THREE.Mesh(track(new THREE.CircleGeometry(0.5 + rand() * 0.4, 12)), pad);
     p.rotation.x = -Math.PI / 2;
     p.position.set(36 + rand() * 18, 0.07, -76 + rand() * 7);

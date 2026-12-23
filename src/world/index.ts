@@ -533,6 +533,11 @@ export function createOverworld(
     impactLight.castShadow = false;
     scene.add(impactLight);
   }
+  /** The latest blow: how bright, where and which colour. */
+  const blow = { power: 0, at: new THREE.Vector3(), tint: new THREE.Color() };
+  /** Between blows the same light hangs over a night fight like moonlight through a gap in the clouds. */
+  const moonPool = { power: 0, at: new THREE.Vector3() };
+  const MOON_POOL = new THREE.Color(0xc9d8ff);
   let punchApplied = 0;
   let battleBulk = 1;
   let shakeClock = 0;
@@ -848,9 +853,9 @@ export function createOverworld(
     dust: spawnDust,
     impact(pos: THREE.Vector3, color: number, power: number) {
       if (!impactLight) return;
-      impactLight.position.set(pos.x, pos.y + 0.4, pos.z);
-      impactLight.color.setHex(color).lerp(WHITE_HOT, 0.35);
-      impactLight.intensity = Math.max(impactLight.intensity, 26 + 60 * power);
+      blow.at.set(pos.x, pos.y + 0.4, pos.z);
+      blow.tint.setHex(color).lerp(WHITE_HOT, 0.35);
+      blow.power = Math.max(blow.power, 26 + 60 * power);
       lensEvents.pending = { pos: pos.clone(), color, power };
     },
   };
@@ -2062,9 +2067,21 @@ export function createOverworld(
       // A heavy hit punches the lens in for a moment, on top of the eased field of view
       const punchNow = field.focus && cameraPunch > 0.004 ? cameraPunch * cameraPunch * 4.2 : 0;
       cameraPunch *= Math.exp(-6.5 * dt);
-      if (impactLight && impactLight.intensity > 0) {
-        impactLight.intensity *= Math.exp(-13 * dt);
-        if (impactLight.intensity < 0.05) impactLight.intensity = 0;
+      if (impactLight) {
+        blow.power *= Math.exp(-13 * dt);
+        if (blow.power < 0.05) blow.power = 0;
+        const night = field.focus ? THREE.MathUtils.clamp(1 - atmosphere.state.daylight * 1.6, 0, 1) : 0;
+        moonPool.power += (night * 58 - moonPool.power) * (1 - Math.exp(-2.2 * dt));
+        if (moonPool.power < 0.05) moonPool.power = 0;
+        if (field.focus) {
+          const f = field.focus, away = Math.max(0.5, Math.hypot(camera.position.x - f.x, camera.position.z - f.z));
+          moonPool.at.set(f.x + ((camera.position.x - f.x) / away) * 2.6, f.y + 5.4, f.z + ((camera.position.z - f.z) / away) * 2.6);
+        }
+        const share = blow.power / Math.max(0.001, blow.power + moonPool.power * 0.25);
+        impactLight.position.lerpVectors(moonPool.at, blow.at, share);
+        impactLight.color.lerpColors(MOON_POOL, blow.tint, share);
+        impactLight.intensity = blow.power * share + moonPool.power * (1 - share);
+        impactLight.distance = 11 + 6 * (1 - share);
       }
       const easedFov = camera.fov + punchApplied;
       if (Math.abs(easedFov - targetFov) > 0.02 || punchNow !== punchApplied) {

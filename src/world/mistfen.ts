@@ -3,6 +3,8 @@ import type { WorldTextureSet } from '../textures/proceduralTextures';
 import { WORLD_LAYOUT } from '../data/worldLayout';
 import { REALISTIC } from '../rendering/quality';
 import type { Town } from './realisticTown';
+import { groundPhotosReady } from '../rendering/pbrSurfaces';
+import { meadowState } from './meadowState';
 import { mushroomShapes, mushroomSkin, stormRod, walkEdge } from './town/farlands';
 import { deck } from './town/props';
 import { createRealisticWaterMaterial, registerWaterArea } from '../rendering/realisticWater';
@@ -124,6 +126,7 @@ export function buildMistfen(textures: WorldTextureSet, town: Town | null = null
   const reedGeo = track(new THREE.CylinderGeometry(0.03, 0.05, 1, 5));
   const tailGeo = track(new THREE.CapsuleGeometry(0.07, 0.22, 2, 6));
   const lotusGeo = track(new THREE.ConeGeometry(0.16, 0.18, 7));
+  const grown = groundPhotosReady(); // computers: real reeds and lilies grow there instead (waterside.ts)
   for (const p of POOLS) {
     const rim = add(circle, mud, p.x, 0.03, p.z);
     rim.rotation.x = -Math.PI / 2;
@@ -135,6 +138,11 @@ export function buildMistfen(textures: WorldTextureSet, town: Town | null = null
       const a = rand() * Math.PI * 2;
       const r = rand() * 0.75;
       const s = 0.32 + rand() * 0.22;
+      if (grown) {
+        rand();
+        meadowState.pads.push({ x: p.x + Math.cos(a) * r * p.w * 0.4, y: 0.066, z: p.z + Math.sin(a) * r * p.d * 0.4, bloom: i % 3 === 0 });
+        continue;
+      }
       const pad = add(padGeo, padMat, p.x + Math.cos(a) * r * p.w * 0.4, 0.075, p.z + Math.sin(a) * r * p.d * 0.4);
       pad.rotation.set(-Math.PI / 2, 0, rand() * 6);
       pad.scale.setScalar(s);
@@ -145,6 +153,11 @@ export function buildMistfen(textures: WorldTextureSet, town: Town | null = null
       const x = p.x + Math.cos(a) * p.w * 0.5;
       const z = p.z + Math.sin(a) * p.d * 0.52;
       const h = 0.9 + rand() * 0.8;
+      if (grown) {
+        rand();
+        meadowState.reeds.push({ x: p.x + Math.cos(a) * p.w * 0.47, y: 0.02, z: p.z + Math.sin(a) * p.d * 0.49, r: 0.34 });
+        continue;
+      }
       const reed = add(reedGeo, reedMat, x, h / 2, z);
       reed.scale.y = h;
       reed.rotation.z = (rand() - 0.5) * 0.25;

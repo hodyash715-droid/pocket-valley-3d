@@ -7,7 +7,7 @@ import { dressFieldFragment, FIELD_VERT, seeded, type FieldUniforms } from './re
  */
 
 /** Growing list of triangles. `at` = place along the stem (0 = ground .. 1 = tip) the corner hangs on. */
-class PlantMesh {
+export class PlantMesh {
   /** Coarse plants (seen from afar) use far fewer triangles for the same shape. */
   constructor(private coarse = false) {}
   pos: number[] = [];
@@ -49,7 +49,7 @@ class PlantMesh {
   }
 }
 
-const rgb = (hex: number, k = 1): THREE.Color => new THREE.Color(hex).multiplyScalar(k);
+export const rgb = (hex: number, k = 1): THREE.Color => new THREE.Color(hex).multiplyScalar(k);
 const STEM = rgb(0x4d7a2c);
 const LEAF = rgb(0x4a7d2d);
 
@@ -79,7 +79,7 @@ interface Petals {
   rise: number; curl: number; blunt?: number; rows?: number; y?: number; turn?: number; at?: number;
   inner: THREE.Color; outer: THREE.Color;
 }
-function petals(m: PlantMesh, p: Petals, rnd: () => number): void {
+export function petals(m: PlantMesh, p: Petals, rnd: () => number): void {
   const rows = p.rows ?? 3;
   for (let i = 0; i < p.n; i++) {
     const a = (i / p.n) * Math.PI * 2 + (p.turn ?? 0) + (rnd() - 0.5) * (1.6 / p.n), len = p.len * (0.9 + rnd() * 0.2), rise = p.rise + (rnd() - 0.5) * 0.25;
@@ -103,7 +103,7 @@ function petals(m: PlantMesh, p: Petals, rnd: () => number): void {
 }
 
 /** Round heart of a flower. */
-function dome(m: PlantMesh, radius: number, height: number, low: THREE.Color, high: THREE.Color, rows: number, sides: number, y = 0, at = 1): void {
+export function dome(m: PlantMesh, radius: number, height: number, low: THREE.Color, high: THREE.Color, rows: number, sides: number, y = 0, at = 1): void {
   m.sheet(rows, sides, (r, c) => {
     const a = c * Math.PI * 2, t = (1 - r) * Math.PI * 0.55;
     return new THREE.Vector3(Math.cos(a) * Math.sin(t) * radius, y + Math.cos(t) * height, Math.sin(a) * Math.sin(t) * radius);
@@ -155,10 +155,23 @@ function meadowPlant(kind: number, rnd: () => number, coarse: boolean): PlantMes
     const straw = rgb([0xb79a5c, 0xa8925c, 0x9a7f66][Math.floor(rnd() * 3)]);
     stem(m, 0.0024, 4, rgb(0x7d8a45));
     const fat = 0.006 + rnd() * 0.005, from = 0.8 + rnd() * 0.05;
-    m.sheet(4, 4, (r, c) => {
-      const a = c * Math.PI * 2, w = fat * Math.sin(Math.PI * (0.06 + 0.9 * r));
-      return new THREE.Vector3(Math.cos(a) * w, 0, Math.sin(a) * w);
-    }, (r) => straw.clone().multiplyScalar(0.75 + 0.35 * r), (r) => from + (1.0 - from) * r, 0.2);
+    if (coarse) {
+      m.sheet(4, 4, (r, c) => {
+        const a = c * Math.PI * 2, w = fat * Math.sin(Math.PI * (0.06 + 0.9 * r));
+        return new THREE.Vector3(Math.cos(a) * w, 0, Math.sin(a) * w);
+      }, (r) => straw.clone().multiplyScalar(0.75 + 0.35 * r), (r) => from + (1.0 - from) * r, 0.2);
+    } else {
+      // two rows of small husks up the stalk, each a little boat with a paler keel
+      const n = 13, face = rnd() * Math.PI;
+      for (let i = 0; i < n; i++) {
+        const t = i / (n - 1), at = from + (1 - from) * t * 0.93, a = face + (i % 2) * Math.PI + (rnd() - 0.5) * 0.7, size = fat * (1.5 - 0.75 * t) * (0.85 + rnd() * 0.3);
+        const d = new THREE.Vector3(Math.cos(a), 0, Math.sin(a)), side = new THREE.Vector3(-d.z, 0, d.x), tone = 0.8 + rnd() * 0.35;
+        m.sheet(2, 2, (r, c) => {
+          const open = r === 0 ? 0.25 : r === 1 ? 0 : 1, mid = c === 0.5;
+          return d.clone().multiplyScalar(size * (0.25 + 1.1 * r + (mid ? 0.55 * open : 0))).add(side.clone().multiplyScalar(size * 0.8 * open * (c - 0.5) * 2)).setY(size * 3.4 * r);
+        }, (r, c) => straw.clone().multiplyScalar(tone * (c === 0.5 ? 1.2 : 0.8) * (0.75 + 0.4 * r)), () => at, 0.25);
+      }
+    }
     for (let i = 0; i < (coarse ? 4 : 11); i++) { // awns
       const a = rnd() * Math.PI * 2, at = from + (1 - from) * rnd() * 0.95, l = 0.028 + rnd() * 0.022;
       const d = new THREE.Vector3(Math.cos(a), 0, Math.sin(a)), s = new THREE.Vector3(-d.z, 0, d.x);
@@ -220,7 +233,7 @@ export function buildMeadowPlants(tiles: THREE.InstancedBufferAttribute, what: '
   const rnd = seeded(what === 'heads' ? 90210 : 4711);
   const parts: { mesh: PlantMesh; place: number[]; shape: number[] }[] = [];
   const sow = (kind: number, n: number): void => {
-    for (let i = 0; i < n; i++) parts.push({ mesh: meadowPlant(kind, rnd, coarse), place: [rnd(), rnd(), rnd() * Math.PI * 2, rnd()], shape: [rnd(), 0.08 + rnd() * 0.3, rnd(), kind] });
+    for (let i = 0; i < n; i++) parts.push({ mesh: meadowPlant(kind, seeded(kind * 7001 + i * 131 + 3), coarse), place: [rnd(), rnd(), rnd() * Math.PI * 2, rnd()], shape: [rnd(), 0.08 + rnd() * 0.3, rnd(), kind] });
   };
   if (what === 'heads') sow(0, 44);
   else [9, 8, 8, 7].forEach((n, i) => sow(i + 1, n));
@@ -310,48 +323,40 @@ export function plantMaterial(uniforms: FieldUniforms, bed = false): THREE.MeshS
 
 export interface FlowerSpot { x: number; y: number; z: number; scale: number; phase: number }
 
-const roll = (x: number, z: number, k: number): number => {
+export const roll = (x: number, z: number, k: number): number => {
   const s = Math.sin(x * 12.9898 + z * 78.233 + k * 37.719) * 43758.5453;
   return s - Math.floor(s);
 };
 
-/** Metres to the last flower of the beds, and to the last one drawn in full detail. */
-const BED_REACH = 60;
-const BED_FINE = 13;
+/** One plant of a bed: where it stands, how tall it grows and which of the bed's shapes it has. */
+export interface BedPlant { x: number; y: number; z: number; turn: number; tall: number; seed: number; shape: number }
+export interface Beds { group: THREE.Group; materials: THREE.Material[]; update(eye: THREE.Vector3, view: THREE.Frustum): void; dispose(): void }
 
-/** The flower beds: three plants per flower of the painted beds, grouped by kind as gardeners sow them. */
-export function createFlowerBeds(spots: FlowerSpot[], uniforms: FieldUniforms, height: (x: number, z: number) => number): { group: THREE.Group; materials: THREE.Material[]; update(eye: THREE.Vector3, view: THREE.Frustum): void; dispose(): void } {
+/**
+ * Plants that keep to their spots, drawn once per shape. `reach` = metres to the last plant,
+ * `fine` = metres to the last one in full detail.
+ */
+export function createBeds(name: string, plants: BedPlant[], shapeCount: number, shapeOf: (shape: number, coarse: boolean) => PlantMesh, uniforms: FieldUniforms, reach: number, fine: number): Beds {
   const group = new THREE.Group();
-  group.name = 'FlowerBeds';
+  group.name = `${name}s`;
   const mat = plantMaterial(uniforms, true);
-  const plants: { x: number; y: number; z: number; turn: number; tall: number; seed: number; shape: number }[] = [];
-  spots.forEach((s, i) => {
-    for (let k = 0; k < 3; k++) {
-      const a = roll(s.x, s.z, k) * Math.PI * 2, r = k === 0 ? 0 : 0.12 + roll(s.x, s.z, k + 5) * 0.3;
-      const x = s.x + Math.cos(a) * r, z = s.z + Math.sin(a) * r;
-      // neighbours mostly share a kind
-      const kind = roll(s.x, s.z, 11 + k) < 0.3 ? Math.floor(roll(x, z, 21) * FLOWER_KINDS) : i % FLOWER_KINDS;
-      const shape = (kind % FLOWER_KINDS) * 2 + (roll(x, z, 31) < 0.5 ? 0 : 1);
-      plants.push({ x, y: height(x, z), z, turn: roll(x, z, 41) * Math.PI * 2, tall: 0.38 + 0.2 * roll(x, z, 51) * s.scale, seed: roll(x, z, 61), shape });
-    }
-  });
   const make = (shape: number, coarse: boolean) => {
     const n = Math.max(1, plants.filter((p) => p.shape === shape).length);
-    const geo = toGeometry([{ mesh: bedFlower(Math.floor(shape / 2), shape, coarse), place: [0, 0, 0, 0], shape: [0, 0, 0, 0] }]);
+    const geo = toGeometry([{ mesh: shapeOf(shape, coarse), place: [0, 0, 0, 0], shape: [0, 0, 0, 0] }]);
     const spot = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(THREE.DynamicDrawUsage) as THREE.InstancedBufferAttribute;
     const grow = new THREE.InstancedBufferAttribute(new Float32Array(n * 2), 2).setUsage(THREE.DynamicDrawUsage) as THREE.InstancedBufferAttribute;
     geo.setAttribute('aSpot', spot);
     geo.setAttribute('aGrow', grow);
     const mesh = new THREE.Mesh(geo, mat);
-    mesh.name = `FlowerBed${shape}${coarse ? 'Far' : ''}`;
+    mesh.name = `${name}${shape}${coarse ? 'Far' : ''}`;
     mesh.frustumCulled = false;
     mesh.receiveShadow = true;
     mesh.matrixAutoUpdate = false;
     group.add(mesh);
     return { geo, mesh, spot, grow, count: 0 };
   };
-  const shapes = Array.from({ length: FLOWER_KINDS * 2 }, (_, k) => [make(k, false), make(k, true)]);
-  const ball = new THREE.Sphere(new THREE.Vector3(), 0.4);
+  const shapes = Array.from({ length: shapeCount }, (_, k) => [make(k, false), make(k, true)]);
+  const ball = new THREE.Sphere();
   return {
     group,
     materials: [mat],
@@ -359,12 +364,13 @@ export function createFlowerBeds(spots: FlowerSpot[], uniforms: FieldUniforms, h
       for (const pair of shapes) for (const d of pair) d.count = 0;
       for (const p of plants) {
         const off = Math.hypot(p.x - eye.x, p.z - eye.z);
-        if (off > BED_REACH || off < 1.5) continue;
-        ball.center.set(p.x, p.y + 0.25, p.z);
+        if (off > reach || off < 1.5) continue;
+        ball.center.set(p.x, p.y + p.tall * 0.5, p.z);
+        ball.radius = Math.max(0.4, p.tall * 0.7);
         if (!view.intersectsSphere(ball)) continue;
-        const d = shapes[p.shape][off < BED_FINE ? 0 : 1];
+        const d = shapes[p.shape][off < fine ? 0 : 1];
         // the last ones shrink away instead of vanishing
-        const grown = p.tall * (1 - THREE.MathUtils.smoothstep(off, BED_REACH * 0.8, BED_REACH)) * THREE.MathUtils.smoothstep(off, 1.5, 3);
+        const grown = p.tall * (1 - THREE.MathUtils.smoothstep(off, reach * 0.8, reach)) * THREE.MathUtils.smoothstep(off, 1.5, 3);
         d.spot.setXYZW(d.count, p.x, p.y, p.z, p.turn);
         d.grow.setXY(d.count++, grown, p.seed);
       }
@@ -384,4 +390,20 @@ export function createFlowerBeds(spots: FlowerSpot[], uniforms: FieldUniforms, h
       mat.dispose();
     },
   };
+}
+
+/** The flower beds: three plants per flower of the painted beds, grouped by kind as gardeners sow them. */
+export function createFlowerBeds(spots: FlowerSpot[], uniforms: FieldUniforms, height: (x: number, z: number) => number): Beds {
+  const plants: BedPlant[] = [];
+  spots.forEach((s, i) => {
+    for (let k = 0; k < 3; k++) {
+      const a = roll(s.x, s.z, k) * Math.PI * 2, r = k === 0 ? 0 : 0.12 + roll(s.x, s.z, k + 5) * 0.3;
+      const x = s.x + Math.cos(a) * r, z = s.z + Math.sin(a) * r;
+      // neighbours mostly share a kind
+      const kind = roll(s.x, s.z, 11 + k) < 0.3 ? Math.floor(roll(x, z, 21) * FLOWER_KINDS) : i % FLOWER_KINDS;
+      const shape = (kind % FLOWER_KINDS) * 2 + (roll(x, z, 31) < 0.5 ? 0 : 1);
+      plants.push({ x, y: height(x, z), z, turn: roll(x, z, 41) * Math.PI * 2, tall: 0.38 + 0.2 * roll(x, z, 51) * s.scale, seed: roll(x, z, 61), shape });
+    }
+  });
+  return createBeds('FlowerBed', plants, FLOWER_KINDS * 2, (shape, coarse) => bedFlower(Math.floor(shape / 2), shape, coarse), uniforms, 60, 13);
 }

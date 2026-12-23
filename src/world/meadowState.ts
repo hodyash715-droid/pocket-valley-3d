@@ -11,4 +11,7 @@ export const meadowState = {
   roamers: [] as THREE.Vector3[],
   /** Where the flower beds bloom. */
   flowers: [] as { x: number; y: number; z: number; scale: number; phase: number }[],
+  /** Reeds and water lilies stand here, `r` metres round the spot (waterside.ts). */
+  reeds: [] as { x: number; y: number; z: number; r: number }[],
+  pads: [] as { x: number; y: number; z: number; bloom: boolean }[],
 };

@@ -12,9 +12,9 @@ import { AIR_FOG_GLSL } from '../world/realisticBackdrop';
  * Phones never load any of this: they keep the painted water.
  */
 
-export type RealisticWaterMode = 'lake' | 'pond' | 'fountain' | 'sea' | 'marsh';
+export type RealisticWaterMode = 'lake' | 'pond' | 'fountain' | 'sea' | 'marsh' | 'mere';
 
-const MODE_INDEX: Record<RealisticWaterMode, number> = { lake: 0, pond: 1, fountain: 2, sea: 3, marsh: 4 };
+const MODE_INDEX: Record<RealisticWaterMode, number> = { lake: 0, pond: 1, fountain: 2, sea: 3, marsh: 4, mere: 5 };
 
 /** All the realistic water materials, so the shared mirror and sky map reach each one. */
 const waterMaterials = new Set<THREE.ShaderMaterial>();
@@ -86,6 +86,13 @@ export function createRealisticWaterMaterial(sunDir: THREE.Vector3, mode: Realis
   sharedSky.uSunDir.value.copy(sunDir).normalize();
   const mat = new THREE.ShaderMaterial({
     transparent: true,
+    // colour blends as usual; the alpha left behind tells the contact-shadow pass to skip open water
+    // (it would draw black lines between lily pads and round every reed)
+    blending: THREE.CustomBlending,
+    blendSrc: THREE.SrcAlphaFactor,
+    blendDst: THREE.OneMinusSrcAlphaFactor,
+    blendSrcAlpha: THREE.ZeroFactor,
+    blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
     defines: { ...cubeUvDefines(sharedEnv.texture.value) },
     uniforms: {
       // time, sun and fog are one shared set: the valley's water updates them for every sea and pool
@@ -172,12 +179,6 @@ export function createRealisticWaterMaterial(sunDir: THREE.Vector3, mode: Realis
         float bodyScale = 1.0;
         if (uMode < 0.5) {
           shoreDist = max(0.0, vWorldPos.z - 21.85);
-          float pierMask = step(-10.6, vWorldPos.x) * step(vWorldPos.x, -5.4) * step(vWorldPos.z, 25.4);
-          if (pierMask > 0.5) {
-            float dxPier = min(abs(vWorldPos.x + 10.2), abs(vWorldPos.x + 5.8));
-            float dzPier = max(0.0, 25.1 - vWorldPos.z);
-            shoreDist = min(shoreDist, min(dxPier, dzPier));
-          }
         } else if (uMode < 1.5) {
           shoreDist = max(0.0, (1.0 - length(vUv - 0.5) * 2.0) * 3.25);
           bodyScale = 0.45;
@@ -188,15 +189,20 @@ export function createRealisticWaterMaterial(sunDir: THREE.Vector3, mode: Realis
           vec2 e = (p - uCenter) / vec2(58.0, 56.0);
           shoreDist = max(0.0, (length(e) - 1.0) * 57.0);
           bodyScale = 1.8;
-        } else {
+        } else if (uMode < 4.5) {
           shoreDist = max(0.0, (1.0 - length(vUv - 0.5) * 2.0) * 2.2);
           bodyScale = 0.28;
+        } else {
+          vec2 e = (vUv - 0.5) * 2.0;
+          float l = max(length(e), 0.001);
+          shoreDist = max(0.0, (1.0 - l) * length(e / l * vec2(17.0, 8.0)));
+          bodyScale = 0.7;
         }
         float depthT = smoothstep(0.0, uMode > 2.5 && uMode < 3.5 ? 7.0 : 3.6, shoreDist);
 
         // ---- waves: a few wind-driven trains plus fine ruffles, calmer on small water ----
         vec2 g = vec2(0.0);
-        float wind = uMode < 0.5 ? 1.0 : uMode < 1.5 ? 0.55 : uMode < 2.5 ? 0.35 : uMode < 3.5 ? 1.35 : 0.3;
+        float wind = uMode < 0.5 ? 1.0 : uMode < 1.5 ? 0.55 : uMode < 2.5 ? 0.35 : uMode < 3.5 ? 1.35 : uMode < 4.5 ? 0.3 : 0.62;
         float waveLen = uMode > 2.5 && uMode < 3.5 ? 1.8 : 1.0;
         waveTrain(g, p, vec2(1.0, 0.35), 9.0 * waveLen, 0.05 * wind, 0.0, fp);
         waveTrain(g, p, vec2(0.8, -0.6), 5.3 * waveLen, 0.06 * wind, 1.7, fp);
@@ -238,8 +244,9 @@ export function createRealisticWaterMaterial(sunDir: THREE.Vector3, mode: Realis
         vec3 sunE = uSunColor * max(L.y, 0.0);
 
         // ---- the water body: sand under the shallows, deep green-blue further out ----
-        vec3 deepAlb = uMode > 3.5 ? vec3(0.006, 0.011, 0.006) : uMode > 2.5 ? vec3(0.004, 0.02, 0.03) : vec3(0.005, 0.026, 0.032);
-        vec3 shallowAlb = uMode > 3.5 ? vec3(0.022, 0.026, 0.013) : uMode > 1.5 && uMode < 2.5 ? vec3(0.08, 0.1, 0.1) : vec3(0.085, 0.12, 0.095);
+        bool marsh = uMode > 3.5 && uMode < 4.5;
+        vec3 deepAlb = marsh ? vec3(0.006, 0.011, 0.006) : uMode > 2.5 ? vec3(0.004, 0.02, 0.03) : vec3(0.005, 0.026, 0.032);
+        vec3 shallowAlb = marsh ? vec3(0.022, 0.026, 0.013) : uMode > 1.5 && uMode < 2.5 ? vec3(0.08, 0.1, 0.1) : vec3(0.085, 0.12, 0.095);
         // light dancing on the sand bottom
         float caus = vnoise(p * 1.7 + g * 2.0 + vec2(uTime * 0.3, -uTime * 0.2));
         caus = pow(1.0 - abs(caus * 2.0 - 1.0), 6.0) * (1.0 - depthT) * fine;
@@ -281,7 +288,7 @@ export function createRealisticWaterMaterial(sunDir: THREE.Vector3, mode: Realis
         float foamBand = 1.0 - smoothstep(0.0, 0.25 + surge * 0.45, shoreDist);
         float foamTrail = smoothstep(0.6, 0.85, sin(shoreDist * 4.0 - uTime * 1.4 + lace * 3.0)) * (1.0 - smoothstep(0.3, 1.6, shoreDist)) * 0.5;
         float foam = clamp((foamBand * 0.9 + foamTrail) * smoothstep(0.08, 0.32, lace + foamBand * 0.3), 0.0, 1.0);
-        foam *= uMode > 3.5 ? 0.0 : uMode > 1.5 && uMode < 2.5 ? 0.35 : 1.0;
+        foam *= marsh ? 0.0 : uMode > 4.5 ? 0.3 : uMode > 1.5 && uMode < 2.5 ? 0.35 : 1.0;
         col = mix(col, vec3(0.72) * (skyIrr + sunE * 0.8), foam * 0.85);
 
         // ---- distance fog, as the rest of the world gets ----

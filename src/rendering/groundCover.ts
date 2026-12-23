@@ -42,6 +42,8 @@ ${MOSS_BOULDERS.map(([x, z, s]) => `  m = vec3(${x.toFixed(2)}, ${z.toFixed(2)},
 }
 `;
 
+/** Tells the contact-shadow pass that this pixel is grass (see spareGrass in postfx.ts). */
+export const GRASS_ALPHA = 0.2;
 
 /** Shared noise, and where a path ends: the ground and the grass must agree on it to the centimetre. */
 export const GROUND_NOISE = /* glsl */ `

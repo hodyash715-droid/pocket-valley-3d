@@ -10,10 +10,12 @@ import { createRealisticTrees, type RealisticTrees } from './realisticTrees';
 import { groundCover, MOSS_BOULDERS } from '../rendering/groundCover';
 import { groundPhotosReady } from '../rendering/pbrSurfaces';
 import { meadowState } from './meadowState';
+import { shoreSand } from './shoreSand';
 import { createStones, earthBank, type StoneSpot } from './realisticStones';
 import { REALISTIC } from '../rendering/quality';
 import type { Town } from './realisticTown';
 import { fallingWater } from './town/fallingWater';
+import { wovenRug } from './town/rug';
 import { fountain, railFence, signpost, stoneLantern, trailPost } from './town/props';
 import { createRealisticWaterMaterial, registerWaterArea } from '../rendering/realisticWater';
 import { createAmbientLife } from './ambientLife';
@@ -1281,7 +1283,7 @@ export function buildWorldEnvironment(textures: WorldTextureSet, town: Town | nu
     bumpScale: 0.03,
     roughness: 0.92,
   });
-  const southBeach = new THREE.Mesh(new THREE.BoxGeometry(72, 0.12, 2.3), sandMat);
+  const southBeach = new THREE.Mesh(new THREE.BoxGeometry(72, 0.12, 2.3), realGround ? shoreSand('(21.35 - w.y)', null) : sandMat);
   southBeach.position.set(0, -0.02, 20.8);
   southBeach.receiveShadow = true;
   root.add(southBeach);
@@ -1427,6 +1429,10 @@ export function buildWorldEnvironment(textures: WorldTextureSet, town: Town | nu
     );
     pad.position.set(lx, 0.075, lz);
     pad.rotation.y = rand() * Math.PI * 2;
+    if (realGround) {
+      meadowState.pads.push({ x: pondDef.x + lx, y: 0.05, z: pondDef.z + lz, bloom: hasFlower });
+      continue;
+    }
     pondGroup.add(pad);
     if (hasFlower) {
       const lotusG = new THREE.Group();
@@ -1457,7 +1463,13 @@ export function buildWorldEnvironment(textures: WorldTextureSet, town: Town | nu
     stem.rotation.z = (rand() - 0.5) * 0.18;
     const top = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.22, 4, 6), cattailTopMat);
     top.position.set(rx, 1.25, rz);
-    pondGroup.add(stem, top);
+    if (!realGround) pondGroup.add(stem, top);
+  }
+  // computers: clumps in the shallows and behind the stones (waterside.ts), open towards the trail
+  if (realGround) {
+    for (const [a, r] of [[1.75, 2.7], [2.15, 2.55], [2.5, 2.75], [2.95, 2.5], [3.35, 2.7], [3.8, 2.6], [4.2, 2.7], [4.55, 2.75], [2.0, 4.05], [2.75, 4.1], [3.6, 4.15], [4.35, 4.0]]) {
+      meadowState.reeds.push({ x: pondDef.x + Math.cos(a) * r, y: r > 3.2 ? 0.02 : -0.02, z: pondDef.z + Math.sin(a) * r, r: 0.3 });
+    }
   }
   root.add(pondGroup);
 
@@ -1847,7 +1859,11 @@ export function buildWorldEnvironment(textures: WorldTextureSet, town: Town | nu
   const daisRunner = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.03, 4.2), runnerMat);
   daisRunner.position.set(0, 1.82, -93.1);
   daisRunner.receiveShadow = true;
-  root.add(daisRunner);
+  if (town) {
+    const rug = wovenRug(2.9, 4.5);
+    rug.position.set(0, 1.838, -93.1);
+    root.add(rug);
+  } else root.add(daisRunner);
 
   // Towering rocky canyon walls framing Stonecrest Hall Summit
   const cliffPieces = ['mountain_A', 'mountain_B', 'mountain_C', 'mountain_A_grass', 'mountain_B_grass', 'mountain_C_grass'];
