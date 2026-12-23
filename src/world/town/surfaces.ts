@@ -238,6 +238,7 @@ export function createRockMaterial(): THREE.MeshStandardMaterial {
           float dry = groundNoise(vAt.xz * 0.45);
           vec3 grass = texture(uTownTurf, vec3(vAt.xz * 0.42, 0.0)).rgb * mix(vec3(0.72, 0.86, 0.46), vec3(0.98, 0.94, 0.56), dry);
           vec3 moss = mix(vec3(0.045, 0.062, 0.016), vec3(0.13, 0.155, 0.040), groundNoise(vAt.xz * 29.0 + vAt.y * 23.0));
+          c *= vec3(1.07, 0.975, 0.93); // shade in this valley is lit green by the grass and blue by the sky
           c = mix(c, moss, smoothstep(0.42, 0.64, lie) * 0.6 * smoothstep(0.34, 0.66, mid + 0.08));
           c = mix(c, grass, turf);
           float high = vShade.y * 12.0;

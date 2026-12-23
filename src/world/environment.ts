@@ -13,7 +13,8 @@ import { meadowState } from './meadowState';
 import { createStones, earthBank, type StoneSpot } from './realisticStones';
 import { REALISTIC } from '../rendering/quality';
 import type { Town } from './realisticTown';
-import { railFence, signpost, stoneLantern, trailPost } from './town/props';
+import { fallingWater } from './town/fallingWater';
+import { fountain, railFence, signpost, stoneLantern, trailPost } from './town/props';
 import { createRealisticWaterMaterial, registerWaterArea } from '../rendering/realisticWater';
 import { createAmbientLife } from './ambientLife';
 import { getGroundHeight, isInsideStoryGate, isWithinWalkableZones } from './terrain';
@@ -1473,7 +1474,7 @@ export function buildWorldEnvironment(textures: WorldTextureSet, town: Town | nu
   outerBasin.position.y = 0.27;
   outerBasin.castShadow = true;
   outerBasin.receiveShadow = true;
-  fountainGroup.add(outerBasin);
+  if (!town) fountainGroup.add(outerBasin);
 
   const basinWater = new THREE.Mesh(new THREE.CircleGeometry(1.24, 20), fountainWaterMat);
   basinWater.rotation.x = -Math.PI / 2;
@@ -1483,20 +1484,27 @@ export function buildWorldEnvironment(textures: WorldTextureSet, town: Town | nu
   const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.38, 1.3, 12), fStoneMat);
   pedestal.position.y = 0.74;
   pedestal.castShadow = true;
-  fountainGroup.add(pedestal);
+  if (!town) fountainGroup.add(pedestal);
 
   const upperBowl = new THREE.Mesh(new THREE.CylinderGeometry(0.74, 0.32, 0.28, 14), fStoneMat);
   upperBowl.position.y = 1.28;
   upperBowl.castShadow = true;
-  fountainGroup.add(upperBowl);
+  if (!town) fountainGroup.add(upperBowl);
 
   const finial = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), fStoneMat);
   finial.position.y = 1.6;
-  fountainGroup.add(finial);
+  if (!town) fountainGroup.add(finial);
+  if (town) {
+    town.craft(0, 0.06, -56, 0, fountain);
+    const bowlWater = new THREE.Mesh(new THREE.CircleGeometry(0.69, 24), fountainWaterMat);
+    bowlWater.rotation.x = -Math.PI / 2;
+    bowlWater.position.y = 1.475;
+    fountainGroup.add(bowlWater, fallingWater(0.785, 1.50, 0.90, 0.51));
+  }
 
   const fountainDrops: { mesh: THREE.Mesh; angle: number; phase: number }[] = [];
   const dropMat = new THREE.MeshBasicMaterial({ color: 0xcdf4ff, transparent: true, opacity: 0.85 });
-  const dropGeo = new THREE.SphereGeometry(0.065, 6, 6);
+  const dropGeo = new THREE.SphereGeometry(town ? 0.018 : 0.065, 6, 6);
   for (let i = 0; i < 16; i++) {
     const drop = new THREE.Mesh(dropGeo, dropMat);
     fountainGroup.add(drop);
@@ -1515,7 +1523,7 @@ export function buildWorldEnvironment(textures: WorldTextureSet, town: Town | nu
       new THREE.MeshStandardMaterial({ color: fRingColors[i % fRingColors.length], roughness: 0.58 })
     );
     petal.position.set(Math.cos(a) * 1.58, 0.14, Math.sin(a) * 1.58);
-    fountainGroup.add(petal);
+    if (!town) fountainGroup.add(petal);
   }
   root.add(fountainGroup);
 
@@ -2573,7 +2581,7 @@ export function buildWorldEnvironment(textures: WorldTextureSet, town: Town | nu
       for (const d of fountainDrops) {
         const t = (elapsed * 1.15 + d.phase) % 1;
         const r = t * 0.92;
-        const h = 1.62 + t * 0.72 - t * t * 1.85;
+        const h = (town ? 1.86 : 1.62) + t * 0.72 - t * t * 1.85;
         d.mesh.position.set(Math.cos(d.angle) * r, Math.max(0.52, h), Math.sin(d.angle) * r);
         const s = 0.7 + Math.sin(t * Math.PI) * 0.6;
         d.mesh.scale.setScalar(s);

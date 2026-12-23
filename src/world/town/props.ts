@@ -401,3 +401,33 @@ export function basalt(b: TownBuilder, h: number): void {
     }
   }
 }
+
+/** The fountain of the market square, as wide and as high as its simple forerunner. The water is the caller's. */
+export function fountain(b: TownBuilder): void {
+  const cut = (k = 1, weather = 0.42): void => { b.wear({ layer: CLIFF, metres: 3, tint: [1.02 * k, 0.98 * k, 0.90 * k], weather }); };
+  const n = 12;
+  // a step, a wall of dressed stones, a rim worn round by elbows
+  for (let i = 0; i < n; i++) b.moved(0, 0, 0, ((i + 0.5) / n) * 6.2832, () => {
+    cut(0.80 + b.rnd() * 0.18, 0.5); b.box(0, 0.05, 1.52, 0.898, 0.14, 0.34);
+    cut(0.88 + b.rnd() * 0.2, 0.45); b.box(0, 0.30, 1.36, 0.776, 0.38, 0.20);
+  });
+  cut(1, 0.5); b.lathe(0, 0, [[1.45, 0.48], [1.53, 0.52], [1.54, 0.58], [1.49, 0.63], [1.30, 0.63], [1.25, 0.58]], 40);
+  cut(0.6, 0.2); b.lathe(0, 0, [[1.25, 0.20], [1.25, 0.60]], 32, { inside: true });
+  // a turned baluster carries the bowl
+  cut(1, 0.45); b.box(0, 0.42, 0, 0.72, 0.42, 0.72);
+  b.lathe(0, 0, [[0.33, 0.62], [0.35, 0.68], [0.24, 0.76], [0.18, 0.84], [0.24, 0.98], [0.26, 1.06], [0.17, 1.17], [0.20, 1.22]], 22);
+  b.lathe(0, 0, [[0.20, 1.21], [0.44, 1.26], [0.66, 1.35], [0.76, 1.46], [0.79, 1.49], [0.77, 1.52], [0.70, 1.51], [0.66, 1.44]], 34);
+  // the crown: a bud of stone with leaves
+  b.lathe(0, 0, [[0.17, 1.42], [0.13, 1.50], [0.085, 1.58], [0.08, 1.62], [0.125, 1.65], [0.13, 1.67], [0.10, 1.69], [0.135, 1.74], [0.14, 1.79], [0.11, 1.85], [0.055, 1.90], [0.03, 1.93], [0.001, 1.96]], 20);
+  if (!b.fine) return;
+  // flowers planted round the foot
+  const petals: Tone[] = [[0.62, 0.10, 0.17], [0.66, 0.42, 0.05], [0.50, 0.46, 0.42], [0.36, 0.16, 0.50], [0.66, 0.22, 0.04]];
+  for (let i = 0; i < 40; i++) {
+    const a = (i / 40) * 6.2832 + b.rnd() * 0.1, q = 1.76 + b.rnd() * 0.13, p = V(Math.sin(a) * q, 0, Math.cos(a) * q), tone = petals[Math.floor(b.rnd() * 5)];
+    for (let k = 0; k < 9; k++) { const c = b.rnd() * 6.28, g = 0.7 + b.rnd() * 0.6; b.leaf(p.clone().add(V(Math.cos(c) * 0.09, 0.05 + b.rnd() * 0.10, Math.sin(c) * 0.09)), V(Math.cos(c), 0.9, Math.sin(c)).normalize(), 0.10 + b.rnd() * 0.05, [0.055 * g, 0.105 * g, 0.026 * g]); }
+    for (let f = 0; f < 3; f++) {
+      const c = b.rnd() * 6.28, at = p.clone().add(V(Math.cos(c) * 0.07, 0.17 + b.rnd() * 0.10, Math.sin(c) * 0.07)), v = 0.8 + b.rnd() * 0.35;
+      for (let k = 0; k < 5; k++) { const e = (k / 5) * 6.28; b.leaf(at.clone().add(V(Math.cos(e) * 0.026, 0, Math.sin(e) * 0.026)), V(Math.cos(e) * 0.35, 1, Math.sin(e) * 0.35).normalize(), 0.052, [tone[0] * v, tone[1] * v, tone[2] * v], e); }
+    }
+  }
+}
