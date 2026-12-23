@@ -7,9 +7,10 @@ import type { AtmosphereState } from './atmosphere';
 import { isTouchDevice } from '../input/touch';
 import { backdropReady } from './realisticBackdrop';
 import { createRealisticTrees, type RealisticTrees } from './realisticTrees';
+import { groundCover, MOSS_BOULDERS } from '../rendering/groundCover';
 import { groundPhotosReady } from '../rendering/pbrSurfaces';
 import { meadowState } from './meadowState';
-import { createStones, earthBank, setMossGlow, type StoneSpot } from './realisticStones';
+import { createStones, earthBank, type StoneSpot } from './realisticStones';
 import { REALISTIC } from '../rendering/quality';
 import { createRealisticWaterMaterial, registerWaterArea } from '../rendering/realisticWater';
 import { createAmbientLife } from './ambientLife';
@@ -1726,16 +1727,7 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
     emissiveIntensity: 1.42,
     roughness: 0.45,
   });
-  const mossRockCoords: [number, number, number][] = [
-    [-27.8, -50.2, 0.9],
-    [-31.2, -57.2, 0.72],
-    [-40.5, -48.5, 1.05],
-    [-49.8, -51.2, 1.15],
-    [-49.5, -62.5, 1.1],
-    [-29.0, -64.0, 0.85],
-    [-42.2, -64.2, 0.95],
-  ];
-  for (const [rx, rz, sc] of mossRockCoords) {
+  for (const [rx, rz, sc] of MOSS_BOULDERS) {
     const rg = new THREE.Group();
     rg.position.set(rx, 0, rz);
     const boulder = new THREE.Mesh(new THREE.DodecahedronGeometry(0.75 * sc, 0), mossRockMat);
@@ -2468,7 +2460,7 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
       warmTrailLampMat.emissiveIntensity = 0.7 + a.lamps * 2.3;
       lanternCoreMat.emissiveIntensity = 0.7 + a.lamps * 2.4;
       glowMossMat.emissiveIntensity = 1.0 + a.lamps * 1.3;
-      setMossGlow(a.lamps * 1.1);
+      groundCover.mossGlow.value = a.lamps * 1.1;
       pollenMat.color.copy(pollenDay).lerp(pollenNight, a.lamps);
       pollenMat.size = 0.44 + a.lamps * 0.22;
       cloudShadeUniform.value = 0.06 + a.daylight * 0.2;

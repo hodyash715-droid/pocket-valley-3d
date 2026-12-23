@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { getSurfaceTextures, wetUniform } from '../rendering/pbrSurfaces';
-import { GROUND_NOISE } from '../rendering/groundCover';
+import { GROUND_NOISE, groundCover } from '../rendering/groundCover';
 
 /**
  * Realistic picture (computers only): stones and earth banks. A stone starts as a ball, has pieces
@@ -59,17 +59,11 @@ function stoneGeometry(seed: number, detail: number, cuts: number): THREE.Buffer
   return geo;
 }
 
-const mossGlow = { value: 1 };
-/** How brightly the forest's moss glows now. */
-export function setMossGlow(v: number): void {
-  mossGlow.value = v;
-}
-
 function stoneMaterial(): THREE.MeshStandardMaterial {
   const tex = getSurfaceTextures();
   const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });
   mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, { uStoneTone: tex.kitTone, uStoneNrm: tex.kitNormal, uStoneTurf: tex.colour, uWet: wetUniform, uMossGlow: mossGlow });
+    Object.assign(shader.uniforms, { uStoneTone: tex.kitTone, uStoneNrm: tex.kitNormal, uStoneTurf: tex.colour, uWet: wetUniform, uMossGlow: groundCover.mossGlow });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
         attribute vec4 aStone; // moss, glow, seed, height of the foot
@@ -117,9 +111,9 @@ function stoneMaterial(): THREE.MeshStandardMaterial {
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize((viewMatrix * vec4(stoneN, 0.0)).xyz);')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         {
-          float cell = 0.35 + 0.65 * groundNoise(vStoneOwn.xz * 26.0 + vStoneOwn.y * 19.0);
+          float cell = 0.55 + 0.45 * groundNoise(vStoneOwn.xz * 26.0 + vStoneOwn.y * 19.0);
           float drift = groundNoise(vStoneOwn.xz * 2.6 + 11.0);
-          totalEmissiveRadiance += vec3(0.05, 0.62, 0.22) * stoneMoss * stoneMoss * vStone.y * cell * cell * smoothstep(0.1, 0.9, drift) * uMossGlow;
+          totalEmissiveRadiance += vec3(0.03, 0.72, 0.25) * stoneMoss * stoneMoss * vStone.y * cell * cell * smoothstep(0.1, 0.9, drift) * uMossGlow;
         }`);
   };
   mat.customProgramCacheKey = () => 'pv-stone-1';

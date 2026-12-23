@@ -15,7 +15,32 @@ export const groundCover = {
   eye: { value: new THREE.Vector3() },
   /** Metres to which the short lawn and the tall patches are drawn as blades. */
   reach: { value: new THREE.Vector2(0, 0) },
+  /** How brightly the forest's moss glows now (0 by day). */
+  mossGlow: { value: 0 },
 };
+
+/** Boulders with glowing moss in the Sunlit Forest: x, z, size. */
+export const MOSS_BOULDERS: [number, number, number][] = [
+  [-27.8, -50.2, 0.9],
+  [-31.2, -57.2, 0.72],
+  [-40.5, -48.5, 1.05],
+  [-49.8, -51.2, 1.15],
+  [-49.5, -62.5, 1.1],
+  [-29.0, -64.0, 0.85],
+  [-42.2, -64.2, 0.95],
+];
+
+/** The pools of green light those boulders throw on the grass and the ground at night. */
+export const MOSS_LIGHT = /* glsl */ `
+uniform float uMossGlow;
+vec3 mossLight(vec2 w) {
+  if (uMossGlow < 0.01 || distance(w, vec2(-39.0, -57.0)) > 34.0) return vec3(0.0);
+  float sum = 0.0;
+  vec3 m;
+${MOSS_BOULDERS.map(([x, z, s]) => `  m = vec3(${x.toFixed(2)}, ${z.toFixed(2)}, ${s.toFixed(2)}); { vec2 d = w - m.xy; sum += m.z / (1.0 + dot(d, d) * 0.16); }`).join('\n')}
+  return vec3(0.34, 1.90, 1.05) * sum * uMossGlow * (1.0 - smoothstep(24.0, 34.0, distance(w, vec2(-39.0, -57.0))));
+}
+`;
 
 
 /** Shared noise, and where a path ends: the ground and the grass must agree on it to the centimetre. */

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { REALISTIC } from './quality';
-import { GROUND_NOISE, groundCover } from './groundCover';
+import { GROUND_NOISE, groundCover, MOSS_LIGHT } from './groundCover';
 
 /**
  * Realistic picture (computers only): photo-scanned surfaces (CC0, ambientCG) for the ground,
@@ -427,17 +427,18 @@ function upgradeSurface(mat: THREE.MeshStandardMaterial, kind: SurfaceKind, canv
     shader.uniforms.uRain = rainUniform;
     shader.uniforms.uRainTime = rainTimeUniform;
     shader.uniforms.uPbrDetail = surfaceDetail;
-    Object.assign(shader.uniforms, { uPlantMap: groundCover.map, uPlantBounds: groundCover.bounds, uPlantEye: groundCover.eye, uPlantReach: groundCover.reach });
+    Object.assign(shader.uniforms, { uPlantMap: groundCover.map, uPlantBounds: groundCover.bounds, uPlantEye: groundCover.eye, uPlantReach: groundCover.reach, uMossGlow: groundCover.mossGlow });
+    const mossLit = kind === 'forest' || trail;
     const plants = kind === 'meadow' || kind === 'forest' ? PLANT_PARS : '';
     if (trail) shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', TRAIL_COLOUR);
     patchVertex(shader);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\n${FRAG_COMMON}\n${SURF_COMMON}\n${plants}\n${trail ? GROUND_NOISE : ''}`)
+      .replace('#include <common>', `#include <common>\n${FRAG_COMMON}\n${SURF_COMMON}\n${plants}\n${trail ? GROUND_NOISE : ''}\n${mossLit ? MOSS_LIGHT : ''}`)
       .replace('#include <map_fragment>', `${PLANAR[kind] && !steep ? SURF_PLANAR : SURF_TRIPLANAR}\n${SURF_APPLY_MAP}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${APPLY_ROUGH_SURF}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${APPLY_NORMAL}`)
       // still water reflects far more than its grazing Fresnel gives a single env sample credit for
-      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\nreflectedLight.indirectSpecular *= 1.0 + pbrPuddleAmt * 2.6;`);
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\nreflectedLight.indirectSpecular *= 1.0 + pbrPuddleAmt * 2.6;${mossLit ? '\nreflectedLight.indirectDiffuse += mossLight(vPbrPos.xz) * BRDF_Lambert(diffuseColor.rgb);' : ''}`);
   });
 }
 

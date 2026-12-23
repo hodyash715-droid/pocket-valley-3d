@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import { getQualityLevel, onQualityChange, type QualityLevel } from '../rendering/quality';
 import { wetUniform } from '../rendering/pbrSurfaces';
-import { GROUND_NOISE, groundCover } from '../rendering/groundCover';
+import { GROUND_NOISE, groundCover, MOSS_LIGHT } from '../rendering/groundCover';
 import { isWaterMaterial } from '../rendering/realisticWater';
 import { WORLD_LAYOUT } from '../data/worldLayout';
 import { getGroundHeight } from './terrain';
@@ -465,7 +465,7 @@ vec3 transformed = vec3(gw.x, gg.a - 0.012, gw.y)
 `;
 
 const FIELD_FRAG = /* glsl */ `
-varying vec4 vBlade; varying vec4 vLook; uniform float uWet;
+varying vec4 vBlade; varying vec4 vLook; varying vec3 vGlow; uniform float uWet;
 `;
 
 const BLADE_COLOUR = /* glsl */ `
@@ -509,6 +509,7 @@ const FIELD_AO = /* glsl */ `
   float up = vBlade.w;
   float open = mix(mix(0.30, 0.16, vLook.z), 1.0, smoothstep(0.0, mix(0.85, 1.05, vLook.z), up));
   open = mix(1.0, open, 0.35 + 0.65 * vLook.w);
+  reflectedLight.indirectDiffuse += vGlow * BRDF_Lambert(diffuseColor.rgb);
   reflectedLight.indirectDiffuse *= open;
   reflectedLight.indirectSpecular *= open * open * 0.7;
   reflectedLight.directDiffuse *= mix(0.42, 1.0, open);
@@ -518,6 +519,10 @@ const FIELD_AO = /* glsl */ `
 
 /** Applies the grass light to a standard material whose vertex code fills vBlade and vLook. */
 export function dressFieldFragment(shader: THREE.WebGLProgramParametersWithUniforms, colour: string): void {
+  shader.uniforms.uMossGlow = groundCover.mossGlow;
+  shader.vertexShader = shader.vertexShader
+    .replace('#include <common>', `#include <common>\n${MOSS_LIGHT}\nvarying vec3 vGlow;`)
+    .replace('#include <project_vertex>', '#include <project_vertex>\nvGlow = mossLight((modelMatrix * vec4(transformed, 1.0)).xz);');
   shader.fragmentShader = shader.fragmentShader
     .replace('#include <common>', `#include <common>\n${FIELD_FRAG}`)
     .replace('#include <color_fragment>', `#include <color_fragment>\n${colour}`)
