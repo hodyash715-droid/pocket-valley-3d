@@ -491,7 +491,8 @@ function createStylizedWaterMaterial(
  * Builds an organically feathered dirt trail ribbon with soft vertex-alpha edges
  * so paths blend seamlessly into sunlit grass instead of hard rectangular strips.
  */
-function buildFeatheredPathRibbon(
+/** A path with worn, grassy sides (the realistic picture eats into them where the alpha fades). */
+export function buildFeatheredPathRibbon(
   points: [number, number][],
   halfWidth: number,
   featherWidth: number,

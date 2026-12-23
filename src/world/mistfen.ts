@@ -3,7 +3,7 @@ import type { WorldTextureSet } from '../textures/proceduralTextures';
 import { WORLD_LAYOUT } from '../data/worldLayout';
 import { REALISTIC } from '../rendering/quality';
 import type { Town } from './realisticTown';
-import { stormRod, walkEdge } from './town/farlands';
+import { mushroomShapes, mushroomSkin, stormRod, walkEdge } from './town/farlands';
 import { deck } from './town/props';
 import { createRealisticWaterMaterial, registerWaterArea } from '../rendering/realisticWater';
 
@@ -156,8 +156,13 @@ export function buildMistfen(textures: WorldTextureSet, town: Town | null = null
   const stemMat = std(0xeee3cc);
   const capMat = glowMat(0x4a5bd6, 0.55);
   const spotMat = glowMat(0xffe14a, 1.3);
-  const stemGeo = track(new THREE.CylinderGeometry(0.07, 0.11, 1, 7));
-  const capGeo = track(new THREE.SphereGeometry(1, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2));
+  const real = town ? mushroomShapes() : null;
+  if (town) {
+    mushroomSkin(capMat);
+    stemMat.color.setHex(0xb9ad95);
+  }
+  const stemGeo = track(real?.stem ?? new THREE.CylinderGeometry(0.07, 0.11, 1, 7));
+  const capGeo = track(real?.cap ?? new THREE.SphereGeometry(1, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2));
   const spotGeo = track(new THREE.SphereGeometry(0.05, 6, 4));
   const spots: [number, number][] = [
     [-50.8, -73.6], [-50.6, -81.6], [-50.9, -90.2], [-50.4, -97.2], [-27.2, -73.6], [-27.0, -85.0],
@@ -174,6 +179,10 @@ export function buildMistfen(textures: WorldTextureSet, town: Town | null = null
       stem.scale.y = h;
       const cap = add(capGeo, capMat, x, h - 0.02, z);
       cap.scale.set(r, r * 0.6, r);
+      if (town) {
+        cap.rotation.set(Math.sin(x * 9) * 0.16, z * 5, Math.sin(z * 7) * 0.16);
+        continue;
+      }
       add(spotGeo, spotMat, x + r * 0.35, h + r * 0.42, z - r * 0.2);
       add(spotGeo, spotMat, x - r * 0.3, h + r * 0.45, z + r * 0.25);
     }

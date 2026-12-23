@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GROUND_NOISE } from '../../rendering/groundCover';
-import { crystalCluster, crystalGeometry, iceMaterial } from '../isle/ice';
+import { crystalCluster, iceMaterial } from '../isle/ice';
 import { battlements, CLOTH, flag } from './castle';
 import { lantern, seeded, V, type TownBuilder } from './craft';
 import { MOLTEN } from './molten';
@@ -87,7 +87,7 @@ export function boulder(b: TownBuilder, s: number, tall: number): void {
   wear();
   lay(b, Math.floor(b.rnd() * 7), 0, s * 0.30, 0, s * 1.06, s * tall, s * (0.85 + b.rnd() * 0.25), b.rnd() * 6.28, s > 1.6 ? 9 : 7);
   if (!b.fine) return;
-  for (let i = 0; i < 4; i++) { const a = b.rnd() * 6.28, q = s * (0.95 + b.rnd() * 0.5), k = 0.12 + b.rnd() * 0.26; wear(); lay(b, Math.floor(b.rnd() * 7), Math.cos(a) * q, k * 0.35, Math.sin(a) * q, k * 1.2, k * 0.8, k, b.rnd() * 6.28, 2); }
+  for (let i = 0; i < 4; i++) { const a = b.rnd() * 6.28, q = s * (0.92 + b.rnd() * 0.25), k = 0.12 + b.rnd() * 0.26; wear(); lay(b, Math.floor(b.rnd() * 7), Math.cos(a) * q, k * 0.35, Math.sin(a) * q, k * 1.2, k * 0.8, k, b.rnd() * 6.28, 2); }
 }
 
 // ---------- Lava ----------
@@ -143,9 +143,9 @@ export function lavaFields(spots: LavaSpot[]): THREE.Mesh {
 
 /** What each colour swallows on its way through the crystal, and what it gives off at night. */
 const HUES: { drink: Tone; give: Tone }[] = [
-  { drink: [0.62, 1.55, 0.30], give: [0.34, 0.10, 0.80] },
-  { drink: [1.75, 0.42, 0.24], give: [0.06, 0.48, 0.80] },
-  { drink: [0.24, 0.72, 1.90], give: [0.85, 0.42, 0.07] },
+  { drink: [1.05, 2.70, 0.42], give: [0.30, 0.07, 0.80] },
+  { drink: [3.00, 0.70, 0.34], give: [0.03, 0.42, 0.80] },
+  { drink: [0.36, 1.30, 3.60], give: [0.85, 0.36, 0.03] },
 ];
 
 export interface CrystalSpot { x: number; y: number; z: number; tall: number; wide: number; count: number; hue: number }
@@ -165,7 +165,7 @@ function starMaterial(glow: number, day: number): THREE.MeshStandardMaterial {
       .replace('mix(vec3(0.02, 0.20, 0.62), vec3(0.10, 0.62, 0.85), foot * 0.6 + iceFog * 0.4)', 'vGive')
       .replace('(0.05 + 0.50 * uIsleGlow)', `(${day.toFixed(2)} + 0.50 * uIsleGlow)`)
       .replace('vec3(0.30, 0.78, 1.0) * iceVein', 'vGive * 1.5 * iceVein')
-      .replace('mix(mix(vec3(0.05, 0.14, 0.20), vec3(0.34, 0.49, 0.58),', 'mix(mix(vGive * 0.10, vGive * 0.30 + 0.12,');
+      .replace('mix(mix(vec3(0.05, 0.14, 0.20), vec3(0.34, 0.49, 0.58),', 'mix(mix(vGive * 0.05, vGive * 0.32 + 0.02,');
   };
   mat.customProgramCacheKey = () => `pv-star-${day}`;
   return mat;
@@ -178,7 +178,7 @@ function hued(g: THREE.BufferGeometry, hue: number): THREE.BufferGeometry {
 }
 
 export function starCrystals(spots: CrystalSpot[]): THREE.Mesh[] {
-  const mat = starMaterial(1.5, 0.22);
+  const mat = starMaterial(0.75, 0.22);
   return spots.map((s, i) => {
     const m = new THREE.Mesh(hued(crystalCluster(i * 31 + 5, s.count, s.tall, s.wide), s.hue), mat);
     m.position.set(s.x, s.y, s.z);
@@ -190,11 +190,15 @@ export function starCrystals(spots: CrystalSpot[]): THREE.Mesh[] {
 
 /** The heart of the fallen star: one long crystal, pointed at both ends. */
 export function starHeart(): { geometry: THREE.BufferGeometry; material: THREE.Material } {
-  const r = seeded(3), up = crystalGeometry(1.05, 0.34, r), down = crystalGeometry(0.62, 0.34, seeded(3)).rotateX(Math.PI);
-  const pos = new Float32Array([...up.attributes.position.array, ...down.attributes.position.array]), g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const r = seeded(3), pos: number[] = [], n = 6, ring = Array.from({ length: n }, (_, i) => { const a = ((i + (r() - 0.5) * 0.3) / n) * Math.PI * 2, q = 0.25 + r() * 0.07; return [Math.cos(a) * q, Math.sin(a) * q, 0.24 + r() * 0.16, -0.16 - r() * 0.12]; });
+  for (let i = 0; i < n; i++) {
+    const [ax, az, au, al] = ring[i], [bx, bz, bu, bl] = ring[(i + 1) % n];
+    pos.push(ax, au, az, 0.03, 1.12, -0.02, bx, bu, bz, ax, al, az, ax, au, az, bx, bl, bz, bx, bl, bz, ax, au, az, bx, bu, bz, ax, al, az, bx, bl, bz, -0.02, -0.82, 0.03);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.computeVertexNormals();
-  return { geometry: hued(g, 1), material: starMaterial(2.6, 0.5) };
+  return { geometry: hued(g, 1), material: starMaterial(1.6, 0.5) };
 }
 
 /** The star itself, a pitted lump of iron in the hole it made. */
@@ -348,4 +352,35 @@ export function walkEdge(b: TownBuilder, long: number): void {
   b.wear({ layer: OAK, tint: [0.62, 0.52, 0.43], weather: 0.5 }).timber(V(0, 0.10, -long / 2 + 0.01), V(0, 0.10, long / 2 - 0.01), V(0, 1, 0), 0.17, 0.15);
   const l = (b.rnd() - 0.5) * 0.06;
   b.wear({ layer: OAK, tint: [0.70, 0.58, 0.47], weather: 0.5 }).pole(V(0, -0.3, 0), V(l, 0.60 + b.rnd() * 0.08, l), 0.10, 0.09, 9);
+}
+
+/** Cap and stem of a storm mushroom, one metre across and one high; the profile runs from under the cap to its top. */
+export function mushroomShapes(): { cap: THREE.BufferGeometry; stem: THREE.BufferGeometry } {
+  const cap = new THREE.LatheGeometry([[0.10, 0.30], [0.45, 0.16], [0.80, 0.02], [0.96, -0.10], [1.0, -0.06], [0.99, 0.06], [0.90, 0.30], [0.72, 0.56], [0.48, 0.78], [0.22, 0.93], [0.001, 0.97]].map(([r, y]) => new THREE.Vector2(r, y)), 26);
+  const stem = new THREE.LatheGeometry([[0.13, -0.56], [0.155, -0.46], [0.12, -0.30], [0.085, -0.05], [0.075, 0.18], [0.16, 0.16], [0.165, 0.185], [0.08, 0.25], [0.075, 0.42], [0.10, 0.56]].map(([r, y]) => new THREE.Vector2(r, y)), 12);
+  return { cap, stem };
+}
+
+/** Indigo skin with pale warts and wet shine; underneath, gills that glow at night. Its emissive strength stays the caller's. */
+export function mushroomSkin(mat: THREE.MeshStandardMaterial): void {
+  mat.roughness = 0.34;
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uGlow = townLight.glow;
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vCap; varying vec3 vCapAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCap = uv; vCapAt = position;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\nvarying vec2 vCap; varying vec3 vCapAt; uniform float uGlow; float capLight = 0.0; float capWart = 0.0;\n${GROUND_NOISE}`)
+      .replace('#include <map_fragment>', `
+        {
+          float under = 1.0 - step(0.36, vCap.y), t = (vCap.y - 0.4) / 0.6, gill = 0.5 + 0.5 * sin(vCap.x * 6.2831853 * 46.0);
+          vec2 q = vec2(vCap.x * 13.0, t * 5.0), c = floor(q) + 0.5; c += (vec2(groundHash(c), groundHash(c + 9.0)) - 0.5) * 0.7;
+          capWart = under > 0.5 ? 0.0 : smoothstep(0.27, 0.17, length((q - c) * vec2(max(1.0 - t, 0.15) * 1.3, 1.0))) * step(0.70, groundHash(c + 3.0)) * step(t, 0.92);
+          vec3 skin = mix(vec3(0.115, 0.150, 0.420), vec3(0.030, 0.034, 0.140), smoothstep(0.0, 0.75, t)) * (0.75 + 0.5 * groundNoise(vCapAt.xz * 26.0));
+          skin *= 0.86 + 0.14 * sin(vCap.x * 6.2831853 * 60.0) * smoothstep(0.4, 0.0, t);
+          diffuseColor.rgb = under > 0.5 ? mix(vec3(0.10, 0.12, 0.24), vec3(0.34, 0.38, 0.52), gill) : mix(skin, vec3(0.50, 0.50, 0.46), capWart);
+          capLight = (under > 0.5 ? 0.35 + 0.95 * gill : 0.10 + 0.45 * smoothstep(0.18, 0.0, t)) * (0.10 + 1.25 * uGlow);
+        }`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(roughness, 0.9, capWart);')
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance *= capLight;');
+  };
+  mat.customProgramCacheKey = () => 'pv-mushroom-1';
 }

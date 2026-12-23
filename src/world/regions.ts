@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { WorldTextureSet } from '../textures/proceduralTextures';
 import { createTrophyModel } from '../models/trophy';
+import { buildFeatheredPathRibbon } from './environment';
 import { createCloudBank, type CloudBank, type CloudSpot } from './cloudBank';
 import { isGateOpen, STORY_GATES } from './terrain';
 import type { Town } from './realisticTown';
@@ -77,11 +78,21 @@ export function buildEasternRegions(textures: WorldTextureSet, town: Town | null
   const ash = std(0x6e5a4f, { map: tex(textures.dirtTrail, 8, 12), roughness: 0.95 });
   const summitStone = std(0xd9dee6, { map: tex(textures.gymStone, 6, 6), roughness: 0.8 });
 
+  // Computers: paths with worn, uneven sides, like those of the valley
+  const trail = town ? track(new THREE.MeshStandardMaterial({ color: 0xe0d3bd, map: tex(textures.dirtTrail, 1, 1), vertexColors: true, transparent: true, roughness: 0.9, depthWrite: false })) : null;
+  const path = (pts: [number, number][], half: number, y: number): boolean => {
+    if (!trail) return false;
+    const m = new THREE.Mesh(track(buildFeatheredPathRibbon(pts, half, 0.72, y, pts.length * 7)), trail);
+    m.receiveShadow = true;
+    root.add(m);
+    return true;
+  };
+
   // Lakeshore path into Tidewater
-  flat(44, 4.2, dirt, 44, 0.03, -56);
+  path([[22, -56], [30, -56.2], [38, -55.8], [46, -56.1], [54, -55.9], [66, -56]], 1.9, 0.03) || flat(44, 4.2, dirt, 44, 0.03, -56);
   // Tidewater cobble plaza and north road
   disc(10, cobble, 82, 0.035, -58);
-  flat(4.5, 14, dirt, 82, 0.03, -70);
+  path([[82, -62.5], [81.9, -68], [82.1, -73], [82, -77.4]], 2.0, 0.03) || flat(4.5, 14, dirt, 82, 0.03, -70);
   // Volcanic floor across the pass, the hall and the summit approach
   flat(44, 54, ash, 82, 0.018, -100);
   flat(4.5, 26, std(0x8a6f5a, { map: tex(textures.dirtTrail, 1, 6) }), 82, 0.03, -88);
@@ -333,8 +344,8 @@ export function buildEasternRegions(textures: WorldTextureSet, town: Town | null
   const turf = std(0x86c7d6, { map: tex(textures.grass, 9, 6), bumpMap: tex(textures.grassBump, 9, 6), bumpScale: 0.03, roughness: 0.95 });
   flat(34.5, 24, turf, 52.6, 0.043, -136.5);
   const plateauPath = std(0xd8cdb8, { map: tex(textures.dirtTrail, 4, 1), transparent: true, opacity: 0.95 });
-  flat(17, 2.8, plateauPath, 60.5, 0.052, -135.2);
-  flat(2.8, 10.6, std(0xd8cdb8, { map: tex(textures.dirtTrail, 1, 3), transparent: true, opacity: 0.95 }), 52, 0.052, -130.6);
+  path([[69.4, -135.2], [64, -135.4], [58.5, -135], [52.2, -135.3], [50.6, -135.2]], 1.25, 0.052) || flat(17, 2.8, plateauPath, 60.5, 0.052, -135.2);
+  path([[52, -125], [52.2, -129], [51.8, -132], [52, -135.6]], 1.25, 0.053) || flat(2.8, 10.6, std(0xd8cdb8, { map: tex(textures.dirtTrail, 1, 3), transparent: true, opacity: 0.95 }), 52, 0.052, -130.6);
 
   if (town) town.craft(53.5, 0, -139.5, 0, fallenStar);
   // The fallen star: a dark, cracked stone in a shallow crater, still glowing.

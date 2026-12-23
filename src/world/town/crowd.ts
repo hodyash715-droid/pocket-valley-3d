@@ -64,7 +64,7 @@ function person(kind: number): THREE.BufferGeometry {
   return mergeGeometries(parts)!;
 }
 
-const SHIRTS = [0xb8492f, 0x1f7469, 0xc79a35, 0x33597d, 0x7c2f6e, 0xc4763a, 0x5b93b0, 0x5f8f43, 0xcfc8b8, 0x9c2323, 0x44403c];
+const SHIRTS = [0xd25a3a, 0x2b9385, 0xdfae40, 0x4273a3, 0x9c4190, 0xdc8747, 0x6fb0d0, 0x74ab52, 0xe6dfcf, 0xbf3030, 0x6a645c];
 const SKINS = [0xe0aa7c, 0xc48655, 0x8d5636, 0x5e3a22, 0xf0c8a4];
 const HAIRS = [0x2a1a10, 0x4a2c16, 0x7a4a22, 0xb98a45, 0x1a1614, 0x8a3b1c, 0x9a958c];
 const TROUSERS = [0x3b3329, 0x4b3d2c, 0x2e3a45, 0x57503f, 0x3a2a24];
@@ -102,7 +102,7 @@ export function createCrowd(seats: Seat[]): Crowd {
     group.add(m);
     return m;
   });
-  const o = new THREE.Object3D(), lean = seats.map(() => [(rnd() - 0.5) * 0.4, 0.92 + rnd() * 0.16]);
+  const o = new THREE.Object3D(), lean = seats.map(() => [(rnd() - 0.5) * 0.4, 1.16 + rnd() * 0.20]);
   const place = (t: number): void => kinds.forEach((list, k) => {
     list.forEach((seat, i) => {
       const s = seats[seat], hop = Math.max(0, Math.sin(t * 5.2 + s.p)) ** 3 * (k > 1 ? 0.16 : 0.05);
