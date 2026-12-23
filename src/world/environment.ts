@@ -709,7 +709,7 @@ export function buildWorldEnvironment(textures: WorldTextureSet, town: Town | nu
     rotY = 0,
     y = getGroundHeight(x, z)
   ): void => {
-    if (typeof scale === 'number' && town?.add(piece, x, y, z, scale, rotY)) return;
+    if (town?.add(piece, x, y, z, scale, rotY)) return;
     const obj = getKitPiece(piece);
     if (typeof scale === 'number') obj.scale.setScalar(scale);
     else obj.scale.set(scale[0], scale[1], scale[2]);
@@ -2126,7 +2126,10 @@ export function buildWorldEnvironment(textures: WorldTextureSet, town: Town | nu
   const treeCount = treePositions.length;
   const treeTurns = treePositions.map(() => rand() * Math.PI * 2);
   // Computers grow detailed trees in the same places; everything below then stays unbuilt.
-  const realTrees = createRealisticTrees(treePositions.map((t, i) => ({ x: t.x, y: t.y, z: t.z, scale: t.scale, turn: treeTurns[i], woods: t.woods })));
+  const realTrees = createRealisticTrees([
+    ...treePositions.map((t, i) => ({ x: t.x, y: t.y, z: t.z, scale: t.scale, turn: treeTurns[i], woods: t.woods })),
+    ...(town?.raiseCliffs() ?? []), // spruces on the cliff tops
+  ]);
   const trunkGeo = buildSculptedTrunkGeometry();
   const trunkMat = new THREE.MeshStandardMaterial({
     map: trackTex(textures.treeBark, 1.4, 1.4),

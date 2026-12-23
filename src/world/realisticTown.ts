@@ -3,10 +3,13 @@ import { getQualityLevel, onQualityChange, type QualityLevel } from '../renderin
 import type { AtmosphereState } from './atmosphere';
 import { isleLight } from './isle/snow';
 import { chimneySmoke } from './isle/timber';
-import { seeded, TownBuilder } from './town/craft';
+import { seeded, TownBuilder, V } from './town/craft';
+import type { TreeSpot } from './realisticTrees';
+import { isWithinWalkableZones } from './terrain';
 import { castle, tower } from './town/castle';
+import { raiseCliffs, type Hollow, type RockMass } from './town/cliffs';
 import { HOUSES, millSails, millWheel } from './town/houses';
-import { createSoftMaterial, createTownMaterial, townLight, townPhotosReady } from './town/surfaces';
+import { createRockMaterial, createSoftMaterial, createTownMaterial, townLight, townPhotosReady } from './town/surfaces';
 
 /**
  * Realistic picture (computers only): the houses, castles, cliffs and belongings of the valley.
@@ -18,6 +21,26 @@ import { createSoftMaterial, createTownMaterial, townLight, townPhotosReady } fr
 /** What stands for each piece of the model kit; `scale` is the size the piece was given in the world. */
 const PIECES: Record<string, (b: TownBuilder, scale: number) => void> = { ...HOUSES, castle_red: castle, tower_A_blue: tower('blue'), tower_A_red: tower('red') };
 
+/** Height of the simple mountain pieces, before scaling. */
+const ROCK: Record<string, number> = { mountain_A: 1.43, mountain_B: 1.77, mountain_C: 1.51 };
+
+/** A low bush or a tuft of long grass. */
+function bush(b: TownBuilder, p: THREE.Vector3): void {
+  const r = b.rnd, size = 0.22 + r() * 0.34, g = 0.7 + r() * 0.6, tuft = r() < 0.55;
+  const n = tuft ? 16 : 26;
+  for (let i = 0; i < n; i++) {
+    const a = r() * 6.283, q = Math.sqrt(r());
+    const shade = g * (0.62 + r() * 0.7);
+    if (tuft) {
+      const out = V(Math.cos(a), 0.55 + r() * 0.5, Math.sin(a)).normalize();
+      b.leaf(p.clone().add(V(Math.cos(a) * q * 0.14, 0.13 + r() * 0.06, Math.sin(a) * q * 0.14)), V(-Math.sin(a), 0.25, Math.cos(a)), 0.34 + r() * 0.16, [0.115 * shade, 0.135 * shade, 0.034 * shade], out.y * 0.4 - 0.2);
+    } else {
+      const out = V(Math.cos(a) * q, 0.25 + r() * 0.9, Math.sin(a) * q).normalize();
+      b.leaf(p.clone().addScaledVector(out, size * (0.7 + r() * 0.3)), out, 0.11 + r() * 0.07, [0.060 * shade, 0.100 * shade, 0.026 * shade]);
+    }
+  }
+}
+
 interface Site { near: THREE.Object3D[]; far: THREE.Object3D[]; at: THREE.Vector3; reach: number; hideFar: boolean }
 interface Turning { mesh: THREE.Object3D; axis: 'x' | 'z'; speed: number }
 
@@ -26,7 +49,9 @@ export interface Town {
   /** Lanterns and hearths, for the pool of real lights. */
   lights: THREE.Vector3[];
   /** Raises what stands for a piece of the model kit. False: there is nothing better, use the kit. */
-  add(piece: string, x: number, y: number, z: number, scale: number, turn: number): boolean;
+  add(piece: string, x: number, y: number, z: number, scale: number | [number, number, number], turn: number): boolean;
+  /** Draws the cliffs from every mass of rock named so far; returns places for trees on top of them. */
+  raiseCliffs(): TreeSpot[];
   /** Any other thing built with the same tools, placed by the caller. */
   craft(name: string, x: number, y: number, z: number, turn: number, fn: (b: TownBuilder) => void): void;
   /** Call once everything has been added. */
@@ -43,7 +68,10 @@ export function createTown(): Town | null {
   if (!townPhotosReady()) return null;
   const group = new THREE.Group();
   group.name = 'RealisticTown';
-  const hard = createTownMaterial(), soft = createSoftMaterial();
+  const hard = createTownMaterial(), soft = createSoftMaterial(), rock = createRockMaterial();
+  const masses: RockMass[] = [], hollows: Hollow[] = [];
+  /** Building that can wait until the game is on the screen; one piece is done per frame. */
+  const work: (() => void)[] = [];
   const sites: Site[] = [];
   const turning: Turning[] = [];
   const lights: THREE.Vector3[] = [];
@@ -99,16 +127,58 @@ export function createTown(): Town | null {
     group,
     lights,
     add(piece, x, y, z, scale, turn) {
+      const tall = ROCK[piece.replace('_grass', '')];
+      if (tall && typeof scale !== 'number') {
+        masses.push({ x, z, hx: scale[0] * 0.86, hz: scale[2] * 0.92, h: scale[1] * tall + y, turn });
+        return true;
+      }
       const fn = PIECES[piece];
-      if (!fn) return false;
+      if (!fn || typeof scale !== 'number') return false;
       raise(piece, x, y, z, turn, (b) => fn(b, scale));
       const place = new THREE.Matrix4().makeRotationY(turn).setPosition(x, y, z);
       if (piece === 'windmill_blue') hang('sails', place.clone().multiply(new THREE.Matrix4().makeTranslation(0, 8.35, 2.05)), 'z', -0.42, millSails);
+      if (piece === 'mine_red') {
+        // the hill the gallery runs into
+        for (const [a, b, hx, hz, h] of [[-0.4, -3.4, 4.4, 2.6, 6.2], [-3.6, -1.6, 2.2, 2.4, 4.3], [3.5, -1.7, 2.1, 2.3, 4.9]]) { const p = V(a, 0, b).applyMatrix4(place); masses.push({ x: p.x, z: p.z, hx, hz, h, turn }); }
+        const m = V(0, 0, -1.2).applyMatrix4(place), side = Math.abs(Math.sin(turn)) > 0.5;
+        hollows.push({ x: m.x, y: 1.0, z: m.z, hx: side ? 2.6 : 1.25, hy: 1.75, hz: side ? 1.25 : 2.6 });
+      }
       if (piece === 'watermill_blue') hang('wheel', place.clone().multiply(new THREE.Matrix4().makeTranslation(-3.3, 1.3, -0.1)), 'x', 0.5, millWheel);
       return true;
     },
     craft(name, x, y, z, turn, fn) {
       raise(name, x, y, z, turn, fn);
+    },
+    raiseCliffs() {
+      const perches: TreeSpot[] = [];
+      const free = (x: number, z: number): boolean => !isWithinWalkableZones(x, z);
+      const stone = (g: THREE.BufferGeometry): THREE.Mesh => {
+        const m = new THREE.Mesh(g, rock);
+        m.name = 'cliff';
+        m.castShadow = m.receiveShadow = true;
+        group.add(m);
+        return m;
+      };
+      for (const c of raiseCliffs(masses, hollows, free)) {
+        const far = c.far.map(stone);
+        const ball = new THREE.Sphere();
+        far.forEach((m, i) => { const q = m.geometry.boundingSphere!; if (i === 0) ball.copy(q); else ball.union(q); });
+        const site: Site = { near: [], far, at: ball.center, reach: ball.radius, hideFar: false };
+        sites.push(site);
+        perches.push(...c.perches);
+        // the fine version follows, one box a frame
+        const done: THREE.Mesh[] = [];
+        for (const build of c.near) work.push(() => {
+          const geo = build();
+          if (!geo) return;
+          const b = new TownBuilder(true, seeded(done.length + 77), 0);
+          for (const p of c.ledges(geo)) bush(b, p);
+          done.push(stone(geo), ...meshes(b, 'cliff-bushes'));
+          for (const m of done) m.visible = false;
+        });
+        work.push(() => { site.near = done; });
+      }
+      return perches;
     },
     finish() {
       if (smoke.length) group.add(chimneySmoke(smoke));
@@ -120,11 +190,12 @@ export function createTown(): Town | null {
     update(eye, elapsed) {
       townLight.time.value = elapsed;
       isleLight.time.value = elapsed; // the smoke's clock
+      work.shift()?.();
       if (!group.visible) return;
       for (const t of turning) t.mesh.rotation[t.axis] = t.speed * elapsed;
       for (const s of sites) {
         const d = Math.hypot(eye.x - s.at.x, eye.y - s.at.y, eye.z - s.at.z) - s.reach;
-        const close = d < near;
+        const close = d < near && s.near.length > 0;
         for (const m of s.near) m.visible = close;
         for (const m of s.far) m.visible = !close && !(s.hideFar && d > near * 2.2);
       }
@@ -133,6 +204,7 @@ export function createTown(): Town | null {
       stop();
       group.traverse((o) => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).geometry.dispose(); });
       hard.dispose();
+      rock.dispose();
       soft.dispose();
       group.removeFromParent();
     },

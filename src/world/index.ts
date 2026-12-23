@@ -2241,6 +2241,7 @@ export function createOverworld(
     dispose(): void {
       if (disposed) return;
       disposed = true;
+      town?.dispose();
 
       if (activeNpcWalk) {
         activeNpcWalk.resolve();

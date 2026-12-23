@@ -308,7 +308,7 @@ function shadowMaterial(shared: Shared, span: THREE.IUniform<THREE.Vector3>, sha
 // The trees of the world
 // ---------------------------------------------------------------------------------------------
 
-export interface TreeSpot { x: number; y: number; z: number; scale: number; turn: number; woods: boolean }
+export interface TreeSpot { x: number; y: number; z: number; scale: number; turn: number; woods: boolean; /** Left out: whatever grows in this part of the wood. */ kind?: Bark }
 
 export interface RealisticTrees {
   group: THREE.Group;
@@ -341,7 +341,7 @@ function pickShape(s: TreeSpot, shapes: TreeShape[]): number {
   const r = roll(s.x, s.z, 1);
   const spruce = THREE.MathUtils.clamp((s.woods ? 0.40 : -0.04) + patch * (s.woods ? 0.5 : 0.28), 0, 0.85);
   const birch = THREE.MathUtils.clamp(0.20 - patch * 0.30, 0.04, 0.5);
-  const kind: Bark = r < spruce ? 'spruce' : r < spruce + birch * (1 - spruce) ? 'birch' : 'oak';
+  const kind: Bark = s.kind ?? (r < spruce ? 'spruce' : r < spruce + birch * (1 - spruce) ? 'birch' : 'oak');
   const of = shapes.flatMap((t, i) => (t.bark === kind ? [i] : []));
   return of[Math.floor(roll(s.x, s.z, 2) * of.length) % of.length];
 }
