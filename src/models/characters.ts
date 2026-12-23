@@ -5,6 +5,8 @@ import { createContactShadow, createHdrGlowMat, createStdMat } from './materials
 import { addOutline, applyToonShading } from './toon';
 import { REALISTIC } from '../rendering/quality';
 import { makeLivingMaterial } from '../rendering/livingSurfaces';
+import { whenPersonReady } from './people/cast';
+import type { Person } from './people/person';
 
 export interface CharacterModelOptions {
   isPlayer?: boolean;
@@ -261,7 +263,8 @@ export function createCharacterModel(options: CharacterModelOptions): CharacterM
   group.add(shadowDisc);
 
   const alertBubble = createAlertBubble();
-  alertBubble.position.y = look.hat && look.body === 'mage' ? 2.75 : 2.3;
+  let alertHeight = look.hat && look.body === 'mage' ? 2.75 : 2.3;
+  alertBubble.position.y = alertHeight;
   group.add(alertBubble);
 
   // ==========================
@@ -317,6 +320,21 @@ export function createCharacterModel(options: CharacterModelOptions): CharacterM
     if (event.action === activeOneShot) activeOneShot = null;
   });
 
+  // Computers: a real person takes the figure's place as soon as their files are here.
+  let person: Person | null = null;
+  let awaitPerson: (() => void) | null = null;
+  if (REALISTIC) {
+    awaitPerson = whenPersonReady(options, group, (real) => {
+      awaitPerson = null;
+      if (disposed) return real.dispose();
+      person = real;
+      mixer.stopAllAction();
+      body.removeFromParent();
+      group.add(real.root);
+      alertHeight = 2.45;
+    });
+  }
+
   const setMoving = (moving: boolean, running = false): void => {
     isMoving = moving;
     isRunning = running;
@@ -328,6 +346,7 @@ export function createCharacterModel(options: CharacterModelOptions): CharacterM
   };
 
   const emote = (kind: OneShot): void => {
+    if (person) return person.play(kind);
     const action = oneShots.get(kind);
     if (!action) return;
     activeOneShot = action;
@@ -348,11 +367,14 @@ export function createCharacterModel(options: CharacterModelOptions): CharacterM
 
   const update = (dt: number, elapsed: number): void => {
     if (disposed) return;
+    awaitPerson?.();
     const safeDt = Math.min(Math.max(dt, 0), 0.1);
     if (hopTimer > 0) hopTimer = Math.max(0, hopTimer - safeDt);
     const inAir = airborne || hopTimer > 0;
 
-    if (inAir) {
+    if (person) {
+      person.update(safeDt, { moving: isMoving, running: isRunning, airborne: inAir });
+    } else if (inAir) {
       activeOneShot = null;
       fadeTo(air, 0.1);
     } else if (isMoving) {
@@ -362,7 +384,7 @@ export function createCharacterModel(options: CharacterModelOptions): CharacterM
     } else if (!activeOneShot) {
       fadeTo(idle, 0.22);
     }
-    mixer.update(safeDt);
+    if (!person) mixer.update(safeDt);
 
     const shadowScale = baseShadowRadius * (inAir ? 0.78 : 1);
     shadowDisc.scale.set(shadowScale, shadowScale, 1);
@@ -371,7 +393,7 @@ export function createCharacterModel(options: CharacterModelOptions): CharacterM
       alertPop = Math.min(1, alertPop + safeDt * 6.5);
       const overshoot = alertPop < 0.7 ? (alertPop / 0.7) * 1.22 : 1.22 - ((alertPop - 0.7) / 0.3) * 0.22;
       alertBubble.scale.setScalar(Math.max(0.01, overshoot));
-      alertBubble.position.y = (look.hat && look.body === 'mage' ? 2.75 : 2.3) + Math.sin(elapsed * 8.5) * 0.07;
+      alertBubble.position.y = alertHeight + Math.sin(elapsed * 8.5) * 0.07;
     }
   };
 
@@ -383,6 +405,7 @@ export function createCharacterModel(options: CharacterModelOptions): CharacterM
     group.removeFromParent();
     // Geometry and outfit textures belong to the shared library; only the private material goes.
     (material as THREE.MeshStandardMaterial | null)?.dispose();
+    person?.dispose();
   };
 
   return { group, setMoving, setAirborne, emote, setAlert, triggerHop, update, dispose };

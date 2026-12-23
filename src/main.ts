@@ -6,6 +6,7 @@ import { createFieldBattle } from './battle/fieldBattle';
 import { getRivalStarterId, getSpecies } from './data/creatures';
 import { getZoneAt, getZoneById, WORLD_LAYOUT } from './data/worldLayout';
 import { loadModelLibrary } from './assets/library';
+import { loadHero } from './models/people/cast';
 import { groundPhotosReady, loadPbrSurfaces, rainTimeUniform, rainUniform, wetUniform } from './rendering/pbrSurfaces';
 import { createRealisticGrass } from './world/realisticGrass';
 import { loadBackdrop } from './world/realisticBackdrop';
@@ -1273,7 +1274,7 @@ const bootNote = document.createElement('div');
 bootNote.id = 'boot-note';
 bootNote.textContent = 'Loading Pocket Valley...';
 document.body.appendChild(bootNote);
-Promise.all([loadModelLibrary(), loadPbrSurfaces(), loadBackdrop(), loadTrees(), loadTownPhotos(), loadCloudPhotos()])
+Promise.all([loadModelLibrary(), loadPbrSurfaces(), loadBackdrop(), loadTrees(), loadTownPhotos(), loadCloudPhotos(), loadHero()])
   .then(() => {
     bootNote.remove();
     initGame();

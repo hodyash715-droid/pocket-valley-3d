@@ -1,0 +1,196 @@
+import * as THREE from 'three';
+import type { NpcRole } from '../../types/game';
+import { loadHair, loadPart, loadPeopleMotions, loadStrands, peopleAvailable } from './files';
+import { Person, visitor, type PersonPieces } from './person';
+
+/** Who wears what: one outfit, one head and the dyes that make each person their own. */
+export interface PersonSheet {
+  sex: 'm' | 'f';
+  outfit: string;
+  head: string;
+  /** Hair colour; everything else is cloth. */
+  hair: number;
+  main?: number;
+  second?: number;
+  /** Fur on collar or mantle. */
+  fur?: number;
+  hat?: 'felt' | 'knit' | 'captain' | 'cone';
+  hatDye?: number;
+  hatBand?: number;
+  idle?: 'idle' | 'folded' | 'talking';
+  scale?: number;
+}
+
+export interface PersonWish {
+  isPlayer?: boolean;
+  id?: string;
+  role?: NpcRole;
+  shirtColor: number;
+  hatColor?: number;
+  hairColor: number;
+}
+
+/** The world's doors, fences and creatures are built for people a touch taller than ours. */
+const WORLD_SCALE = 1.1;
+
+const HERO: PersonSheet = { sex: 'm', outfit: 'hero', head: 'hero_head', hair: 0x4a2412 };
+
+const m = (outfit: string, head: string, hair: number, main: number, second: number, more: Partial<PersonSheet> = {}): PersonSheet => ({ sex: 'm', outfit, head, hair, main, second, ...more });
+const f = (outfit: string, head: string, hair: number, main: number, second: number, more: Partial<PersonSheet> = {}): PersonSheet => ({ sex: 'f', outfit, head, hair, main, second, ...more });
+
+const KAI = m('rival', 'kai', 0x4a2c18, 0x2a3040, 0x24406e, { idle: 'folded' });
+const TESSA = f('wild_f', 'dark_f', 0x0e0b0a, 0x5e4a36, 0x4a4038, { fur: 0x4a3828, idle: 'folded', scale: 1.05 });
+const NILO = m('robe_m', 'old_m', 0xdedcd6, 0x0c5a88, 0xd8d2c0, { scale: 1.02 });
+const SOL = m('lord_m', 'dark_m', 0x0c0a09, 0xa82222, 0x2a2628, { idle: 'folded', scale: 1.05 });
+const MERROW = m('coat_m', 'old_m', 0xa8a6a2, 0x1c3454, 0x26282e, { hat: 'captain', hatDye: 0x18283e, hatBand: 0xe8e4da });
+const MEDIC = 0x86b89a;
+const APRON = 0xd8d2c4;
+
+/** Everyone with a name in the world. */
+const PEOPLE: Record<string, PersonSheet> = {
+  'prof-cedar': f('coat_f', 'maren', 0x86868c, 0xd4d2ca, 0x4c6474, { idle: 'talking' }),
+  'rival-kai': KAI,
+  'kai-summit': KAI,
+  'cup-kai': KAI,
+  'nurse-joya': f('dress_f', 'asia_f', 0x241a18, 0xb87886, APRON),
+  'clerk-sam': m('tunic_m', 'asia_m', 0x1c1614, 0x2c5a9c, 0x4a4438, { idle: 'talking' }),
+  'villager-pip': m('tunic_m', 'boy', 0x8a4420, 0x4a8a54, 0x5a4c3a, { scale: 0.96 }),
+  'villager-elder': m('robe_m', 'old_m', 0xd2d0ca, 0x6e563c, 0x8a7c62),
+  'youngster-leo': m('trek_m', 'boy', 0x3e2818, 0xb0762e, 0x8e3a38, { hat: 'knit', hatDye: 0xb03a3c, scale: 0.97 }),
+  'lass-maya': f('dress_f', 'girl_f', 0x301c12, 0x6a5288, 0xb4aa96, { idle: 'talking' }),
+  'bug-catcher-toby': m('trek_m', 'beard_m', 0x4a3020, 0x58783e, 0xb8a47c, { hat: 'felt', hatDye: 0x9c7a42 }),
+  'gym-scout-rex': m('guard_m', 'plain_m', 0x221a14, 0x6e5440, 0x3c3028, { idle: 'folded' }),
+  'leader-brockton': TESSA,
+  'cup-tessa': TESSA,
+  'trail-guard': m('guard_m', 'plain_m', 0x2c201a, 0x587846, 0xb8ac88),
+  'angler-nell': f('trek_f', 'girl_f', 0x5e3820, 0x3a6a90, 0xa89c84, { hat: 'felt', hatDye: 0x9c8a62 }),
+  'hiker-bram': m('trek_m', 'beard_m', 0x241a14, 0x8e5422, 0x5c6a58, { hat: 'felt', hatDye: 0x5c4426 }),
+  'painter-iri': f('dress_f', 'asia_f', 0x18161e, 0x8a62a8, 0xb8b0a4),
+  'caretaker-ivo': m('tunic_m', 'asia_m', 0x2c201a, MEDIC, 0xb8b2a4),
+  'clerk-dov': m('coat_m', 'plain_m', 0x2c201a, 0x2c5a9c, 0x38342e, { idle: 'talking' }),
+  'ferry-ana': f('tunic_f', 'blond_f', 0x54341c, 0x2a8278, 0x5c5244),
+  'hall-scout-pell': f('guard_f', 'asia_f', 0x141c2a, 0x3a92ae, 0x1c3252, { idle: 'folded' }),
+  'warden-nilo': NILO,
+  'cup-nilo': NILO,
+  'pass-guard': m('guard_m', 'beard_m', 0x6c2c14, 0x587846, 0x8c5c34),
+  'ranger-kova': f('trek_f', 'dark_f', 0x120e0c, 0x7c5638, 0x4e5a48, { idle: 'folded' }),
+  'climber-jun': m('fur_m', 'asia_m', 0x141210, 0xa8543c, 0x54483c, { fur: 0x6a5844 }),
+  'medic-rue': f('dress_f', 'girl_f', 0x462c1e, MEDIC, APRON),
+  'trader-pim': m('tunic_m', 'boy', 0x221a14, 0x2c5a9c, 0x5a4c3a, { idle: 'talking' }),
+  'warden-sol': SOL,
+  'cup-sol': SOL,
+  'summit-guard': m('guard_m', 'plain_m', 0x8890a0, 0xa8b0bc, 0x42526e, { idle: 'folded' }),
+  'ranger-sable': f('tunic_f', 'dark_f', 0x14100e, 0x4c7454, 0x5a5040),
+  'stargazer-lune': f('robe_f', 'pale_f', 0xd0cad8, 0x3a3e84, 0x8c86ac, { hat: 'cone', hatDye: 0x2e3270, hatBand: 0xb89c50 }),
+  'mountaineer-edda': f('trek_f', 'blond_f', 0x2e221c, 0x8e5422, 0x6c3c30, { hat: 'knit', hatDye: 0x7c4c2c }),
+  'cup-steward': m('coat_m', 'old_m', 0xcac8c2, 0x5e2a6c, 0x2c2430, { idle: 'talking' }),
+  'arena-medic': f('dress_f', 'blond_f', 0x54341c, MEDIC, APRON),
+  'arena-trader': f('coat_f', 'girl_f', 0x6c381e, 0x2c7062, 0xb09448, { idle: 'talking' }),
+  'cup-oriel': f('robe_f', 'blond_f', 0xc89848, 0xd0c8b0, 0xb08434, { idle: 'folded', scale: 1.04 }),
+  'fan-mira': f('dress_f', 'dark_f', 0x1c1410, 0xb8583c, 0xc0b8a4, { idle: 'talking' }),
+  'fan-tolly': m('tunic_m', 'asia_m', 0x141210, 0x2a8278, 0x6c5c40, { hat: 'felt', hatDye: 0xb0944c }),
+  'marsh-guard': m('tunic_m', 'beard_m', 0x2c1e14, 0x44683c, 0x54483a, { idle: 'folded' }),
+  'marsh-guide': f('dress_f', 'old_f', 0xb4aea2, 0x5a7670, 0xb0a894),
+  'lamplighter-oren': m('robe_m', 'old_m', 0xbca878, 0x2a3066, 0xa88c48, { hat: 'cone', hatDye: 0x222858, hatBand: 0xb89c50 }),
+  'wader-kesh': m('trek_m', 'asia_m', 0x442a16, 0xa85068, 0x4c6070),
+  'storm-medic': f('dress_f', 'asia_f', 0x1c1816, MEDIC, APRON),
+  'storm-trader': f('coat_f', 'girl_f', 0x6c381e, 0x34427a, 0xb8902c, { hat: 'captain', hatDye: 0x2a3460, hatBand: 0xb8902c, idle: 'talking' }),
+  'storm-scout-wynn': f('guard_f', 'blond_f', 0xb8a070, 0x2b3c72, 0xb09c44, { idle: 'folded' }),
+  'warden-vesna': f('robe_f', 'pale_f', 0xd0ccd8, 0x262c60, 0x4c4284, { scale: 1.04 }),
+  'frost-captain': MERROW,
+  'frost-captain-isle': MERROW,
+  'frost-medic': f('fur_f', 'blond_f', 0xb08c50, MEDIC, 0x8c8474, { fur: 0xd8d2c6 }),
+  'frost-trader': m('fur_m', 'beard_m', 0x2e2016, 0x74382c, 0x4c4840, { fur: 0x584838, hat: 'knit', hatDye: 0x34343a, idle: 'talking' }),
+  'frost-elder': f('robe_f', 'old_f', 0xd8d6d2, 0x5a4e7c, 0xa8a4b0),
+  'diver-sela': f('tunic_f', 'asia_f', 0x1c1816, 0x1c6078, 0x2c3a44),
+  'skier-ylva': f('trek_f', 'blond_f', 0xc0a878, 0xb03c3c, 0xc4bcaa, { hat: 'knit', hatDye: 0xb03c3c }),
+  'climber-tor': m('fur_m', 'beard_m', 0x6c3418, 0x5c4028, 0x7c5a3c, { fur: 0x5c4630, scale: 1.05 }),
+  'hall-scout-iver': m('guard_m', 'plain_m', 0x141c2a, 0x4696b4, 0x1c3252, { idle: 'folded' }),
+  'warden-isolde': f('fur_f', 'pale_f', 0xdcdee2, 0x7ea8c4, 0xb8c4d0, { fur: 0xe4e6ea, idle: 'folded', scale: 1.05 }),
+};
+
+function sheetFor(w: PersonWish): PersonSheet | null {
+  if (w.isPlayer) return HERO;
+  const known = w.id ? PEOPLE[w.id] : undefined;
+  if (known) return known;
+  // someone new without a costume of their own yet: plain clothes in their colours
+  return m('tunic_m', 'plain_m', w.hairColor, w.shirtColor, 0x5a4c3a);
+}
+
+const failed = new Set<string>();
+let ready: Map<string, PersonPieces> | null = null;
+
+async function gather(w: PersonWish, sheet: PersonSheet): Promise<PersonPieces> {
+  const [outfit, head, hair, fur, hat, strands, motions] = await Promise.all([
+    loadPart(sheet.outfit),
+    loadPart(sheet.head),
+    loadHair(`${sheet.head}-hair`),
+    sheet.fur === undefined ? null : loadHair(`${sheet.outfit}-fur`),
+    sheet.hat ? loadPart(`hat_${sheet.hat}`) : null,
+    loadStrands(),
+    loadPeopleMotions(),
+  ]);
+  const colour = (hex: number | undefined): THREE.Color | undefined => (hex === undefined ? undefined : new THREE.Color(hex));
+  return {
+    sex: sheet.sex,
+    outfit,
+    head,
+    hair,
+    fur,
+    furColour: colour(sheet.fur),
+    hat,
+    hatDyes: { main: colour(sheet.hatDye), second: colour(sheet.hatBand) },
+    hatTilt: sheet.hat === 'cone' ? 0.16 : 0.1,
+    strands,
+    motions,
+    dyes: { main: colour(sheet.main), second: colour(sheet.second), hair: colour(sheet.hair) },
+    scale: WORLD_SCALE * (sheet.scale ?? 1),
+    idle: sheet.idle ?? 'idle',
+    offset: w.isPlayer ? 0 : ((w.id ?? '').length * 0.137) % 1,
+    isPlayer: w.isPlayer === true,
+  };
+}
+
+/** The hero must be there from the first picture; everyone else may arrive later. */
+export async function loadHero(): Promise<void> {
+  if (!peopleAvailable()) return;
+  try {
+    ready = new Map([['player', await gather({ isPlayer: true, shirtColor: 0, hairColor: 0 }, HERO)]]);
+  } catch (err) {
+    failed.add('player');
+    console.warn('The realistic hero could not load; keeping the simple figure.', err);
+  }
+}
+
+/** Files are fetched for people within this many metres of the player. */
+const NEAR = 95;
+const spot = new THREE.Vector3();
+
+/**
+ * Hands over the realistic body once its files are here; never calls when there is none.
+ * Returns what to call now and then until that happens, or null when there is nothing to wait for.
+ */
+export function whenPersonReady(w: PersonWish, place: THREE.Object3D, use: (person: Person) => void): (() => void) | null {
+  if (!peopleAvailable() || w.role === 'legend') return null;
+  if (w.isPlayer) {
+    const have = ready?.get('player');
+    if (have) use(new Person(have));
+    return null;
+  }
+  const sheet = sheetFor(w);
+  if (!sheet) return null;
+  let asked = false;
+  return () => {
+    if (asked) return;
+    place.getWorldPosition(spot);
+    if (spot.distanceToSquared(visitor) > NEAR * NEAR) return;
+    asked = true;
+    gather(w, sheet)
+      .then((pieces) => use(new Person(pieces)))
+      .catch((err) => {
+        const name = `${sheet.outfit}/${sheet.head}`;
+        if (!failed.has(name)) console.warn(`A realistic person (${name}) could not load; keeping the simple figure.`, err);
+        failed.add(name);
+      });
+  };
+}
