@@ -125,6 +125,9 @@ uniform vec3 uTreeSpan; // this version is drawn from .x to .y metres away, chan
 uniform vec3 uTreeCam;
 uniform vec4 uTreeFocus; // the hero (or the fight), and how wide a view to keep open
 varying vec3 vTree;
+#ifdef TREE_SNOW
+varying float vTreeTop;
+#endif
 float treeGrow(float t, float id) { return clamp((t * 1.25 - id) * 8.0, 0.0, 1.0); }
 `;
 
@@ -170,6 +173,9 @@ vec3 transformed = position;
   transformed += aLeaf.y * aLeaf.y * 0.055 * gust * vec3(sin(uTreeTime * 1.9 + position.x * 1.3 + ph), 0.7 * sin(uTreeTime * 2.3 + position.z * 1.1 + ph), cos(uTreeTime * 1.7 + position.y * 0.9 + ph));
   transformed += normal * aLeaf.w * k * dot(off, off) * 0.030 * gust * sin(uTreeTime * 5.3 + aLeaf.z * 47.0 + ph);
   vTree = vec3(aLeaf.x, aLeaf.w, aLeaf.z);
+  #ifdef TREE_SNOW
+    vTreeTop = smoothstep(3.8, 6.2, position.y); // the slim leader is white all over
+  #endif
 }
 `;
 
@@ -178,6 +184,9 @@ varying vec3 vTree;
 uniform sampler2D uLeafDat;
 uniform vec4 uTreeLook; // light that reaches the heart of a crown, sun through leaves, brightness, sun kept in hollows
 float treeSnow = 0.0;
+#ifdef TREE_SNOW
+varying float vTreeTop;
+#endif
 `;
 
 /** Small leaves vanish when the picture shrinks: give them back what the averaging took. */
@@ -210,8 +219,9 @@ vec3 leafDat = texture2D(uLeafDat, vMapUv).xyz;
 {
   // snow lies on every bough that faces the sky, thickest at the tips
   float up = dot(normal, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
-  treeSnow = smoothstep(-0.05, 0.42, up * 0.85 + (leafDat.z - 0.5) * 0.55 + (fract(vTree.z * 13.7) - 0.5) * 0.45 + (vTree.x - 0.62) * 0.8) * vTree.y;
-  diffuseColor.rgb = mix(diffuseColor.rgb * vec3(0.60, 0.74, 0.80), vec3(0.665, 0.715, 0.785), treeSnow * 0.94);
+  float clump = fract(vTree.z * 13.7);
+  treeSnow = smoothstep(0.10, 0.50, up * 0.80 + (leafDat.z - 0.5) * 0.85 + (clump - 0.5) * 0.95 + (vTree.x - 0.62) * 0.85 + vTreeTop * 0.75);
+  diffuseColor.rgb = mix(diffuseColor.rgb * vec3(0.52, 0.68, 0.74), vec3(0.500, 0.552, 0.628) * (0.92 + 0.16 * clump), treeSnow * 0.95);
 }
 #endif
 `;

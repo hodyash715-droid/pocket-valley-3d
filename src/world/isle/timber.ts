@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { getSurfaceTextures } from '../../rendering/pbrSurfaces';
-import { fbm, seeded, smooth } from './land';
-import { ISLE_NOISE, isleLight, SNOW_COLOUR } from './snow';
+import { fbm, ISLE_LAMP_POSTS, seeded, smooth } from './land';
+import { ISLE_NOISE, isleLight, SNOW_COLOUR, SNOW_HEX } from './snow';
 
 /**
  * What people built on Frostveil Isle (computers only): log cabins under heavy snow, the landing stage,
@@ -40,6 +40,7 @@ export class Builder {
     const q = p.clone().applyMatrix4(this.at);
     const m = n.clone().applyMatrix3(this.turn).normalize();
     this.pos.push(q.x, q.y, q.z);
+    if (!(m.lengthSq() > 0.5)) m.set(0, 1, 0); // a corner squeezed to a point has no direction of its own
     this.nrm.push(m.x, m.y, m.z);
     this.uv.push(u, v);
     this.mat.push(this.look.layer, this.look.metres, this.look.snow, this.look.rough);
@@ -50,7 +51,11 @@ export class Builder {
     const ab = b.clone().sub(a), ad = d.clone().sub(a);
     const n = ab.clone().cross(ad).normalize();
     const w = ab.length(), h = ad.length();
-    const put = (p: THREE.Vector3, u: number, v: number): void => this.vertex(p, n, u + shift, v + shift * 0.37, shade);
+    // the plank photo holds fourteen rows of boards: each narrow board wears one row of its own
+    const one = this.look.layer === WOOD && h < 0.4;
+    const row = Math.floor(Math.abs(shift * 7.3 + a.x * 3.1 + a.z * 5.7)) % 14;
+    const across = (v: number): number => (one ? ((row + 0.09 + 0.82 * (v / h)) * this.look.metres) / 14 : v + shift * 0.37);
+    const put = (p: THREE.Vector3, u: number, v: number): void => this.vertex(p, n, u + shift, across(v), shade);
     put(a, 0, 0); put(b, w, 0); put(c, w, h);
     put(a, 0, 0); put(c, w, h); put(d, 0, h);
   }
@@ -74,7 +79,7 @@ export class Builder {
     return this;
   }
   /** A round beam from a to b. */
-  beam(a: THREE.Vector3, b: THREE.Vector3, r0: number, r1 = r0, sides = 10, ends = 0xb89a6c): this {
+  beam(a: THREE.Vector3, b: THREE.Vector3, r0: number, r1 = r0, sides = 10, ends = 0xb5906a): this {
     const dir = b.clone().sub(a);
     const len = dir.length();
     dir.normalize();
@@ -123,7 +128,8 @@ export class Builder {
     return this;
   }
   /** A closed skin over a grid of points, smooth. */
-  skin(rows: THREE.Vector3[][], metresU = 1, closedV = false): this {
+  /** `inside`: the side to be seen is the hollow one. */
+  skin(rows: THREE.Vector3[][], metresU = 1, closedV = false, inside = false): this {
     const R = rows.length, C = rows[0].length;
     const n: THREE.Vector3[][] = rows.map((row) => row.map(() => new THREE.Vector3()));
     const e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
@@ -138,7 +144,13 @@ export class Builder {
         for (const [a, b] of [[i, j], [i + 1, j], [i, k], [i + 1, k]]) n[a][b].add(f);
       }
     }
-    for (const row of n) for (const v of row) v.normalize();
+    // whichever way the points run, the normals point away from the middle (or towards it)
+    const mid = new THREE.Vector3();
+    for (const row of rows) for (const p of row) mid.addScaledVector(p, 1 / (R * C));
+    let away = 0;
+    rows.forEach((row, i) => row.forEach((p, j) => { away += e1.subVectors(p, mid).dot(n[i][j]); }));
+    const turn = away < 0 !== inside ? -1 : 1;
+    for (const row of n) for (const v of row) v.normalize().multiplyScalar(turn);
     const put = (i: number, j: number): void => this.vertex(rows[i][j], n[i][j], i * metresU, j * metresU);
     for (const [i, j, p, k] of quads) {
       put(i, j); put(p, k); put(p, j);
@@ -178,20 +190,27 @@ export function timberMaterial(): THREE.MeshStandardMaterial {
           vec3 up = normalize(vWoodN);
           vec3 c = vec3(1.0);
           if (vMat.x > -0.5) {
-            vec3 at = vec3(vMetres.yx / vMat.y, vMat.x); // the photos' grain runs upwards
+            // bark runs up its photo, planks run across theirs
+            vec3 at = vec3((vMat.x > 5.5 ? vMetres.xy : vMetres.yx) / vMat.y, vMat.x);
             c = texture(uPhoto, at).rgb;
+            c *= vMat.x > 5.5 ? vec3(2.3, 2.15, 2.05) : vMat.x > 4.5 ? vec3(1.45, 1.05, 1.15) : vec3(1.0);
             woodDat = texture(uPhotoDat, at).rgb;
             // two winters of weather: greyer, darker in the grain
             float lum = dot(c, vec3(0.3, 0.6, 0.1));
             c = mix(c, vec3(lum) * vec3(1.04, 1.0, 0.95), 0.35);
           }
           diffuseColor.rgb = c * vColor;
-          float n = isFbm(vWoodAt.xz * 1.9 + vWoodAt.y) * 0.6 + isNoise(vWoodAt.xz * 9.0 + vWoodAt.y * 7.0) * 0.4;
-          woodSnow = vMat.z <= 0.0 ? 0.0 : smoothstep(0.46, 0.60, up.y * 0.58 + (n - 0.5) * 0.62 + (vMat.z - 0.5) * 0.62);
-          float rime = vMat.z <= 0.0 ? 0.0 : smoothstep(0.55, 0.85, isNoise(vWoodAt.xy * 17.0 + vWoodAt.z * 13.0)) * 0.22;
+          float n = isFbm(vWoodAt.xz * 1.3 + vWoodAt.y) * 0.62 + isFbm(vWoodAt.xz * 7.0 + vWoodAt.y * 7.0) * 0.38 + (isNoise(vWoodAt.xz * 52.0) - 0.5) * 0.10;
+          // on the landing stage boots keep a lane clear
+          float lie = vMat.z > 1.0 ? vMat.z - 1.0 + smoothstep(1.7, 3.3, abs(vWoodAt.x - 2.0)) * 0.62 : vMat.z;
+          woodSnow = vMat.z <= 0.0 ? 0.0 : smoothstep(0.47, 0.56, up.y * 0.58 + (n - 0.5) * 0.62 + (lie - 0.5) * 0.62);
+          float crumbs = isNoise(vWoodAt.xz * 38.0 + vWoodAt.y * 31.0);
+          float rime = vMat.z <= 0.0 ? 0.0 : smoothstep(-0.2, 0.7, up.y) * smoothstep(0.35, 0.9, crumbs) * 0.20;
           diffuseColor.rgb = mix(diffuseColor.rgb, ${SNOW_COLOUR}, max(woodSnow, rime));
         }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(vMat.w * (0.7 + 0.4 * woodDat.b), 0.88, woodSnow);')
+      // both faces of thin boards are lit by the way they were built to face
+      .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal + vec3(0.0, 1e-4, 0.0));\nvec3 nonPerturbedNormal = normal;')
       .replace('#include <normal_fragment_maps>', `
         {
           vec3 px = dFdx(-vViewPosition), py = dFdy(-vViewPosition);
@@ -200,10 +219,10 @@ export function timberMaterial(): THREE.MeshStandardMaterial {
           vec3 T = (px * uy.y - py * ux.y) * sign(det), B = (py * ux.x - px * uy.x) * sign(det);
           T /= max(length(T), 1e-6); B /= max(length(B), 1e-6);
           vec2 d = (woodDat.xy * 2.0 - 1.0) * 1.15 * (1.0 - woodSnow);
-          normal = normalize(normal + T * d.y + B * d.x);
+          normal = normalize(normal + (vMat.x > 5.5 ? T * d.x + B * d.y : T * d.y + B * d.x));
         }`);
   };
-  mat.customProgramCacheKey = () => 'pv-isle-timber-1';
+  mat.customProgramCacheKey = () => 'pv-isle-timber-3';
   return mat;
 }
 
@@ -252,16 +271,16 @@ function cabin(b: Builder, panes: Builder, ice: { x: number; y: number; z: numbe
   for (let i = 0; i < rowsN; i++) {
     const y = 0.12 + i * r * 1.84 + r;
     const tone = 0.82 + rnd() * 0.3;
-    b.wear({ layer: BARK, metres: 1.5, colour: new THREE.Color(0.95 * tone, 0.78 * tone, 0.62 * tone).getHex(THREE.LinearSRGBColorSpace), snow: 0.32, rough: 0.9 });
+    b.wear({ layer: BARK, metres: 1.5, colour: new THREE.Color(0.95 * tone, 0.78 * tone, 0.62 * tone).getHex(), snow: 0.32, rough: 0.9 });
     const over = 0.26 + rnd() * 0.08;
     const lift = r * 0.92;
     // openings: the door in the middle, a window on each side
     const front: [number, number][] = y < 2.1 ? (y > 1.12 && y < 2.02 ? [[-W - over, -2.18], [-1.12, -0.58], [0.58, 1.12], [2.18, W + over]] : [[-W - over, -0.58], [0.58, W + over]]) : [[-W - over, W + over]];
-    for (const [p, q] of front) b.beam(at(p, y, D), at(q, y, D), r, r * (0.94 + rnd() * 0.08), 10, 0xa9834f);
-    b.beam(at(-W - over, y, -D), at(W + over, y, -D), r, r, 10, 0xa9834f);
+    for (const [p, q] of front) b.beam(at(p, y, D), at(q, y, D), r, r * (0.94 + rnd() * 0.08), 10, 0xb88f66);
+    b.beam(at(-W - over, y, -D), at(W + over, y, -D), r, r, 10, 0xb88f66);
     const side = y + lift < H + 0.1 ? y + lift : y;
-    b.beam(at(-W, side, -D - over), at(-W, side, D + over), r, r, 10, 0xa9834f);
-    b.beam(at(W, side, -D - over), at(W, side, D + over), r, r, 10, 0xa9834f);
+    b.beam(at(-W, side, -D - over), at(-W, side, D + over), r, r, 10, 0xb88f66);
+    b.beam(at(W, side, -D - over), at(W, side, D + over), r, r, 10, 0xb88f66);
   }
   // stone footing
   b.wear({ layer: STONE, metres: 1.5, colour: 0xb9c0c8, snow: 0.5, rough: 0.9 });
@@ -273,7 +292,7 @@ function cabin(b: Builder, panes: Builder, ice: { x: number; y: number; z: numbe
       const pz = (k / 9.5) * (D + 0.1);
       const up = eave + (1 - Math.abs(pz) / half) * (top - eave) - 0.1;
       const tone = 0.8 + rnd() * 0.32;
-      b.wear({ layer: WOOD, metres: 1.6, colour: new THREE.Color(tone * 0.74, tone * 0.60, tone * 0.48).getHex(THREE.LinearSRGBColorSpace), snow: 0.15 });
+      b.wear({ layer: WOOD, metres: 1.6, colour: new THREE.Color(tone * 0.74, tone * 0.60, tone * 0.48).getHex(), snow: 0.15 });
       b.box(x + s * (W + 0.02), (eave - 0.25 + up) / 2, z + pz, 0.07, up - eave + 0.25, 0.235, rnd() * 5);
     }
   }
@@ -281,7 +300,7 @@ function cabin(b: Builder, panes: Builder, ice: { x: number; y: number; z: numbe
   const slope = Math.atan2(top - eave, half);
   const roofLen = W * 2 + 1.5;
   b.wear({ layer: BARK, metres: 1.2, colour: 0xc9a883, snow: 0.2 });
-  for (const [yy, zz] of [[top - 0.18, 0], [eave - 0.03, D + 0.02], [eave - 0.03, -D - 0.02]] as const) b.beam(at(-roofLen / 2 - 0.1, yy, zz), at(roofLen / 2 + 0.1, yy, zz), 0.13, 0.13, 9, 0xa9834f);
+  for (const [yy, zz] of [[top - 0.18, 0], [eave - 0.03, D + 0.02], [eave - 0.03, -D - 0.02]] as const) b.beam(at(-roofLen / 2 - 0.1, yy, zz), at(roofLen / 2 + 0.1, yy, zz), 0.13, 0.13, 9, 0xb88f66);
   for (const s of [-1, 1]) {
     b.wear({ layer: WOOD, metres: 2.2, colour: 0x8d7a68, snow: 0.1 });
     const m = new THREE.Matrix4().makeRotationX(s * slope).setPosition(x, (eave + top) / 2 + 0.02, z + s * half / 2);
@@ -293,7 +312,7 @@ function cabin(b: Builder, panes: Builder, ice: { x: number; y: number; z: numbe
     }
   }
   // the snow: half a metre thick on the ridge, bulging and sagging over the eaves
-  b.wear({ layer: PLAIN, colour: new THREE.Color(0.665, 0.715, 0.785).getHex(THREE.LinearSRGBColorSpace), snow: 0, rough: 0.9 });
+  b.wear({ layer: PLAIN, colour: SNOW_HEX, snow: 0, rough: 0.9 });
   const rows: THREE.Vector3[][] = [];
   const NU = 30, NV = 22;
   for (let i = 0; i <= NU; i++) {
@@ -313,7 +332,7 @@ function cabin(b: Builder, panes: Builder, ice: { x: number; y: number; z: numbe
       row.push(at(px, base + thick - soften * round, s * reach));
     }
     // back under the edge
-    row.push(at(px, eave - 0.02, half + 0.02), at(px, top - 0.06, 0), at(px, eave - 0.02, -half - 0.02));
+    row.push(at(px, eave + 0.05, half + 0.02), at(px, top + 0.04, 0), at(px, eave + 0.05, -half - 0.02));
     rows.push(row);
   }
   b.skin(rows, 0.3, true);
@@ -328,7 +347,7 @@ function cabin(b: Builder, panes: Builder, ice: { x: number; y: number; z: numbe
   // chimney
   b.wear({ layer: STONE, metres: 0.95, colour: 0xa9a7a4, snow: 0.42, rough: 0.92 });
   b.box(x + 1.7, 3.95, z - 0.95, 0.62, 2.1, 0.62).box(x + 1.7, 5.02, z - 0.95, 0.78, 0.16, 0.78);
-  b.wear({ layer: PLAIN, colour: new THREE.Color(0.665, 0.715, 0.785).getHex(THREE.LinearSRGBColorSpace), rough: 0.9 });
+  b.wear({ layer: PLAIN, colour: SNOW_HEX, rough: 0.9 });
   b.skin(Array.from({ length: 7 }, (_, i) => Array.from({ length: 12 }, (_, j) => {
     const a = (j / 12) * Math.PI * 2, t = i / 6;
     const rr = 0.40 * Math.sqrt(1 - t * t * 0.98) * (1 + 0.18 * Math.abs(Math.sin(a * 2)));
@@ -355,7 +374,7 @@ function cabin(b: Builder, panes: Builder, ice: { x: number; y: number; z: numbe
       b.box(wx, 1.57 + e * 0.46, z + D + 0.09, 1.1, 0.1, 0.2);
     }
     b.box(wx, 1.57, z + D + 0.07, 0.045, 0.86, 0.05).box(wx, 1.57, z + D + 0.07, 0.94, 0.045, 0.05);
-    b.wear({ layer: PLAIN, colour: new THREE.Color(0.665, 0.715, 0.785).getHex(THREE.LinearSRGBColorSpace), rough: 0.9 });
+    b.wear({ layer: PLAIN, colour: SNOW_HEX, rough: 0.9 });
     b.skin(Array.from({ length: 9 }, (_, i) => Array.from({ length: 5 }, (_, j) => {
       const t = i / 8, a = (j / 4) * Math.PI;
       const hgt = 0.13 * Math.sin(Math.PI * Math.min(1, Math.max(0, 0.06 + t * 0.88))) ** 0.4 * (0.8 + 0.4 * fbm(t * 5 + wx, seed));
@@ -378,7 +397,7 @@ function cabin(b: Builder, panes: Builder, ice: { x: number; y: number; z: numbe
   for (let i = 0; i < 3; i++) {
     for (let k = 0; k < 11 - i; k++) {
       const tone = 0.8 + rnd() * 0.35;
-      b.wear({ layer: BARK, metres: 0.9, colour: new THREE.Color(tone, tone * 0.85, tone * 0.7).getHex(THREE.LinearSRGBColorSpace), snow: i === 2 ? 0.55 : 0.2 });
+      b.wear({ layer: BARK, metres: 0.9, colour: new THREE.Color(tone, tone * 0.85, tone * 0.7).getHex(), snow: i === 2 ? 0.55 : 0.2 });
       b.beam(at(-1.6 + k * 0.2 + i * 0.1, 0.12 + i * 0.18, -D - 0.62), at(-1.6 + k * 0.2 + i * 0.1, 0.12 + i * 0.18, -D - 0.24), 0.095, 0.095, 8, 0xd3b283);
     }
   }
@@ -397,8 +416,8 @@ function landingStage(b: Builder, glow: Builder): void {
   // planks laid across, each a little different
   for (let z = 350.2; z < 370.1; z += 0.29) {
     const tone = 0.78 + rnd() * 0.36;
-    b.wear({ layer: WOOD, metres: 2.0, colour: new THREE.Color(tone * 0.92, tone * 0.80, tone * 0.68).getHex(THREE.LinearSRGBColorSpace), snow: 0.34 + rnd() * 0.1 });
-    b.box(2 + (rnd() - 0.5) * 0.12, 0.05 + (rnd() - 0.5) * 0.012, z, 7.1, 0.07, 0.268, rnd() * 9);
+    b.wear({ layer: WOOD, metres: 2.0, colour: new THREE.Color(tone * 0.92, tone * 0.80, tone * 0.68).getHex(), snow: 1.12 + rnd() * 0.12 });
+    b.box(2 + (rnd() - 0.5) * 0.12, 0.05 + (rnd() - 0.5) * 0.012, z, 7.1, 0.07, 0.278, rnd() * 9);
   }
   b.wear({ layer: BARK, metres: 1.6, colour: 0xa38a72, snow: 0.2 });
   for (const x of [-1.2, 2, 5.2]) b.beam(V(x, -0.1, 350), V(x, -0.1, 370), 0.13, 0.13, 8);
@@ -409,8 +428,8 @@ function landingStage(b: Builder, glow: Builder): void {
       const top = lit ? 2.75 : 1.15 + rnd() * 0.12;
       const p = V(x + (rnd() - 0.5) * 0.05, top, z);
       b.wear({ layer: BARK, metres: 1.4, colour: 0xb59a7e, snow: 0.45 });
-      b.beam(V(x, -2.4, z), p, 0.15, 0.13, 10, 0xb89a6c);
-      b.wear({ layer: PLAIN, colour: new THREE.Color(0.665, 0.715, 0.785).getHex(THREE.LinearSRGBColorSpace), rough: 0.9 });
+      b.beam(V(x, -2.4, z), p, 0.15, 0.13, 10, 0xb5906a);
+      b.wear({ layer: PLAIN, colour: SNOW_HEX, rough: 0.9 });
       b.skin(Array.from({ length: 5 }, (_, i) => Array.from({ length: 9 }, (_, j) => {
         const a = (-j / 9) * Math.PI * 2, t = i / 4;
         return V(p.x + Math.cos(a) * 0.155 * Math.sqrt(1 - t * t * 0.97), top - 0.01 + t * 0.12, z + Math.sin(a) * 0.155 * Math.sqrt(1 - t * t * 0.97));
@@ -471,7 +490,7 @@ function ship(b: Builder, panes: Builder, glow: Builder): void {
   b.wear({ layer: WOOD, metres: 2.4, colour: 0x9a6248, snow: 0.12, rough: 0.75 });
   b.skin(rows, 0.45);
   b.wear({ layer: WOOD, metres: 2.0, colour: 0xc0a07c, snow: 0.5 });
-  b.skin(inner, 0.45);
+  b.skin(inner, 0.45, false, true);
   // stern board, rails and rubbing strakes
   const last = rows[0];
   for (let j = 0; j < M; j++) b.wear({ layer: WOOD, metres: 1.8, colour: 0x8a5640, snow: 0.1 }).quad(last[j], last[j + 1], last[M * 2 - j - 1], last[M * 2 - j]);
@@ -488,7 +507,7 @@ function ship(b: Builder, panes: Builder, glow: Builder): void {
   b.box(cx, 1.42, hz, 1.9, 1.6, 2.1, 2);
   b.wear({ layer: WOOD, metres: 1.6, colour: 0x5b6f86, snow: 0.2 });
   b.box(cx, 2.27, hz, 2.3, 0.12, 2.5, 4);
-  b.wear({ layer: PLAIN, colour: new THREE.Color(0.665, 0.715, 0.785).getHex(THREE.LinearSRGBColorSpace), rough: 0.9 });
+  b.wear({ layer: PLAIN, colour: SNOW_HEX, rough: 0.9 });
   b.skin(Array.from({ length: 11 }, (_, i) => Array.from({ length: 11 }, (_, j) => {
     const u = i / 10 - 0.5, v = 0.5 - j / 10;
     const edge = Math.pow(Math.max(0, 1 - (Math.abs(u) * 2) ** 6), 0.5) * Math.pow(Math.max(0, 1 - (Math.abs(v) * 2) ** 6), 0.5);
@@ -538,6 +557,7 @@ function chimneySmoke(from: THREE.Vector3[]): THREE.Mesh {
   const geo = new THREE.InstancedBufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3));
   geo.setIndex([0, 1, 2, 0, 2, 3]);
+  geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0]), 3)); // lit from above
   const at: number[] = [];
   for (const p of from) for (let i = 0; i < PER; i++) at.push(p.x, p.y, p.z, i / PER);
   geo.setAttribute('aFrom', new THREE.InstancedBufferAttribute(new Float32Array(at), 4));
@@ -556,7 +576,7 @@ function chimneySmoke(from: THREE.Vector3[]): THREE.Mesh {
         vec4 mvPosition = viewMatrix * vec4(at, 1.0);
         mvPosition.xy += position.xy * size;
         gl_Position = projectionMatrix * mvPosition;`)
-      .replace('#include <worldpos_vertex>', '');
+      .replace('#include <worldpos_vertex>', 'vec4 worldPosition = vec4(at, 1.0);');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\nvarying vec3 vPuff; varying float vSeed; uniform float uIsleTime;\n${ISLE_NOISE}`)
       .replace('#include <map_fragment>', `
@@ -571,6 +591,30 @@ function chimneySmoke(from: THREE.Vector3[]): THREE.Mesh {
   mesh.name = 'ChimneySmoke';
   mesh.renderOrder = 6;
   return mesh;
+}
+
+/** The harbour's sign. */
+function signpost(b: Builder, x: number, z: number): void {
+  b.wear({ layer: BARK, metres: 1.2, colour: 0xb59a7e, snow: 0.4 });
+  for (const s of [-1, 1]) b.beam(V(x + s * 0.62, -0.3, z), V(x + s * 0.62, 1.62, z), 0.075, 0.065, 8, 0xb5906a);
+  for (let i = 0; i < 3; i++) b.wear({ layer: WOOD, metres: 1.4, colour: [0xc49c6c, 0xb68d5e, 0xcba374][i], snow: 0.22 }).box(x, 0.86 + i * 0.235, z + 0.02, 1.52, 0.225, 0.07, i * 2.3);
+  b.wear({ layer: PLAIN, colour: 0x3a2c1e, rough: 0.9 });
+  for (const [y, w] of [[1.31, 0.95], [1.1, 1.15], [0.87, 0.7]]) b.box(x - (1.15 - w) * 0.4, y, z + 0.06, w, 0.05, 0.012);
+  b.wear({ layer: PLAIN, colour: SNOW_HEX, rough: 0.9 });
+  b.skin(Array.from({ length: 13 }, (_, i) => Array.from({ length: 6 }, (_, j) => {
+    const t = i / 12, a = (j / 5) * Math.PI, r = Math.sqrt(Math.max(0, 1 - (Math.abs(t - 0.5) * 2) ** 5));
+    return V(x - 0.8 + t * 1.6, 1.445 + Math.sin(a) * (0.13 + 0.05 * fbm(t * 6, 3)) * r, z + 0.02 - Math.cos(a) * 0.075);
+  })), 0.2);
+}
+
+/** A lantern post beside the road. */
+function lampPost(b: Builder, glow: Builder, x: number, z: number, side: number): void {
+  b.wear({ layer: BARK, metres: 1.2, colour: 0xb59a7e, snow: 0.45 });
+  b.beam(V(x, -0.3, z), V(x, 2.62, z), 0.095, 0.075, 9, 0xb5906a);
+  b.beam(V(x, 2.45, z), V(x + side * 0.62, 2.52, z), 0.05, 0.04, 7);
+  b.beam(V(x, 2.05, z), V(x + side * 0.42, 2.47, z), 0.035, 0.03, 6);
+  b.wear({ layer: PLAIN, colour: 0x23272d, rough: 0.5 }).beam(V(x + side * 0.52, 2.5, z), V(x + side * 0.52, 2.36, z), 0.012, 0.012, 5, 0);
+  lantern(b, glow, V(x + side * 0.52, 2.1, z));
 }
 
 export function createVillage(ice: THREE.Material): Village {
@@ -599,6 +643,8 @@ export function createVillage(ice: THREE.Material): Village {
     lantern(b, glow, V(x, y, z));
   }
   landingStage(stage, glow);
+  signpost(stage, -3.2, 382.5);
+  for (const [x, z] of ISLE_LAMP_POSTS) lampPost(stage, glow, x, z, x < 0 ? 1 : -1);
   ship(boat, panes, glow);
   add(west, wood, 'IsleCabin');
   add(east, wood, 'IsleCabin');
@@ -630,7 +676,7 @@ export function createVillage(ice: THREE.Material): Village {
   geos.push(smoke.geometry);
   return {
     group,
-    lanterns: ISLE_LANTERNS.map(([x, y, z]) => V(x, y, z)),
+    lanterns: [...ISLE_LANTERNS.map(([x, y, z]) => V(x, y, z)), ...ISLE_LAMP_POSTS.map(([x, z]) => V(x + (x < 0 ? 0.52 : -0.52), 2.1, z))],
     update() {
       flame.emissiveIntensity = 0.55 + isleLight.glow.value * 3.0;
     },

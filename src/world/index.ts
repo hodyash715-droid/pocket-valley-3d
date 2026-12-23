@@ -61,6 +61,7 @@ import { lensEvents } from '../rendering/battleLens';
 import { REALISTIC, getQualitySettings, onQualityChange } from '../rendering/quality';
 import { createRealisticBackdrop } from './realisticBackdrop';
 import { createRealisticIsle } from './realisticIsle';
+import { ISLE_LAMP_POSTS } from './isle/land';
 
 export { createWorldTextures } from '../textures/proceduralTextures';
 export { getGroundHeight } from './terrain';
@@ -340,6 +341,7 @@ export function createOverworld(
   let currentZoneId: ZoneId = getZoneAt(playerX, playerZ).id;
   let onIsland = false;
   let onRealIsle = false;
+  let isleFurnished = false;
   /** Everything of the valley except its sky: out of sight (but still running) while the hero is on the detailed island. */
   let valleyParts: THREE.Object3D[] | null = null;
   const showValley = (on: boolean): void => {
@@ -1899,6 +1901,13 @@ export function createOverworld(
       if (realIsle && real !== onRealIsle) {
         onRealIsle = real;
         realIsle.show(real);
+        if (real && !isleFurnished) {
+          // lantern posts exist only on the detailed island, so they join the lights and the obstacles with it
+          isleFurnished = true;
+          lamps.add(realIsle.lights.warm);
+          lamps.add(realIsle.lights.cold, 0x86d2ff);
+          for (const [x, z] of ISLE_LAMP_POSTS) staticAabbs.push({ x, z, w: 0.3, d: 0.3 });
+        }
         showValley(!real);
         // the ice mountains stand up to 340 m away, and the sea reaches the horizon
         camera.far = real ? 900 : island ? 240 : 480;

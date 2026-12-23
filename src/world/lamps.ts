@@ -10,6 +10,8 @@ import { LAMP_POSTS } from '../data/lamps';
 
 export interface Lamps {
   group: THREE.Group;
+  /** More places that shine, for scenery that is built later. A spot may have its own colour. */
+  add(spots: readonly THREE.Vector3[], colour?: number): void;
   /** Call every frame with the player's position and how lit the lamps are (0..1). */
   update(x: number, z: number, lamps: number): void;
   dispose(): void;
@@ -60,9 +62,14 @@ export function createLamps(extraSpots: readonly THREE.Vector3[], lightCount = L
     group.add(light);
   }
   const nearest: { spot: THREE.Vector3; d: number }[] = [];
+  const tints = new Map<THREE.Vector3, number>();
 
   return {
     group,
+    add(more, colour) {
+      spots.push(...more);
+      if (colour !== undefined) for (const s of more) tints.set(s, colour);
+    },
     update(x, z, lamps) {
       glow.emissiveIntensity = 0.6 + lamps * 2.6;
       if (lamps < 0.02) {
@@ -83,6 +90,7 @@ export function createLamps(extraSpots: readonly THREE.Vector3[], lightCount = L
           return;
         }
         light.position.copy(hit.spot);
+        if (tints.size > 0) light.color.setHex(tints.get(hit.spot) ?? 0xffc27a);
         // fade out with distance so a lamp handing its light to another never pops
         light.intensity = lamps * 16 * Math.max(0, 1 - Math.sqrt(hit.d) / 30);
       });

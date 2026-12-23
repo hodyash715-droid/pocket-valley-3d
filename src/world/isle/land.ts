@@ -1,3 +1,4 @@
+import { WORLD_LAYOUT } from '../../data/worldLayout';
 import { ISLE_RECTS } from '../terrain';
 
 /**
@@ -11,10 +12,16 @@ export const LAND = { minX: -64, minZ: 348, size: 128 };
 export const HALL = { x: 0, z: 441 };
 /** Roads as boxes: middle and half size. */
 export const ROADS: readonly [number, number, number, number][] = [
-  [0, 398, 2.1, 30.5],
+  [0, 401, 2.1, 33.5],
   [-20.5, 410.5, 18.5, 1.6],
   [21.5, 413, 19.5, 1.6],
 ];
+
+/** Where tall winter grass grows and wild creatures hide. */
+export const GRASS_PATCHES = WORLD_LAYOUT.grassPatches.filter((p) => p.z > 300);
+
+/** Lantern posts along the road to the hall. */
+export const ISLE_LAMP_POSTS: readonly [number, number][] = [[3.1, 384.5], [-3.1, 394.5], [3.1, 404.5], [-3.1, 414.5], [3.1, 424.5]];
 
 export function seeded(seed: number): () => number {
   let s = seed >>> 0;

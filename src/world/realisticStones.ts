@@ -104,7 +104,7 @@ function stoneMaterial(snow: boolean): THREE.MeshStandardMaterial {
             // cold bare rock, with snow in place of the moss
             rock = dot(rock, vec3(0.3, 0.6, 0.1)) * vec3(0.82, 0.92, 1.06);
             stoneMoss = smoothstep(0.42, 0.56, up.y * 0.66 + (n - 0.5) * 0.55 + (vStone.x - 0.62) * 0.85);
-            moss = vec3(0.665, 0.715, 0.785) * (0.95 + 0.08 * sp);
+            moss = vec3(0.500, 0.552, 0.628) * (0.95 + 0.08 * sp);
           #endif
           rock = mix(rock, moss, stoneMoss);
           stoneN = normalize(mix(stoneN, up + (vec3(sp, 0.5, li) - 0.5) * 0.7, stoneMoss));

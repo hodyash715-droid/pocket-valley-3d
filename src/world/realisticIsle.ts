@@ -5,8 +5,13 @@ import type { AtmosphereState } from './atmosphere';
 import { ISLE } from './isle/land';
 import { createSnowGround, isleLight } from './isle/snow';
 import { createSnowTracks } from './isle/tracks';
+import { createFrostGrass } from './isle/frostGrass';
+import { iceMaterial } from './isle/ice';
+import { createPolarSky } from './isle/polarSky';
+import { createVillage } from './isle/timber';
+import { createWilds, spruceSpots } from './isle/wilds';
 import { createRealisticBackdrop, loadBackdrop } from './realisticBackdrop';
-import { loadTrees, treesReady } from './realisticTrees';
+import { createRealisticTrees, loadTrees, treesReady } from './realisticTrees';
 
 /**
  * Realistic picture (computers only): Frostveil Isle. Nothing of it is fetched or built until the ferry
@@ -28,6 +33,8 @@ export interface RealisticIsle {
   /** Fetches and builds the island once. Never rejects; `ready` tells whether it worked. */
   prepare(): Promise<void>;
   readonly ready: boolean;
+  /** Lanterns, and the hall's glowing ice, for the pool of real lights. Empty until it is ready. */
+  readonly lights: { warm: readonly THREE.Vector3[]; cold: readonly THREE.Vector3[] };
   show(on: boolean): void;
   applyAtmosphere(a: AtmosphereState): void;
   update(elapsed: number, actors: IsleActors): void;
@@ -65,6 +72,7 @@ function seaGeometry(): THREE.BufferGeometry {
 }
 
 interface Built {
+  lanterns: readonly THREE.Vector3[];
   applyAtmosphere(a: AtmosphereState): void;
   update(elapsed: number, actors: IsleActors): void;
   prepareFrame: RealisticIsle['prepareFrame'];
@@ -88,15 +96,37 @@ function build(group: THREE.Group): Built | null {
   const ground = createSnowGround(tracks);
   group.add(ground.group);
 
+  const spots = spruceSpots();
+  const trees = createRealisticTrees(spots, true);
+  if (trees) group.add(trees.group);
+  const standing = new Float32Array(spots.length).fill(1);
+  const wilds = createWilds(spots);
+  const icicleIce = iceMaterial({ snow: 0, thick: 0.35 });
+  const village = createVillage(icicleIce);
+  const grass = createFrostGrass();
+  const sky = createPolarSky();
+  group.add(wilds.group, village.group, grass.group, sky.group);
+  let last = 0;
+  let step = 0;
+
   let lastTrample = 0;
   const walkers = { hero: {}, ally: {}, foe: {} };
   return {
+    lanterns: village.lanterns,
     applyAtmosphere(a) {
       mountains.applyAtmosphere(a);
       isleLight.glow.value = a.lamps;
+      sky.applyAtmosphere(a);
     },
     update(elapsed, actors) {
       isleLight.time.value = elapsed;
+      step = Math.min(0.1, Math.max(0, elapsed - last));
+      last = elapsed;
+      sky.update(elapsed);
+      village.update(elapsed);
+      const pressing: { x: number; z: number }[] = actors.fight ? [] : [actors.hero];
+      for (const w of [actors.ally, actors.foe, ...actors.roamers]) if (w && pressing.length < 10) pressing.push(w);
+      grass.press(pressing, actors.fight, step);
       if (!actors.fight) tracks.walk(walkers.hero, actors.hero.x, actors.hero.z, 'boot', 0.17);
       for (const p of actors.roamers) {
         if (Math.abs(p.x - actors.hero.x) < 14 && Math.abs(p.z - actors.hero.z) < 14) tracks.walk(p, p.x, p.z, 'paw', 0.2);
@@ -109,7 +139,22 @@ function build(group: THREE.Group): Built | null {
       }
       if (!actors.fight) lastTrample = 0;
     },
-    prepareFrame(renderer, _camera, focus, _fight, elapsed, wet) {
+    prepareFrame(renderer, camera, focus, fight, elapsed, wet) {
+      // in a fight the trees between the lens and the fighters sink into the snow, as in the valley
+      const eye = camera.position;
+      spots.forEach((t, i) => {
+        let goal = 1;
+        if (fight) {
+          const dx = eye.x - focus.x, dz = eye.z - focus.z;
+          const u = THREE.MathUtils.clamp(((t.x - focus.x) * dx + (t.z - focus.z) * dz) / (dx * dx + dz * dz + 0.001), 0, 1);
+          if (Math.hypot(t.x - focus.x - u * dx, t.z - focus.z - u * dz) < 5 && eye.y * u < 6) goal = 0.12;
+        }
+        if (Math.abs(goal - standing[i]) < 0.001) return;
+        standing[i] += (goal - standing[i]) * Math.min(1, step * 12);
+        trees?.setKeep(i, standing[i]);
+      });
+      trees?.prepare(camera, focus, fight, elapsed);
+      wilds.update(eye);
       mountains.prepare(renderer, elapsed, wet);
       tracks.render(renderer, focus.x, focus.z, elapsed);
     },
@@ -118,6 +163,12 @@ function build(group: THREE.Group): Built | null {
       sea.geometry.dispose();
       seaMat.dispose();
       ground.dispose();
+      trees?.dispose();
+      wilds.dispose();
+      village.dispose();
+      icicleIce.dispose();
+      grass.dispose();
+      sky.dispose();
       tracks.dispose();
     },
   };
@@ -136,6 +187,9 @@ export function createRealisticIsle(): RealisticIsle {
     group,
     get ready() {
       return built !== null;
+    },
+    get lights() {
+      return { warm: built?.lanterns ?? [], cold: built ? [[-10, 434], [10, 434], [-10, 448], [10, 448]].map(([x, z]) => new THREE.Vector3(x * 0.88, 2.4, z)) : [] };
     },
     prepare() {
       job ??= (async () => {

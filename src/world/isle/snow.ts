@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { getSurfaceTextures } from '../../rendering/pbrSurfaces';
-import { groundCover } from '../../rendering/groundCover';
-import { HALL, inland, isleHeight, LAND, ROADS } from './land';
+import { GRASS_PATCHES, HALL, inland, isleHeight, LAND, ROADS } from './land';
 import type { SnowTracks } from './tracks';
 
 /**
@@ -9,7 +8,9 @@ import type { SnowTracks } from './tracks';
  * the hall's stone floor half buried in it, blue cut snow on the sea cliff and wet rock at the water.
  */
 
-export const SNOW_COLOUR = 'vec3(0.665, 0.715, 0.785)';
+/** Well below white, so that drifts, tracks and sunlight still show on it at noon. */
+export const SNOW_COLOUR = 'vec3(0.500, 0.552, 0.628)';
+export const SNOW_HEX = new THREE.Color(0.500, 0.552, 0.628).getHex();
 
 /** Values that change with the hour, shared by everything on the island that wears snow or ice. */
 export const isleLight = {
@@ -52,7 +53,6 @@ const box = (n: number): string => n.toFixed(2);
 const GROUND = /* glsl */ `
 varying vec3 vIsle; varying vec3 vIsleN; varying float vCoast;
 uniform sampler2D uTracks; uniform vec3 uTrackAt;
-uniform sampler2D uPlantMap; uniform vec3 uPlantBounds;
 uniform highp sampler2DArray uPhoto; uniform highp sampler2DArray uPhotoDat;
 uniform float uIsleTime; uniform float uIsleGlow; uniform vec3 uAurora;
 vec3 isleN; float isleRough; float isleAo; float isleSnow; vec3 isleFlake; float isleFlash;
@@ -64,7 +64,7 @@ float ripple(vec2 w) {
   q.x += isNoise(w * 0.35) * 2.2;
   float a = isNoise(vec2(q.x * 1.05, q.y * 0.30));
   float b = isNoise(vec2(q.x * 3.4 + 7.0, q.y * 1.1));
-  return a * 0.075 + b * 0.018;
+  return a * 0.15 + b * 0.034;
 }
 vec3 stoneGround(float layer, vec2 uv, out vec3 dat) {
   dat = texture(uPhotoDat, vec3(uv, layer)).rgb;
@@ -106,6 +106,10 @@ void isleGround(inout vec3 albedo) {
   }
 
   vec3 snowC = ${SNOW_COLOUR} * (0.94 + 0.10 * broad + 0.05 * mid);
+  // old crusted snow is a little greyer and smoother than the fresh drifts over it
+  float crust = smoothstep(0.46, 0.62, isFbm(vec2(dot(w, vec2(0.82, 0.57)) * 0.16, dot(w, vec2(-0.57, 0.82)) * 0.42) + 21.0));
+  snowC *= mix(vec3(1.0), vec3(0.86, 0.91, 0.97), crust);
+  slope *= mix(1.0, 0.55, crust);
   snowC *= mix(vec3(1.0), vec3(0.66, 0.79, 0.93), dent * 0.75);
   snowC *= 1.0 + rim * 0.06;
   float ao = 1.0 - dent * 0.38;
@@ -118,15 +122,7 @@ void isleGround(inout vec3 albedo) {
                    isBox(w, vec2(${box(ROADS[2][0])}, ${box(ROADS[2][1])}), vec2(${box(ROADS[2][2])}, ${box(ROADS[2][3])})));
   float hall = isBox(w, vec2(${box(HALL.x)}, ${box(HALL.z)}), vec2(14.6, 12.6));
   float wander = (mid - 0.5) * 1.1 + (fine - 0.5) * 0.4;
-  if (hall < 1.2) {
-    under = stoneGround(4.0, vec2(w.x, -w.y) / 3.4, dat);
-    under = mix(under, dot(under, vec3(0.3, 0.6, 0.1)) * vec3(0.62, 0.92, 1.16), 0.72) * 1.05;
-    float joint = 1.0 - smoothstep(0.05, 0.16, dot(under, vec3(0.33)));
-    // swept by the wind in the middle, drifts creep in from the sides
-    float cover = smoothstep(-5.5, 0.3, hall + wander * 2.6) + smoothstep(0.56, 0.74, isFbm(w * 0.42 + 11.0)) * 0.7;
-    snowW = smoothstep(0.42, 0.62, cover + (fine - 0.5) * 0.35 + joint * 0.45);
-    underRough = mix(0.30, 0.62, dat.b);
-  } else if (road < 1.0) {
+  if (road < 1.0 && hall > -4.5) {
     under = stoneGround(3.0, vec2(w.x, -w.y) / 2.3, dat);
     float lum = dot(under, vec3(0.3, 0.6, 0.1));
     under = mix(under, lum * vec3(0.90, 1.0, 1.12), 0.6) * 0.86;
@@ -135,18 +131,31 @@ void isleGround(inout vec3 albedo) {
     snowW = smoothstep(0.40, 0.60, cover + (fine - 0.5) * 0.4 + (0.20 - lum) * 1.5);
     underRough = mix(0.45, 0.9, dat.b);
   }
+  if (hall < 1.2) {
+    vec3 hallDat;
+    vec3 slab = stoneGround(4.0, vec2(w.x, -w.y) / 3.4, hallDat);
+    slab = mix(slab, dot(slab, vec3(0.3, 0.6, 0.1)) * vec3(0.62, 0.92, 1.16), 0.72) * 1.05;
+    float joint = 1.0 - smoothstep(0.05, 0.16, dot(slab, vec3(0.33)));
+    // swept by the wind in the middle, drifts creep in from the sides
+    float cover = smoothstep(-5.5, 0.3, hall + wander * 2.6) + smoothstep(0.56, 0.74, isFbm(w * 0.42 + 11.0)) * 0.7;
+    float hallSnow = smoothstep(0.42, 0.62, cover + (fine - 0.5) * 0.35 + joint * 0.45);
+    // the road runs on for a few steps and is lost under the drift at the entrance
+    float in_ = road < 1.0 ? smoothstep(-0.6, -2.6, hall + wander * 1.4) : 1.0;
+    under = mix(under, slab, in_);
+    dat = mix(dat, hallDat, in_);
+    snowW = mix(snowW, hallSnow, in_);
+    underRough = mix(underRough, mix(0.30, 0.62, hallDat.b), in_);
+  }
   // spindrift: thin veils of snow running over the stones
   float ribbon = isNoise(vec2(dot(w, vec2(0.82, 0.57)) * 0.32 - uIsleTime * 1.5, dot(w, vec2(-0.57, 0.82)) * 1.5)) * isNoise(vec2(dot(w, vec2(0.82, 0.57)) * 0.9 - uIsleTime * 2.6, dot(w, vec2(-0.57, 0.82)) * 0.5 + 4.0));
   snowW = max(snowW, smoothstep(0.30, 0.62, ribbon) * 0.42);
 
   // ---- brown stalks and soil show through under the tall grass
-  vec2 pat = (w - uPlantBounds.xy) / uPlantBounds.z;
-  if (pat.x > 0.0 && pat.y > 0.0 && pat.x < 1.0 && pat.y < 1.0) {
-    vec4 plant = texture2D(uPlantMap, vec2(pat.x, 1.0 - pat.y));
-    float bare = plant.r * plant.g * smoothstep(0.34, 0.60, mid * 0.6 + fine * 0.4);
-    snowC = mix(snowC, vec3(0.20, 0.155, 0.10) * (0.7 + 0.6 * fine), bare * 0.62);
-    ao *= 1.0 - plant.r * plant.g * 0.25;
-  }
+  float patchy = 1e3;
+${GRASS_PATCHES.map((p) => `  patchy = min(patchy, isBox(w, vec2(${box(p.x)}, ${box(p.z)}), vec2(${box(p.w / 2)}, ${box(p.d / 2)})));`).join('\n')}
+  float stalks = smoothstep(0.5, -0.5, patchy + wander * 0.9);
+  snowC = mix(snowC, vec3(0.20, 0.155, 0.10) * (0.7 + 0.6 * fine), stalks * smoothstep(0.40, 0.66, mid * 0.6 + fine * 0.4) * 0.55);
+  ao *= 1.0 - stalks * 0.22;
 
   // ---- the sea cliff: blue layers of old snow, then dark wet rock glazed with ice
   float steep = smoothstep(0.86, 0.58, N.y);
@@ -173,11 +182,11 @@ void isleGround(inout vec3 albedo) {
 
   // ---- flakes that catch the light: one per grid cell, the grid grows with distance
   float level = floor(log2(max(eye, 1.6) / 1.6));
-  float scale = 64.0 / exp2(level);
+  float scale = 110.0 / exp2(level);
   vec3 r = isHash3(floor(w * scale) + level * 17.0);
   vec2 inCell = fract(w * scale) - 0.5 - (r.xy - 0.5) * 0.5;
   isleFlake = normalize(isleN + (isHash3(floor(w * scale) + 91.0) - 0.5) * 1.5);
-  isleFlash = snowW * step(0.62, r.z) * (1.0 - smoothstep(0.10, 0.30, length(inCell))) * 22.0 * (1.0 - smoothstep(26.0, 44.0, eye)) * (1.0 - dent);
+  isleFlash = snowW * step(0.70, r.z) * (1.0 - smoothstep(0.08, 0.26, length(inCell))) * 9.0 * (1.0 - smoothstep(26.0, 44.0, eye)) * (1.0 - dent);
 }
 `;
 
@@ -206,8 +215,6 @@ function groundMaterial(tracks: SnowTracks): THREE.MeshStandardMaterial {
     Object.assign(shader.uniforms, tracks.uniforms, {
       uPhoto: photos.colour,
       uPhotoDat: photos.detail,
-      uPlantMap: groundCover.map,
-      uPlantBounds: groundCover.bounds,
       uIsleTime: isleLight.time,
       uIsleGlow: isleLight.glow,
       uAurora: isleLight.aurora,

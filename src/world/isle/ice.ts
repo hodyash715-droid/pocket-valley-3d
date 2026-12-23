@@ -14,14 +14,17 @@ export interface IceOptions {
   /** Metres of ice the light crosses: small for icicles, large for bergs. */
   thick?: number;
   polished?: boolean;
+  /** A glowing snowflake and rings cut into the face, round the middle of the hall. */
+  carved?: boolean;
 }
 
-export function iceMaterial({ glow = 0, snow = 0.6, thick = 1, polished = false }: IceOptions = {}): THREE.MeshStandardMaterial {
+export function iceMaterial({ glow = 0, snow = 0.6, thick = 1, polished = false, carved = false }: IceOptions = {}): THREE.MeshStandardMaterial {
   const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.12, metalness: 0 });
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, {
       uIsleTime: isleLight.time,
       uIsleGlow: isleLight.glow,
+      uAurora: isleLight.aurora,
       uIce: { value: new THREE.Vector4(glow, snow, thick, polished ? 1 : 0) },
     });
     shader.vertexShader = shader.vertexShader
@@ -37,9 +40,27 @@ export function iceMaterial({ glow = 0, snow = 0.6, thick = 1, polished = false 
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec3 vIceAt; varying vec3 vIceN;
-        uniform vec4 uIce; uniform float uIsleTime; uniform float uIsleGlow;
+        uniform vec4 uIce; uniform float uIsleTime; uniform float uIsleGlow; uniform vec3 uAurora;
+        float iceCut = 0.0;
         vec3 iceWorldN; float iceSnow; float iceFacing; vec3 iceInside; float iceFog;
         ${ISLE_NOISE}
+        #ifdef ICE_CARVED
+        float iceArm(vec2 p, vec2 a, vec2 b) { vec2 q = p - a, d = b - a; return length(q - d * clamp(dot(q, d) / dot(d, d), 0.0, 1.0)); }
+        float iceFlake(vec2 p) { // metres from the nearest cut line
+          float r = length(p);
+          float d = min(abs(r - 6.75), min(abs(r - 6.35) + 0.02, abs(r - 1.05)));
+          float a = atan(p.y, p.x) + 0.5235988;
+          a = abs(mod(a, 1.0471976) - 0.5235988);
+          vec2 q = r * vec2(cos(a), sin(a));
+          d = min(d, iceArm(q, vec2(1.05, 0.0), vec2(5.75, 0.0)));
+          d = min(d, iceArm(q, vec2(2.0, 0.0), vec2(2.85, 0.95)));
+          d = min(d, iceArm(q, vec2(3.2, 0.0), vec2(4.25, 1.15)));
+          d = min(d, iceArm(q, vec2(4.4, 0.0), vec2(5.15, 0.80)));
+          vec2 k = abs(q - vec2(5.75, 0.0));
+          d = min(d, abs(k.x + k.y - 0.24));
+          return d;
+        }
+        #endif
         float ice3(vec3 q) { // smooth noise in space
           float i = floor(q.y), f = fract(q.y); f = f * f * (3.0 - 2.0 * f);
           return mix(isNoise(q.xz + i * 17.31), isNoise(q.xz + (i + 1.0) * 17.31), f);
@@ -47,7 +68,7 @@ export function iceMaterial({ glow = 0, snow = 0.6, thick = 1, polished = false 
       .replace('#include <map_fragment>', `
         {
           vec3 V = normalize(vIceAt - cameraPosition);
-          vec3 N = normalize(vIceN);
+          vec3 N = normalize(vIceN + vec3(0.0, 1e-4, 0.0));
           float near = 1.0 - smoothstep(14.0, 50.0, distance(vIceAt, cameraPosition));
           // faces are never quite flat: shallow scoops from wind and melting
           vec3 q = vIceAt * 2.1;
@@ -62,24 +83,40 @@ export function iceMaterial({ glow = 0, snow = 0.6, thick = 1, polished = false 
             p += R * reach * (0.6 + float(i));
             float fade = 1.0 - float(i) * 0.2;
             // cracks: thin curved sheets seen edge on
-            float c = abs(ice3(p * vec3(1.9, 0.9, 1.9) / max(0.6, uIce.z * 0.7) + float(i) * 3.1) - 0.5);
-            white += (1.0 - smoothstep(0.0, 0.030, c)) * fade * 0.42;
+            vec3 k = p / max(0.6, uIce.z * 0.75);
+            float c = abs(dot(k, i == 1 ? vec3(0.9, 0.5, -0.7) : i == 2 ? vec3(-0.6, 0.35, 0.9) : vec3(0.8, -0.45, 0.6)) + (ice3(k * 0.8 + float(i) * 3.1) - 0.5) * 1.1);
+            c = abs(fract(c * 0.8) - 0.5);
+            float some = smoothstep(0.50, 0.72, ice3(k * 1.3 + float(i) * 11.0));
+            white += (1.0 - smoothstep(0.0, 0.05, c)) * (0.25 + 0.75 * ice3(k * 9.0)) * some * fade * 0.60;
             float b = ice3(p * 13.0 / max(0.7, uIce.z * 0.6));
             white += smoothstep(0.80, 0.92, b) * fade * 0.35 * near;
             milk += ice3(p * 1.1 / max(0.8, uIce.z) + 40.0) * 0.25;
           }
           iceFog = smoothstep(0.46, 0.72, milk);
-          float depth = uIce.z * (0.35 + 0.9 * iceFacing) * (1.0 - 0.45 * iceFog);
+          float edge = pow(1.0 - iceFacing, 2.2);
+          float depth = uIce.z * (0.25 + 1.15 * iceFacing) * (1.0 - 0.45 * iceFog);
           vec3 through = vec3(0.4, 0.55, 0.7);
           #ifdef USE_ENVMAP
             through = textureCubeUV(envMap, envMapRotation * normalize(R + vec3(0.0, 0.25, 0.0)), 0.35).rgb * envMapIntensity;
           #endif
           vec3 tint = exp(-depth * vec3(1.55, 0.50, 0.24));
-          iceInside = through * tint * 0.95;
+          iceInside = through * tint * (0.62 + 0.55 * iceFog);
           float shine = max(max(through.r, through.g), through.b);
-          iceInside += shine * vec3(0.72, 0.90, 1.0) * min(white, 1.0) * 0.55;
+          iceInside += shine * vec3(0.72, 0.90, 1.0) * min(white, 1.0) * 0.50;
+          iceInside += shine * vec3(0.55, 0.74, 0.88) * edge * 0.30;
+          #ifdef ICE_CARVED
+          {
+            vec2 at = vIceAt.xz - vec2(0.0, 441.0);
+            float d = iceFlake(at);
+            float px = max(length(fwidth(at)), 0.004);
+            iceCut = 1.0 - smoothstep(0.055 - px * 0.5, 0.055 + px, d);
+            iceFog = max(iceFog, iceCut);
+            iceInside *= 1.0 + smoothstep(0.16, 0.05, d) * 0.4;
+          }
+          #endif
+          iceInside += uAurora * 0.10;
           iceSnow = uIce.y <= 0.0 ? 0.0 : smoothstep(0.42, 0.62, N.y * 0.75 + (isFbm(vIceAt.xz * 2.4) - 0.5) * 0.7 + (uIce.y - 0.5) * 0.5);
-          diffuseColor.rgb = mix(mix(vec3(0.10, 0.24, 0.32), vec3(0.42, 0.60, 0.70), iceFog * 0.8 + min(white, 1.0) * 0.3), ${SNOW_COLOUR}, iceSnow);
+          diffuseColor.rgb = mix(mix(vec3(0.05, 0.14, 0.20), vec3(0.34, 0.49, 0.58), iceFog * 0.8 + edge * 0.4 + min(white, 1.0) * 0.3), ${SNOW_COLOUR}, iceSnow);
         }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(mix(0.07, 0.34, iceFog), 0.88, iceSnow);')
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(iceWorldN, 0.0)).xyz);')
@@ -88,10 +125,18 @@ export function iceMaterial({ glow = 0, snow = 0.6, thick = 1, polished = false 
           float clear = (1.0 - iceSnow) * (0.25 + 0.75 * iceFacing);
           float beat = 0.85 + 0.15 * sin(uIsleTime * 1.1 + vIceAt.x);
           totalEmissiveRadiance += iceInside * clear;
-          totalEmissiveRadiance += vec3(0.07, 0.42, 0.72) * uIce.x * (0.10 + uIsleGlow) * beat * clear * (0.45 + iceFog * 0.9 + dot(iceInside, vec3(0.3)));
+          #ifdef ICE_CARVED
+            totalEmissiveRadiance += vec3(0.10, 0.62, 1.0) * (iceCut * (0.28 + 2.2 * uIsleGlow) + 0.10 * uIsleGlow) * (0.8 + 0.2 * sin(uIsleTime * 1.6 - length(vIceAt.xz - vec2(0.0, 441.0)) * 0.9)) * (1.0 - iceSnow * 0.9);
+          #endif
+          // light from within: strongest near the foot and in the milky veins
+          float foot = exp(-max(vIceAt.y, 0.0) * 0.32);
+          totalEmissiveRadiance += mix(vec3(0.02, 0.20, 0.62), vec3(0.10, 0.62, 0.85), foot * 0.6 + iceFog * 0.4) * uIce.x * (0.05 + 0.50 * uIsleGlow) * beat * clear * (0.25 + iceFog * 0.6 + foot * 0.8);
         }`);
+    // a mirror image of the sun can be brighter than the picture can hold
+    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = min(outgoingLight, vec3(12.0));\n#include <opaque_fragment>');
   };
-  const key = `pv-ice-1`;
+  if (carved) mat.defines = { ...mat.defines, ICE_CARVED: '' };
+  const key = `pv-ice-1${carved ? '-carved' : ''}`;
   mat.customProgramCacheKey = () => key;
   return mat;
 }
