@@ -10,6 +10,7 @@ import { groundPhotosReady, loadPbrSurfaces, rainTimeUniform, rainUniform, wetUn
 import { createRealisticGrass } from './world/realisticGrass';
 import { loadBackdrop } from './world/realisticBackdrop';
 import { loadTrees } from './world/realisticTrees';
+import { loadCloudPhotos } from './world/cloudBank';
 import { loadTownPhotos } from './world/town/surfaces';
 import { createWaterMirror, setWaterEnvironment, setWaterRain } from './rendering/realisticWater';
 import { startApp } from './app/install';
@@ -1272,7 +1273,7 @@ const bootNote = document.createElement('div');
 bootNote.id = 'boot-note';
 bootNote.textContent = 'Loading Pocket Valley...';
 document.body.appendChild(bootNote);
-Promise.all([loadModelLibrary(), loadPbrSurfaces(), loadBackdrop(), loadTrees(), loadTownPhotos()])
+Promise.all([loadModelLibrary(), loadPbrSurfaces(), loadBackdrop(), loadTrees(), loadTownPhotos(), loadCloudPhotos()])
   .then(() => {
     bootNote.remove();
     initGame();

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { WorldTextureSet } from '../textures/proceduralTextures';
 import { createTrophyModel } from '../models/trophy';
+import { createCloudBank, type CloudBank, type CloudSpot } from './cloudBank';
 import { isGateOpen, STORY_GATES } from './terrain';
 import type { Town } from './realisticTown';
 import { basalt, brazier, tidePillar } from './town/props';
@@ -13,6 +14,8 @@ import { basalt, brazier, tidePillar } from './town/props';
 
 export interface RegionsHandle {
   group: THREE.Group;
+  /** Computers: real clouds round the summit; the caller tells them where the eye is. */
+  clouds: CloudBank | null;
   update(dt: number, elapsed: number, crests: readonly string[]): void;
   dispose(): void;
 }
@@ -303,6 +306,7 @@ export function buildEasternRegions(textures: WorldTextureSet, town: Town | null
     clouds.push(entry);
     root.add(m);
   }
+  const cloudSpots: CloudSpot[] = [];
   animated.push((t) => {
     clouds.forEach((c, i) => {
       const a = c.a + t * 0.02 * (i % 2 ? 1 : -1);
@@ -382,6 +386,32 @@ export function buildEasternRegions(textures: WorldTextureSet, town: Town | null
     const z = north ? -152.5 - rand() * 4 : -150 + rand() * 24;
     bankClouds.push({ m, x, y: 0.2 + rand() * 1.6, z, p: rand() * 6 });
     root.add(m);
+  }
+
+  // Computers: volumes of cloud drift along the same ways, and a sea of larger ones lies further out.
+  let cloudBank: CloudBank | null = null;
+  if (town) {
+    clouds.forEach((c, i) => cloudSpots.push({
+      size: c.m.scale.z * 0.95, shape: [5, 2, 7, 5, 0, 7][i % 6],
+      at: (t, out) => {
+        const a = c.a + t * 0.02 * (i % 2 ? 1 : -1), lift = Math.max(0, -Math.cos(a) - 0.35) * 14;
+        out.set(82 + Math.cos(a) * (c.r + 2), Math.max(c.y, 0) * 0.5 - 0.5 + lift, -137 + Math.sin(a) * c.r * 0.78);
+      },
+    }));
+    bankClouds.forEach((c, i) => cloudSpots.push({
+      size: c.m.scale.z * 1.05, shape: [2, 7, 0, 5, 3, 7][i % 6],
+      at: (t, out) => { out.set(c.x + Math.sin(t * 0.05 + c.p) * 1.6, c.y * 0.5 - 0.6 + Math.sin(t * 0.3 + c.p) * 0.12, c.z); },
+    }));
+    const far = rng(77);
+    for (let i = 0; i < 26; i++) {
+      const u = i / 25, x = 28 + u * 84 + (far() - 0.5) * 5, z = -160 - far() * 16 + Math.max(0, u - 0.8) * 90, size = 4 + far() * 4.5, p = far() * 6;
+      cloudSpots.push({ size, shape: [0, 2, 1, 3, 6, 4, 2][i % 7], at: (t, out) => { out.set(x + Math.sin(t * 0.012 + p) * 5, -1.2 + Math.sin(t * 0.07 + p) * 0.3, z); } });
+    }
+    cloudBank = createCloudBank(cloudSpots);
+    if (cloudBank) {
+      for (const c of [...clouds, ...bankClouds]) root.remove(c.m);
+      root.add(cloudBank.mesh);
+    }
   }
 
   // Falling stars streaking across the sky above the plateau.
@@ -621,12 +651,14 @@ export function buildEasternRegions(textures: WorldTextureSet, town: Town | null
 
   return {
     group: root,
+    clouds: cloudBank,
     update(_dt, elapsed, _crests) {
       for (const b of barriers) b.grp.visible = !isGateOpen(b.id);
       for (const a of animated) a(elapsed);
     },
     dispose() {
       root.removeFromParent();
+      cloudBank?.dispose();
       for (const d of disposables) d.dispose();
     },
   };

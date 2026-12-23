@@ -92,7 +92,7 @@ const PAINT: Record<ArenaKind, string> = {
         c *= mix(0.80, 1.0, smoothstep(0.0, 0.07, pv.x));
       }
       float m = 1.0 - smoothstep(0.022 - px * 0.3, 0.024 + px, b);
-      c = mix(c, vec3(0.78, 0.47, 0.13) * (0.75 + 0.35 * groundNoise(p * 14.0)), m); fMetal = m * 0.62; fRough = mix(fRough, 0.26 + 0.25 * groundNoise(p * 9.0), m); lean *= 1.0 - m;
+      c = mix(c, vec3(0.70, 0.40, 0.105) * (0.50 + 0.60 * groundNoise(p * 14.0)), m); fMetal = m * 0.74; fRough = mix(fRough, 0.26 + 0.25 * groundNoise(p * 9.0), m); lean *= 1.0 - m;
       return c;
     }`,
   // The tide hall: a mosaic of small glazed stones, ringed by a channel of clear running water.
@@ -147,7 +147,7 @@ const PAINT: Record<ArenaKind, string> = {
         c = mix(c, vec3(0.10, 0.12, 0.105), joint(pv.x, 0.009, px) * 0.9); c *= mix(0.84, 1.0, smoothstep(0.0, 0.07, pv.x));
       }
       float line = min(min(abs(r - 5.50), abs(r - 4.34)), abs(r - 2.36)), m = 1.0 - smoothstep(0.018 - px * 0.3, 0.020 + px, line);
-      c = mix(c, vec3(0.70, 0.45, 0.16), m); fMetal = m * 0.6; fRough = mix(fRough, 0.3, m);
+      c = mix(c, vec3(0.64, 0.39, 0.13) * (0.6 + 0.5 * groundNoise(p * 9.0)), m); fMetal = m * 0.72; fRough = mix(fRough, 0.3, m);
       // splashed near the water
       float damp = smoothstep(4.7, 5.6, r + (groundNoise(p * 1.7) - 0.5) * 1.6); c *= 1.0 - 0.30 * damp; fRough *= 1.0 - 0.6 * damp;
       return c;
@@ -188,7 +188,7 @@ const PAINT: Record<ArenaKind, string> = {
       c = mix(c, crust, in0); fLight = mix(fLight, m.rgb * 0.85 + vec3(1.0, 0.22, 0.008) * 0.16, in0); fRough = mix(fRough, 0.7, in0);
       c = mix(c, vec3(0.50, 0.27, 0.075), rim); fMetal = rim * 0.6; fRough = mix(fRough, 0.5, rim); fLight *= 1.0 - rim;
       // the lava lights the stones nearest to it
-      fLight += c * vec3(1.0, 0.34, 0.05) * smoothstep(4.9, 7.2, r) * (1.6 + 3.4 * uGlow);
+      fLight += c * vec3(1.0, 0.34, 0.05) * smoothstep(4.9, 7.2, r) * (1.6 + 0.6 * uGlow);
       return c;
     }`,
   // The storm hall: blue slate, copper rails in rings with sparks running along them, a bronze bolt.
@@ -216,7 +216,7 @@ const PAINT: Record<ArenaKind, string> = {
       float hum = 0.62 + 0.38 * groundNoise(vec2(a * 40.0, uTime * 6.0));
       fLight = (vec3(1.0, 0.60, 0.12) * wire * (0.30 + 0.50 * uGlow) * hum + vec3(0.55, 0.80, 1.0) * (wire * 2.6 + groove * 0.35) * sp);
       float b = bolt(p), in0 = 1.0 - smoothstep(-px, px * 0.5, b), edge = 1.0 - smoothstep(0.030 - px * 0.3, 0.032 + px, abs(b - 0.045));
-      vec3 bronze = vec3(0.86, 0.50, 0.12) * (0.72 + 0.45 * groundNoise(p * vec2(3.0, 9.0) + 4.0)); c = mix(c, bronze, in0); fMetal = mix(fMetal, 0.62, in0); fRough = mix(fRough, 0.24 + 0.22 * groundNoise(p * 7.0), in0); lean *= 1.0 - in0 * 0.8;
+      vec3 bronze = vec3(0.74, 0.40, 0.085) * (0.72 + 0.45 * groundNoise(p * vec2(3.0, 9.0) + 4.0)); c = mix(c, bronze, in0); fMetal = mix(fMetal, 0.76, in0); fRough = mix(fRough, 0.24 + 0.22 * groundNoise(p * 7.0), in0); lean *= 1.0 - in0 * 0.8;
       c = mix(c, vec3(0.03), edge * (1.0 - in0)); fLight = mix(fLight, vec3(1.0, 0.62, 0.14) * (0.45 + 0.75 * uGlow) * (0.8 + 0.2 * sin(uTime * 2.3)), edge * (1.0 - in0));
       return c;
     }`,
@@ -235,7 +235,7 @@ const PAINT: Record<ArenaKind, string> = {
       float r = length(p), rough; vec3 pv = paved(p, 0.52, 0.70), ph = slab(p, pv.y, 7.0, 3.0, lean, rough);
       vec3 c = mix(vec3(0.50, 0.45, 0.35), ph, 0.4) * (0.84 + 0.28 * pv.y); fRough = 0.6 + 0.2 * rough; lean *= 0.5;
       c = mix(c, vec3(0.22, 0.17, 0.10), joint(pv.x, 0.009, px) * 0.85);
-      float k = crown(p), g = 1.0 - smoothstep(-px, px * 0.5, k); c = mix(c, vec3(0.92, 0.56, 0.13) * (0.75 + 0.4 * groundNoise(p * 8.0)), g); fMetal = g * 0.62; fRough = mix(fRough, 0.25 + 0.2 * groundNoise(p * 6.0), g); lean *= 1.0 - g * 0.8;
+      float k = crown(p), g = 1.0 - smoothstep(-px, px * 0.5, k); c = mix(c, vec3(0.80, 0.45, 0.085) * (0.55 + 0.6 * groundNoise(p * 8.0)), g); fMetal = g * 0.76; fRough = mix(fRough, 0.25 + 0.2 * groundNoise(p * 6.0), g); lean *= 1.0 - g * 0.8;
       fLight = vec3(1.0, 0.52, 0.10) * g * (0.03 + 0.22 * uGlow) * (0.85 + 0.15 * sin(uTime * 2.0));
       float cv = cover(p), grain = groundHash(floor(p * 210.0)); float damp = groundNoise(p * 0.6 + 40.0);
       vec3 sand = mix(vec3(0.42, 0.285, 0.135), vec3(0.60, 0.435, 0.225), groundNoise(p * 1.6) * 0.5 + groundNoise(p * 9.0) * 0.5) * mix(1.0, 0.80 + 0.40 * grain, 1.0 - smoothstep(0.003, 0.02, px)) * mix(0.88, 1.06, damp);
@@ -292,7 +292,7 @@ export function createArenaFloor(kind: ArenaKind): THREE.Mesh {
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = fRough;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = fMetal;')
       .replace('#include <normal_fragment_maps>', 'normal = normalize(mat3(viewMatrix) * fNormal);')
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += fLight;');
+      .replace('#include <emissivemap_fragment>', `totalEmissiveRadiance += fLight${kind === 'ember' ? ' * (1.0 - 0.52 * uGlow)' : ''};`);
   };
   mat.customProgramCacheKey = () => `pv-arena-${kind}`;
   const geo = new THREE.CircleGeometry(RADIUS[kind], 96).rotateX(-Math.PI / 2);

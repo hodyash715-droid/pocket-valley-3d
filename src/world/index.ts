@@ -307,6 +307,7 @@ export function createOverworld(
     backdrop?.applyAtmosphere(a);
     realIsle?.applyAtmosphere(a);
     town?.applyAtmosphere(a);
+    regions.clouds?.applyAtmosphere(a);
     toonRimUniform.value = 0.3 + a.daylight * 0.7;
     livingFillUniform.value = REALISTIC ? (1 - a.daylight) * 0.34 : 0;
   };
@@ -2238,6 +2239,7 @@ export function createOverworld(
       const at = field.focus ?? playerModel.group.position;
       environment.trees?.prepare(camera, at, !!field.focus, elapsed);
       town?.update(camera.position, elapsed);
+      if (town?.group.visible) regions.clouds?.update(camera.position, elapsed);
       realIsle?.prepareFrame(renderer, camera, at, !!field.focus, elapsed, wetUniform.value);
     },
 
