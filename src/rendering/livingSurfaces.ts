@@ -354,6 +354,7 @@ export function makeLivingMaterial(src: THREE.MeshStandardMaterial, opts: Living
   mat.iridescence = f.iridescence;
   mat.iridescenceIOR = 1.6;
   mat.envMapIntensity = 1;
+  mat.defines = { ...(mat.defines ?? {}), ALWAYS_SEEN: '' }; // see rendering/sightline.ts
   const uniforms = {
     uLsScale: { value: opts.worldScale },
     uLsBumpFreq: { value: f.bumpFreq },

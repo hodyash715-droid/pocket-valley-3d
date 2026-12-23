@@ -146,7 +146,7 @@ export function personMaterial(
     }
     shader.fragmentShader = f;
   };
-  if (kind === 'hair') mat.defines = { ...mat.defines, PERSON_HAIR: '' };
+  mat.defines = { ...mat.defines, ALWAYS_SEEN: '', ...(kind === 'hair' ? { PERSON_HAIR: '' } : {}) };
   mat.customProgramCacheKey = () => `person-v3-${kind}`;
   return mat;
 }

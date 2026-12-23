@@ -352,7 +352,7 @@ export interface CharacterModelHandle {
   /** Mid-air pose while jumping (optional: not every model has one). */
   setAirborne?(on: boolean): void;
   /** Plays a short one-off gesture, then returns to idle. */
-  emote?(kind: 'interact' | 'cheer' | 'throw' | 'land' | 'use' | 'flinch'): void;
+  emote?(kind: 'interact' | 'cheer' | 'throw' | 'land' | 'use' | 'flinch' | 'command' | 'call' | 'slump'): void;
   setAlert(visible: boolean): void;
   triggerHop(): void;
   update(dt: number, elapsed: number): void;

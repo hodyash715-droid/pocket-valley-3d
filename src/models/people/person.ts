@@ -3,9 +3,9 @@ import type { Motion, Motions, PersonMesh, PersonPart } from './files';
 import { personMaterial, type PersonDyes } from './materials';
 import { PoseMixer } from './pose';
 
-export type Gesture = 'interact' | 'cheer' | 'throw' | 'land' | 'use' | 'flinch';
+export type Gesture = 'interact' | 'cheer' | 'throw' | 'land' | 'use' | 'flinch' | 'command' | 'call' | 'slump';
 
-const GESTURE_SPEED: Record<Gesture, number> = { interact: 1.5, cheer: 1.1, throw: 1.35, land: 1.7, use: 1.4, flinch: 1.0 };
+const GESTURE_SPEED: Record<Gesture, number> = { interact: 1.5, cheer: 1.1, throw: 1.35, land: 1.7, use: 1.4, flinch: 1.0, command: 0.5, call: 1, slump: 1 };
 /** Distance in metres, for a 45 degree lens, at which the next plainer body takes over. */
 const LEVEL_AT = [9, 24];
 /** The hat band lies this far above the head joint. */
@@ -65,6 +65,8 @@ export interface PersonPieces {
 
 /** Where the player stands: people turn their heads towards whoever comes close. */
 export const visitor = new THREE.Vector3(0, -1000, 0);
+/** While creatures fight, everybody near looks at them. */
+export const stage: { fight: THREE.Vector3 | null } = { fight: null };
 const here = new THREE.Vector3();
 const eye = new THREE.Vector3();
 
@@ -217,11 +219,12 @@ export class Person {
   private glance(dt: number): void {
     const { pose, p } = this;
     let turn = 0;
-    if (!p.isPlayer && this.mode === 'idle') {
-      const dx = visitor.x - here.x;
-      const dz = visitor.z - here.z;
+    const at = stage.fight ?? (p.isPlayer ? null : visitor);
+    if (at && this.mode === 'idle') {
+      const dx = at.x - here.x;
+      const dz = at.z - here.z;
       const d2 = dx * dx + dz * dz;
-      if (d2 < 64 && d2 > 0.2) {
+      if (d2 < (stage.fight ? 200 : 64) && d2 > 0.2) {
         const e = this.root.matrixWorld.elements;
         const side = dx * e[0] + dz * e[2];
         const front = dx * e[8] + dz * e[10];

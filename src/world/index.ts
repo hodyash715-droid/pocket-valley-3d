@@ -42,6 +42,8 @@ import {
 import { gateTokens, setHeldCrests } from './terrain';
 import { type Atmosphere, createAtmosphere, isNightHour } from './atmosphere';
 import { createLamps } from './lamps';
+import { createDuel } from './duel';
+import { aimSightline } from '../rendering/sightline';
 import { isTouchDevice, STICK_RUN, touchStick } from '../input/touch';
 import { buildEasternRegions } from './regions';
 import { buildMistfen } from './mistfen';
@@ -595,6 +597,22 @@ export function createOverworld(
 
   const free = (x:number,z:number) => isPositionFree(x,z,0.4,staticAabbs,collectCircleColliders());
   const wildlife = createWildlife(scene,models,free);
+  /** Computers: trainers step apart for a duel, watch it and come back to talk. */
+  const duel = REALISTIC
+    ? createDuel({
+        player: () => ({ x: playerX, z: playerZ, facing: playerFacing }),
+        placePlayer(x, z, facing) {
+          playerX = x;
+          playerZ = z;
+          playerFacing = facing;
+          playerModel.group.position.set(x, getGroundHeight(x, z), z);
+          playerModel.group.rotation.y = facing;
+        },
+        ground: getGroundHeight,
+        clear: (x, z, npc) =>
+          isPositionFree(x, z, 0.45, staticAabbs, collectCircleColliders().filter((c) => Math.hypot(c.x - npc.x, c.z - npc.z) > 0.05)),
+      })
+    : null;
   let challenged: Roamer | null = null;
   let companionOut = false;
 
@@ -797,6 +815,7 @@ export function createOverworld(
     },
     getThrowOrigin: getPlayerThrowOrigin,
     heroEmote: (kind) => playerModel.emote?.(kind),
+    npcEmote: REALISTIC ? (npcId, kind) => npcs.get(npcId)?.model.emote?.(kind) : undefined,
     getNpcPos(npcId: string) {
       const npc = npcs.get(npcId);
       if (!npc) return null;
@@ -1210,7 +1229,7 @@ export function createOverworld(
     if (field.focus) {
       // Lock-on battle camera: dragging swings the view around the fight
       battleYawOffset -= (e.clientX - lastPointerX) * 0.0068;
-      battlePitch = Math.max(0.22, Math.min(1.05, battlePitch + (e.clientY - lastPointerY) * 0.0052));
+      battlePitch = Math.max(REALISTIC ? 0.1 : 0.22, Math.min(1.05, battlePitch + (e.clientY - lastPointerY) * 0.0052));
       lastPointerX = e.clientX;
       lastPointerY = e.clientY;
       return;
@@ -1502,6 +1521,15 @@ export function createOverworld(
       });
     },
 
+    takePlaces(npcId: string): Promise<void> {
+      const npc = npcs.get(npcId);
+      return duel && npc ? duel.open(npc, npc.def.role === 'gym-leader') : Promise.resolve();
+    },
+
+    leavePlaces(walkBack: boolean): void {
+      duel?.close(walkBack);
+    },
+
     showNpcAlert(npcId: string, visible: boolean): void {
       const npc = npcs.get(npcId);
       if (npc) {
@@ -1541,6 +1569,8 @@ export function createOverworld(
           npc.model.group.rotation.y = npc.facing;
         }
       }
+
+      if (duel?.update(dt, !!field.focus, field.target ?? null, field.lookAt ?? null)) playerMoving = true;
 
       // --- B. Active One-Way Ledge Hop Parabolic Arc ---
       if (activeHop) {
@@ -1980,7 +2010,7 @@ export function createOverworld(
               mat.emissive.setHex(col);
             }
           }
-          if (npc.alertActive) {
+          if (npc.alertActive || (REALISTIC && field.focus)) {
             showBeacon = false;
           }
           npc.indicator.visible = showBeacon;
@@ -1991,7 +2021,7 @@ export function createOverworld(
         }
       }
 
-      if (inputEnabled && !titleFlyover && !activeHop && !activeNpcWalk) {
+      if (inputEnabled && !titleFlyover && !activeHop && !activeNpcWalk && !duel?.busy) {
         // No forced Handheld trainer ambushes: player chooses when to challenge via E or Bond Seed throw [F]!
         currentInteractTarget = findClosestInteractable();
         emitHint(currentInteractTarget ? currentInteractTarget.hint : null);
@@ -2064,7 +2094,7 @@ export function createOverworld(
           if (!field.target) battleAnchor.copy(field.focus);
           battleYaw = Math.atan2(camera.position.x - battleAnchor.x, camera.position.z - battleAnchor.z);
           battleYawOffset = 0.42; // over-the-shoulder: partner and opponent never hide each other
-          battlePitch = 0.6;
+          battlePitch = REALISTIC ? 0.3 : 0.6; // computers: low enough to see the trainer and the land behind
           battleZoom = 0;
           battleBulk = field.bulk ?? 1;
         }
@@ -2092,7 +2122,7 @@ export function createOverworld(
           centerZ = cine.at.z;
         }
         const centerY = getGroundHeight(centerX, centerZ);
-        const yaw = battleYaw + battleYawOffset + (cine ? cine.yaw : big * 0.3);
+        const yaw = cine?.face ?? battleYaw + battleYawOffset + (cine ? cine.yaw : big * 0.3);
         const dist = cine ? cine.dist : Math.max(4.8, Math.min(17, 5.4 + separation * 0.5 + big * 3.2 + battleZoom));
         const pitch = cine ? cine.pitch : battlePitch;
         const horiz = Math.cos(pitch) * dist;
@@ -2209,6 +2239,7 @@ export function createOverworld(
         camera.lookAt(camTarget);
         updateSunShadowFrustum(focusX, playerGroundY, focusZ);
       }
+      if (REALISTIC) aimSightline(camera, field.focus ? camTarget : null, dt);
       if (!field.focus && battleCamActive) {
         battleCamActive = false;
         playerModel.group.visible = true;

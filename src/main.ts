@@ -19,6 +19,7 @@ import { modelsAndVfx } from './models';
 import { createDynamicSkyEnvironment, createSunlitEnvironmentMap } from './rendering/environment';
 import { REALISTIC, getQualitySettings, isQualityManual, lowerQualityLevel, onQualityChange, setQualityLevel } from './rendering/quality';
 import { lensEvents } from './rendering/battleLens';
+import { installSightline, withoutSightline } from './rendering/sightline';
 import { createPostFxPipeline } from './rendering/postfx';
 import { gameStore } from './state/gameStore';
 import {
@@ -76,6 +77,7 @@ function initGame(): void {
   // --- Shared WebGL Renderer ---
   // Phones and tablets run a lighter picture (see the quality governor below); desktops are untouched.
   const phone = isTouchDevice();
+  if (REALISTIC) installSightline();
   const renderer = new THREE.WebGLRenderer({
     canvas,
     antialias: !phone, // the picture goes through the post-processing target either way
@@ -870,8 +872,10 @@ function initGame(): void {
         const first = ctx.enemyParty[ctx.enemyActiveIndex];
         if (first) await modelsAndVfx.whenCreatureDetail(first.speciesId, 2000);
       }
+      if (ctx.trainerId) await overworld.takePlaces(ctx.trainerId);
       gameStore.setMode('battle');
       const result = await battle.start(ctx);
+      overworld.leavePlaces(result.outcome !== 'lose');
 
       // Return to overworld with seamless post-battle flow
       if (result.outcome === 'lose') {
@@ -1226,7 +1230,7 @@ function initGame(): void {
     overworld.prepareFrame?.(renderer, elapsed);
     if (waterMirror) {
       const mirrorScale = (window as unknown as { __pvNoMirror?: boolean }).__pvNoMirror ? 0 : getQualitySettings().waterReflect;
-      waterMirror.render(overworld.scene, overworld.camera, mirrorScale);
+      withoutSightline(() => waterMirror.render(overworld.scene, overworld.camera, mirrorScale));
     }
     postFx.render(overworld.scene, overworld.camera);
     if (fpsMeter && fpsMeter.style.display !== 'none') {

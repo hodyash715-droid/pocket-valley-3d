@@ -93,7 +93,7 @@ export interface FieldAccess {
    * Cinematic override of the battle camera: orbit `at` from `dist` away at `pitch`,
    * `yaw` radians round from the usual behind-the-partner angle. Null hands control back.
    */
-  cine?: { at: THREE.Vector3; dist: number; pitch: number; yaw: number; fov?: number; lift?: number } | null;
+  cine?: { at: THREE.Vector3; dist: number; pitch: number; yaw: number; fov?: number; lift?: number; /** Compass direction of the camera instead of `yaw`. */ face?: number } | null;
   /** Size of the partner under control (1 = starter sized): the battle camera backs off for big ones. */
   bulk?: number;
   /** Quick zoom punch on a heavy hit (0..1). */
@@ -105,7 +105,9 @@ export interface FieldAccess {
   /** Ground dust puff. */
   dust?(x: number, z: number, count: number, power: number): void;
   /** Short gesture on the hero (throwing a seed, cheering a win). */
-  heroEmote?(kind: 'interact' | 'cheer' | 'throw' | 'use' | 'flinch'): void;
+  heroEmote?(kind: 'interact' | 'cheer' | 'throw' | 'use' | 'flinch' | 'command' | 'slump'): void;
+  /** Computers: gesture on the opposing trainer. */
+  npcEmote?(npcId: string, kind: 'cheer' | 'throw' | 'flinch' | 'command' | 'call' | 'slump'): void;
 }
 export interface OverworldController {
   readonly field: FieldAccess;
@@ -126,6 +128,10 @@ export interface OverworldController {
   playHealingTrayAnimation(orbCount: number): Promise<void>;
   walkNpcTowardPlayer(npcId: string): Promise<void>;
   showNpcAlert(npcId: string, visible: boolean): void;
+  /** Computers: hero and trainer step apart before their duel. Resolves at once where there is nothing to do. */
+  takePlaces(npcId: string): Promise<void>;
+  /** The trainer walks up to the hero again, or is simply put back when the hero has left. */
+  leavePlaces(walkBack: boolean): void;
   update(dt: number, elapsed: number): void;
   /** Computers: anything the world must draw off-screen before the frame (mountain shadows). */
   prepareFrame?(renderer: THREE.WebGLRenderer, elapsed: number): void;

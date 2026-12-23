@@ -240,9 +240,11 @@ export function createFieldBattle(
   let fainting: Fighter | null = null;
   let orbLanded = false;
   let introUntil = 0;
+  /** When each trainer may call out the next attack. */
+  const nextCall = { foe: 0, hero: 0 };
   let introLength = INTRO_TIME;
   let cineSpin = 0;
-  const cine = { at: new V(), dist: 4, pitch: 0.3, yaw: 0, fov: 50, lift: 0 };
+  const cine = { at: new V(), dist: 4, pitch: 0.3, yaw: 0, fov: 50, lift: 0, face: undefined as number | undefined };
 
   const memory = new Map<string, { ready: number[]; next: number; evadeAt: number; burst: number }>();
   const party = () => gameStore.getState().party;
@@ -476,7 +478,8 @@ export function createFieldBattle(
       allies
     );
 
-    queueBallThrow(trainerOrigin, enemyLand, 0.05, () => {
+    if (ctx.trainerId) field.npcEmote?.(ctx.trainerId, 'throw');
+    queueBallThrow(trainerOrigin, enemyLand, field.npcEmote ? 0.42 : 0.05, () => {
       if (!finish) return;
       foe = spawn(enemyMon, null, allies, enemyLand, true);
       foe.model.group.rotation.y = Math.atan2(
@@ -523,6 +526,7 @@ export function createFieldBattle(
     solo = null;
     fainting = null;
     orbLanded = false;
+    nextCall.foe = nextCall.hero = 1.5;
     introUntil = 0;
     cineSpin = 0;
     memory.clear();
@@ -554,10 +558,12 @@ export function createFieldBattle(
         field.player.clone().add(new V(0, 0, -4));
     field.facePlayerToward(lookTarget.x, lookTarget.z);
 
+    // computers: the hero's arm really throws, so the seed leaves a little later
+    if (field.npcEmote) field.heroEmote?.('throw');
     gameStore.setActiveBattle(ctx);
     audio.playMusic(ctx.kind === 'wild' ? 'wild-battle' : 'trainer-battle');
 
-    deploy(ctx.playerActiveIndex, true, 0);
+    deploy(ctx.playerActiveIndex, true, field.npcEmote ? 0.42 : 0);
 
     if (ctx.trainerName === 'Practice') {
       let stagger = 0.14;
@@ -583,6 +589,10 @@ export function createFieldBattle(
     solo = null;
     cineSpin = 0;
     if (result === 'win' || result === 'caught') field.heroEmote?.('cheer');
+    else if (result === 'lose') {
+      field.heroEmote?.('slump');
+      if (ctx.trainerId) field.npcEmote?.(ctx.trainerId, 'cheer');
+    }
     until = clock + 1.65;
     say(message, 2);
     for (const f of all()) {
@@ -815,6 +825,7 @@ export function createFieldBattle(
     warning.visible = false;
     f.model.setAnim('faint');
     if (f !== foe) field.heroEmote?.('flinch');
+    else if (ctx.trainerId) field.npcEmote?.(ctx.trainerId, ctx.enemyParty.some((m) => m.currentHp > 0) ? 'flinch' : 'slump');
     audio.playSfx('faint');
     say(`${name(f.mon)} fainted!`);
   }
@@ -1276,6 +1287,8 @@ export function createFieldBattle(
     };
     f.next = clock + windup + (enemy ? 1.6 : 0.8);
     f.chase = 0;
+    nextCall[enemy ? 'foe' : 'hero'] = 0;
+    callOut(f);
     if (alone) solo = f;
   }
 
@@ -1368,6 +1381,19 @@ export function createFieldBattle(
     if (!target.mon.currentHp) faint(target);
   }
 
+  /** Trainers call out the attacks of their own creature, but not every single one. */
+  function callOut(f: Fighter) {
+    if (!field.npcEmote || clock < nextCall[f === foe ? 'foe' : 'hero']) return;
+    if (f === foe) {
+      if (!ctx.trainerId) return;
+      nextCall.foe = clock + 3.2;
+      field.npcEmote(ctx.trainerId, 'command');
+    } else {
+      nextCall.hero = clock + 3.2;
+      field.heroEmote?.('command');
+    }
+  }
+
   function beginCast(f: Fighter, index: number, target: Fighter, windup: number, leap = false) {
     const move = f.moves[index];
     const enemy = f === foe;
@@ -1383,6 +1409,7 @@ export function createFieldBattle(
       leapFrom: leap ? f.pos.clone() : null,
       signature: false,
     };
+    callOut(f);
     if (move.power > 0) fx.spawnCharge(move.type, center(f.pos), windup); // gathering energy sells the wind-up
     f.dyn.squashV += 2.2; // a short crouch before the strike
     f.ready[index] = clock + cooldown(move, f.mon, f.stages);
@@ -1667,6 +1694,7 @@ export function createFieldBattle(
       cine.pitch = pitch;
       cine.yaw = yaw;
       cine.fov = fov;
+      cine.face = undefined;
       return cine;
     };
     const front = (f: Fighter) => (f === foe ? 0.85 : Math.PI * 0.82); // a side-on angle keeps the partner out of the way
@@ -1695,6 +1723,15 @@ export function createFieldBattle(
       if (star) {
         cineSpin += dt * 0.45;
         return shot(star.pos, 4.5, 0.2, (star === foe ? 0.2 : Math.PI * 0.8) + cineSpin, 44);
+      }
+    }
+    // computers: the duel opens on the opposing trainer, who throws the seed
+    if (!foe && ctx.trainerId && field.npcEmote && clock < 1.1 && phase === 'fight') {
+      const stand = field.getNpcPos(ctx.trainerId);
+      if (stand) {
+        const opening = shot(stand, 3.5 - clock * 0.5, 0.1, 0, 40, 0.35);
+        opening.face = Math.atan2(field.player.x - stand.x, field.player.z - stand.z) + 0.5;
+        return opening;
       }
     }
     if (clock < introUntil && foe) {

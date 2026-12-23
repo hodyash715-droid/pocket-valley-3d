@@ -201,6 +201,9 @@ function createAlertBubble(): THREE.Group {
 
 type OneShot = 'interact' | 'cheer' | 'throw' | 'land' | 'use' | 'flinch';
 
+/** Gestures only the realistic people know. */
+type TrainerMood = 'command' | 'call' | 'slump';
+
 const ONE_SHOT_CLIPS: Record<OneShot, { clip: string; speed: number }> = {
   interact: { clip: 'Interact', speed: 1.5 },
   cheer: { clip: 'Cheer', speed: 1.1 },
@@ -350,13 +353,13 @@ export function createCharacterModel(options: CharacterModelOptions): CharacterM
     airborne = on;
   };
 
-  const emote = (kind: OneShot): void => {
+  const emote = (kind: OneShot | TrainerMood): void => {
     if (person) return person.play(kind);
-    const action = oneShots.get(kind);
+    const action = oneShots.get(kind as OneShot);
     if (!action) return;
     activeOneShot = action;
     current = null;
-    fadeTo(action, 0.1, ONE_SHOT_CLIPS[kind].speed);
+    fadeTo(action, 0.1, ONE_SHOT_CLIPS[kind as OneShot].speed);
   };
 
   const setAlert = (visible: boolean): void => {
