@@ -2159,6 +2159,8 @@ export function createOverworld(
 
     prepareFrame(renderer: THREE.WebGLRenderer, elapsed: number): void {
       backdrop?.prepare(renderer, elapsed, wetUniform.value);
+      const at = field.focus ?? playerModel.group.position;
+      environment.trees?.prepare(camera, at, !!field.focus, elapsed);
     },
 
     dispose(): void {

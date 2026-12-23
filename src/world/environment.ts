@@ -6,6 +6,7 @@ import { getKitBounds, getKitPiece } from '../assets/library';
 import type { AtmosphereState } from './atmosphere';
 import { isTouchDevice } from '../input/touch';
 import { backdropReady } from './realisticBackdrop';
+import { createRealisticTrees, type RealisticTrees } from './realisticTrees';
 import { REALISTIC } from '../rendering/quality';
 import { createRealisticWaterMaterial, registerWaterArea } from '../rendering/realisticWater';
 import { createAmbientLife } from './ambientLife';
@@ -21,6 +22,8 @@ export interface EnvironmentHandle {
   setSkyCentre(centre?: { x: number; z: number; scale: number }): void;
   /** Where the lanterns of the old valley stand: the world lights the nearest ones at night. */
   lampSpots: THREE.Vector3[];
+  /** The detailed trees of the realistic picture, when they loaded (computers only). */
+  trees: RealisticTrees | null;
   dispose(): void;
 }
 
@@ -1977,7 +1980,7 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
   }
 
   // --- 11. Sculpted Storybook Trees (Flared Bark Trunks + 5-Cluster Wind-Swaying Foliage!) ---
-  const treePositions: { x: number; y: number; z: number; scale: number; tint: THREE.Color }[] = [];
+  const treePositions: { x: number; y: number; z: number; scale: number; tint: THREE.Color; woods: boolean }[] = [];
 
   const isTooCloseToFeature = (tx: number, tz: number): boolean => {
     for (const b of WORLD_LAYOUT.buildings) {
@@ -2014,6 +2017,7 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
       z,
       scale: scaleBase * (0.88 + rand() * 0.32),
       tint,
+      woods: forestStyle,
     });
   };
 
@@ -2058,6 +2062,9 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
   }
 
   const treeCount = treePositions.length;
+  const treeTurns = treePositions.map(() => rand() * Math.PI * 2);
+  // Computers grow detailed trees in the same places; everything below then stays unbuilt.
+  const realTrees = createRealisticTrees(treePositions.map((t, i) => ({ x: t.x, y: t.y, z: t.z, scale: t.scale, turn: treeTurns[i], woods: t.woods })));
   const trunkGeo = buildSculptedTrunkGeometry();
   const trunkMat = new THREE.MeshStandardMaterial({
     map: trackTex(textures.treeBark, 1.4, 1.4),
@@ -2104,7 +2111,7 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
   // small area that casts shadows, are skipped: that removes most of the triangles of a frame.
   const TREE_CELL = isTouchDevice() ? 32 : Infinity;
   const treeCells = new Map<string, number[]>();
-  treePositions.forEach((t, i) => {
+  if (!realTrees) treePositions.forEach((t, i) => {
     const key = `${Math.floor(t.x / TREE_CELL)},${Math.floor(t.z / TREE_CELL)}`;
     const cell = treeCells.get(key);
     if (cell) cell.push(i);
@@ -2138,12 +2145,13 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
     });
   }
 
+  if (realTrees) root.add(realTrees.group);
   const dummy = new THREE.Object3D();
-  for (let i = 0; i < treeCount; i++) {
+  for (let i = 0; i < treeCount && !realTrees; i++) {
     const t = treePositions[i];
     const { parts, at } = treeSlots[i];
     dummy.position.set(t.x, t.y, t.z);
-    dummy.rotation.set(0, rand() * Math.PI * 2, 0);
+    dummy.rotation.set(0, treeTurns[i], 0);
     dummy.scale.setScalar(t.scale);
     dummy.updateMatrix();
     for (const part of parts) part.setMatrixAt(at, dummy.matrix);
@@ -2347,6 +2355,7 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
   return {
     group: root,
     lampSpots,
+    trees: realTrees,
 
     setSkyCentre(centre) {
       if (centre) {
@@ -2452,6 +2461,7 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
         }
         if(Math.abs(goal-treeHeights[i])<.001) continue;
         treeHeights[i]+=(goal-treeHeights[i])*Math.min(1,dt*12);
+        if (realTrees) { realTrees.setKeep(i, treeHeights[i]); continue; }
         const slot=treeSlots[i];
         slot.parts[0].getMatrixAt(slot.at,treeMatrix);
         treeMatrix.elements[5]=t.scale*treeHeights[i];
@@ -2600,6 +2610,7 @@ export function buildWorldEnvironment(textures: WorldTextureSet): EnvironmentHan
       for (const sm of shaderMaterials) {
         sm.dispose();
       }
+      realTrees?.dispose();
       root.traverse((obj) => {
         if (obj.userData.sharedAsset) return;
         if (obj instanceof THREE.Mesh || obj instanceof THREE.Points) {
