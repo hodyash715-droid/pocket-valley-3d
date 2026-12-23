@@ -1,8 +1,7 @@
 import * as THREE from 'three';
-import { GRASS_ALPHA } from '../realisticGrass';
 import { getQualityLevel, onQualityChange, type QualityLevel } from '../../rendering/quality';
 import { awayFromPaths, GRASS_PATCHES, inland, isleHeight, noise, seeded } from './land';
-import { isleLight } from './snow';
+import { isleLight, STRAW_ALPHA } from './snow';
 
 /**
  * Dead winter grass on Frostveil Isle (computers only): straw-coloured tufts stiff with hoarfrost, tall
@@ -10,23 +9,24 @@ import { isleLight } from './snow';
  * through and lies down round a fight.
  */
 
-const BLADES = 22;
-
-/** One tuft: thin curved blades leaning out from the middle; a third of them carry a seed head. */
-function tuftGeometry(): THREE.BufferGeometry {
+/** One tuft: thin curved blades leaning out from the middle; a third of them carry a seed head.
+ *  The light version for a distance has a third of the blades, wider and with fewer bends. */
+function tuftGeometry(light: boolean): THREE.BufferGeometry {
+  const BLADES = light ? 8 : 22;
+  const SEG = light ? 2 : 4;
+  const WIDE = light ? 2.2 : 1;
   const rnd = seeded(99);
   const pos: number[] = [];
   const nrm: number[] = [];
   const dat: number[] = []; // height along the blade 0..1, own number, seed head
   const idx: number[] = [];
-  const SEG = 4;
   for (let b = 0; b < BLADES; b++) {
     const a = (b / BLADES) * Math.PI * 2 * 2.618, spread = Math.sqrt((b + 0.5) / BLADES);
     const x0 = Math.cos(a) * spread * 0.15, z0 = Math.sin(a) * spread * 0.15;
     const h = (0.62 + rnd() * 0.5) * (1.08 - spread * 0.3);
     const lean = 0.12 + spread * 0.42 + rnd() * 0.16;
     const head = b % 3 === 0;
-    const w = head ? 0.0055 : 0.0085 + rnd() * 0.004;
+    const w = (head ? 0.0055 : 0.0085 + rnd() * 0.004) * WIDE;
     const face = a + 1.57 + (rnd() - 0.5) * 1.4;
     const own = rnd();
     const first = pos.length / 3;
@@ -49,10 +49,10 @@ function tuftGeometry(): THREE.BufferGeometry {
     if (!head) continue;
     // feathery head: two crossed slim diamonds along the tip
     const tip = [x0 + Math.cos(a) * lean * h, h * (1 - lean * 0.28), z0 + Math.sin(a) * lean * h];
-    for (const turn of [0, Math.PI / 2]) {
+    for (const turn of light ? [0] : [0, Math.PI / 2]) {
       const k = pos.length / 3;
       const dx = Math.cos(face + turn), dz = Math.sin(face + turn);
-      for (const [up, side, t] of [[-0.10, 0, 0.88], [0.0, 0.017, 0.96], [0.0, -0.017, 0.96], [0.11, 0, 1]] as const) {
+      for (const [up, side, t] of [[-0.10, 0, 0.88], [0.0, 0.017 * WIDE, 0.96], [0.0, -0.017 * WIDE, 0.96], [0.11, 0, 1]] as const) {
         pos.push(tip[0] + dx * side + Math.cos(a) * up * lean * 1.4, tip[1] + up, tip[2] + dz * side + Math.sin(a) * up * lean * 1.4);
         nrm.push(Math.cos(a) * 0.4, 0.8, Math.sin(a) * 0.4);
         dat.push(t, own, 1);
@@ -70,9 +70,15 @@ function tuftGeometry(): THREE.BufferGeometry {
 
 const SHARE: Record<QualityLevel, number> = { ultra: 1, high: 0.75, medium: 0.5, low: 0.3 };
 const WALKERS = 10;
+/** Loose tufts are drawn in squares this wide. */
+const CELL = 13;
+/** Metres at which tufts switch to the light version, and at which loose ones end. */
+const FINE = 13, LOOSE_END = 62;
 
 export interface FrostGrass {
   group: THREE.Group;
+  /** Call once a frame with the final camera. */
+  prepare(eye: THREE.Vector3): void;
   /** Who presses the grass down: the hero and the creatures, and a fight with its reach. */
   press(walkers: readonly { x: number; z: number }[], fight: { x: number; z: number } | null, dt: number): void;
   dispose(): void;
@@ -81,7 +87,7 @@ export interface FrostGrass {
 export function createFrostGrass(): FrostGrass {
   const group = new THREE.Group();
   group.name = 'IsleGrass';
-  const geo = tuftGeometry();
+  const fine = tuftGeometry(false), light = tuftGeometry(true);
   const rnd = seeded(515);
   const press = { value: Array.from({ length: WALKERS }, () => new THREE.Vector3(1e4, 1e4, 0)) };
   const fightAt = { value: new THREE.Vector3(1e4, 1e4, 0) };
@@ -119,7 +125,7 @@ export function createFrostGrass(): FrostGrass {
       .replace('#include <common>', '#include <common>\nvarying vec4 vStraw; uniform vec3 uAurora;')
       .replace('#include <color_fragment>', `
         {
-          vec3 straw = mix(vec3(0.115, 0.075, 0.040), vec3(0.42, 0.315, 0.175), smoothstep(0.0, 0.7, vStraw.x));
+          vec3 straw = mix(vec3(0.175, 0.125, 0.075), vec3(0.42, 0.315, 0.175), smoothstep(0.0, 0.7, vStraw.x));
           straw *= 0.72 + 0.55 * vStraw.y;
           straw = mix(straw, vec3(0.36, 0.235, 0.135), vStraw.w * 0.6);
           float rime = smoothstep(0.25, 1.0, vStraw.x + (vStraw.y - 0.5) * 0.7 + (vStraw.z - 0.5) * 0.4) * 0.55;
@@ -136,13 +142,13 @@ export function createFrostGrass(): FrostGrass {
           reflectedLight.directSpecular *= open * 0.6;
           reflectedLight.indirectDiffuse += uAurora * 0.7 * BRDF_Lambert(diffuseColor.rgb) * open;
         }`)
-      .replace('#include <dithering_fragment>', `#include <dithering_fragment>\ngl_FragColor.a = ${GRASS_ALPHA};`);
+      .replace('#include <dithering_fragment>', `#include <dithering_fragment>\ngl_FragColor.a = ${STRAW_ALPHA.toFixed(2)};`);
   };
   mat.customProgramCacheKey = () => 'pv-isle-grass-1';
 
   const all: { mesh: THREE.InstancedMesh; full: number }[] = [];
   const field = (spots: THREE.Matrix4[]): void => {
-    const mesh = new THREE.InstancedMesh(geo, mat, spots.length);
+    const mesh = new THREE.InstancedMesh(light, mat, spots.length);
     spots.forEach((m, i) => mesh.setMatrixAt(i, m));
     mesh.name = 'IsleGrass';
     mesh.receiveShadow = true;
@@ -171,14 +177,17 @@ export function createFrostGrass(): FrostGrass {
     field(spots);
   }
   // loose tufts in the lee of drifts, thicker in some places
-  const parts: THREE.Matrix4[][] = [[], [], [], []];
+  const parts = new Map<string, THREE.Matrix4[]>();
   for (let i = 0; i < 5200; i++) {
     const x = (rnd() - 0.5) * 104, z = 410 + (rnd() - 0.5) * 100;
     if (awayFromPaths(x, z) < 0.25 && Math.abs(x) < 14) continue; // the harbour, the road and the hall stay swept
     if (inland(x, z) < 2.4 || noise(x * 0.16 + 77, z * 0.16) + noise(x * 0.7, z * 0.7) * 0.35 < 0.86) continue;
-    parts[(x > 0 ? 1 : 0) + (z > 410 ? 2 : 0)].push(spot(x, z, 0.30 + rnd() * 0.42));
+    const cell = `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`;
+    const of = parts.get(cell) ?? [];
+    parts.set(cell, of);
+    of.push(spot(x, z, 0.30 + rnd() * 0.42));
   }
-  for (const p of parts) if (p.length > 0) field(p);
+  for (const p of parts.values()) field(p);
 
   const apply = (level: QualityLevel): void => {
     for (const { mesh, full } of all) mesh.count = Math.round(full * SHARE[level]);
@@ -188,6 +197,16 @@ export function createFrostGrass(): FrostGrass {
 
   return {
     group,
+    prepare(eye) {
+      all.forEach(({ mesh }, i) => {
+        const b = mesh.boundingSphere!;
+        const away = Math.hypot(eye.x - b.center.x, eye.y - b.center.y, eye.z - b.center.z) - b.radius;
+        // two limits, so that a patch on the line does not switch to and fro
+        const near = away < (mesh.geometry === fine ? FINE + 1.5 : FINE);
+        mesh.geometry = near ? fine : light;
+        mesh.visible = i < GRASS_PATCHES.length || away < LOOSE_END;
+      });
+    },
     press(walkers, fight, dt) {
       press.value.forEach((v, i) => {
         const w = walkers[i];
@@ -204,7 +223,8 @@ export function createFrostGrass(): FrostGrass {
     },
     dispose() {
       forget();
-      geo.dispose();
+      fine.dispose();
+      light.dispose();
       mat.dispose();
       for (const { mesh } of all) mesh.dispose();
     },

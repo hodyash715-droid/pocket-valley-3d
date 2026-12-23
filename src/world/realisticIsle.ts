@@ -3,7 +3,7 @@ import { groundPhotosReady } from '../rendering/pbrSurfaces';
 import { createRealisticWaterMaterial, registerWaterArea } from '../rendering/realisticWater';
 import type { AtmosphereState } from './atmosphere';
 import { ISLE } from './isle/land';
-import { createSnowGround, isleLight } from './isle/snow';
+import { createSnowGround, isleFeet, isleLight } from './isle/snow';
 import { createSnowTracks } from './isle/tracks';
 import { createFrostGrass } from './isle/frostGrass';
 import { iceMaterial } from './isle/ice';
@@ -22,6 +22,8 @@ import { createRealisticTrees, loadTrees, treesReady } from './realisticTrees';
 export interface IsleActors {
   hero: { x: number; z: number };
   roamers: readonly THREE.Vector3[];
+  /** People standing on the island. */
+  people: readonly { x: number; z: number }[];
   /** Middle of the fight that is going on, if any, and the two who take part in it. */
   fight: { x: number; z: number } | null;
   ally: { x: number; z: number } | null;
@@ -93,17 +95,19 @@ function build(group: THREE.Group): Built | null {
   group.add(sea);
 
   const tracks = createSnowTracks();
-  const ground = createSnowGround(tracks);
-  group.add(ground.group);
 
   const spots = spruceSpots();
   const trees = createRealisticTrees(spots, true);
   if (trees) group.add(trees.group);
   const standing = new Float32Array(spots.length).fill(1);
   const wilds = createWilds(spots);
+  const grass = createFrostGrass();
+  // cabins and their walls count as rows of round shades
+  const walls = [-11, 11].flatMap((x) => [-2.4, -0.8, 0.8, 2.4].flatMap((dx) => [-1.3, 1.3].map((dz) => ({ x: x + dx, z: 374.4 + dz, r: 1.5, k: 0.3 }))));
+  const ground = createSnowGround(tracks, [...wilds.shades, ...walls]);
+  group.add(ground.group);
   const icicleIce = iceMaterial({ snow: 0, thick: 0.35 });
   const village = createVillage(icicleIce);
-  const grass = createFrostGrass();
   const sky = createPolarSky();
   group.add(wilds.group, village.group, grass.group, sky.group);
   let last = 0;
@@ -127,6 +131,11 @@ function build(group: THREE.Group): Built | null {
       const pressing: { x: number; z: number }[] = actors.fight ? [] : [actors.hero];
       for (const w of [actors.ally, actors.foe, ...actors.roamers]) if (w && pressing.length < 10) pressing.push(w);
       grass.press(pressing, actors.fight, step);
+      isleFeet.value.forEach((v, i) => {
+        const p = i < pressing.length ? pressing[i] : actors.people[i - pressing.length];
+        if (p) v.set(p.x, p.z, actors.fight && i < 2 ? 0.75 : 0.42);
+        else v.set(1e4, 1e4, 0.4);
+      });
       if (!actors.fight) tracks.walk(walkers.hero, actors.hero.x, actors.hero.z, 'boot', 0.17);
       for (const p of actors.roamers) {
         if (Math.abs(p.x - actors.hero.x) < 14 && Math.abs(p.z - actors.hero.z) < 14) tracks.walk(p, p.x, p.z, 'paw', 0.2);
@@ -155,6 +164,7 @@ function build(group: THREE.Group): Built | null {
       });
       trees?.prepare(camera, focus, fight, elapsed);
       wilds.update(eye);
+      grass.prepare(eye);
       mountains.prepare(renderer, elapsed, wet);
       tracks.render(renderer, focus.x, focus.z, elapsed);
     },

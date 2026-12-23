@@ -16,9 +16,11 @@ export interface IceOptions {
   polished?: boolean;
   /** A glowing snowflake and rings cut into the face, round the middle of the hall. */
   carved?: boolean;
+  /** Old glacier ice: thin blue layers from hundreds of winters. */
+  layered?: boolean;
 }
 
-export function iceMaterial({ glow = 0, snow = 0.6, thick = 1, polished = false, carved = false }: IceOptions = {}): THREE.MeshStandardMaterial {
+export function iceMaterial({ glow = 0, snow = 0.6, thick = 1, polished = false, carved = false, layered = false }: IceOptions = {}): THREE.MeshStandardMaterial {
   const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.12, metalness: 0 });
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, {
@@ -42,6 +44,7 @@ export function iceMaterial({ glow = 0, snow = 0.6, thick = 1, polished = false,
         varying vec3 vIceAt; varying vec3 vIceN;
         uniform vec4 uIce; uniform float uIsleTime; uniform float uIsleGlow; uniform vec3 uAurora;
         float iceCut = 0.0;
+        float iceVein = 0.0;
         vec3 iceWorldN; float iceSnow; float iceFacing; vec3 iceInside; float iceFog;
         ${ISLE_NOISE}
         #ifdef ICE_CARVED
@@ -93,6 +96,15 @@ export function iceMaterial({ glow = 0, snow = 0.6, thick = 1, polished = false,
             milk += ice3(p * 1.1 / max(0.8, uIce.z) + 40.0) * 0.25;
           }
           iceFog = smoothstep(0.46, 0.72, milk);
+          iceVein = min(white, 1.0);
+          #ifdef ICE_LAYERED
+          {
+            float y = vIceAt.y * 1.6 + vIceAt.x * 0.16 + (ice3(vIceAt * 0.25) - 0.5) * 2.2;
+            float seam = smoothstep(0.62, 0.80, isNoise(vec2(y * 2.3, 4.0))) * 0.7 + smoothstep(0.55, 0.7, isNoise(vec2(y * 0.7, 9.0))) * 0.5;
+            iceFog = clamp(0.75 - seam * 0.75, 0.0, 1.0);
+            iceWorldN = normalize(iceWorldN + vec3(0.0, (isNoise(vec2(y * 2.3, 4.0)) - 0.5) * 0.5, 0.0));
+          }
+          #endif
           float edge = pow(1.0 - iceFacing, 2.2);
           float depth = uIce.z * (0.25 + 1.15 * iceFacing) * (1.0 - 0.45 * iceFog);
           vec3 through = vec3(0.4, 0.55, 0.7);
@@ -109,10 +121,20 @@ export function iceMaterial({ glow = 0, snow = 0.6, thick = 1, polished = false,
             vec2 at = vIceAt.xz - vec2(0.0, 441.0);
             float d = iceFlake(at);
             float px = max(length(fwidth(at)), 0.004);
-            iceCut = 1.0 - smoothstep(0.055 - px * 0.5, 0.055 + px, d);
-            iceFog = max(iceFog, iceCut);
-            iceInside *= 1.0 + smoothstep(0.16, 0.05, d) * 0.4;
-          }
+            vec2 g = vec2(iceFlake(at + vec2(0.012, 0.0)) - d, iceFlake(at + vec2(0.0, 0.012)) - d) / 0.012;
+            // a groove with slanting walls and a frosted bottom
+            float wall = smoothstep(0.022, 0.042, d) * (1.0 - smoothstep(0.058, 0.078, d)) * (1.0 - smoothstep(0.03, 0.09, px));
+            iceWorldN = normalize(iceWorldN - vec3(g.x, 0.0, g.y) * wall * 1.1);
+            iceCut = (1.0 - smoothstep(0.050 - px * 0.5, 0.050 + px, d)) * (0.72 + 0.28 * isNoise(at * 23.0));
+            float r = length(at);
+            float hoar = smoothstep(5.6, 7.15, r + (isFbm(at * 1.7) - 0.5) * 1.6) * 0.7;
+            // light comes back up from deep ice: evenly, with darker water-clear windows in it
+            float sky = dot(textureCubeUV(envMap, vec3(0.0, 1.0, 0.0), 1.0).rgb * envMapIntensity, vec3(0.3333));
+            float deep = isFbm(at * 0.42 + R.xz * 1.3);
+            iceInside = mix(vec3(0.05, 0.19, 0.27), vec3(0.24, 0.52, 0.62), smoothstep(0.30, 0.70, deep)) * sky * 1.25;
+            iceInside += sky * vec3(0.62, 0.84, 0.95) * iceVein * 0.55;
+            iceFog = max(iceFog * 0.25, max(iceCut, hoar));
+                    }
           #endif
           iceInside += uAurora * 0.10;
           iceSnow = uIce.y <= 0.0 ? 0.0 : smoothstep(0.42, 0.62, N.y * 0.75 + (isFbm(vIceAt.xz * 2.4) - 0.5) * 0.7 + (uIce.y - 0.5) * 0.5);
@@ -126,17 +148,19 @@ export function iceMaterial({ glow = 0, snow = 0.6, thick = 1, polished = false,
           float beat = 0.85 + 0.15 * sin(uIsleTime * 1.1 + vIceAt.x);
           totalEmissiveRadiance += iceInside * clear;
           #ifdef ICE_CARVED
-            totalEmissiveRadiance += vec3(0.10, 0.62, 1.0) * (iceCut * (0.28 + 2.2 * uIsleGlow) + 0.10 * uIsleGlow) * (0.8 + 0.2 * sin(uIsleTime * 1.6 - length(vIceAt.xz - vec2(0.0, 441.0)) * 0.9)) * (1.0 - iceSnow * 0.9);
+            totalEmissiveRadiance += vec3(0.10, 0.62, 1.0) * (iceCut * (0.06 + 2.2 * uIsleGlow) + 0.10 * uIsleGlow) * (0.8 + 0.2 * sin(uIsleTime * 1.6 - length(vIceAt.xz - vec2(0.0, 441.0)) * 0.9)) * (1.0 - iceSnow * 0.9);
           #endif
           // light from within: strongest near the foot and in the milky veins
           float foot = exp(-max(vIceAt.y, 0.0) * 0.32);
-          totalEmissiveRadiance += mix(vec3(0.02, 0.20, 0.62), vec3(0.10, 0.62, 0.85), foot * 0.6 + iceFog * 0.4) * uIce.x * (0.05 + 0.50 * uIsleGlow) * beat * clear * (0.25 + iceFog * 0.6 + foot * 0.8);
+          totalEmissiveRadiance += mix(vec3(0.02, 0.20, 0.62), vec3(0.10, 0.62, 0.85), foot * 0.6 + iceFog * 0.4) * uIce.x * (0.05 + 0.50 * uIsleGlow) * beat * clear * (0.22 + iceFog * 0.5 + foot * 0.8);
+          totalEmissiveRadiance += vec3(0.30, 0.78, 1.0) * iceVein * uIce.x * uIsleGlow * 0.42 * (1.0 - iceSnow) * beat;
         }`);
     // a mirror image of the sun can be brighter than the picture can hold
     shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = min(outgoingLight, vec3(12.0));\n#include <opaque_fragment>');
   };
   if (carved) mat.defines = { ...mat.defines, ICE_CARVED: '' };
-  const key = `pv-ice-1${carved ? '-carved' : ''}`;
+  if (layered) mat.defines = { ...mat.defines, ICE_LAYERED: '' };
+  const key = `pv-ice-1${carved ? '-carved' : ''}${layered ? '-layered' : ''}`;
   mat.customProgramCacheKey = () => key;
   return mat;
 }

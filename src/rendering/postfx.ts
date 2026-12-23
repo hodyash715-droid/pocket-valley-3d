@@ -121,7 +121,7 @@ const FilmGradeShader = {
       float n = hash12(gl_FragCoord.xy + fract(uTime * 13.7) * 431.0) - 0.5;
       col += n * uGrain * (0.35 + 0.65 * (1.0 - smoothstep(0.0, 0.6, l2))) * (l2 + 0.03);
 
-      gl_FragColor = vec4(max(col, vec3(0.0)), tex.a);
+      gl_FragColor = vec4(max(col, vec3(0.0)), 1.0); // grass and snow used the alpha for a message to the contact shadows
     }
   `,
 };
@@ -161,7 +161,7 @@ function spareGrass(pass: N8AOPass): void {
       'finalAo = mix(finalAo, 1.0, fogFactor);',
       `finalAo = mix(finalAo, 1.0, fogFactor);
         float grassPixel = 1.0 - smoothstep(0.2, 0.42, sceneTexel.a);
-        finalAo = mix(finalAo, 1.0, grassPixel * 0.7);`
+        finalAo = mix(finalAo, 1.0, grassPixel * mix(1.0, 0.7, smoothstep(0.10, 0.19, sceneTexel.a)));`
     );
     mat.needsUpdate = true;
   };

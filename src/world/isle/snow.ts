@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { getSurfaceTextures } from '../../rendering/pbrSurfaces';
-import { GRASS_PATCHES, HALL, inland, isleHeight, LAND, ROADS } from './land';
+import { GRASS_PATCHES, HALL, inland, isleHeight, LAND, ROADS, smooth } from './land';
 import type { SnowTracks } from './tracks';
 
 /**
@@ -12,6 +12,12 @@ import type { SnowTracks } from './tracks';
 export const SNOW_COLOUR = 'vec3(0.500, 0.552, 0.628)';
 export const SNOW_HEX = new THREE.Color(0.500, 0.552, 0.628).getHex();
 
+/** People and creatures on the snow: where their feet are, and how wide a shade they leave. */
+export const isleFeet = { value: Array.from({ length: 20 }, () => new THREE.Vector3(1e4, 1e4, 0.4)) };
+
+/** Something that keeps the light of the sky off the snow round it: middle, radius, strength. */
+export interface Shade { x: number; z: number; r: number; k: number }
+
 /** Values that change with the hour, shared by everything on the island that wears snow or ice. */
 export const isleLight = {
   time: { value: 0 },
@@ -20,6 +26,13 @@ export const isleLight = {
   /** Light of the aurora on the snow. */
   aurora: { value: new THREE.Color(0, 0, 0) },
 };
+
+/**
+ * Tells the contact-shadow pass to leave dry grass and the snow alone (see spareGrass in postfx.ts): it greys
+ * wide flat ground and scratches black specks round thin blades. The snow is shaded softly round trees,
+ * rocks, walls and feet by its own shader instead.
+ */
+export const STRAW_ALPHA = 0.08;
 
 export const ISLE_NOISE = /* glsl */ `
 float isHash(vec2 q) { vec3 p = fract(vec3(q.xyx) * 0.1031); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
@@ -51,11 +64,12 @@ void RE_Direct_Snow(const in IncidentLight directLight, const in vec3 geometryPo
 const box = (n: number): string => n.toFixed(2);
 
 const GROUND = /* glsl */ `
-varying vec3 vIsle; varying vec3 vIsleN; varying float vCoast;
+varying vec3 vIsle; varying vec3 vIsleN; varying vec2 vCoast; // metres from the sea, open sky
 uniform sampler2D uTracks; uniform vec3 uTrackAt;
 uniform highp sampler2DArray uPhoto; uniform highp sampler2DArray uPhotoDat;
 uniform float uIsleTime; uniform float uIsleGlow; uniform vec3 uAurora;
 vec3 isleN; float isleRough; float isleAo; float isleSnow; vec3 isleFlake; float isleFlash;
+uniform vec3 uFeet[${isleFeet.value.length}];
 ${ISLE_NOISE}
 float isBox(vec2 p, vec2 c, vec2 h) { vec2 d = abs(p - c) - h; return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0); }
 // long low ripples the wind leaves, steeper on the lee side
@@ -154,6 +168,8 @@ void isleGround(inout vec3 albedo) {
   float patchy = 1e3;
 ${GRASS_PATCHES.map((p) => `  patchy = min(patchy, isBox(w, vec2(${box(p.x)}, ${box(p.z)}), vec2(${box(p.w / 2)}, ${box(p.d / 2)})));`).join('\n')}
   float stalks = smoothstep(0.5, -0.5, patchy + wander * 0.9);
+  ao *= vCoast.y;
+  for (int i = 0; i < ${isleFeet.value.length}; i++) { vec2 f = w - uFeet[i].xy; ao *= 1.0 - 0.62 * exp(-dot(f, f) / (uFeet[i].z * uFeet[i].z)); }
   snowC = mix(snowC, vec3(0.20, 0.155, 0.10) * (0.7 + 0.6 * fine), stalks * smoothstep(0.40, 0.66, mid * 0.6 + fine * 0.4) * 0.55);
   ao *= 1.0 - stalks * 0.22;
 
@@ -161,7 +177,7 @@ ${GRASS_PATCHES.map((p) => `  patchy = min(patchy, isBox(w, vec2(${box(p.x)}, ${
   float steep = smoothstep(0.86, 0.58, N.y);
   float layer = isNoise(vec2(vIsle.y * 9.0 + mid * 2.0, 3.0));
   snowC = mix(snowC, mix(vec3(0.34, 0.56, 0.70), vec3(0.56, 0.70, 0.79), layer), steep * 0.75);
-  float wet = (1.0 - smoothstep(0.02, 0.20, vIsle.y + (mid - 0.5) * 0.18)) * (1.0 - smoothstep(0.6, 1.8, vCoast));
+  float wet = (1.0 - smoothstep(0.02, 0.20, vIsle.y + (mid - 0.5) * 0.18)) * (1.0 - smoothstep(0.6, 1.8, vCoast.x));
   if (wet > 0.0) {
     vec3 d2;
     vec3 rock = stoneGround(2.0, vec2(w.x, -w.y) / 2.6, d2);
@@ -173,7 +189,7 @@ ${GRASS_PATCHES.map((p) => `  patchy = min(patchy, isBox(w, vec2(${box(p.x)}, ${
     snowW = min(snowW, 1.0 - wet * smoothstep(0.30, 0.55, fine + 0.15));
   }
 
-  albedo = mix(under, snowC, snowW);
+  albedo = mix(under * 0.92, snowC, snowW);
   vec2 stoneTilt = (dat.xy * 2.0 - 1.0) * vec2(1.0, -1.0) * 1.1;
   isleN = normalize(N + vec3(-slope.x, 0.0, -slope.y) * snowW + vec3(stoneTilt.x, 0.0, stoneTilt.y) * (1.0 - snowW));
   isleRough = mix(underRough, 0.86, snowW);
@@ -216,11 +232,12 @@ function groundMaterial(tracks: SnowTracks): THREE.MeshStandardMaterial {
       uPhoto: photos.colour,
       uPhotoDat: photos.detail,
       uIsleTime: isleLight.time,
+      uFeet: isleFeet,
       uIsleGlow: isleLight.glow,
       uAurora: isleLight.aurora,
     });
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float aCoast; varying vec3 vIsle; varying vec3 vIsleN; varying float vCoast;')
+      .replace('#include <common>', '#include <common>\nattribute vec2 aCoast; varying vec3 vIsle; varying vec3 vIsleN; varying vec2 vCoast;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvIsle = transformed; vIsleN = normal; vCoast = aCoast;');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${GROUND}`)
@@ -228,7 +245,8 @@ function groundMaterial(tracks: SnowTracks): THREE.MeshStandardMaterial {
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = isleRough;')
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(isleN, 0.0)).xyz);\nisleFlake = normalize((viewMatrix * vec4(isleFlake, 0.0)).xyz);')
       .replace('#include <lights_physical_pars_fragment>', SNOW_LIGHT)
-      .replace('#include <aomap_fragment>', GROUND_AO);
+      .replace('#include <aomap_fragment>', GROUND_AO)
+      .replace('#include <dithering_fragment>', `#include <dithering_fragment>\ngl_FragColor.a = ${STRAW_ALPHA.toFixed(2)};`);
   };
   mat.customProgramCacheKey = () => 'pv-isle-ground-1';
   return mat;
@@ -238,7 +256,7 @@ const CELLS = 224;
 const PARTS = 4;
 
 /** The island's ground, in sixteen parts so that only those in view are drawn. */
-export function createSnowGround(tracks: SnowTracks): { group: THREE.Group; material: THREE.Material; dispose(): void } {
+export function createSnowGround(tracks: SnowTracks, shades: readonly Shade[]): { group: THREE.Group; material: THREE.Material; dispose(): void } {
   const group = new THREE.Group();
   group.name = 'IsleGround';
   const material = groundMaterial(tracks);
@@ -249,6 +267,17 @@ export function createSnowGround(tracks: SnowTracks): { group: THREE.Group; mate
     for (let i = -1; i <= n; i++) heights[(j + 1) * (n + 2) + i + 1] = isleHeight(LAND.minX + i * cell, LAND.minZ + j * cell);
   }
   const at = (i: number, j: number): number => heights[(j + 1) * (n + 2) + i + 1];
+  const open = new Float32Array(n * n).fill(1);
+  for (const s of shades) {
+    const reach = s.r * 1.5 + 0.7;
+    const i0 = (s.x - LAND.minX) / cell, j0 = (s.z - LAND.minZ) / cell, span = reach / cell;
+    for (let j = Math.max(0, Math.ceil(j0 - span)); j <= Math.min(n - 1, j0 + span); j++) {
+      for (let i = Math.max(0, Math.ceil(i0 - span)); i <= Math.min(n - 1, i0 + span); i++) {
+        const d = Math.hypot(i - i0, j - j0) * cell;
+        open[j * n + i] *= 1 - s.k * (1 - smooth(s.r * 0.6, reach, d));
+      }
+    }
+  }
   const per = CELLS / PARTS;
   const v = new THREE.Vector3();
   for (let pj = 0; pj < PARTS; pj++) {
@@ -263,7 +292,7 @@ export function createSnowGround(tracks: SnowTracks): { group: THREE.Group; mate
           pos.push(LAND.minX + gi * cell, at(gi, gj), LAND.minZ + gj * cell);
           v.set(at(gi - 1, gj) - at(gi + 1, gj), 2 * cell, at(gi, gj - 1) - at(gi, gj + 1)).normalize();
           nrm.push(v.x, v.y, v.z);
-          coast.push(inland(LAND.minX + gi * cell, LAND.minZ + gj * cell));
+          coast.push(inland(LAND.minX + gi * cell, LAND.minZ + gj * cell), open[gj * n + gi]);
         }
       }
       for (let j = 0; j < per; j++) {
@@ -277,7 +306,7 @@ export function createSnowGround(tracks: SnowTracks): { group: THREE.Group; mate
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
       geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nrm), 3));
-      geo.setAttribute('aCoast', new THREE.BufferAttribute(new Float32Array(coast), 1));
+      geo.setAttribute('aCoast', new THREE.BufferAttribute(new Float32Array(coast), 2));
       geo.setIndex(idx);
       const mesh = new THREE.Mesh(geo, material);
       mesh.name = 'IsleGround';

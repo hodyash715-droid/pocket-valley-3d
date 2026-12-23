@@ -381,18 +381,18 @@ function cabin(b: Builder, panes: Builder, ice: { x: number; y: number; z: numbe
       return V(wx - 0.55 + t * 1.1, 1.155 + Math.sin(a) * hgt, z + D + 0.12 - Math.cos(a) * -0.11);
     })), 0.2);
   }
-  // the sign over the door: a hanging board with a cross for the medic, a coin for the trader
-  b.wear({ layer: WOOD, metres: 1.2, colour: sign, snow: 0.18, rough: 0.7 });
-  b.box(x, 2.72, z + D + 0.62, 1.15, 0.5, 0.07);
-  b.wear({ layer: BARK, metres: 1, colour: 0xc9a883, snow: 0.4 });
-  b.beam(at(-0.75, 3.06, D + 0.62), at(0.75, 3.06, D + 0.62), 0.045, 0.045, 7);
-  for (const s of [-1, 1]) {
-    b.beam(at(s * 0.68, 3.06, D - 0.05), at(s * 0.68, 3.06, D + 0.7), 0.05, 0.05, 7);
-    b.wear({ layer: PLAIN, colour: 0x24272c, rough: 0.5 }).beam(at(s * 0.45, 2.97, D + 0.62), at(s * 0.45, 3.05, D + 0.62), 0.014, 0.014, 5, 0).wear({ layer: BARK, metres: 1, colour: 0xc9a883, snow: 0.4 });
-  }
-  b.wear({ layer: PLAIN, colour: 0xe9edf0, rough: 0.6 });
-  if (medic) b.box(x, 2.72, z + D + 0.665, 0.12, 0.34, 0.03).box(x, 2.72, z + D + 0.665, 0.34, 0.12, 0.03);
-  else b.beam(at(0, 2.72, D + 0.65), at(0, 2.72, D + 0.69), 0.16, 0.16, 20, 0xe9c66a);
+  // the sign hangs from a post at the corner: a cross for the medic, a coin for the trader
+  const px = 2.62, pz = D + 0.46;
+  b.wear({ layer: BARK, metres: 1.2, colour: 0xc9a883, snow: 0.4 });
+  b.beam(at(px - 0.62, -0.2, pz), at(px - 0.62, 2.72, pz), 0.07, 0.06, 8, 0xb5906a);
+  b.beam(at(px - 0.75, 2.56, pz), at(px + 0.62, 2.6, pz), 0.045, 0.04, 7, 0xb5906a);
+  b.wear({ layer: PLAIN, colour: 0x24272c, rough: 0.5 });
+  for (const s of [-0.36, 0.36]) b.beam(at(px + 0.04 + s, 2.3, pz), at(px + 0.04 + s, 2.57, pz), 0.012, 0.012, 5, 0);
+  b.wear({ layer: WOOD, metres: 1.4, colour: sign, snow: 0.18, rough: 0.7 });
+  for (let k = 0; k < 3; k++) b.box(x + px + 0.04, 1.72 + k * 0.23, z + pz, 0.96, 0.225, 0.06, k * 1.9 + seed);
+  b.wear({ layer: PLAIN, colour: 0xf1f3f4, rough: 0.6 });
+  if (medic) b.box(x + px + 0.04, 1.95, z + pz + 0.04, 0.15, 0.46, 0.03).box(x + px + 0.04, 1.95, z + pz + 0.04, 0.46, 0.15, 0.03);
+  else b.beam(at(px + 0.04, 1.95, pz + 0.02), at(px + 0.04, 1.95, pz + 0.06), 0.22, 0.22, 22, 0xf0c860);
   // firewood under the eaves at the back, out of everyone's way
   for (let i = 0; i < 3; i++) {
     for (let k = 0; k < 11 - i; k++) {

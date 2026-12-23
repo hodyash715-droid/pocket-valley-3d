@@ -3,6 +3,7 @@ import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferG
 import { createStones, type StoneSpot } from '../realisticStones';
 import type { TreeSpot } from '../realisticTrees';
 import { crystalCluster, crystalGeometry, iceMaterial } from './ice';
+import type { Shade } from './snow';
 import { awayFromPaths, fbm, HALL, inland, isleHeight, noise, seeded } from './land';
 
 /** What grows and stands on Frostveil Isle (computers only): where the spruces are, rocks, ice crystals,
@@ -69,13 +70,13 @@ export function rockSpots(trees: readonly TreeSpot[]): StoneSpot[] {
 function convexBerg(seed: number, w: number, h: number, d: number): THREE.BufferGeometry {
   const rnd = seeded(seed);
   const planes: [THREE.Vector3, number][] = [];
-  for (let i = 0; i < 26; i++) {
-    const n = new THREE.Vector3(rnd() * 2 - 1, (rnd() * 2 - 1) * 0.75, rnd() * 2 - 1).normalize();
-    planes.push([n, 0.72 + rnd() * 0.30]);
+  for (let i = 0; i < 34; i++) {
+    const n = new THREE.Vector3(rnd() * 2 - 1, (rnd() * 2 - 1) * 0.9, rnd() * 2 - 1).normalize();
+    planes.push([n, 0.56 + rnd() ** 1.5 * 0.55]);
   }
   // one long slanting top, as a berg has when it has rolled
   planes.push([new THREE.Vector3(0.35 * (rnd() - 0.5), 1, 0.9 * (rnd() - 0.5)).normalize(), 0.62]);
-  const base = new THREE.IcosahedronGeometry(1, 17);
+  const base = new THREE.IcosahedronGeometry(1, 26);
   base.deleteAttribute('uv');
   base.deleteAttribute('normal');
   const g = mergeVertices(base, 1e-4);
@@ -88,7 +89,10 @@ function convexBerg(seed: number, w: number, h: number, d: number): THREE.Buffer
       const c = v.dot(n);
       if (c > 0.05) r = Math.min(r, k / c);
     }
-    r *= 1 + (fbm(v.x * 5 + v.y * 3 + seed, v.z * 5 - v.y * 4) - 0.5) * 0.11;
+    // cracks and hollows, and the notch the waves cut at the waterline
+    const rough = noise(v.x * 6 + v.y * 4 + seed, v.z * 6 - v.y * 5);
+    r *= 1 + (fbm(v.x * 3 + v.y * 2 + seed, v.z * 3 - v.y * 2) - 0.5) * 0.20 - Math.max(0, 0.32 - Math.abs(rough - 0.5) * 4) * 0.22;
+    r *= 1 - 0.10 * Math.exp(-(((v.y * r + 0.10) / 0.05) ** 2));
     p.setXYZ(i, v.x * r * w, v.y * r * h, v.z * r * d);
   }
   g.computeVertexNormals();
@@ -117,7 +121,7 @@ function floeGeometry(seed: number): THREE.BufferGeometry {
   return g;
 }
 
-export interface Wilds { group: THREE.Group; update(eye: THREE.Vector3): void; dispose(): void }
+export interface Wilds { group: THREE.Group; shades: Shade[]; update(eye: THREE.Vector3): void; dispose(): void }
 
 export function createWilds(trees: readonly TreeSpot[]): Wilds {
   const group = new THREE.Group();
@@ -136,6 +140,11 @@ export function createWilds(trees: readonly TreeSpot[]): Wilds {
   };
 
   const rocks = rockSpots(trees);
+  const shades: Shade[] = [
+    ...trees.map((t) => ({ x: t.x, z: t.z, r: 1.5 * t.scale, k: 0.5 })),
+    ...rocks.map((s) => ({ x: s.x, z: s.z, r: Math.max(s.sx, s.sz), k: 0.42 })),
+    ...[[-10, 434], [10, 434], [-10, 448], [10, 448]].map(([x, z]) => ({ x, z, r: 0.9, k: 0.45 })),
+  ];
   const stones = createStones(rocks, true);
   group.add(stones.group);
 
@@ -158,6 +167,7 @@ export function createWilds(trees: readonly TreeSpot[]): Wilds {
     e.scale.setScalar(s);
     e.updateMatrix();
     places[count % kinds.length].push(e.matrix.clone());
+    shades.push({ x, z, r: s * 0.55, k: 0.34 });
     count++;
   }
   kinds.forEach((g, k) => {
@@ -223,7 +233,7 @@ export function createWilds(trees: readonly TreeSpot[]): Wilds {
   mesh(mergeGeometries(shards)!, crownIce, 'IsleCrown');
 
   // ---- out at sea
-  const bergIce = keep(iceMaterial({ glow: 0.04, snow: 0.86, thick: 5 }));
+  const bergIce = keep(iceMaterial({ glow: 0.04, snow: 0.80, thick: 4, layered: true }));
   for (const [x, z, w, h, d, k] of [[-74, 352, 9, 8, 6, 1], [58, 330, 13, 11, 9, 2], [-34, 306, 7, 5, 6, 3], [92, 392, 10, 13, 8, 4], [-96, 418, 15, 9, 10, 5], [22, 292, 16, 14, 11, 6], [-128, 330, 20, 17, 14, 7]] as const) {
     const o = mesh(convexBerg(k * 31, w, h, d), bergIce, 'IsleBerg', false);
     o.position.set(x, h * 0.12, z);
@@ -256,6 +266,7 @@ export function createWilds(trees: readonly TreeSpot[]): Wilds {
 
   return {
     group,
+    shades,
     update(eye) {
       stones.update(eye);
     },

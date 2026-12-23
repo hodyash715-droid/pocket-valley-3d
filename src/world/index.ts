@@ -265,6 +265,8 @@ export function createOverworld(
     sunLight.color.copy(a.sunColor);
     hemiLight.color.copy(a.hemiSky);
     hemiLight.groundColor.copy(a.hemiGround);
+    // snow throws the light of the sky back up into the shade; the valley's ground colour is meadow green
+    if (onRealIsle) hemiLight.groundColor.copy(a.hemiSky).multiplyScalar(0.75);
     skyRimLight.color.copy(a.rimColor);
     if (REALISTIC) {
       // real light: a strong sun and much less flat fill, so form and shadow read like daylight;
@@ -342,6 +344,7 @@ export function createOverworld(
   let onIsland = false;
   let onRealIsle = false;
   let isleFurnished = false;
+  const islanders = WORLD_LAYOUT.npcs.filter((n) => n.z > 300);
   /** Everything of the valley except its sky: out of sight (but still running) while the hero is on the detailed island. */
   let valleyParts: THREE.Object3D[] | null = null;
   const showValley = (on: boolean): void => {
@@ -1340,6 +1343,10 @@ export function createOverworld(
       }
     },
 
+    prepareIsle(): Promise<void> | null {
+      return realIsle ? realIsle.prepare() : null;
+    },
+
     teleportPlayer(x: number, z: number, facing?: number): void {
       companion.reset();
       activeHop = null;
@@ -1920,6 +1927,7 @@ export function createOverworld(
         realIsle!.update(elapsed, {
           hero: { x: playerX, z: playerZ },
           roamers: wildlife.positions(),
+          people: islanders,
           fight: field.focus,
           ally: field.focus ? field.target ?? null : null,
           foe: field.focus ? field.lookAt ?? null : null,

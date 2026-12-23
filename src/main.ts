@@ -733,17 +733,18 @@ function initGame(): void {
       ]);
       return;
     }
+    const scenery = toIsle ? overworld.prepareIsle() : null; // built while they talk
     await runDialogue(
       npc.name,
       toIsle
         ? [...npc.dialogueBefore, 'Champions sail free. Hold on tight, the crossing is rough!']
         : ['Back to Tidewater it is. Hold on!']
     );
-    await sailTo(toIsle ? FROSTVEIL_ARRIVAL : TIDEWATER_DOCK);
+    await sailTo(toIsle ? FROSTVEIL_ARRIVAL : TIDEWATER_DOCK, scenery);
   }
 
   /** A short fade to black while the ship crosses, then the player stands on the other shore. */
-  async function sailTo(spot: { x: number; z: number; facing: number }): Promise<void> {
+  async function sailTo(spot: { x: number; z: number; facing: number }, scenery: Promise<void> | null): Promise<void> {
     sequenceBusy = true;
     overworld.setInputEnabled(false);
     gameStore.setMode('dialogue');
@@ -757,6 +758,7 @@ function initGame(): void {
       veil.style.opacity = '1';
       audio.playSfx('run-away');
       await sleep(1300);
+      if (scenery) await Promise.race([scenery, sleep(8000)]); // a slow line lands on the plain island, which is swapped later
       overworld.teleportPlayer(spot.x, spot.z, spot.facing);
       gameStore.save();
       await sleep(900);

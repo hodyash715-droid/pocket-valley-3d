@@ -8,7 +8,7 @@ import { ISLE_NOISE, isleLight } from './snow';
 
 function auroraMesh(strength: THREE.IUniform<number>): THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial> {
   const mat = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, side: THREE.BackSide, blending: THREE.AdditiveBlending, fog: false, toneMapped: false,
+    transparent: true, depthWrite: false, premultipliedAlpha: true, side: THREE.BackSide, blending: THREE.AdditiveBlending, fog: false, toneMapped: false,
     uniforms: { uIsleTime: isleLight.time, uStrength: strength },
     vertexShader: /* glsl */ `
       varying vec3 vRay;
@@ -21,36 +21,38 @@ function auroraMesh(strength: THREE.IUniform<number>): THREE.Mesh<THREE.SphereGe
       varying vec3 vRay;
       uniform float uIsleTime; uniform float uStrength;
       ${ISLE_NOISE}
-      // how close this point of the sheet is to a curtain (1 = on it)
-      float curtain(vec2 p, float t) {
-        vec2 q = p;
-        q.x += (isFbm(p * 0.55 + vec2(t * 0.05, 0.0)) - 0.5) * 3.4;
-        q.y += (isFbm(p * 0.40 + vec2(9.0, t * 0.04)) - 0.5) * 2.6;
-        float line = abs(isNoise(vec2(q.x * 0.34 + q.y * 0.55, q.y * 0.07 - t * 0.012)) - 0.5);
-        float fold = exp(-line * line * 420.0) + 0.10 * exp(-line * line * 40.0);
-        return fold * smoothstep(0.16, 0.50, isNoise(p * 0.22 + vec2(t * 0.03, 3.0)));
+      // Three bands of curtains, one behind the other. Each is a line on the ground plan that wanders and
+      // folds back on itself; we look at it from the side, so a fold shows as a brighter pleat.
+      vec3 band(vec3 d, float away, float base, float tall, float seed, float t) {
+        vec2 a = d.xz / max(length(d.xz), 1e-3); // the direction as a point on a circle: no seam anywhere
+        float e = d.y / max(length(d.xz), 1e-3);
+        // the whole band sways, higher in some directions than in others
+        float sway = isNoise(a * 1.1 + seed + t * 0.020) + 0.5 * isNoise(a * 3.1 + seed * 2.0 - t * 0.016);
+        float foot = base + (sway - 0.72) * 0.26;
+        float fold = isNoise(a * 5.0 + seed + 3.0 + sway * 1.7 + t * 0.030) * 0.6 + isNoise(a * 13.0 + seed + 7.0 - t * 0.055) * 0.4;
+        foot += (fold - 0.5) * 0.085;
+        float h = (e - foot) / (tall * (0.65 + 0.7 * fold));
+        if (h < -0.12) return vec3(0.0);
+        float pleat = pow(smoothstep(0.22, 0.85, fold), 1.6);
+        float rays = isNoise(a * 40.0 + seed + fold * 3.5 + t * 0.10) * 0.6 + isNoise(a * 100.0 + seed + 5.0 + fold * 6.0 - t * 0.16) * 0.4;
+        rays = mix(0.55, smoothstep(0.15, 0.95, rays) * 1.5, smoothstep(0.02, 0.5, h));
+        // a sharp lower edge, then fading upwards, further up where the rays are strong
+        float body = smoothstep(-0.05, 0.05, h) * exp(-max(h, 0.0) * (3.6 - 1.5 * rays));
+        float where = smoothstep(0.14, 0.50, isNoise(a * 0.95 + seed * 3.0 - t * 0.010));
+        vec3 col = mix(vec3(0.02, 0.95, 0.34), vec3(0.02, 0.52, 0.72), smoothstep(0.15, 0.75, h));
+        col = mix(col, vec3(0.42, 0.16, 0.78), smoothstep(0.45, 1.25, h) * 0.8);
+        col += vec3(0.55, 0.10, 0.28) * exp(-abs(h) * 26.0) * 0.5;
+        return col * body * rays * (0.16 + pleat * 1.25) * where * away;
       }
       void main() {
         vec3 d = normalize(vRay);
-        if (d.y < 0.035) discard;
+        if (d.y < 0.01) discard;
         float t = uIsleTime;
-        vec3 sum = vec3(0.0);
-        float jitter = isHash(gl_FragCoord.xy);
-        const int N = 20;
-        for (int i = 0; i < N; i++) {
-          float h = (float(i) + jitter) / float(N);     // height within the curtain
-          float up = 1.0 + h * 1.15;
-          vec2 p = d.xz / (d.y + 0.16) * up * 1.9;
-          float c = curtain(p, t);
-          float rays = 0.45 + 0.55 * isNoise(vec2(p.x * 5.0 + p.y * 3.0, t * 0.35));
-          float body = smoothstep(0.0, 0.07, h) * exp(-h * 3.4);
-          vec3 col = mix(vec3(0.10, 1.0, 0.50), vec3(0.16, 0.55, 0.95), smoothstep(0.12, 0.55, h));
-          col = mix(col, vec3(0.62, 0.20, 0.80), smoothstep(0.45, 1.0, h));
-          col = mix(vec3(0.75, 0.35, 0.55), col, smoothstep(0.0, 0.06, h));
-          sum += col * c * body * rays;
-        }
-        sum *= 9.0 / float(N) * smoothstep(0.03, 0.14, d.y) * (1.0 - 0.45 * smoothstep(0.6, 1.0, d.y));
-        gl_FragColor = vec4(sum * uStrength, 1.0);
+        vec3 sum = band(d, 1.0, 0.17, 0.30, 2.0, t) + band(d, 0.6, 0.34, 0.42, 11.0, t * 1.2) + band(d, 0.40, 0.11, 0.16, 23.0, t * 0.8);
+        // the arc behind them, faint and still
+        sum += vec3(0.05, 0.42, 0.26) * 0.10 * exp(-pow((d.y - 0.24) / 0.17, 2.0));
+        sum *= smoothstep(0.01, 0.07, d.y) * 0.50;
+        gl_FragColor = vec4(sum * uStrength, 0.0); // the picture's alpha is a message to the contact-shadow pass: leave it
       }`,
   });
   const mesh = new THREE.Mesh(new THREE.SphereGeometry(100, 40, 24, 0, Math.PI * 2, 0, Math.PI / 2 + 0.05), mat);
@@ -70,7 +72,7 @@ function iceDust(sun: THREE.IUniform<THREE.Vector3>, strength: THREE.IUniform<nu
   for (let i = 0; i < seeds.length; i++) seeds[i] = (Math.sin(i * 91.7 + 3.1) * 43758.5453) % 1;
   geo.setAttribute('position', new THREE.BufferAttribute(seeds, 3));
   const mat = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
+    transparent: true, depthWrite: false, premultipliedAlpha: true, blending: THREE.AdditiveBlending, fog: false,
     uniforms: { uIsleTime: isleLight.time, uSun: sun, uStrength: strength },
     vertexShader: /* glsl */ `
       uniform float uIsleTime; uniform vec3 uSun; uniform float uStrength;
@@ -94,7 +96,7 @@ function iceDust(sun: THREE.IUniform<THREE.Vector3>, strength: THREE.IUniform<nu
       void main() {
         vec2 q = gl_PointCoord - 0.5;
         float a = smoothstep(0.5, 0.0, length(q));
-        gl_FragColor = vec4(vec3(1.0, 0.97, 0.90) * a * a * vShine, 1.0);
+        gl_FragColor = vec4(vec3(1.0, 0.97, 0.90) * a * a * vShine, 0.0);
       }`,
   });
   const points = new THREE.Points(geo, mat);
@@ -126,7 +128,7 @@ export function createPolarSky(): PolarSky {
       lights.value = clear * pulse;
       aurora.visible = lights.value > 0.01;
       dust.visible = glitter.value > 0.02;
-      isleLight.aurora.value.setRGB(0.07, 0.42, 0.26).multiplyScalar(lights.value * (0.9 + 0.1 * Math.sin(elapsed * 0.9)));
+      isleLight.aurora.value.setRGB(0.05, 0.22, 0.19).multiplyScalar(lights.value * (0.9 + 0.1 * Math.sin(elapsed * 0.9)));
     },
     dispose() {
       for (const m of [aurora, dust]) {
