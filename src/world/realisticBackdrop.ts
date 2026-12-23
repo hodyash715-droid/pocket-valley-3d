@@ -243,9 +243,12 @@ float landSun(vec2 p) {
           + ldNoise(p * 0.041 + vec2(uLandTime * 0.02, -uLandTime * 0.006)) * 0.3;
   return s * (1.0 - smoothstep(0.46, 0.68, c) * uLandCloud);
 }
+// Cloud Summit and its drifts lie in snow: the hills right behind it wear some too
+float landCold(vec2 p) { vec2 d = p - vec2(84.0, -172.0); return exp(-dot(d, d) / 4200.0); }
 `;
 
 const LAND_AIR = /* glsl */ `
+uniform vec3 uLandAir;
 uniform vec3 uLandSunDir;
 uniform vec3 uLandGlow;
 uniform float uLandWet;
@@ -256,7 +259,7 @@ vec3 landAir(vec3 col, vec3 wp, vec3 air, float far) {
   float f = airFog(d * mix(1.0, 0.74, smoothstep(12.0, 85.0, wp.y)), far);
   float toSun = pow(max(dot(ray / max(d, 0.001), uLandSunDir), 0.0), 5.0);
   // scattered skylight: far shade turns blue before it turns pale
-  return mix(col, air * vec3(0.76, 0.87, 0.98) + uLandGlow * toSun, f);
+  return mix(col, air * uLandAir + uLandGlow * toSun, f);
 }
 `;
 
@@ -374,9 +377,10 @@ void landSurface(inout vec3 albedo) {
   albedo = mix(ground, rock, rockW);
 
   // ---- snow: settles on ledges and in gullies near the tops, slides off the walls
-  float line = mix(43.0, 50.0, far);
-  float snow = smoothstep(line - 5.0, line + 9.0, p.y + (mid - 0.5) * 20.0 - hollow * 5.0)
-             * smoothstep(mix(0.50, 0.40, far), mix(0.66, 0.58, far), N.y + (lum - 0.5) * 0.18 - hollow * 0.05);
+  float cold = landCold(p.xz);
+  float line = mix(45.0, 50.0, far) - 48.0 * cold;
+  float snow = smoothstep(line - 6.0, line + 8.0, p.y + (broad - 0.5) * 22.0 + (mid - 0.5) * 9.0 - hollow * 2.0)
+             * smoothstep(mix(0.45, 0.38, far), mix(0.60, 0.54, far), N.y + (lum - 0.5) * 0.16 + (mid - 0.5) * 0.12);
   albedo = mix(albedo, vec3(0.74, 0.77, 0.82), snow);
 
   // ---- the relief the mesh is too coarse to carry
@@ -417,6 +421,7 @@ interface SharedUniforms {
   uLandCloud: { value: number };
   uLandSunDir: { value: THREE.Vector3 };
   uLandGlow: { value: THREE.Color };
+  uLandAir: { value: THREE.Color };
   uLandWet: { value: number };
 }
 
@@ -487,7 +492,7 @@ function treeMaterial(shared: SharedUniforms, data: LandData): THREE.MeshStandar
           vec2 nxy = n.xy * 2.0 - 1.0;
           landN = normalize(vTreeRight * nxy.x + vec3(0.0, nxy.y + 0.12, 0.0) + vTreeFace * sqrt(max(0.05, 1.0 - dot(nxy, nxy))));
           vec3 c = t.rgb * mix(vec3(0.70, 0.80, 0.66), vec3(1.22, 1.12, 0.86), vTreeTone.y);
-          float snow = smoothstep(34.0, 50.0, vTreeTone.z + (vTreeTone.y - 0.5) * 8.0) * smoothstep(0.15, 0.7, landN.y);
+          float snow = smoothstep(36.0, 52.0, vTreeTone.z + (vTreeTone.y - 0.5) * 8.0 + 46.0 * landCold(vTreePos.xz)) * smoothstep(0.15, 0.7, landN.y);
           diffuseColor.rgb = mix(c, vec3(0.7, 0.74, 0.8), snow * 0.85) * mix(1.0, 0.72, uLandWet);
           // neighbours shade the lower branches
           float up = vTreeTone.w;
@@ -786,6 +791,7 @@ export function createRealisticBackdrop(): RealisticBackdrop | null {
     uLandCloud: { value: 0.4 },
     uLandSunDir: { value: new THREE.Vector3(0.4, 0.8, 0.3) },
     uLandGlow: { value: new THREE.Color(0, 0, 0) },
+    uLandAir: { value: new THREE.Color(0.76, 0.87, 0.98) },
     uLandWet: { value: 0 },
   };
   const groundMat = groundMaterial(shared, data);
@@ -834,13 +840,18 @@ export function createRealisticBackdrop(): RealisticBackdrop | null {
 
   const wanted = new THREE.Vector3(0.4, 0.8, 0.3).normalize();
   const drawn = new THREE.Vector3(0, -1, 0);
+  const airLow = new THREE.Color(0.5, 0.6, 1.4);
+  const airGrey = new THREE.Color(0.7, 0.71, 0.73);
   return {
     group,
     applyAtmosphere(a) {
       wanted.copy(a.lightDir).normalize();
       shared.uLandSunDir.value.copy(wanted);
       shared.uLandCloud.value = (0.18 + 0.4 * a.daylight) * (1 - a.overcast * 0.8);
-      shared.uLandGlow.value.copy(a.sunColor).multiplyScalar(a.sunIntensity * 0.055 * a.daylight * (1 - a.overcast * 0.85));
+      // the tint of the air in front of far slopes: blue by day, violet when the sun is low, grey in cloud
+      const low = (1 - THREE.MathUtils.smoothstep(a.sunDir.y, 0.08, 0.42)) * THREE.MathUtils.smoothstep(a.daylight, 0, 0.25);
+      shared.uLandAir.value.setRGB(0.76, 0.87, 0.98).lerp(airLow, low).lerp(airGrey, a.overcast);
+      shared.uLandGlow.value.copy(a.sunColor).multiplyScalar(a.sunIntensity * 0.055 * (1 - 0.65 * low) * a.daylight * (1 - a.overcast * 0.85));
     },
     prepare(renderer, elapsed, wet) {
       if (!group.visible) return;
