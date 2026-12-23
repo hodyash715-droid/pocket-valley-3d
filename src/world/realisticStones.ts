@@ -31,7 +31,7 @@ function bumps(rnd: () => number): (p: THREE.Vector3, scale: number) => number {
   return (p, scale) => waves.reduce((s, w) => s + Math.sin(p.dot(w.d) * scale * w.f + w.o), 0) / waves.length;
 }
 
-function stoneGeometry(seed: number, detail: number, cuts: number): THREE.BufferGeometry {
+export function stoneGeometry(seed: number, detail: number, cuts: number): THREE.BufferGeometry {
   const rnd = seeded(seed * 9973 + 5);
   const ball = new THREE.IcosahedronGeometry(1, detail);
   ball.deleteAttribute('uv');

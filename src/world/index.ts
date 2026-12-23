@@ -61,6 +61,7 @@ import { toonRimUniform } from '../models/toon';
 import { livingFillUniform } from '../rendering/livingSurfaces';
 import { lensEvents } from '../rendering/battleLens';
 import { REALISTIC, getQualitySettings, onQualityChange } from '../rendering/quality';
+import { dressDust, dustCard, matterLight } from '../vfx/realMatter';
 import { createRealisticBackdrop } from './realisticBackdrop';
 import { createRealisticIsle } from './realisticIsle';
 import { createTown } from './realisticTown';
@@ -758,13 +759,14 @@ export function createOverworld(
   };
 
   // --- Dust puffs (sprint footsteps, jump landings, battle dashes) ---
-  const dustGeo = new THREE.SphereGeometry(0.16, 7, 5);
-  const dustPool: { mesh: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>; life: number; max: number; vx: number; vy: number; vz: number }[] = [];
+  const dustGeo: THREE.BufferGeometry = REALISTIC ? dustCard(0.16) : new THREE.SphereGeometry(0.16, 7, 5);
+  const dustPool: { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; life: number; max: number; vx: number; vy: number; vz: number }[] = [];
   for (let i = 0; i < 28; i++) {
     const mesh = new THREE.Mesh(
       dustGeo,
       new THREE.MeshBasicMaterial({ color: 0xf1e4c6, transparent: true, opacity: 0, depthWrite: false })
     );
+    if (REALISTIC) dressDust(mesh.material);
     mesh.visible = false;
     scene.add(mesh);
     dustPool.push({ mesh, life: 0, max: 0, vx: 0, vy: 0, vz: 0 });
@@ -2067,6 +2069,10 @@ export function createOverworld(
       // A heavy hit punches the lens in for a moment, on top of the eased field of view
       const punchNow = field.focus && cameraPunch > 0.004 ? cameraPunch * cameraPunch * 4.2 : 0;
       cameraPunch *= Math.exp(-6.5 * dt);
+      if (REALISTIC) {
+        const day = atmosphere.state.daylight;
+        matterLight.value.setRGB(0.10 + 0.95 * day, 0.12 + 0.88 * day, 0.17 + 0.78 * day);
+      }
       if (impactLight) {
         blow.power *= Math.exp(-13 * dt);
         if (blow.power < 0.05) blow.power = 0;

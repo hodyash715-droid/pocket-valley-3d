@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import { getCragRockBumpTexture } from '../models/materials';
+import { REALISTIC } from '../rendering/quality';
 import type { ElementType, VfxType } from '../types/game';
 import { playCharge, playEvolutionBurst, playEvolutionCharge, playSignature, playTypeImpact } from './signature';
 import type { BattleVfxController } from '../types/modules';
+import { brokenStones, dressDust, dressRock, dustCard } from './realMatter';
 
 export interface ActiveParticle {
   mesh: THREE.Mesh;
@@ -162,6 +164,10 @@ export class BattleVfxManager implements BattleVfxController {
   private readonly timers: { at: number; fn: () => void }[] = [];
   private time = 0;
 
+  /** Computers with the realistic picture: broken stones and rolling dust (realMatter.ts). */
+  private readonly stones: THREE.BufferGeometry[] = REALISTIC ? brokenStones() : [];
+  private readonly dust: THREE.BufferGeometry | null = REALISTIC ? dustCard(0.18) : null;
+
   constructor(scene: THREE.Scene) {
     this.scene = scene;
     this.root = new THREE.Group();
@@ -274,7 +280,15 @@ export class BattleVfxManager implements BattleVfxController {
       });
     }
 
-    const mesh = new THREE.Mesh(opts.geo, mat);
+    let geo = opts.geo;
+    if (this.stones.length && geo === this.boulderGeo && mat instanceof THREE.MeshStandardMaterial && !opts.additive) {
+      geo = this.stones[Math.floor(Math.random() * this.stones.length)];
+      dressRock(mat);
+    } else if (this.dust && geo === this.sphereGeo && mat instanceof THREE.MeshBasicMaterial && !opts.additive) {
+      geo = this.dust;
+      dressDust(mat);
+    }
+    const mesh = new THREE.Mesh(geo, mat);
     mesh.position.copy(opts.pos);
     if (opts.rot) mesh.rotation.copy(opts.rot);
     const scaleStart = opts.scaleStart ?? 1;
@@ -1018,7 +1032,9 @@ export class BattleVfxManager implements BattleVfxController {
           bumpScale: 0.05,
         });
         ownedMaterials.push(mat);
-        const mesh = new THREE.Mesh(this.boulderGeo, mat);
+        if (this.stones.length) dressRock(mat);
+        const mesh = new THREE.Mesh(this.stones[i % 3] ?? this.boulderGeo, mat);
+        mesh.castShadow = REALISTIC;
         const s = 0.85 + (i === 0 ? 0.6 : Math.random() * 0.48);
         mesh.scale.set(s * 1.06, s * 0.92, s);
         group.add(mesh);
@@ -1034,6 +1050,7 @@ export class BattleVfxManager implements BattleVfxController {
         const p1 = end
           .clone()
           .add(new THREE.Vector3((Math.random() - 0.5) * 0.68, ground.y + 0.16, (Math.random() - 0.5) * 0.68));
+        if (REALISTIC) p1.y = end.y + 0.25; // on high ground the sum above bursts far over the target
 
         boulders.push({
           mesh,
