@@ -9,6 +9,8 @@ import { isWithinWalkableZones } from './terrain';
 import { castle, tower } from './town/castle';
 import { raiseCliffs, type Hollow, type RockMass } from './town/cliffs';
 import { HOUSES, millSails, millWheel } from './town/houses';
+import { flames } from './town/fire';
+import { PROPS } from './town/props';
 import { createRockMaterial, createSoftMaterial, createTownMaterial, townLight, townPhotosReady } from './town/surfaces';
 
 /**
@@ -52,8 +54,10 @@ export interface Town {
   add(piece: string, x: number, y: number, z: number, scale: number | [number, number, number], turn: number): boolean;
   /** Draws the cliffs from every mass of rock named so far; returns places for trees on top of them. */
   raiseCliffs(): TreeSpot[];
-  /** Any other thing built with the same tools, placed by the caller. */
-  craft(name: string, x: number, y: number, z: number, turn: number, fn: (b: TownBuilder) => void): void;
+  /** Any other small thing built with the same tools. Its lamps do not count: the caller lights those places already. */
+  craft(x: number, y: number, z: number, turn: number, fn: (b: TownBuilder) => void): void;
+  /** An open fire, `size` = 1 for a flame about two metres high. */
+  fire(x: number, y: number, z: number, size: number): void;
   /** Call once everything has been added. */
   finish(): void;
   applyAtmosphere(a: AtmosphereState): void;
@@ -76,6 +80,9 @@ export function createTown(): Town | null {
   const turning: Turning[] = [];
   const lights: THREE.Vector3[] = [];
   const smoke: THREE.Vector3[] = [];
+  /** Small things, gathered by neighbourhood so that each neighbourhood is one or two draws. */
+  const small = new Map<string, { place: THREE.Matrix4; y: number; fn: (b: TownBuilder) => void }[]>();
+  const fires: { p: THREE.Vector3; size: number }[] = [];
   let near = NEAR[getQualityLevel()];
   let seed = 1;
 
@@ -109,6 +116,12 @@ export function createTown(): Town | null {
     sites.push({ near: n.list, far: f.list, at: ball.center, reach: ball.radius, hideFar });
   };
 
+  const put = (x: number, y: number, z: number, turn: number, fn: (b: TownBuilder) => void): void => {
+    const key = `${Math.round(x / 24)},${Math.round(z / 24)}`;
+    if (!small.has(key)) small.set(key, []);
+    small.get(key)!.push({ place: new THREE.Matrix4().makeRotationY(turn).setPosition(x, y, z), y, fn });
+  };
+
   /** A part that turns: built round the origin, hung at a place. */
   const hang = (name: string, m: THREE.Matrix4, axis: 'x' | 'z', speed: number, fn: (b: TownBuilder) => void): void => {
     const b = new TownBuilder(true, seeded(seed++), -20);
@@ -132,8 +145,11 @@ export function createTown(): Town | null {
         masses.push({ x, z, hx: scale[0] * 0.86, hz: scale[2] * 0.92, h: scale[1] * tall + y, turn });
         return true;
       }
+      if (typeof scale !== 'number') return false;
+      const prop = PROPS[piece];
+      if (prop) { put(x, y, z, turn, (b) => prop(b, scale)); return true; }
       const fn = PIECES[piece];
-      if (!fn || typeof scale !== 'number') return false;
+      if (!fn) return false;
       raise(piece, x, y, z, turn, (b) => fn(b, scale));
       const place = new THREE.Matrix4().makeRotationY(turn).setPosition(x, y, z);
       if (piece === 'windmill_blue') hang('sails', place.clone().multiply(new THREE.Matrix4().makeTranslation(0, 8.35, 2.05)), 'z', -0.42, millSails);
@@ -146,8 +162,9 @@ export function createTown(): Town | null {
       if (piece === 'watermill_blue') hang('wheel', place.clone().multiply(new THREE.Matrix4().makeTranslation(-3.3, 1.3, -0.1)), 'x', 0.5, millWheel);
       return true;
     },
-    craft(name, x, y, z, turn, fn) {
-      raise(name, x, y, z, turn, fn);
+    craft: put,
+    fire(x, y, z, size) {
+      fires.push({ p: V(x, y, z), size });
     },
     raiseCliffs() {
       const perches: TreeSpot[] = [];
@@ -181,6 +198,18 @@ export function createTown(): Town | null {
       return perches;
     },
     finish() {
+      for (const list of small.values()) {
+        const s = seed++;
+        const make = (fine: boolean): THREE.Mesh[] => {
+          const b = new TownBuilder(fine, seeded(s), list[0].y);
+          for (const { place, fn } of list) b.within(place, () => fn(b));
+          return meshes(b, 'belongings');
+        };
+        const n = make(true), f = make(false), ball = new THREE.Sphere();
+        n.forEach((m, i) => { m.visible = false; const q = m.geometry.boundingSphere!; if (i === 0) ball.copy(q); else ball.union(q); });
+        sites.push({ near: n, far: f, at: ball.center, reach: ball.radius, hideFar: true });
+      }
+      if (fires.length) group.add(flames(fires));
       if (smoke.length) group.add(chimneySmoke(smoke));
       group.updateMatrixWorld(true);
     },
@@ -197,7 +226,7 @@ export function createTown(): Town | null {
         const d = Math.hypot(eye.x - s.at.x, eye.y - s.at.y, eye.z - s.at.z) - s.reach;
         const close = d < near && s.near.length > 0;
         for (const m of s.near) m.visible = close;
-        for (const m of s.far) m.visible = !close && !(s.hideFar && d > near * 2.2);
+        for (const m of s.far) m.visible = !close && !(s.hideFar && d > near * 2.6);
       }
     },
     dispose() {

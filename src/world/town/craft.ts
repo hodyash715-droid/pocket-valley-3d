@@ -241,6 +241,8 @@ export class TownBuilder {
       const x = e.clone().cross(f);
       n[i][j].add(x); n[i + 1][j].add(x); n[i][j + 1].add(x); n[i + 1][j + 1].add(x);
     }
+    // a skin that closes on itself has no seam
+    if (rows[0][0].distanceToSquared(rows[R - 1][0]) < 1e-8 && rows[0][C - 1].distanceToSquared(rows[R - 1][C - 1]) < 1e-8) for (let j = 0; j < C; j++) { n[0][j].add(n[R - 1][j]); n[R - 1][j].copy(n[0][j]); }
     const put = (i: number, j: number): void => this.vertex(rows[i][j], n[i][j], i * su, j * sv);
     for (let i = 0; i + 1 < R; i++) for (let j = 0; j + 1 < C; j++) {
       put(i, j); put(i + 1, j); put(i + 1, j + 1);
@@ -251,12 +253,17 @@ export class TownBuilder {
   /** Cloth over a grid of points; `sway` metres of movement, growing with `loose(i, j)`. */
   cloth(rows: THREE.Vector3[][], tint: (i: number, j: number) => [number, number, number], sway: number, loose: (i: number, j: number) => number): this {
     const phase = this.rnd() * 6;
-    const n = V(0, 0, 0), e = V(0, 0, 0), f = V(0, 0, 0);
+    // the wind moves every point along its normal: neighbours must share one, or the cloth tears
+    const n = rows.map((r) => r.map(() => V(0, 0, 0))), e = V(0, 0, 0), f = V(0, 0, 0);
     for (let i = 0; i + 1 < rows.length; i++) for (let j = 0; j + 1 < rows[i].length; j++) {
       e.subVectors(rows[i + 1][j + 1], rows[i][j]); f.subVectors(rows[i][j + 1], rows[i + 1][j]);
-      n.copy(e).cross(f).normalize();
+      e.cross(f);
+      n[i][j].add(e); n[i + 1][j].add(e); n[i][j + 1].add(e); n[i + 1][j + 1].add(e);
+    }
+    for (const r of n) for (const q of r) q.normalize();
+    for (let i = 0; i + 1 < rows.length; i++) for (let j = 0; j + 1 < rows[i].length; j++) {
       const t = tint(i, j);
-      const put = (a: number, b: number): void => this.softVertex(rows[a][b], n, a * 0.12, b * 0.12, t, sway * loose(a, b), b * 0.2 + a * 0.1, phase, 0);
+      const put = (a: number, b: number): void => this.softVertex(rows[a][b], n[a][b], a * 0.12, b * 0.12, t, sway * loose(a, b), b * 0.2 + a * 0.1, phase, 0);
       put(i, j); put(i + 1, j); put(i + 1, j + 1);
       put(i, j); put(i + 1, j + 1); put(i, j + 1);
     }

@@ -19,7 +19,8 @@ export interface Lamps {
 
 const LIGHT_COUNT = 3;
 
-export function createLamps(extraSpots: readonly THREE.Vector3[], lightCount = LIGHT_COUNT): Lamps {
+/** `bare`: only the lights; the posts themselves are built elsewhere. */
+export function createLamps(extraSpots: readonly THREE.Vector3[], lightCount = LIGHT_COUNT, bare = false): Lamps {
   const group = new THREE.Group();
   group.name = 'Lamps';
 
@@ -51,7 +52,7 @@ export function createLamps(extraSpots: readonly THREE.Vector3[], lightCount = L
   for (const mesh of [posts, heads, caps]) {
     mesh.instanceMatrix.needsUpdate = true;
     mesh.computeBoundingSphere();
-    group.add(mesh);
+    if (!bare) group.add(mesh);
   }
 
   const lights: THREE.PointLight[] = [];

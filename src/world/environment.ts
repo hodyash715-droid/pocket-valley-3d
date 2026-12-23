@@ -13,6 +13,7 @@ import { meadowState } from './meadowState';
 import { createStones, earthBank, type StoneSpot } from './realisticStones';
 import { REALISTIC } from '../rendering/quality';
 import type { Town } from './realisticTown';
+import { railFence, signpost, stoneLantern, trailPost } from './town/props';
 import { createRealisticWaterMaterial, registerWaterArea } from '../rendering/realisticWater';
 import { createAmbientLife } from './ambientLife';
 import { getGroundHeight, isInsideStoryGate, isWithinWalkableZones } from './terrain';
@@ -1177,6 +1178,10 @@ export function buildWorldEnvironment(textures: WorldTextureSet, town: Town | nu
   ];
   for (const [px, pz] of trailPostCoords) {
     lampSpots.push(new THREE.Vector3(px, getGroundHeight(px, pz) + 1.5, pz));
+    if (town) {
+      town.craft(px, getGroundHeight(px, pz), pz, 0, (b) => trailPost(b, px < 0 ? 1 : -1));
+      continue;
+    }
     const pg = new THREE.Group();
     pg.position.set(px, getGroundHeight(px, pz), pz);
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 1.55, 7), trailPostMat);
@@ -1287,6 +1292,10 @@ export function buildWorldEnvironment(textures: WorldTextureSet, town: Town | nu
   const addFenceRun = (xStart: number, xEnd: number, z: number) => {
     const length = xEnd - xStart;
     if (length <= 0.4) return;
+    if (town) {
+      town.craft(0, 0, z, 0, (b) => railFence(b, xStart, xEnd));
+      return;
+    }
     const midX = (xStart + xEnd) * 0.5;
     const railTop = new THREE.Mesh(new THREE.BoxGeometry(length, 0.1, 0.08), fenceMat);
     railTop.position.set(midX, 0.72, z);
@@ -1900,6 +1909,10 @@ export function buildWorldEnvironment(textures: WorldTextureSet, town: Town | nu
   for (const [lx, lz] of lanternCoords) {
     const gy = getGroundHeight(lx, lz);
     lampSpots.push(new THREE.Vector3(lx, gy + 1.6, lz));
+    if (town) {
+      town.craft(lx, gy, lz, 0, stoneLantern);
+      continue;
+    }
     const lGroup = new THREE.Group();
     lGroup.position.set(lx, gy, lz);
 
@@ -1926,6 +1939,10 @@ export function buildWorldEnvironment(textures: WorldTextureSet, town: Town | nu
   const signFaceMat = new THREE.MeshStandardMaterial({ map: textures.woodSign, roughness: 0.72 });
   for (const sign of WORLD_LAYOUT.signs) {
     const sy = getGroundHeight(sign.x, sign.z);
+    if (town && sign.z < 200) {
+      town.craft(sign.x, sy, sign.z, 0, signpost);
+      continue;
+    }
     const sg = new THREE.Group();
     sg.position.set(sign.x, sy, sign.z);
 

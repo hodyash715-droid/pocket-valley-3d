@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import type { WorldTextureSet } from '../textures/proceduralTextures';
 import { createTrophyModel } from '../models/trophy';
 import { isGateOpen, STORY_GATES } from './terrain';
+import type { Town } from './realisticTown';
+import { basalt, brazier, tidePillar } from './town/props';
 
 /*
  * Eastern regions added for the three-crest journey:
@@ -25,7 +27,7 @@ function rng(seed: number) {
   };
 }
 
-export function buildEasternRegions(textures: WorldTextureSet): RegionsHandle {
+export function buildEasternRegions(textures: WorldTextureSet, town: Town | null = null): RegionsHandle {
   const root = new THREE.Group();
   root.name = 'EasternRegions';
   const rand = rng(4242);
@@ -154,7 +156,8 @@ export function buildEasternRegions(textures: WorldTextureSet): RegionsHandle {
     const pillar = new THREE.Mesh(track(new THREE.CylinderGeometry(0.32, 0.4, 2.6, 10)), pillarMat);
     pillar.position.set(px, 1.3, pz);
     pillar.castShadow = true;
-    root.add(pillar);
+    if (town) town.craft(px, 0, pz, 0, tidePillar);
+    else root.add(pillar);
     const orb = new THREE.Mesh(track(new THREE.SphereGeometry(0.34, 16, 12)), orbMat);
     orb.position.set(px, 2.9, pz);
     root.add(orb);
@@ -194,7 +197,8 @@ export function buildEasternRegions(textures: WorldTextureSet): RegionsHandle {
     const col = new THREE.Mesh(track(new THREE.CylinderGeometry(0.9, 1.1, h, 6)), rockMats[i % 3]);
     col.position.set(x, h / 2, z);
     col.castShadow = true;
-    root.add(col);
+    if (town) town.craft(x, 0, z, i, (b) => basalt(b, h));
+    else root.add(col);
   }
   for (const [x, z, w, d, rot] of [
     [66, -90, 2.4, 18, 0.2],
@@ -239,6 +243,11 @@ export function buildEasternRegions(textures: WorldTextureSet): RegionsHandle {
     const a = (i / 6) * Math.PI * 2;
     const bx = ehX + Math.cos(a) * 9.6;
     const bz = ehZ + Math.sin(a) * 9.6;
+    if (town) {
+      town.craft(bx, 0, bz, 0, brazier);
+      town.fire(bx, 1.32, bz, 0.8);
+      continue;
+    }
     const stand = new THREE.Mesh(track(new THREE.CylinderGeometry(0.25, 0.4, 1.6, 8)), brazierBowl);
     stand.position.set(bx, 0.8, bz);
     root.add(stand);
@@ -463,6 +472,11 @@ export function buildEasternRegions(textures: WorldTextureSet): RegionsHandle {
     });
     // Braziers at both ends of each stand
     for (const bz of [arZ - 8.75, arZ + 8.75]) {
+      if (town) {
+        town.craft(arX + side * 10.4, 0, bz, 0, brazier);
+        town.fire(arX + side * 10.4, 1.32, bz, 0.8);
+        continue;
+      }
       const stand = new THREE.Mesh(track(new THREE.CylinderGeometry(0.22, 0.36, 1.5, 8)), brazierBowl);
       stand.position.set(arX + side * 10.4, 0.75, bz);
       root.add(stand);

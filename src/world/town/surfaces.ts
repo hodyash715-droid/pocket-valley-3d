@@ -111,11 +111,12 @@ export function createTownMaterial(): THREE.MeshStandardMaterial {
             vec3 photo = texture(uTownCol, at).rgb;
             townDat = texture(uTownDat, at).rgb;
             townRough = clamp(vMat.w * (0.45 + 0.7 * townDat.b), 0.05, 1.0);
+            if (layer > 4.5 && layer < 5.5) photo *= 1.22;
             if (layer > 1.5 && layer < 2.5) {
               // lime wash: whole on the wall, flaking near the wet ground and here and there above
               float flake = smoothstep(1.5, 0.35, vTint.a + (mid - 0.5) * 1.3 + (small - 0.5) * 0.3) * 0.9 + smoothstep(0.66, 0.80, mid * 0.6 + big * 0.4) * 0.75;
               float lum = dot(photo, vec3(0.3, 0.6, 0.1));
-              vec3 whole = vec3(0.60, 0.585, 0.545) * (0.90 + 0.16 * small) * mix(0.93, 1.04, big);
+              vec3 whole = vec3(0.625, 0.590, 0.530) * (0.90 + 0.16 * small) * mix(0.93, 1.04, big);
               photo = mix(max(whole, vec3(0.0)), photo * 1.12, clamp(flake, 0.0, 1.0) * step(0.0, lum));
               townBump = mix(0.35, 1.0, clamp(flake, 0.0, 1.0));
             }
@@ -143,7 +144,7 @@ export function createTownMaterial(): THREE.MeshStandardMaterial {
             c *= 1.0 - 0.34 * streak * side * weather;
             // moss and lichen where rain stays, thicker on what faces north
             float north = clamp(-up.z * 0.5 + 0.5, 0.0, 1.0);
-            float lie = up.y * 0.62 + (big - 0.5) * 0.55 + (small - 0.5) * 0.42 + (0.5 - townDat.y) * 0.25 + (weather - 0.62) * 0.9 + north * 0.14 - 0.06;
+            float lie = up.y * 0.62 + (big - 0.5) * 0.55 + (small - 0.5) * 0.42 + (0.5 - townDat.y) * 0.25 + (weather - 0.62) * 0.9 + north * 0.14 - 0.06 - (layer > 4.5 && layer < 6.5 ? 0.15 : 0.0);
             townMoss = weather <= 0.0 ? 0.0 : smoothstep(0.40, 0.66, lie);
             float grain = groundNoise(vAt.xz * 38.0 + vAt.y * 31.0);
             vec3 moss = mix(vec3(0.050, 0.070, 0.016), vec3(0.155, 0.180, 0.045), grain * 0.7 + 0.3 * mid);

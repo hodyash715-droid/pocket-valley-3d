@@ -6,6 +6,8 @@ import type { ModelsAndVfxContract } from '../types/modules';
 import { getKitBounds, getKitPiece } from '../assets/library';
 import { getGroundHeight } from './terrain';
 import type { Town } from './realisticTown';
+import { counter } from './town/houses';
+import { brazier, deck as plankDeck, healerSign, table } from './town/props';
 
 export interface BuildingsHandle {
   group: THREE.Group;
@@ -252,11 +254,14 @@ export function buildAllBuildings(
     });
     const deck = new THREE.Mesh(new THREE.BoxGeometry(deckW, 0.18, deckD), deckMat);
     deck.position.set(0, 0.09, deckCenterLocalZ);
-    g.add(deck);
+    if (town) {
+      town.craft(b.x, baseY, b.z + deckCenterLocalZ, 0, (t) => plankDeck(t, deckW, deckD, 0.18));
+      town.craft(b.x, baseY, b.z + deckCenterLocalZ + deckD * 0.5 + 0.22, 0, (t) => plankDeck(t, 6.8, 0.48, 0.09));
+    } else g.add(deck);
 
     const stepFront = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.09, 0.48), deckMat);
     stepFront.position.set(0, 0.045, deckCenterLocalZ + deckD * 0.5 + 0.22);
-    g.add(stepFront);
+    if (!town) g.add(stepFront);
 
 
     // --- Professor Cedar's Lab Table (world: x=10, z=16.4) ---
@@ -291,7 +296,8 @@ export function buildAllBuildings(
         tableGroup.add(leg);
       }
     }
-    g.add(tableGroup);
+    if (town) town.craft(b.x + tableLocalX, baseY + 0.18, b.z + tableLocalZ, 0, (t) => table(t, 5.05, 1.34, 0.93));
+    else g.add(tableGroup);
 
     // --- 3 Glowing HDR Starter Pedestals & 3D Bond Seeds ---
     const starterGlowColors: Record<string, number> = {
@@ -373,7 +379,8 @@ export function buildAllBuildings(
     const signZ = 3.92;
     const signPost = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, signY, 8), woodTrimMat);
     signPost.position.set(signX, signY * 0.5, signZ);
-    g.add(signPost);
+    if (town) town.craft(b.x + signX, baseY, b.z + signZ, 0, (t) => healerSign(t, signY + 0.55, 0.74));
+    else g.add(signPost);
 
     healCrystalRingMat = new THREE.MeshPhysicalMaterial({
       color: 0xff8ea6,
@@ -387,7 +394,7 @@ export function buildAllBuildings(
     const crystalHalo = new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.08, 10, 28), healCrystalRingMat);
     crystalHalo.position.set(signX, signY + 0.55, signZ + 0.1);
     crystalHalo.userData.noShadow = true;
-    g.add(crystalHalo);
+    if (!town) g.add(crystalHalo);
 
     healEmblemMat = new THREE.MeshStandardMaterial({
       map: textures.healEmblem,
@@ -399,7 +406,7 @@ export function buildAllBuildings(
     const emblemMount = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.68, 0.16, 24), chromeMat);
     emblemMount.rotation.x = Math.PI / 2;
     emblemMount.position.set(signX, signY + 0.55, signZ);
-    g.add(emblemMount);
+    if (!town) g.add(emblemMount);
 
     const emblemFace = new THREE.Mesh(new THREE.CircleGeometry(0.62, 24), healEmblemMat);
     emblemFace.position.set(signX, signY + 0.55, signZ + 0.09);
@@ -415,10 +422,10 @@ export function buildAllBuildings(
     });
     const counterBase = new THREE.Mesh(new THREE.BoxGeometry(3.65, 0.92, 0.62), counterMat);
     counterBase.position.set(0, 0.46, counterLocalZ);
-    g.add(counterBase);
     const counterTop = new THREE.Mesh(new THREE.BoxGeometry(3.84, 0.1, 0.78), counterTopMat);
     counterTop.position.set(0, 0.96, counterLocalZ);
-    g.add(counterTop);
+    if (town) town.craft(b.x, baseY, b.z + counterLocalZ, 0, (t) => counter(t, 0, 0, 3.65, [1.30, 0.98, 0.76]));
+    else g.add(counterBase, counterTop);
 
     // --- Visible 6-Orb Glowing Healing Machine Tray ---
     const trayGroup = new THREE.Group();
@@ -496,13 +503,13 @@ export function buildAllBuildings(
     const counterLocalZ = 3.92;
     const counterBase = new THREE.Mesh(new THREE.BoxGeometry(3.65, 0.92, 0.62), creamTrimMat);
     counterBase.position.set(0, 0.46, counterLocalZ);
-    g.add(counterBase);
     const counterTop = new THREE.Mesh(
       new THREE.BoxGeometry(3.84, 0.1, 0.78),
       new THREE.MeshPhysicalMaterial({ color: 0x2970cf, roughness: 0.36, clearcoat: 0.55 })
     );
     counterTop.position.set(0, 0.96, counterLocalZ);
-    g.add(counterTop);
+    if (town) town.craft(b.x, baseY, b.z + counterLocalZ, 0, (t) => counter(t, 0, 0, 3.65, [1.22, 1.0, 0.80]));
+    else g.add(counterBase, counterTop);
 
     // Clearcoat glossy Berry Tonic bottles & wooden display crates stocked with orbs!
     const potionColors = [0xff6082, 0x3ec8f5, 0x62e88a];
@@ -585,7 +592,10 @@ export function buildAllBuildings(
       ped.position.set(bx, 0.45, bz);
       const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.36, 0.55, 8), trimStoneMat);
       bowl.position.set(bx, 1.11, bz);
-      g.add(ped, bowl);
+      if (town) {
+        town.craft(b.x + bx, baseY, b.z + bz, 0, brazier);
+        town.fire(b.x + bx, baseY + 1.32, b.z + bz, 0.8);
+      } else g.add(ped, bowl);
 
       const outerFlame = new THREE.Mesh(new THREE.ConeGeometry(0.42, 1.05, 8), outerFlameMat);
       outerFlame.position.set(bx, 1.82, bz);
@@ -593,7 +603,7 @@ export function buildAllBuildings(
       const innerFlame = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.72, 7), innerFlameMat);
       innerFlame.position.set(bx, 1.71, bz);
       innerFlame.userData.noShadow = true;
-      g.add(outerFlame, innerFlame);
+      if (!town) g.add(outerFlame, innerFlame);
 
       const fireLight = new THREE.PointLight(0xff9b3a, 3.6, 11.5);
       fireLight.position.set(bx, 2.32, bz + 0.25);

@@ -62,6 +62,8 @@ import { REALISTIC, getQualitySettings, onQualityChange } from '../rendering/qua
 import { createRealisticBackdrop } from './realisticBackdrop';
 import { createRealisticIsle } from './realisticIsle';
 import { createTown } from './realisticTown';
+import { lampPost } from './town/props';
+import { LAMP_POSTS } from '../data/lamps';
 import { ISLE_LAMP_POSTS } from './isle/land';
 
 export { createWorldTextures } from '../textures/proceduralTextures';
@@ -242,15 +244,16 @@ export function createOverworld(
   const backdrop = createRealisticBackdrop();
   if (backdrop) scene.add(backdrop.group);
   scene.add(buildings.group);
+  const regions = buildEasternRegions(textures, town);
+  scene.add(regions.group);
+  const mistfen = buildMistfen(textures);
+  scene.add(mistfen.group);
   if (town) {
+    LAMP_POSTS.forEach(([x, z], i) => town.craft(x, getGroundHeight(x, z), z, i * 2.4, lampPost));
     town.finish();
     scene.add(town.group);
     environment.lampSpots.push(...town.lights);
   }
-  const regions = buildEasternRegions(textures);
-  scene.add(regions.group);
-  const mistfen = buildMistfen(textures);
-  scene.add(mistfen.group);
   const frostveil = buildFrostveil(textures);
   scene.add(frostveil.group);
   // Computers: the detailed island, built when the ferry first sails there (until then the plain one shows)
@@ -260,7 +263,7 @@ export function createOverworld(
 
   // Time of day and weather. The save keeps the hour, so the valley wakes up where it left off.
   const atmosphere: Atmosphere = createAtmosphere(gameStore.getState().timeOfDay ?? 9);
-  const lamps = createLamps(environment.lampSpots, isTouchDevice() ? 1 : 3); // each real light costs every lit pixel
+  const lamps = createLamps(environment.lampSpots, isTouchDevice() ? 1 : 3, !!town); // each real light costs every lit pixel
   scene.add(lamps.group);
 
   const phoneView = isTouchDevice();

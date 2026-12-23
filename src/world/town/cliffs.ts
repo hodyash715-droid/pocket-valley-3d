@@ -109,10 +109,10 @@ function broken(bare: number, x: number, y: number, z: number, coarse: boolean, 
   // blocks
   const wx = x + (noise(x * 0.7, y * 0.7, z * 0.7) - 0.5) * 0.9, wz = z + (noise(x * 0.7 + 9, y * 0.7, z * 0.7) - 0.5) * 0.9;
   const [out, crack] = block(wx / 1.75, bed * 1.15, wz / 1.75);
-  d += (out - 0.5) * 0.80 + Math.max(0, 0.20 - crack) * 1.5;
+  d += (out - 0.5) * 0.95 * Math.min(1, crack * 5) + Math.max(0, 0.20 - crack) * 1.2; // no sudden steps, or the skin gets pits
   if (coarse || Math.abs(bare + d * amount) > 0.45) return bare + d * amount;
   const [o2, c2] = block(wx / 0.72 + 31, bed * 2.6, wz / 0.72);
-  d += (o2 - 0.5) * 0.24 + Math.max(0, 0.16 - c2) * 0.45;
+  d += (o2 - 0.5) * 0.26 * Math.min(1, c2 * 5) + Math.max(0, 0.16 - c2) * 0.4;
   return bare + (d + (noise(x * 2.6, y * 2.6, z * 2.6) - 0.5) * 0.16) * amount;
 }
 
