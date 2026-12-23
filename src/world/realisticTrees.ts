@@ -307,8 +307,8 @@ export interface RealisticTrees {
 const RANGES: Record<QualityLevel, { full: number; light: number; fineShadow: number; shadow: number }> = {
   ultra: { full: 26, light: 62, fineShadow: 22, shadow: 42 },
   high: { full: 18, light: 44, fineShadow: 11, shadow: 35 },
-  medium: { full: 11, light: 30, fineShadow: 0, shadow: 30 },
-  low: { full: 0, light: 20, fineShadow: 0, shadow: 24 },
+  medium: { full: 11, light: 34, fineShadow: 0, shadow: 30 },
+  low: { full: 0, light: 30, fineShadow: 0, shadow: 24 },
 };
 
 const roll = (x: number, z: number, k: number): number => {
