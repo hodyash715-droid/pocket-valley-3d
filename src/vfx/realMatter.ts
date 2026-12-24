@@ -89,3 +89,29 @@ export function dressDust(mat: THREE.MeshBasicMaterial): void {
   };
   mat.customProgramCacheKey = () => 'pv-dust-1';
 }
+
+/** Turns the bright green blade of the simple picture into a leaf: veins, a pale underside, light shining through. */
+export function dressLeaf(mat: THREE.MeshStandardMaterial): void {
+  const hsl = { h: 0, s: 0, l: 0 };
+  mat.color.getHSL(hsl);
+  // petals keep their colour, greens become those of real leaves
+  if (hsl.h > 0.17 && hsl.h < 0.45) mat.color.setHSL(0.21 + (hsl.h - 0.17) * 0.35, 0.55, 0.16 + hsl.l * 0.22);
+  mat.emissive.copy(mat.color).multiplyScalar(0.25);
+  mat.emissiveIntensity = 0.2;
+  mat.roughness = 0.5;
+  mat.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vLeaf;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLeaf = position.xy;\ntransformed.z += position.x * position.x * 2.6 - position.y * position.y * 0.9;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vLeaf;')
+      .replace('#include <map_fragment>', `
+        {
+          float mid = smoothstep(0.007, 0.002, abs(vLeaf.x));
+          float side = abs(fract((vLeaf.y - abs(vLeaf.x) * 0.9) * 26.0) - 0.5);
+          diffuseColor.rgb *= mix(0.86, 1.12, smoothstep(0.02, 0.35, side)) * (gl_FrontFacing ? 1.0 : 1.25);
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.7 + 0.02, max(mid, smoothstep(0.10, 0.02, side) * 0.35));
+        }`);
+  };
+  mat.customProgramCacheKey = () => 'pv-leaf-1';
+}

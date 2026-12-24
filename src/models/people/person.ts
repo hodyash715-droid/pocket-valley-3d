@@ -65,8 +65,8 @@ export interface PersonPieces {
 
 /** Where the player stands: people turn their heads towards whoever comes close. */
 export const visitor = new THREE.Vector3(0, -1000, 0);
-/** While creatures fight, everybody near looks at them. */
-export const stage: { fight: THREE.Vector3 | null } = { fight: null };
+/** While creatures fight, everybody near looks at them; `thrill` (0..1) jumps up when a blow lands. */
+export const stage: { fight: THREE.Vector3 | null; thrill: number } = { fight: null, thrill: 0 };
 const here = new THREE.Vector3();
 const eye = new THREE.Vector3();
 

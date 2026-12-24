@@ -437,6 +437,7 @@ export function createCreatureModel(speciesId: string): CreatureModelHandle {
       // Crisp double-pulse white hit flash
       hitFlashWhite =
         hitProgress < 0.25 ? 0.6 : hitProgress < 0.45 ? 0.18 : hitProgress < 0.68 ? 0.42 : Math.max(0, (1 - hitProgress) * 0.9);
+      if (REALISTIC) hitFlashWhite *= 0.35; // a real body does not turn to plaster
       if (hitTimer === 0 && animState === 'hit') animState = 'idle';
     }
 

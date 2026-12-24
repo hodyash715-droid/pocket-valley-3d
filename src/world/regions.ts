@@ -10,7 +10,7 @@ import { meadowState } from './meadowState';
 import { shoreSand } from './shoreSand';
 import { REALISTIC } from '../rendering/quality';
 import { createRealisticWaterMaterial, registerWaterArea } from '../rendering/realisticWater';
-import { createCrowd, type Crowd } from './town/crowd';
+import { seatAudience } from './town/audienceSeats';
 import { boulder, championsGate, cupStand, fallenStar, lavaFields, ropeBarrier, shrinePillar, stands, starCrystals, starHeart, type CrystalSpot } from './town/farlands';
 import { basalt, brazier, deck, tidePillar } from './town/props';
 
@@ -594,8 +594,8 @@ export function buildEasternRegions(textures: WorldTextureSet, town: Town | null
   crowdBody.frustumCulled = false;
   crowdHead.frustumCulled = false;
   crowdBody.castShadow = true;
-  const crowd: Crowd | null = town ? createCrowd(crowdSpots) : null;
-  if (crowd) { root.add(crowd.group); track(crowd); } else root.add(crowdBody, crowdHead);
+  const crowd = town ? seatAudience(root, crowdSpots, arX, track) : null;
+  if (!crowd) root.add(crowdBody, crowdHead);
   const seat = new THREE.Object3D();
   animated.push((t) => {
     if (crowd) { crowd.update(t); return; }

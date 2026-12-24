@@ -43,6 +43,7 @@ import { gateTokens, setHeldCrests } from './terrain';
 import { type Atmosphere, createAtmosphere, isNightHour } from './atmosphere';
 import { createLamps } from './lamps';
 import { createDuel } from './duel';
+import { stage } from '../models/people/person';
 import { aimSightline } from '../rendering/sightline';
 import { isTouchDevice, STICK_RUN, touchStick } from '../input/touch';
 import { buildEasternRegions } from './regions';
@@ -872,6 +873,7 @@ export function createOverworld(
       blow.at.set(pos.x, pos.y + 0.4, pos.z);
       blow.tint.setHex(color).lerp(WHITE_HOT, 0.35);
       blow.power = Math.max(blow.power, 26 + 60 * power);
+      stage.thrill = Math.min(1, stage.thrill + 0.3 + 0.6 * power);
       lensEvents.pending = { pos: pos.clone(), color, power };
     },
   };

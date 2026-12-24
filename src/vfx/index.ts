@@ -4,7 +4,9 @@ import { REALISTIC } from '../rendering/quality';
 import type { ElementType, VfxType } from '../types/game';
 import { playCharge, playEvolutionBurst, playEvolutionCharge, playSignature, playTypeImpact } from './signature';
 import type { BattleVfxController } from '../types/modules';
-import { brokenStones, dressDust, dressRock, dustCard } from './realMatter';
+import { getGroundHeight } from '../world/terrain';
+import { dressEnergy, Energy, energyCard, energyFor, energyMaterial, setEnergyClock } from './realEnergy';
+import { brokenStones, dressDust, dressLeaf, dressRock, dustCard } from './realMatter';
 
 export interface ActiveParticle {
   mesh: THREE.Mesh;
@@ -23,6 +25,8 @@ export interface ActiveParticle {
   /** Per-axis multiplier applied on top of the uniform scale (tall pillars, flat discs). */
   stretch?: THREE.Vector3;
   customUpdate?: (p: ActiveParticle, t: number, dt: number, elapsed: number) => void;
+  /** Real flight in metres per second, for streaks and flames (computers only). */
+  along?: THREE.Vector3;
 }
 
 interface ActiveEffect {
@@ -163,6 +167,7 @@ export class BattleVfxManager implements BattleVfxController {
   /** Delayed callbacks on the effect clock, so multi-beat effects follow battle slow motion. */
   private readonly timers: { at: number; fn: () => void }[] = [];
   private time = 0;
+  private readonly before = new THREE.Vector3();
 
   /** Computers with the realistic picture: broken stones and rolling dust (realMatter.ts). */
   private readonly stones: THREE.BufferGeometry[] = REALISTIC ? brokenStones() : [];
@@ -235,9 +240,13 @@ export class BattleVfxManager implements BattleVfxController {
     const baseOpacity = opts.opacity ?? 1;
     const emissiveIntensity = opts.emissiveIntensity ?? 0;
     const useStandard = opts.standard || emissiveIntensity > 0 || opts.clearcoat !== undefined;
+    const energy = REALISTIC ? this.realEnergy(opts, emissiveIntensity) : null;
+    const along = energy ? (energy.along = (opts.vel ?? new THREE.Vector3()).clone()) : undefined;
 
     let mat: THREE.MeshBasicMaterial | THREE.MeshStandardMaterial;
-    if (opts.clearcoat !== undefined) {
+    if (energy) {
+      mat = dressEnergy(new THREE.MeshBasicMaterial({ color: opts.color, opacity: baseOpacity }), energy);
+    } else if (opts.clearcoat !== undefined) {
       mat = new THREE.MeshPhysicalMaterial({
         color: opts.color,
         roughness: 0.18,
@@ -281,15 +290,19 @@ export class BattleVfxManager implements BattleVfxController {
     }
 
     let geo = opts.geo;
-    if (this.stones.length && geo === this.boulderGeo && mat instanceof THREE.MeshStandardMaterial && !opts.additive) {
+    if (energy) {
+      if (geo !== this.pillarGeo && geo !== this.crescentGeo) geo = energyCard;
+    } else if (this.stones.length && geo === this.boulderGeo && mat instanceof THREE.MeshStandardMaterial && !opts.additive) {
       geo = this.stones[Math.floor(Math.random() * this.stones.length)];
       dressRock(mat);
     } else if (this.dust && geo === this.sphereGeo && mat instanceof THREE.MeshBasicMaterial && !opts.additive) {
       geo = this.dust;
       dressDust(mat);
-    }
+    } else if (REALISTIC && geo === this.leafGeo && mat instanceof THREE.MeshStandardMaterial) dressLeaf(mat);
     const mesh = new THREE.Mesh(geo, mat);
     mesh.position.copy(opts.pos);
+    // the marks on the ground are flat cards here: they have to be laid down
+    if (energy && opts.geo === this.discGeo) mesh.rotation.x = -Math.PI / 2;
     if (opts.rot) mesh.rotation.copy(opts.rot);
     const scaleStart = opts.scaleStart ?? 1;
     mesh.scale.setScalar(scaleStart);
@@ -309,13 +322,39 @@ export class BattleVfxManager implements BattleVfxController {
       scaleEnd: opts.scaleEnd ?? 0.05,
       baseOpacity,
       baseEmissiveIntensity: emissiveIntensity,
-      stretch: opts.stretch,
+      // cards that face the camera know their own shape
+      stretch: energy && geo === energyCard ? undefined : opts.stretch,
       customUpdate: opts.customUpdate,
+      along,
     };
     if (opts.noDepthWrite) mat.depthWrite = false;
-    if (opts.stretch) mesh.scale.multiply(opts.stretch);
+    if (p.stretch) mesh.scale.multiply(p.stretch);
     this.particles.push(p);
     return p;
+  }
+
+  /** Computers only: which kind of fire, water or light stands in for a glowing shape. */
+  private realEnergy(o: Parameters<BattleVfxManager['spawnParticle']>[0], glow: number): ReturnType<typeof energyFor> {
+    const shape =
+      o.geo === this.sphereGeo ? 'ball'
+      : o.geo === this.octaGeo || o.geo === this.starGeo ? 'splinter'
+      : o.geo === this.ringGeo ? 'ring'
+      : o.geo === this.streakGeo || o.geo === this.ribbonGeo ? 'streak'
+      : o.geo === this.pillarGeo ? 'column'
+      : o.geo === this.discGeo ? 'disc'
+      : o.geo === this.crescentGeo ? 'blade'
+      : null;
+    if (!shape || (shape === 'splinter' && !o.additive)) return null;
+    return energyFor({
+      shape,
+      color: o.color,
+      additive: o.additive ?? false,
+      glow,
+      scale: Math.max(o.scaleStart ?? 1, o.scaleEnd ?? 0),
+      lifetime: o.lifetime,
+      gravity: o.gravity ?? 0,
+      grounded: shape === 'ring' && Math.abs((o.rot?.x ?? 0) - Math.PI / 2) < 0.01 && o.pos.y - getGroundHeight(o.pos.x, o.pos.z) < 0.45,
+    });
   }
 
   public addRingPulse(
@@ -328,6 +367,7 @@ export class BattleVfxManager implements BattleVfxController {
     additive = true,
     emissiveIntensity = 2.2
   ): ActiveParticle {
+    if (REALISTIC && additive && scaleEnd > 2.4 && scaleEnd > scaleStart && pos.y - getGroundHeight(pos.x, pos.z) < 0.45) this.kickDust(pos, scaleEnd * 0.55, lifetime);
     return this.spawnParticle({
       geo: this.ringGeo,
       color,
@@ -341,6 +381,163 @@ export class BattleVfxManager implements BattleVfxController {
       opacity: 0.94,
       additive,
     });
+  }
+
+  /** Computers only: one arm of a lightning bolt; returns its main bends, from which others branch off. */
+  private boltOf(into: THREE.Group, from: THREE.Vector3, to: THREE.Vector3, bends: number, radius: number, jitter: number, core: THREE.Material, air: THREE.Material, owned: THREE.BufferGeometry[]): THREE.Vector3[] {
+    const fine = 4;
+    const swing = (amount: number): THREE.Vector3 => new THREE.Vector3((Math.random() - 0.5) * amount, (Math.random() - 0.5) * amount * 0.3, (Math.random() - 0.5) * amount);
+    const main = Array.from({ length: bends + 1 }, (_, i) => {
+      const p = from.clone().lerp(to, i / bends);
+      return i > 0 && i < bends ? p.add(swing(jitter * 0.8)) : p;
+    });
+    const path: THREE.Vector3[] = [];
+    for (let i = 0; i < bends; i++) for (let k = 0; k < fine; k++) path.push(main[i].clone().lerp(main[i + 1], k / fine).add(k ? swing(jitter * 0.17) : new THREE.Vector3()));
+    path.push(main[bends]);
+    const tube = (width: (t: number) => number, sides: number): THREE.BufferGeometry => {
+      const position: number[] = [];
+      const normal: number[] = [];
+      const index: number[] = [];
+      path.forEach((p, i) => {
+        const ahead = path[Math.min(i + 1, path.length - 1)].clone().sub(path[Math.max(i - 1, 0)]).normalize();
+        const u = new THREE.Vector3(1, 0, 0).addScaledVector(ahead, -ahead.x).normalize();
+        const v = ahead.clone().cross(u);
+        for (let k = 0; k < sides; k++) {
+          const a = (k / sides) * 6.2832;
+          const n = u.clone().multiplyScalar(Math.cos(a)).addScaledVector(v, Math.sin(a));
+          const w = width(i / (path.length - 1));
+          position.push(p.x + n.x * w, p.y + n.y * w, p.z + n.z * w);
+          normal.push(n.x, n.y, n.z);
+          if (i) index.push(i * sides + k, (i - 1) * sides + k, i * sides + ((k + 1) % sides), i * sides + ((k + 1) % sides), (i - 1) * sides + k, (i - 1) * sides + ((k + 1) % sides));
+        }
+      });
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+      g.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((position.length / 3) * 2), 2));
+      g.setIndex(index);
+      owned.push(g);
+      return g;
+    };
+    into.add(new THREE.Mesh(tube((t) => radius * (0.30 - 0.12 * t), 5), core), new THREE.Mesh(tube(() => radius * 2.8, 10), air));
+    return main;
+  }
+
+  /** Computers only: a shock wave lifts the dust it runs over. */
+  private kickDust(pos: THREE.Vector3, reach: number, lifetime: number): void {
+    const count = Math.min(9, 5 + Math.round(reach));
+    const from = Math.random() * 6.283;
+    for (let i = 0; i < count; i++) {
+      const a = from + (i / count) * 6.283 + Math.random() * 0.4;
+      const speed = (reach / lifetime) * (0.75 + Math.random() * 0.5);
+      this.spawnParticle({
+        geo: this.sphereGeo,
+        color: 0xbdb09c,
+        pos: new THREE.Vector3(pos.x + Math.cos(a) * 0.35, pos.y + 0.1, pos.z + Math.sin(a) * 0.35),
+        vel: new THREE.Vector3(Math.cos(a) * speed, 0.35 + Math.random() * 0.4, Math.sin(a) * speed),
+        drag: 4.5,
+        lifetime: 0.7 + Math.random() * 0.5,
+        scaleStart: 0.7,
+        scaleEnd: 2.2 + Math.random() * 1.2,
+        opacity: 0.2,
+        noDepthWrite: true,
+      });
+    }
+  }
+
+  /** Computers only: the body of a water jet, drops of every size and the spray around them. */
+  private jetOfWater(at: THREE.Vector3, vel: THREE.Vector3, life: number): void {
+    for (let i = 0; i < 3; i++) {
+      this.spawnParticle({
+        geo: this.sphereGeo,
+        color: i ? 0xbfe6f7 : 0x6fc0e8,
+        emissive: 0x6fc0e8,
+        emissiveIntensity: 1,
+        pos: at.clone().addScaledVector(vel, 0.0055 * i).add(new THREE.Vector3((Math.random() - 0.5) * 0.12, (Math.random() - 0.5) * 0.12, (Math.random() - 0.5) * 0.12)),
+        vel,
+        lifetime: life,
+        scaleStart: 0.6 + Math.random() * 0.8,
+        scaleEnd: 1 + Math.random() * 0.6,
+        opacity: 0.85,
+      });
+    }
+    this.spawnParticle({
+      geo: this.sphereGeo,
+      color: 0xe6f5fb,
+      emissive: 0xe6f5fb,
+      emissiveIntensity: 1,
+      pos: at,
+      vel,
+      lifetime: life,
+      scaleStart: 0.35,
+      scaleEnd: 0.9,
+      opacity: 0.4,
+      additive: true,
+    });
+  }
+
+  /** Computers only: water that bursts on something, as a crown of drops and mist. */
+  public splashOfWater(at: THREE.Vector3, ground: number, count: number, force: number): void {
+    for (let i = 0; i < count; i++) {
+      const a = (i / count) * 6.283 + Math.random() * 0.5;
+      const out = force * (0.35 + Math.random() * 0.75);
+      const mist = i % 3 === 0;
+      this.spawnParticle({
+        geo: this.sphereGeo,
+        color: mist ? 0xe6f5fb : 0xa9dcf2,
+        emissive: 0xa9dcf2,
+        emissiveIntensity: 1,
+        pos: at.clone().add(new THREE.Vector3(Math.cos(a) * 0.2, (Math.random() - 0.4) * 0.3, Math.sin(a) * 0.2)),
+        vel: new THREE.Vector3(Math.cos(a) * out, force * (0.4 + Math.random() * 0.8), Math.sin(a) * out),
+        gravity: mist ? 3 : 10.5,
+        drag: mist ? 2.6 : 0.4,
+        bounceY: mist ? null : ground + 0.03,
+        lifetime: 0.42 + Math.random() * 0.35,
+        scaleStart: mist ? 0.7 : 0.35 + Math.random() * 0.75,
+        scaleEnd: mist ? 2.2 : 0.25,
+        opacity: mist ? 0.45 : 0.9,
+        additive: mist,
+      });
+    }
+  }
+
+  /** Computers only: fire that bursts apart, and the smoke it leaves. */
+  public burstOfFire(at: THREE.Vector3, count: number, reach: number): void {
+    for (let i = 0; i < count; i++) {
+      const a = (i / count) * 6.283 + Math.random();
+      const out = reach * (0.5 + Math.random() * 0.9);
+      this.spawnParticle({
+        geo: this.sphereGeo,
+        color: 0xff6a10,
+        emissive: 0xff6a10,
+        emissiveIntensity: 2,
+        pos: at.clone().add(new THREE.Vector3(Math.cos(a) * 0.15, (Math.random() - 0.5) * 0.3, Math.sin(a) * 0.15)),
+        vel: new THREE.Vector3(Math.cos(a) * out, 0.6 + Math.random() * 1.6, Math.sin(a) * out),
+        drag: 3.6,
+        gravity: -1.6,
+        lifetime: 0.34 + Math.random() * 0.34,
+        scaleStart: 0.9,
+        scaleEnd: 1.7 + Math.random() * 0.7,
+        additive: true,
+      });
+    }
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * 6.283 + Math.random();
+      this.later(0.12 + i * 0.05, () =>
+        this.spawnParticle({
+          geo: this.sphereGeo,
+          color: 0x3b3431,
+          pos: at.clone().add(new THREE.Vector3(Math.cos(a) * 0.3, 0.2, Math.sin(a) * 0.3)),
+          vel: new THREE.Vector3(Math.cos(a) * 0.5, 1.2 + Math.random() * 0.5, Math.sin(a) * 0.5),
+          drag: 0.9,
+          lifetime: 1 + Math.random() * 0.4,
+          scaleStart: 1.2,
+          scaleEnd: 3.6,
+          opacity: 0.34,
+          noDepthWrite: true,
+        })
+      );
+    }
   }
 
   /** Spawns a graceful spiraling golden/colored star ribbon ascending around a center point */
@@ -450,6 +647,13 @@ export class BattleVfxManager implements BattleVfxController {
       const outer = new THREE.Mesh(this.sphereGeo, outerMat);
       outer.scale.setScalar(2.85);
       group.add(core, mid, outer);
+      // computers: a tongue of flame around a hot heart, its tail behind it
+      const flight = new THREE.Vector3();
+      const was = start.clone();
+      if (REALISTIC) {
+        group.remove(core, mid, outer);
+        for (const [size, power] of [[0.62, 1.7], [0.40, 2.6]]) group.add(new THREE.Mesh(energyCard, energyMaterial(0xff7a18, { kind: Energy.Flame, size, power, along: flight })));
+      }
 
       // No real light here: adding or removing a light makes every material in the scene recompile its
       // shader, which froze the game for a moment whenever several partners attacked at once.
@@ -470,6 +674,9 @@ export class BattleVfxManager implements BattleVfxController {
           const arcY = Math.sin(t * Math.PI) * 1.2;
           group.position.lerpVectors(start, end, t);
           group.position.y += arcY;
+          if (dt > 0) flight.copy(group.position).sub(was).divideScalar(dt);
+          was.copy(group.position);
+          if (REALISTIC) group.visible = t < 0.94;
 
           const pulse = 1 + Math.sin(elapsed * 36) * 0.16;
           outer.scale.setScalar(2.85 * pulse);
@@ -514,6 +721,7 @@ export class BattleVfxManager implements BattleVfxController {
             const ground = this.getGroundPos(rawTo, 0.08);
             this.addRingPulse(ground, 0xff5a00, 0.44, 0.35, 3.6, Math.PI / 2, true, 2.7);
             this.addRingPulse(end, 0xffd166, 0.36, 0.28, 2.8, 0.45, true, 3.0);
+            if (REALISTIC) this.burstOfFire(end, 13, 3.4);
 
             this.spawnParticle({
               geo: this.sphereGeo,
@@ -612,6 +820,7 @@ export class BattleVfxManager implements BattleVfxController {
                 )
               );
 
+            if (REALISTIC) this.jetOfWater(spawnPos, vel, travelTime);
             const isFoam = Math.random() > 0.64;
             this.spawnParticle({
               geo: this.sphereGeo,
@@ -633,6 +842,7 @@ export class BattleVfxManager implements BattleVfxController {
           if (t >= 0.34) {
             if (!foamArcFired) {
               foamArcFired = true;
+              if (REALISTIC) this.splashOfWater(end, ground.y, 42, 3.4);
               this.addRingPulse(ground, 0x7dd3fc, 0.46, 0.35, 3.1, Math.PI / 2, true, 2.0);
               this.addRingPulse(end, 0xe0f7ff, 0.34, 0.22, 2.2, Math.PI / 2, true, 2.3);
 
@@ -817,6 +1027,8 @@ export class BattleVfxManager implements BattleVfxController {
       const boltMat = createHdrVfxMat(0xfff9b8, 3.5, { color: 0xffffff });
       const glowMat = createHdrVfxMat(0xffd000, 2.35, { opacity: 0.62, additive: true });
       ownedMaterials.push(boltMat, glowMat);
+      // computers: a thin channel with many small bends, and the air glowing around it
+      const airMat = REALISTIC ? energyMaterial(0x9dbcff, { kind: Energy.Halo, size: 1, power: 0.9 }) : null;
 
       const strikeBase = this.getGroundPos(rawTo, 0.02);
       const upAxis = new THREE.Vector3(0, 1, 0);
@@ -830,6 +1042,7 @@ export class BattleVfxManager implements BattleVfxController {
         radius: number,
         jitter: number
       ): THREE.Vector3[] => {
+        if (airMat) return this.boltOf(targetGroup, pStart, pEnd, segs, radius, jitter, boltMat, airMat, ownedGeometries);
         const pts: THREE.Vector3[] = [];
         for (let i = 0; i <= segs; i++) {
           const frac = i / segs;
@@ -949,6 +1162,7 @@ export class BattleVfxManager implements BattleVfxController {
           glowMat.opacity = fade * 0.65;
           glowMat.emissiveIntensity = 2.35 * fade;
           glowMat.emissiveIntensity = (flicker ? 3.1 : 2.35) * fade;
+          if (airMat) airMat.opacity = fade * (flicker ? 0.8 : 0.55);
 
           if (!struck) {
             struck = true;
@@ -1649,6 +1863,7 @@ export class BattleVfxManager implements BattleVfxController {
 
     // 0. Delayed beats of multi-part effects
     this.time += safeDt;
+    setEnergyClock(this.time);
     for (let i = this.timers.length - 1; i >= 0; i--) {
       if (this.timers[i].at <= this.time) {
         const [timer] = this.timers.splice(i, 1);
@@ -1684,7 +1899,9 @@ export class BattleVfxManager implements BattleVfxController {
       }
 
       if (p.customUpdate) {
+        if (p.along) this.before.copy(p.mesh.position);
         p.customUpdate(p, t, safeDt, elapsed);
+        if (p.along && safeDt > 0) p.along.copy(p.mesh.position).sub(this.before).divideScalar(safeDt);
       } else {
         if (p.gravity !== 0) {
           p.vel.y -= p.gravity * safeDt;
@@ -1694,6 +1911,7 @@ export class BattleVfxManager implements BattleVfxController {
           p.vel.multiplyScalar(damping);
         }
         p.mesh.position.addScaledVector(p.vel, safeDt);
+        p.along?.copy(p.vel);
 
         if (p.bounceY !== null && p.mesh.position.y < p.bounceY) {
           p.mesh.position.y = p.bounceY;
