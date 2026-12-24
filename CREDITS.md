@@ -92,13 +92,12 @@ recordists all the same. Cut, cleaned of background noise, some laid over one an
 - **Mammals**: "angry tiger.wav" by schots (https://freesound.org/s/439280/); pigs by felix.blume (https://freesound.org/s/158746/)
   and tompallant (https://freesound.org/s/257858/); cows by felix.blume (https://freesound.org/s/163727/,
   https://freesound.org/s/202111/) and lolamadeus (https://freesound.org/s/194899/); sea lions
-  (https://freesound.org/s/499564/), a donkey (https://freesound.org/s/157763/) and dolphins (https://freesound.org/s/161691/) by
-  felix.blume; bears by the U.S. Fish & Wildlife Service (public domain) and "Beast Snarling" by Christopherderp
+  (https://freesound.org/s/499564/) and dolphins (https://freesound.org/s/161691/) by felix.blume; bears by the U.S. Fish & Wildlife Service (public domain) and "Beast Snarling" by Christopherderp
   (https://freesound.org/s/342204/); apes by J0ck0 (https://freesound.org/s/397054/), mosaichorse
   (https://freesound.org/s/763202/), stamperadam (https://freesound.org/s/59834/) and kfledman (https://freesound.org/s/205891/);
   cats by tuberatanka (https://freesound.org/s/110010/, https://freesound.org/s/110011/), philsapphire
   (https://freesound.org/s/256452/), Oneirophile (https://freesound.org/s/120160/) and aminut (https://freesound.org/s/177614/);
-  a horse by foxen10 (https://freesound.org/s/149024/); sheep by mikewest (https://freesound.org/s/414342/) and zwier
+  sheep by mikewest (https://freesound.org/s/414342/) and zwier
   (https://freesound.org/s/200329/); dogs by davidmenke (https://freesound.org/s/231762/), ivolipa
   (https://freesound.org/s/332176/), CmdRobot (https://freesound.org/s/439535/), unfa (https://freesound.org/s/160478/) and
   johnnydekk (https://freesound.org/s/615307/); bats by polymorpheva (https://freesound.org/s/104205/); an elk by the
