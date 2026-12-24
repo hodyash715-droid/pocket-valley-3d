@@ -1,4 +1,4 @@
-import type { AudioEngineAPI, MusicTrackId, SfxId } from '../types/game';
+import type { AudioEngineAPI, Band, MusicTrackId, SfxId } from '../types/game';
 import { triggerSfx } from './sfx';
 import {
   createSynthContext,
@@ -24,6 +24,8 @@ interface ActiveTrackSession {
   stepIndex: number;
   nextStepTime: number;
   timerId: number | null;
+  /** The band plays this one, the synthesizer rests. */
+  band?: boolean;
 }
 
 type GlobalWithWebkitAudio = typeof globalThis & {
@@ -51,6 +53,9 @@ export function createAudioEngine(): AudioEngineAPI {
   let limiterIn: AudioNode | null = null;
   /** Computers: the way out for recordings of the weather. They keep their high notes, so they pass the warmth filter by. */
   let airGain: GainNode | null = null;
+  let band: Band | null = null;
+  /** The band's way out: like the weather's, but it makes room for fanfares and roars as the music always did. */
+  let bandGain: GainNode | null = null;
 
   let muted = false;
   let volume = DEFAULT_VOLUME;
@@ -178,7 +183,32 @@ export function createAudioEngine(): AudioEngineAPI {
     });
   }
 
-  function teardownSession(session: ActiveTrackSession): void {
+  function openAir(): { ctx: AudioContext; out: AudioNode } | null {
+    if (!ctx || !limiterIn) return null;
+    if (!airGain) {
+      airGain = ctx.createGain();
+      airGain.gain.value = muted ? 0 : volume;
+      airGain.connect(limiterIn);
+    }
+    return { ctx, out: airGain };
+  }
+
+  function bandDoor(): { ctx: AudioContext; out: AudioNode } | null {
+    const air = openAir();
+    if (!air) return null;
+    if (!bandGain) {
+      bandGain = air.ctx.createGain();
+      bandGain.connect(air.out);
+    }
+    return { ctx: air.ctx, out: bandGain };
+  }
+
+  function teardownSession(session: ActiveTrackSession, next?: MusicTrackId): void {
+    if (session.band) {
+      // the band goes over to the next piece by itself
+      if (!next) band?.rest();
+      return;
+    }
     if (session.timerId !== null && typeof window !== 'undefined') {
       window.clearInterval(session.timerId);
       session.timerId = null;
@@ -207,16 +237,25 @@ export function createAudioEngine(): AudioEngineAPI {
     }
   }
 
-  function startTrackSession(trackId: MusicTrackId): void {
+  function startTrackSession(trackId: MusicTrackId, plain = false): void {
     if (!ctx || !synth || !musicDuckGain) return;
     if (ctx.state !== 'running') return;
 
     const track = MUSIC_TRACKS[trackId];
     if (!track) return;
 
+    const door = band && !plain ? bandDoor() : null;
     if (activeSession) {
-      teardownSession(activeSession);
+      teardownSession(activeSession, door ? trackId : undefined);
       activeSession = null;
+    }
+    if (band && door) {
+      const session: ActiveTrackSession = { track, bus: bandGain!, tracker: createVoiceTracker(), stepIndex: 0, nextStepTime: 0, timerId: null, band: true };
+      activeSession = session;
+      band.play(trackId, door, () => {
+        if (activeSession === session) startTrackSession(trackId, true);
+      });
+      return;
     }
 
     const now = ctx.currentTime;
@@ -293,6 +332,13 @@ export function createAudioEngine(): AudioEngineAPI {
       musicDuckGain.gain.linearRampToValueAtTime(level, now + 0.035);
       musicDuckGain.gain.setValueAtTime(level, holdUntil);
       musicDuckGain.gain.linearRampToValueAtTime(1.0, targetEnd);
+      if (bandGain) {
+        // an orchestra steps back and returns more softly than a synthesizer
+        const room = bandGain.gain;
+        room.cancelScheduledValues(now);
+        room.setTargetAtTime(Math.max(level, 0.16), now, 0.05);
+        room.setTargetAtTime(1, holdUntil, 0.28);
+      }
     } catch {
       // Ignore gain errors
     }
@@ -301,6 +347,13 @@ export function createAudioEngine(): AudioEngineAPI {
   function fireSfxNow(sfx: SfxId): void {
     if (!ctx || !synth || !sfxBusGain) return;
     if (muted || volume <= 0 || ctx.state !== 'running') return;
+    const door = band ? bandDoor() : null;
+    const air = door ? openAir() : null;
+    const room = band && air ? band.fanfare(sfx, air) : 0;
+    if (room) {
+      if (activeSession) duckMusic(room);
+      return;
+    }
     try {
       const res = triggerSfx(synth, sfxBusGain, sfx);
       if (res.duckDurationSec && activeSession) {
@@ -414,14 +467,16 @@ export function createAudioEngine(): AudioEngineAPI {
       if (activeSession) duckMusic(seconds, level);
     },
 
-    openAir() {
-      if (!ctx || !limiterIn) return null;
-      if (!airGain) {
-        airGain = ctx.createGain();
-        airGain.gain.value = muted ? 0 : volume;
-        airGain.connect(limiterIn);
+    openAir,
+
+    hire(next) {
+      const playing = activeSession?.band ? activeSession.track.id : null;
+      if (playing) {
+        band?.rest();
+        activeSession = null;
       }
-      return { ctx, out: airGain };
+      band = next;
+      if (playing) startTrackSession(playing);
     },
   };
 }

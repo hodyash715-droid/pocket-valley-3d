@@ -323,6 +323,16 @@ export interface AudioEngineAPI {
   openAir(): { ctx: AudioContext; out: AudioNode } | null;
   /** Computers: the music steps back to `level` (0 to 1) for a while. */
   hush(seconds: number, level: number): void;
+  /** Computers: from now on a band plays the music and the fanfares; the synthesizer only stands in for it. */
+  hire(band: Band | null): void;
+}
+
+export interface Band {
+  /** Plays a track through `into`; `failed` is called when it cannot. */
+  play(track: MusicTrackId, into: { ctx: AudioContext; out: AudioNode }, failed: () => void): void;
+  rest(): void;
+  /** Plays a short fanfare in place of the sound effect: for how many seconds the music should make room, or 0 when it has none. */
+  fanfare(sfx: SfxId, into: { ctx: AudioContext; out: AudioNode }): number;
 }
 
 export type CreatureAnimState =
