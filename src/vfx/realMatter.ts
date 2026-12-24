@@ -16,6 +16,27 @@ export function brokenStones(): THREE.BufferGeometry[] {
   return [3, 8, 14].map((seed) => stoneGeometry(seed, 6, 11).scale(0.25, 0.25, 0.25));
 }
 
+/** A bent thorn or root that breaks out of the ground, thick at its foot; about as long as the simple one (0.28). */
+export function rootThorn(): THREE.BufferGeometry {
+  const rows = 9, sides = 9;
+  const at = (t: number): THREE.Vector3 => new THREE.Vector3(0.05 * Math.sin(t * 2.4) - 0.02 * t, t * 0.28 - 0.14, 0.03 * Math.sin(t * 4.1));
+  const position: number[] = [], index: number[] = [];
+  for (let i = 0; i <= rows; i++) {
+    const t = i / rows, p = at(t), w = 0.052 * (1 - t) ** 0.8 + 0.001;
+    for (let k = 0; k < sides; k++) {
+      const a = (k / sides) * 6.2832 + t * 0.9, r = w * (1 + 0.16 * Math.sin(k * 2.1 + i * 0.7));
+      position.push(p.x + Math.cos(a) * r, p.y, p.z + Math.sin(a) * r);
+      if (i) index.push((i - 1) * sides + k, i * sides + k, i * sides + ((k + 1) % sides), (i - 1) * sides + k, i * sides + ((k + 1) % sides), (i - 1) * sides + ((k + 1) % sides));
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((position.length / 3) * 2), 2));
+  g.setIndex(index);
+  g.computeVertexNormals();
+  return g;
+}
+
 /** Gives a standard material the grain, cracks and tone of rock; keeps its own colour as the tint. */
 export function dressRock(mat: THREE.MeshStandardMaterial): void {
   if (!groundPhotosReady()) return;
@@ -46,6 +67,7 @@ export function dressRock(mat: THREE.MeshStandardMaterial): void {
         }`)
       .replace('#include <normal_fragment_maps>', 'normal = normalize(normalMatrix * rockBent) * faceDirection;');
   };
+  mat.defines = { ...mat.defines, ALWAYS_SEEN: '' }; // part of the fight, not in front of it
   mat.customProgramCacheKey = () => 'pv-thrown-rock-1';
 }
 
@@ -96,6 +118,8 @@ export function dressLeaf(mat: THREE.MeshStandardMaterial): void {
   mat.color.getHSL(hsl);
   // petals keep their colour, greens become those of real leaves
   if (hsl.h > 0.17 && hsl.h < 0.45) mat.color.setHSL(0.21 + (hsl.h - 0.17) * 0.35, 0.55, 0.16 + hsl.l * 0.22);
+  mat.blending = THREE.NormalBlending;
+  mat.depthWrite = true;
   mat.emissive.copy(mat.color).multiplyScalar(0.25);
   mat.emissiveIntensity = 0.2;
   mat.roughness = 0.5;
@@ -113,5 +137,6 @@ export function dressLeaf(mat: THREE.MeshStandardMaterial): void {
           diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.7 + 0.02, max(mid, smoothstep(0.10, 0.02, side) * 0.35));
         }`);
   };
+  mat.defines = { ...mat.defines, ALWAYS_SEEN: '' };
   mat.customProgramCacheKey = () => 'pv-leaf-1';
 }

@@ -5,8 +5,8 @@ import type { ElementType, VfxType } from '../types/game';
 import { playCharge, playEvolutionBurst, playEvolutionCharge, playSignature, playTypeImpact } from './signature';
 import type { BattleVfxController } from '../types/modules';
 import { getGroundHeight } from '../world/terrain';
-import { dressEnergy, Energy, energyCard, energyFor, energyMaterial, setEnergyClock } from './realEnergy';
-import { brokenStones, dressDust, dressLeaf, dressRock, dustCard } from './realMatter';
+import { dressEnergy, Energy, energyCard, energyFor, energyMaterial, isFire, isGreen, isWater, setEnergyClock } from './realEnergy';
+import { brokenStones, dressDust, dressLeaf, dressRock, dustCard, rootThorn } from './realMatter';
 
 export interface ActiveParticle {
   mesh: THREE.Mesh;
@@ -172,6 +172,8 @@ export class BattleVfxManager implements BattleVfxController {
   /** Computers with the realistic picture: broken stones and rolling dust (realMatter.ts). */
   private readonly stones: THREE.BufferGeometry[] = REALISTIC ? brokenStones() : [];
   private readonly dust: THREE.BufferGeometry | null = REALISTIC ? dustCard(0.18) : null;
+  private readonly shard: THREE.BufferGeometry = REALISTIC ? this.stones[1].clone().scale(0.5, 0.56, 0.5) : this.stones[0];
+  private readonly thorn: THREE.BufferGeometry | null = REALISTIC ? rootThorn() : null;
 
   constructor(scene: THREE.Scene) {
     this.scene = scene;
@@ -245,7 +247,7 @@ export class BattleVfxManager implements BattleVfxController {
 
     let mat: THREE.MeshBasicMaterial | THREE.MeshStandardMaterial;
     if (energy) {
-      mat = dressEnergy(new THREE.MeshBasicMaterial({ color: opts.color, opacity: baseOpacity }), energy);
+      mat = dressEnergy(new THREE.MeshBasicMaterial({ color: energy.tint ?? opts.color, opacity: baseOpacity }), energy);
     } else if (opts.clearcoat !== undefined) {
       mat = new THREE.MeshPhysicalMaterial({
         color: opts.color,
@@ -295,6 +297,13 @@ export class BattleVfxManager implements BattleVfxController {
     } else if (this.stones.length && geo === this.boulderGeo && mat instanceof THREE.MeshStandardMaterial && !opts.additive) {
       geo = this.stones[Math.floor(Math.random() * this.stones.length)];
       dressRock(mat);
+    } else if (this.thorn && geo === this.octaGeo && opts.standard && !opts.additive && mat instanceof THREE.MeshStandardMaterial) {
+      // what breaks out of the ground: roots for the green ones, splinters of rock for the others
+      const root = isGreen(opts.color);
+      geo = root ? this.thorn : this.shard;
+      dressRock(mat);
+      if (root) mat.color.setHex(0x4e3d28);
+      mat.emissive.setHex(0x000000);
     } else if (this.dust && geo === this.sphereGeo && mat instanceof THREE.MeshBasicMaterial && !opts.additive) {
       geo = this.dust;
       dressDust(mat);
@@ -443,6 +452,86 @@ export class BattleVfxManager implements BattleVfxController {
         noDepthWrite: true,
       });
     }
+  }
+
+  /** Computers only: light that rises around someone who gains strength (`way` 1), or sinks and darkens (`way` -1). */
+  private aura(base: THREE.Vector3, tint: number, core: number, way: 1 | -1): void {
+    this.spawnParticle({ geo: this.pillarGeo, color: tint, emissive: tint, emissiveIntensity: 1, pos: base.clone(), lifetime: 0.9, scaleStart: 0.7, scaleEnd: 1.05, stretch: new THREE.Vector3(1, 2.6, 1), opacity: way > 0 ? 0.3 : 0.2, additive: true });
+    for (let i = 0; i < 34; i++) {
+      const a0 = i * 2.4;
+      const r = 0.55 + Math.random() * 0.5;
+      const from = way > 0 ? Math.random() * 0.4 : 1.7 + Math.random() * 0.5;
+      const pace = way * (1.3 + Math.random() * 1.5);
+      this.later((i / 34) * 0.42, () =>
+        this.spawnParticle({
+          geo: this.sphereGeo,
+          color: i % 3 ? tint : core,
+          emissive: tint,
+          emissiveIntensity: 2,
+          pos: new THREE.Vector3(base.x + Math.cos(a0) * r, base.y + from, base.z + Math.sin(a0) * r),
+          lifetime: 0.6 + Math.random() * 0.35,
+          scaleStart: 0.35 + Math.random() * 0.4,
+          scaleEnd: 0.1,
+          additive: true,
+          customUpdate: (p) => {
+            const a = a0 + p.age * 1.7 * way;
+            p.mesh.position.set(base.x + Math.cos(a) * r, base.y + Math.max(0.05, from + pace * p.age), base.z + Math.sin(a) * r);
+          },
+        })
+      );
+    }
+    if (way > 0) return;
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * 6.283 + Math.random();
+      this.spawnParticle({
+        geo: this.sphereGeo,
+        color: 0x4a3a63,
+        pos: new THREE.Vector3(base.x + Math.cos(a) * 0.7, base.y + 1.6 + Math.random() * 0.4, base.z + Math.sin(a) * 0.7),
+        vel: new THREE.Vector3(Math.cos(a) * 0.25, -1.7, Math.sin(a) * 0.25),
+        drag: 0.8,
+        lifetime: 0.9 + Math.random() * 0.3,
+        scaleStart: 0.8,
+        scaleEnd: 2.3,
+        opacity: 0.34,
+        noDepthWrite: true,
+      });
+    }
+  }
+
+  /**
+   * Computers only: what stands in for a glowing column. Fire climbs in flames, water shoots up as spray;
+   * only light itself stays a column. False = draw the column.
+   */
+  public plume(ground: THREE.Vector3, color: number, radius: number, height: number, life: number): boolean {
+    if (!REALISTIC) return false;
+    if (color === 0xfff1b0) return true; // the white core of a fire column: the flames have their own
+    const fire = isFire(color);
+    if (!fire && !isWater(color)) return false;
+    const count = Math.round(fire ? 5 + radius * 14 : 8 + radius * 18);
+    const grown = fire ? 0.75 + radius * 0.95 : 0.9 + radius * 1.1;
+    for (let i = 0; i < count; i++) {
+      this.later((i / count) * life * (fire ? 0.75 : 0.55), () => {
+        const a = Math.random() * 6.283;
+        const r = radius * 0.55 * Math.sqrt(Math.random());
+        const rise = height * (fire ? 1.0 : 1.7) * (0.55 + Math.random() * 0.6);
+        this.spawnParticle({
+          geo: this.sphereGeo,
+          color: fire ? 0xff6a10 : 0xe2f3fa,
+          emissive: color,
+          emissiveIntensity: 1.5,
+          pos: new THREE.Vector3(ground.x + Math.cos(a) * r, ground.y + 0.25 + Math.random() * 0.3, ground.z + Math.sin(a) * r),
+          vel: new THREE.Vector3(Math.cos(a) * radius * 0.4, rise, Math.sin(a) * radius * 0.4),
+          drag: fire ? 1.4 : 0.6,
+          gravity: fire ? 0 : 11,
+          lifetime: fire ? 0.45 + Math.random() * 0.35 : 0.8 + Math.random() * 0.4,
+          scaleStart: grown * (fire ? 1.25 : 0.7),
+          scaleEnd: grown * (fire ? 0.8 : 2.1),
+          opacity: fire ? 1 : 0.6,
+          additive: true,
+        });
+      });
+    }
+    return true;
   }
 
   /** Computers only: the body of a water jet, drops of every size and the spray around them. */
@@ -652,7 +741,7 @@ export class BattleVfxManager implements BattleVfxController {
       const was = start.clone();
       if (REALISTIC) {
         group.remove(core, mid, outer);
-        for (const [size, power] of [[0.62, 1.7], [0.40, 2.6]]) group.add(new THREE.Mesh(energyCard, energyMaterial(0xff7a18, { kind: Energy.Flame, size, power, along: flight })));
+        for (const [size, power] of [[0.62, 1.0], [0.40, 1.5]]) group.add(new THREE.Mesh(energyCard, energyMaterial(0xff7a18, { kind: Energy.Flame, size, power, along: flight, shape: { value: 1 } })));
       }
 
       // No real light here: adding or removing a light makes every material in the scene recompile its
@@ -910,7 +999,7 @@ export class BattleVfxManager implements BattleVfxController {
       const group = new THREE.Group();
       this.root.add(group);
 
-      const leafCount = 30;
+      const leafCount = REALISTIC ? 64 : 30;
       const forward = end.clone().sub(start).normalize();
       const right = new THREE.Vector3().crossVectors(forward, new THREE.Vector3(0, 1, 0)).normalize();
       const up = new THREE.Vector3().crossVectors(right, forward).normalize();
@@ -931,8 +1020,9 @@ export class BattleVfxManager implements BattleVfxController {
           opacity: 0.96,
         });
         ownedMaterials.push(mat);
+        if (REALISTIC) dressLeaf(mat);
         const mesh = new THREE.Mesh(this.leafGeo, mat);
-        const s = 0.88 + Math.random() * 0.68;
+        const s = REALISTIC ? 0.35 + Math.random() * 0.6 : 0.88 + Math.random() * 0.68;
         mesh.scale.setScalar(s);
         group.add(mesh);
         leafMeshes.push({
@@ -985,7 +1075,7 @@ export class BattleVfxManager implements BattleVfxController {
               const ang = (i / 18) * Math.PI * 2;
               const col = leafPalette[i % leafPalette.length];
               this.spawnParticle({
-                geo: i % 3 === 0 ? this.starGeo : this.leafGeo,
+                geo: i % 3 === 0 && !REALISTIC ? this.starGeo : this.leafGeo,
                 color: col,
                 emissive: i % 3 === 0 ? 0xd9ff66 : col,
                 emissiveIntensity: i % 3 === 0 ? 2.4 : 1.1,
@@ -1353,7 +1443,7 @@ export class BattleVfxManager implements BattleVfxController {
           additive: true,
         });
         ownedMaterials.push(mat);
-        const mesh = new THREE.Mesh(this.crescentGeo, mat);
+        const mesh = new THREE.Mesh<THREE.BufferGeometry, THREE.Material>(this.crescentGeo, REALISTIC ? energyMaterial(0xcfeef2, { kind: Energy.Slash, size: 1, power: 1.5 }) : mat);
         mesh.scale.setScalar(1.28 + (i % 2) * 0.36);
         group.add(mesh);
         blades.push({
@@ -1531,6 +1621,10 @@ export class BattleVfxManager implements BattleVfxController {
         ownedGeometries: [],
         ownedMaterials: [],
         onUpdate: (t) => {
+          if (REALISTIC) {
+            if (spawnedRings++ === 0) this.aura(base, 0xffc46a, 0xfff0cc, 1);
+            return;
+          }
           const desiredRings = Math.min(5, Math.floor(t * 6) + 1);
           while (spawnedRings < desiredRings) {
             spawnedRings++;
@@ -1574,6 +1668,10 @@ export class BattleVfxManager implements BattleVfxController {
         ownedGeometries: [],
         ownedMaterials: [],
         onUpdate: (t) => {
+          if (REALISTIC) {
+            if (spawnedWaves++ === 0) this.aura(base, 0x8a5cc8, 0xc9a6ff, -1);
+            return;
+          }
           const desired = Math.min(5, Math.floor(t * 6) + 1);
           while (spawnedWaves < desired) {
             spawnedWaves++;
@@ -1718,7 +1816,14 @@ export class BattleVfxManager implements BattleVfxController {
       new THREE.Vector3(0.0, 4.1, 0.25),
       new THREE.Vector3(1.45, 3.35, -0.25),
     ];
-    for (const v of starDirs) {
+    if (REALISTIC) {
+      // light bursts out of the seed and rains down as fine gold
+      this.spawnParticle({ geo: this.sphereGeo, color: 0xffd27a, pos: origin.clone(), vel: new THREE.Vector3(), rotVel: new THREE.Vector3(), gravity: 0, lifetime: 0.28, scaleStart: 1.5, scaleEnd: 2.6, additive: true });
+      for (let i = 0; i < 26; i++) {
+        const a = Math.random() * Math.PI * 2, s = 0.4 + Math.random() * 1.5;
+        this.spawnParticle({ geo: this.sphereGeo, color: i % 3 ? 0xffc45a : 0xfff0c8, pos: origin.clone(), vel: new THREE.Vector3(Math.cos(a) * s, 2.2 + Math.random() * 2.4, Math.sin(a) * s), rotVel: new THREE.Vector3(), gravity: 3.6, lifetime: 0.9 + Math.random() * 0.7, scaleStart: 0.7 + Math.random() * 0.5, scaleEnd: 0.1, additive: true });
+      }
+    } else for (const v of starDirs) {
       this.spawnParticle({
         geo: this.starGeo,
         color: 0xffe052,
@@ -1901,7 +2006,11 @@ export class BattleVfxManager implements BattleVfxController {
       if (p.customUpdate) {
         if (p.along) this.before.copy(p.mesh.position);
         p.customUpdate(p, t, safeDt, elapsed);
-        if (p.along && safeDt > 0) p.along.copy(p.mesh.position).sub(this.before).divideScalar(safeDt);
+        // the first step may be a jump to its place, not flight
+        if (p.along && safeDt > 0) {
+          p.along.copy(p.mesh.position).sub(this.before).divideScalar(safeDt);
+          if (p.age <= safeDt * 1.01 || p.along.lengthSq() > 900) p.along.setScalar(0);
+        }
       } else {
         if (p.gravity !== 0) {
           p.vel.y -= p.gravity * safeDt;

@@ -26,6 +26,8 @@ import type { BattleResult, ModelsAndVfxContract, OverworldController } from '..
 import { getGroundHeight } from '../world/terrain';
 import { fitFieldModel } from '../world/wildlife';
 import { TYPE_COLORS } from '../data/typesChart';
+import { REALISTIC } from '../rendering/quality';
+import { dressEnergy, Energy, energyCard, energyMaterial } from '../vfx/realEnergy';
 import { SIGNATURE_IMPACT_TIME } from '../vfx/signature';
 import { canEvolve, cooldown, range, techniques } from './fieldRules';
 import { createCommandBar, type FieldTagView } from './fieldHud';
@@ -46,7 +48,7 @@ interface Fighter {
   baseScale: number;
   spawnAnim: number; // 0..1 elastic pop-out from Bond Seed
   pos: THREE.Vector3;
-  ring: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>;
+  ring: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   stages: StatStages;
   moves: MoveDefinition[];
   ready: number[];
@@ -147,7 +149,7 @@ interface EvolutionScene {
   stage: 'charge' | 'reveal' | 'card';
   /** Seconds into the current stage. */
   t: number;
-  cocoon: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>;
+  cocoon: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   before: { hp: number; atk: number; def: number; spd: number };
   movesBefore: string[];
   /** Height of the creature and of its middle above the ground, so the camera can frame any size. */
@@ -166,7 +168,7 @@ interface SummonThrow {
 }
 
 interface BurstFlash {
-  mesh: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>;
+  mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   elapsed: number;
   duration: number;
 }
@@ -180,8 +182,11 @@ export function createFieldBattle(
 ) {
   const { scene, field } = world;
   const fx = new models.BattleVfxManager(scene);
-  const ringGeo = new THREE.RingGeometry(0.56, 0.62, 40);
-  const burstGeo = new THREE.SphereGeometry(0.65, 16, 12);
+  const ringGeo = REALISTIC ? energyCard : new THREE.RingGeometry(0.56, 0.62, 40);
+  const burstGeo = REALISTIC ? energyCard : new THREE.SphereGeometry(0.65, 16, 12);
+  /** Computers: the marks are drawn as light on the ground; their line stands at 0.86 of the card. */
+  const markLook = (radius: number, shape?: { value: number }) => ({ kind: Energy.Mark, size: radius / 0.86, power: 1.15, light: false, lift: 0.16, shape });
+  const warnFilled = { value: 0 };
 
   // Enemy attack telegraph: the outer ring is the real blast radius, the disc fills up until impact.
   const warning = new THREE.Group();
@@ -199,10 +204,12 @@ export function createFieldBattle(
     depthTest: false,
     depthWrite: false,
   });
-  const warnRing = new THREE.Mesh(new THREE.RingGeometry(HIT_RADIUS - 0.09, HIT_RADIUS, 56), warnMat);
+  if (REALISTIC) dressEnergy(warnMat, markLook(HIT_RADIUS, warnFilled));
+  const warnRing = new THREE.Mesh(REALISTIC ? energyCard : new THREE.RingGeometry(HIT_RADIUS - 0.09, HIT_RADIUS, 56), warnMat);
   const warnFill = new THREE.Mesh(new THREE.CircleGeometry(HIT_RADIUS, 40), warnFillMat);
   warnRing.renderOrder = 10;
   warnFill.renderOrder = 9;
+  warnFill.visible = !REALISTIC; // there the ring card fills itself
   warning.add(warnFill, warnRing);
   warning.rotation.x = -Math.PI / 2;
   warning.visible = false;
@@ -262,6 +269,7 @@ export function createFieldBattle(
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
+    if (REALISTIC) dressEnergy(mat, { kind: Energy.Flash, size: 1.5, power: 2 });
     const mesh = new THREE.Mesh(burstGeo, mat);
     mesh.position.copy(center(pos));
     mesh.scale.setScalar(0.35);
@@ -357,12 +365,14 @@ export function createFieldBattle(
     }
     const ring = new THREE.Mesh(
       ringGeo,
-      new THREE.MeshBasicMaterial({
-        transparent: true,
-        opacity: 0.95,
-        depthWrite: false,
-        depthTest: false,
-      })
+      REALISTIC
+        ? energyMaterial(0xffffff, markLook(0.59))
+        : new THREE.MeshBasicMaterial({
+            transparent: true,
+            opacity: 0.95,
+            depthWrite: false,
+            depthTest: false,
+          })
     );
     ring.rotation.x = -Math.PI / 2;
     ring.renderOrder = 9;
@@ -689,6 +699,7 @@ export function createFieldBattle(
         depthWrite: false,
       })
     );
+    if (REALISTIC) dressEnergy(cocoon.material, { kind: Energy.Flash, size: 1.15, power: 1.7 });
     cocoon.position.copy(center(ally.pos));
     cocoon.scale.setScalar(0.01);
     scene.add(cocoon);
@@ -1803,6 +1814,7 @@ export function createFieldBattle(
       warning.scale.setScalar(cast.signature ? SIGNATURE_RADIUS / HIT_RADIUS : 1);
       const total = cast.signature ? ENEMY_SIGNATURE_WINDUP : cast.leapFrom ? 0.95 : 0.87;
       warnFill.scale.setScalar(Math.max(0.05, 1 - remaining / total));
+      warnFilled.value = warnFill.scale.x;
       warnMat.color.setHex(locked ? 0xff3524 : 0xffa53c);
       warnFillMat.color.setHex(locked ? 0xff3524 : 0xff8a3c);
       warnFillMat.opacity = locked ? 0.42 + 0.2 * Math.sin(clock * 40) : 0.26;

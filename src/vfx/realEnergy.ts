@@ -47,7 +47,9 @@ export interface EnergyLook {
   light?: boolean;
   /** Metres the card is pulled towards the lens, so that grass or a slope does not cut it. */
   lift?: number;
-  /** Shape control, by kind: Spark = seconds of flight a streak covers, Front = how much light trails behind, Mark = fill 0..1. */
+  /** Colour to use instead of the particle's own. */
+  tint?: number;
+  /** Shape control, by kind: Spark = seconds of flight a streak covers, Front = how much light trails behind, Flame = how far it trails behind its flight, Mark = fill 0..1. */
   shape?: { value: number };
 }
 
@@ -79,7 +81,7 @@ if ( uKind == 3 || uKind == 8 || uKind == 11 ) {
     mvPosition.xy += across * position.x * size + ahead * position.y * reach;
   } else if ( uKind == 4 ) {
     // flames trail behind what flies, and lick upwards when it stands still
-    vec2 up = normalize( ahead * min( pace * 0.35, 1.0 ) * - 1.0 + vec2( 0.0, 0.55 ) );
+    vec2 up = normalize( ahead * min( pace * 0.35, 1.0 ) * - uShape + vec2( ( uSeed - 0.5 ) * 0.9 * ( 1.0 - uShape ), 0.55 ) );
     mvPosition.xy += vec2( up.y, - up.x ) * position.x * size + up * ( position.y * 1.35 + 0.35 ) * size;
   } else {
     mvPosition.xy += position.xy * size;
@@ -126,16 +128,17 @@ const FRAGMENT = /* glsl */ `
     vec2 p = vCard * vec2( 1.25, 0.95 ) + vec2( 0.0, 0.18 );
     float lift = uTime * 3.4 + seed * 9.0;
     vec2 q = p * 1.9 + vec2( seed * 13.0, - lift );
-    float w = groundNoise( q ), n = groundNoise( q * 2.1 + w * 1.6 ) * 0.55 + groundNoise( q * 4.7 - w ) * 0.30 + w * 0.35;
+    float w = groundNoise( q ), n = groundNoise( q * 2.1 + w * 1.6 ) * 0.50 + groundNoise( q * 4.7 - w ) * 0.30 + groundNoise( q * vec2( 13.0, 8.0 ) + w * 3.0 ) * 0.14 + w * 0.30;
     float high = saturate( p.y * 0.5 + 0.5 );
     float body = 1.0 - length( vec2( p.x * ( 1.0 + high * 1.1 ), p.y < 0.0 ? p.y * 1.25 : p.y * 0.86 ) );
-    float heat = saturate( body * 1.65 + ( n - 0.62 ) * ( 0.7 + 1.5 * high ) );
+    float heat = saturate( body * 1.55 + ( n - 0.62 ) * ( 1.0 + 1.7 * high ) );
     heat *= smoothstep( 1.0, 0.8, r );
-    // the colours of a wood fire, hotter where it is dense
-    c = mix( vec3( 0.80, 0.060, 0.004 ), vec3( 1.0, 0.22, 0.018 ), smoothstep( 0.04, 0.40, heat ) );
-    c = mix( c, vec3( 1.0, 0.45, 0.075 ), smoothstep( 0.38, 0.72, heat ) );
-    c = mix( c, vec3( 1.0, 0.74, 0.32 ) * 1.4, smoothstep( 0.72, 1.0, heat ) ) * uPower;
-    a = smoothstep( 0.02, 0.40, heat );
+    // the colours of a wood fire, hotter where it is dense; thin at the rim, where the air shows through
+    c = mix( vec3( 0.55, 0.030, 0.0 ), vec3( 0.95, 0.125, 0.004 ), smoothstep( 0.05, 0.35, heat ) );
+    c = mix( c, vec3( 1.0, 0.25, 0.010 ), smoothstep( 0.38, 0.68, heat ) );
+    c = mix( c, vec3( 1.25, 0.55, 0.055 ), smoothstep( 0.66, 1.0, heat ) ) * uPower;
+    a = smoothstep( 0.03, 0.62, heat );
+    a *= a * 0.45 + 0.55;
   } else if ( uKind == 5 ) { // a drop of water: clear in the middle, bright at the rim, sky on top
     float d = 1.0 - r;
     vec3 n = vec3( vCard, sqrt( max( 0.0, 1.0 - r * r ) ) );
@@ -149,7 +152,7 @@ const FRAGMENT = /* glsl */ `
     vec2 p = mat2( k, - s, s, k ) * vCard + seed * 7.0;
     float n = groundNoise( p * 1.9 ) * 0.5 + groundNoise( p * 5.0 ) * 0.3 + groundNoise( p * 17.0 ) * 0.2;
     float body = smoothstep( 1.0, 0.1, r + ( n - 0.5 ) * 1.2 ) * smoothstep( 1.0, 0.75, r );
-    c = mix( vec3( 0.88, 0.94, 0.97 ), tint, 0.18 ) * uMatter * ( 0.72 + 0.28 * vCard.y + 0.25 * ( n - 0.5 ) );
+    c = mix( vec3( 0.84, 0.94, 1.0 ), tint, 0.24 ) * uMatter * ( 1.0 + 0.25 * vCard.y + 0.3 * ( n - 0.5 ) );
     a = body * 0.85;
   } else if ( uKind == 7 ) { // a column of light or water: streaks that race upwards, no hard walls
     float n = groundNoise( vec2( vCard.x * 26.0 + seed * 9.0, vCard.y * 3.0 - uTime * 7.0 ) ) * 0.6 + groundNoise( vec2( vCard.x * 70.0, vCard.y * 7.0 - uTime * 11.0 ) ) * 0.4;
@@ -184,7 +187,7 @@ const FRAGMENT = /* glsl */ `
   diffuseColor.a *= saturate( a );
   if ( diffuseColor.a < 0.003 ) discard;
   // fire hides part of what is behind it, or many flames would add up to plain white
-  if ( uKind == 4 ) { diffuseColor.rgb *= diffuseColor.a; diffuseColor.a *= 0.72; }
+  if ( uKind == 4 ) { diffuseColor.rgb *= diffuseColor.a; diffuseColor.a *= 0.84; }
 }`;
 
 /** Turns a plain see-through material into one of the kinds above. */
@@ -216,7 +219,7 @@ export function dressEnergy(mat: THREE.MeshBasicMaterial, look: EnergyLook): THR
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
-        '#include <common>\nuniform int uKind;\nuniform float uSize, uLift, uShape;\nuniform vec3 uAlong;\nvarying vec2 vCard;\nvarying float vSide;'
+        '#include <common>\nuniform int uKind;\nuniform float uSize, uLift, uShape, uSeed;\nuniform vec3 uAlong;\nvarying vec2 vCard;\nvarying float vSide;'
       )
       .replace('#include <project_vertex>', VERTEX);
     shader.fragmentShader = shader.fragmentShader
@@ -241,6 +244,9 @@ export const isFire = (hex: number): boolean => {
 /** Colours of water and wind: bluer than red. */
 export const isWater = (hex: number): boolean => (hex & 255) > (hex >> 16) + 6 && (hex & 255) >= ((hex >> 8) & 255);
 
+/** Colours of leaves and grass. */
+export const isGreen = (hex: number): boolean => ((hex >> 8) & 255) > (hex >> 16) + 12 && ((hex >> 8) & 255) > (hex & 255) + 40;
+
 /** What a particle of the simple picture becomes. Null = it stays as it is. */
 export function energyFor(o: {
   shape: 'ball' | 'splinter' | 'ring' | 'streak' | 'column' | 'disc' | 'blade';
@@ -258,7 +264,7 @@ export function energyFor(o: {
   switch (o.shape) {
     case 'ball':
       if (o.additive) {
-        if (isFire(color)) return { kind: Energy.Flame, size: 0.40, power: 1.6 };
+        if (isFire(color)) return { kind: Energy.Flame, size: 0.40, power: 0.95, shape: { value: scale > 3 ? 1 : 0.25 } };
         // short-lived large balls are the flash of a blow
         if (scale > 1.3 && o.lifetime < 0.3) return { kind: Energy.Flash, size: 0.62, power: 3.2 };
         if (water) return { kind: Energy.Spray, size: 0.42, light: false };
@@ -267,19 +273,21 @@ export function energyFor(o: {
       return o.glow > 0 ? { kind: Energy.Drop, size: 0.085, light: false } : null;
     case 'splinter':
       if (!o.additive) return null;
-      if (isFire(color) && o.gravity < 0) return { kind: Energy.Flame, size: 0.30, power: 1.6 };
+      if (isFire(color) && o.gravity < 0) return { kind: Energy.Flame, size: 0.30, power: 1.0, shape: { value: 0.2 } };
       if (water) return { kind: Energy.Drop, size: 0.055, light: false };
       return { kind: Energy.Spark, size: 0.034, power: 4.2, shape: { value: 0.034 } };
     case 'streak':
       return { kind: Energy.Spark, size: 0.032, power: 4.6, shape: { value: 0.045 } };
     case 'ring':
-      if (!o.additive) return null;
+      // a ring of dust: the ground itself, not light
+      if (!o.additive) return { kind: Energy.Front, size: 0.55 / 0.8, power: 0.5, light: false, lift: 0.3, shape: { value: 1.6 } };
       // the front stands at 0.80 of the card; the tube of the simple ring at 0.55 m
       return { kind: Energy.Front, size: 0.55 / 0.8, power: o.grounded ? 1.7 : 0.22, lift: o.grounded ? 0.3 : 0, shape: { value: o.grounded ? 0.55 : 0.15 } };
     case 'column':
-      return { kind: Energy.Column, size: 1, power: 1.8 };
+      return { kind: Energy.Column, size: 1, power: 0.9 };
     case 'disc':
-      return { kind: Energy.Stain, size: 1.15, light: false, lift: 0.12 };
+      // what is wet turns dark; what grows leaves crushed green behind
+      return { kind: Energy.Stain, size: 1.15, light: false, lift: 0.12, tint: water ? 0x2c3338 : isGreen(color) ? 0x36401f : undefined };
     case 'blade':
       return { kind: Energy.Slash, size: 1, power: 1.3 };
   }

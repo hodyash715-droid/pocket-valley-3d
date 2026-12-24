@@ -62,6 +62,7 @@ import { toonRimUniform } from '../models/toon';
 import { livingFillUniform } from '../rendering/livingSurfaces';
 import { lensEvents } from '../rendering/battleLens';
 import { REALISTIC, getQualitySettings, onQualityChange } from '../rendering/quality';
+import { dressEnergy, Energy, energyCard } from '../vfx/realEnergy';
 import { dressDust, dustCard, matterLight } from '../vfx/realMatter';
 import { createRealisticBackdrop } from './realisticBackdrop';
 import { createRealisticIsle } from './realisticIsle';
@@ -646,7 +647,7 @@ export function createOverworld(
   heldOrb.visible = false;
   scene.add(heldOrb);
 
-  const lockRingGeo = new THREE.RingGeometry(0.76, 0.94, 40);
+  const lockRingGeo = REALISTIC ? energyCard : new THREE.RingGeometry(0.76, 0.94, 40);
   const lockRingMat = new THREE.MeshBasicMaterial({
     color: 0xffc83d,
     transparent: true,
@@ -654,6 +655,7 @@ export function createOverworld(
     side: THREE.DoubleSide,
     depthWrite: false,
   });
+  if (REALISTIC) dressEnergy(lockRingMat, { kind: Energy.Mark, size: 0.85 / 0.86, power: 1.15, light: false, lift: 0.16 });
   const targetLockRing = new THREE.Mesh(lockRingGeo, lockRingMat);
   targetLockRing.rotation.x = -Math.PI / 2;
   targetLockRing.renderOrder = 8;
@@ -674,7 +676,7 @@ export function createOverworld(
     aimArcGroup.add(dot);
     aimDots.push(dot);
   }
-  const aimLandGeo = new THREE.RingGeometry(0.45, 0.62, 32);
+  const aimLandGeo = REALISTIC ? energyCard : new THREE.RingGeometry(0.45, 0.62, 32);
   const aimLandMat = new THREE.MeshBasicMaterial({
     color: 0xff5a45,
     transparent: true,
@@ -682,6 +684,7 @@ export function createOverworld(
     side: THREE.DoubleSide,
     depthWrite: false,
   });
+  if (REALISTIC) dressEnergy(aimLandMat, { kind: Energy.Mark, size: 0.54 / 0.86, power: 1.15, light: false, lift: 0.16 });
   const aimLandRing = new THREE.Mesh(aimLandGeo, aimLandMat);
   aimLandRing.rotation.x = -Math.PI / 2;
   aimArcGroup.add(aimLandRing);

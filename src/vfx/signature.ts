@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { REALISTIC } from '../rendering/quality';
 import type { ElementType } from '../types/game';
 import type { ActiveParticle, BattleVfxManager } from './index';
 
@@ -42,6 +43,7 @@ function decal(m: M, ground: THREE.Vector3, color: number, radius: number, life:
 
 /** A glowing column that swells out of the ground and fades. */
 function pillar(m: M, ground: THREE.Vector3, color: number, radius: number, height: number, life: number, opacity = 0.4) {
+  if (opacity >= 0.3 && m.plume(ground, color, radius, height, life)) return;
   m.spawnParticle({
     geo: m.pillarGeo,
     color,
@@ -354,13 +356,15 @@ export function playSignature(m: M, type: ElementType, from: THREE.Vector3, to: 
           });
         }
       };
-      m.spawnParticle({ geo: m.sphereGeo, color: 0xffffff, emissive: c.core, emissiveIntensity: 3.5, pos: start, lifetime: T, scaleStart: 2.4, scaleEnd: 4.4, additive: true, customUpdate: fall(true) });
+      if (REALISTIC) m.spawnParticle({ geo: m.boulderGeo, color: 0x3a2a22, standard: true, emissive: 0xff3a00, emissiveIntensity: 0.3, pos: start, rotVel: new V3(4, 3, 5), lifetime: T, scaleStart: 1.6, scaleEnd: 2.2, customUpdate: fall(true) });
+      else m.spawnParticle({ geo: m.sphereGeo, color: 0xffffff, emissive: c.core, emissiveIntensity: 3.5, pos: start, lifetime: T, scaleStart: 2.4, scaleEnd: 4.4, additive: true, customUpdate: fall(true) });
       m.spawnParticle({ geo: m.sphereGeo, color: c.dark, emissive: c.dark, emissiveIntensity: 2.0, pos: start, lifetime: T, scaleStart: 3.8, scaleEnd: 6.6, opacity: 0.6, additive: true, customUpdate: fall(false) });
       m.addRingPulse(ground, c.dark, T, 5.5, 0.5, Math.PI / 2, true, 2.2);
       m.later(T, () => {
         pillar(m, ground, c.mid, 1.6, 7.5, 0.75, 0.4);
         pillar(m, ground, c.core, 0.8, 8.5, 0.5, 0.45);
         decal(m, ground, 0x1c0f08, 2.9, 4.2, 0.6);
+        if (REALISTIC) m.burstOfFire(to, 26, 6);
         spray(m, to, 44, [c.core, 0xffbe0b, c.mid, c.dark], { speed: [4, 9], up: [0, 7], gravity: 6, drag: 1.6, life: [0.5, 0.9], scale: 1.3 });
         for (let i = 0; i < 10; i++) {
           const a = (i / 10) * TAU;
@@ -394,6 +398,7 @@ export function playSignature(m: M, type: ElementType, from: THREE.Vector3, to: 
         });
       }
       m.later(T, () => {
+        if (REALISTIC) m.splashOfWater(new V3(ground.x, ground.y + 0.3, ground.z), ground.y, 60, 6);
         pillar(m, ground, c.mid, 1.3, 8.5, 0.95, 0.4);
         pillar(m, ground, c.core, 0.7, 9.5, 0.7, 0.35);
         for (let w = 0; w < 5; w++) {
