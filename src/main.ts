@@ -24,7 +24,10 @@ import { installNightLight } from './rendering/nightLight';
 import { installSightline, withoutSightline } from './rendering/sightline';
 import { skyLight } from './world/realWeather';
 import { createWeatherSound } from './audio/weatherSound';
-import { installWeatherSurfaces, setSurfaceWeather } from './rendering/weatherSurfaces';
+import { createWorldSound } from './audio/worldSound';
+import { groundAt } from './world/soundscape';
+import { footfalls } from './models/people/person';
+import { installWeatherSurfaces, onHeights, setSurfaceWeather } from './rendering/weatherSurfaces';
 import { createPostFxPipeline } from './rendering/postfx';
 import { gameStore } from './state/gameStore';
 import {
@@ -103,6 +106,7 @@ function initGame(): void {
 
   const audio = createAudioEngine();
   const weatherSound = REALISTIC ? createWeatherSound(audio) : null;
+  const worldSound = REALISTIC ? createWorldSound(audio) : null;
   let strokesHeard = 0;
 
   // Unlock Web Audio cleanly on the very first user gesture anywhere
@@ -409,7 +413,7 @@ function initGame(): void {
 
   if (import.meta.env.DEV) {
     (window as unknown as Record<string, unknown>).__pv = {
-      weatherSound,
+      weatherSound, worldSound,
       renderer, overworld, battle, gameStore, audio, ui, postFx, grass,
       fightWild: (id: string, level: number) => runBattleSequence(createWildBattleContext(id, level)),
       setHour: (hour: number) => overworld.atmosphere.setHour(hour),
@@ -1117,6 +1121,13 @@ function initGame(): void {
   let lastTime = performance.now();
   let elapsed = 0;
   let snowDepth = 0;
+  if (worldSound) {
+    footfalls.heard = (foot) => {
+      const { precipitation } = overworld.atmosphere.state, ground = groundAt(foot.x, foot.z);
+      const deep = snowDepth > 0.4 && onHeights(foot.x, foot.z);
+      worldSound.step(foot, deep ? 'snow' : ground, precipitation === 'rain' ? wetUniform.value * (1 - (overworld.weatherAround?.cover ?? 0)) : 0);
+    };
+  }
   const cloudMirror = new THREE.Color();
   let saveTimer = 0;
   let lastMinimapX = Number.NaN;
@@ -1217,6 +1228,15 @@ function initGame(): void {
         weatherSound.update(rawDt, { rain: raining, snow: air.precipitation === 'snow' ? air.fall : 0, wind: around.wind, cover: around.cover, level: st.mode === 'battle' ? 0.7 : st.mode === 'title' ? 0.6 : 1 });
         if (around.strokes !== strokesHeard) weatherSound.thunder(around.away, around.side);
         strokesHeard = around.strokes;
+      }
+      const sounds = overworld.soundsAround;
+      if (worldSound && sounds) {
+        const { scene, x, z, rightX, rightZ } = sounds;
+        worldSound.update(rawDt, {
+          scene, x, z, rightX, rightZ,
+          daylight: air.daylight, hour: air.hour, fall: air.fall, wind: around?.wind ?? 0,
+          level: st.mode === 'battle' ? 0.45 : st.mode === 'title' ? 0.6 : 1,
+        });
       }
       setWaterRain(raining);
       rainTimeUniform.value = elapsed;

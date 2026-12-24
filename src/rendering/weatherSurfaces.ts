@@ -19,6 +19,8 @@ const now = { x: 0, y: 0, z: 0, w: 0 };
 /** rgb = the clouds as a mirror shows them, w = how much of the sky they cover. */
 const clouds = { x: 0.3, y: 0.3, z: 0.3, w: 0 };
 const heights = { x: 34, y: -176, z: 96, w: -126 };
+/** Whether snow settles there when the weather is bad. */
+export const onHeights = (x: number, z: number): boolean => x > heights.x && x < heights.z && z > heights.y && z < heights.w;
 const lastView = new Float32Array(16);
 const mirrorSize = { x: 1, y: 1 };
 let mirror: THREE.WebGLRenderTarget | null = null;

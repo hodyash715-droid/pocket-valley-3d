@@ -61,6 +61,7 @@ const QUEST_READY_COLOR = 0xffc300;
 import { createWeatherFx } from './weatherFx';
 import { createRealWeather } from './realWeather';
 import { createShelter } from './shelter';
+import { soundsAt } from './soundscape';
 import { blowWind } from './wind';
 import { beginStaticBatch } from './staticBatch';
 import { upgradeKitMaterial, upgradeWorldSurfaces, wetUniform } from '../rendering/pbrSurfaces';
@@ -301,6 +302,7 @@ export function createOverworld(
   const lightOffset = new THREE.Vector3(18, 32, 20);
   const strokeColor = new THREE.Color(0.74, 0.84, 1);
   const weatherAround = { wind: 0, cover: 0, strokes: 0, away: 0, side: 0 };
+  const soundsAround = { scene: soundsAt(0, 0), x: 0, z: 0, rightX: 1, rightZ: 0 };
   let clockOnHold = false;
   const applyAtmosphere = (): void => {
     const a = atmosphere.state;
@@ -2390,6 +2392,18 @@ export function createOverworld(
       weatherAround.away = bolt.away;
       weatherAround.side = (bolt.from.x * eye[0] + bolt.from.z * eye[2]) / Math.max(0.01, Math.hypot(bolt.from.x, bolt.from.z));
       return weatherAround;
+    },
+
+    get soundsAround() {
+      if (!REALISTIC) return null;
+      const at = field.focus ?? playerModel.group.position;
+      const eye = camera.matrixWorld.elements, flat = Math.hypot(eye[0], eye[2]) || 1;
+      soundsAround.scene = soundsAt(at.x, at.z);
+      soundsAround.x = at.x;
+      soundsAround.z = at.z;
+      soundsAround.rightX = eye[0] / flat;
+      soundsAround.rightZ = eye[2] / flat;
+      return soundsAround;
     },
 
     prepareFrame(renderer: THREE.WebGLRenderer, elapsed: number): void {

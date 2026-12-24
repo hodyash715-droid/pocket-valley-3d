@@ -1,3 +1,4 @@
+import type { Soundscape } from '../world/soundscape';
 import type { Atmosphere } from '../world/atmosphere';
 import type * as THREE from 'three';
 import type {
@@ -138,6 +139,8 @@ export interface OverworldController {
   readonly lightning: number;
   /** Computers: what the ear needs to know. Wind in metres a second, cover 0 (open sky) to 1 (roof), the last stroke of lightning. */
   readonly weatherAround: { wind: number; cover: number; strokes: number; away: number; side: number } | null;
+  /** Computers: what there is to hear where the player stands, and which way is right in the picture. */
+  readonly soundsAround: { scene: Soundscape; x: number; z: number; rightX: number; rightZ: number } | null;
   prepareFrame?(renderer: THREE.WebGLRenderer, elapsed: number): void;
   resize(width: number, height: number): void;
   dispose(): void;

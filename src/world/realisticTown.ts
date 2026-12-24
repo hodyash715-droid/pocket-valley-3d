@@ -11,6 +11,7 @@ import { arenaKerb, createArenaFloor, type ArenaKind } from './town/arenas';
 import { castle, tower } from './town/castle';
 import { raiseCliffs, type Hollow, type RockMass } from './town/cliffs';
 import { HOUSES, millSails, millWheel } from './town/houses';
+import { noteFire } from './soundscape';
 import { flames } from './town/fire';
 import { PROPS } from './town/props';
 import { createRockMaterial, createSoftMaterial, createTownMaterial, townLight, townPhotosReady } from './town/surfaces';
@@ -203,6 +204,7 @@ export function createTown(): Town | null {
     },
     fire(x, y, z, size) {
       fires.push({ p: V(x, y, z), size });
+      noteFire(x, z);
       shine(x, y + 0.9 * size, z, 0xffa856, 50 * size, 15, 1);
     },
     raiseCliffs() {

@@ -58,3 +58,27 @@ CC0 asks for no credit; thank you to the recordists all the same. Cut, joined in
   by Kinoton (https://freesound.org/s/397952/), "210914 Thunder, crack, pretty close" by TRP (https://freesound.org/s/616992/),
   "230405 Thunder DRY rolling distant low rumbles" by TRP (https://freesound.org/s/717845/), "2016-10-06 Thunder Crack.wav" by
   kingsrow (https://freesound.org/s/361772/), "Thunder (close up)" by Martineerok (https://freesound.org/s/264826/).
+
+## Sounds of the world (computers only)
+
+The birds, night animals, water, fire and footsteps in `src/assets/nature/` are cut from recordings released under CC0 1.0.
+CC0 asks for no credit; thank you to the recordists all the same. Cut, joined into seamless loops, levelled and saved as MP3.
+
+- **Birds**: "Forest quiet atmosphere with some birds" by felix.blume (https://freesound.org/s/414098/),
+  "WoodThrushinMorningShawneeForestMay272012.wav" by kvgarlic (https://freesound.org/s/156826/),
+  "Seagulls / gaviotas clean wildtrack.WAV" by Soojay (https://freesound.org/s/462462/).
+- **Night**: crickets from "GOLD TAPE: 16 17 18 Ambience", USC Cinema and Sunset Editorial collection
+  (https://archive.org/details/GOLD_TAPE_16_17_18_Ambience), "Froggy Swamp at Night" by flumpytripod
+  (https://freesound.org/s/828795/), "Owl Hoot" by Breviceps (https://freesound.org/s/465697/), "owl.wav" by Anthousai
+  (https://freesound.org/s/398734/).
+- **Water and fire**: "Gentle lapping lake water waves cottage 24 96 180721.wav" by TRP (https://freesound.org/s/573163/),
+  "Waterfall" by nsmusic (https://freesound.org/s/321886/), "Ocean Waves.wav" by Noted451 (https://freesound.org/s/531015/),
+  "Campfire 01" by HECKFRICKER (https://freesound.org/s/729395/).
+- **Steps**: grass from "FOOTSTEPS GRASS WALK1 (F).wav" by sillygrizzlies (https://freesound.org/s/635056/) and "Hiking Boot
+  Footsteps on Grass" by Fission9 (https://freesound.org/s/521587/); paths from "footsteps - gravel 02.wav" by Anthousai
+  (https://freesound.org/s/398777/) and "Footsteps_6_Dirt_shoe.wav" by monte32 (https://freesound.org/s/353799/); stone from
+  "Footsteps on concrete" and wood from "Footsteps on hollow wood" by florianreichelt (https://freesound.org/s/459964/,
+  https://freesound.org/s/459970/); snow from "Footsteps or Walking in Hard Crunchy Snow" by mshahen
+  (https://freesound.org/s/559459/); ash and gravel from "Footsteps Gravel Stones - Walk" by Vrymaa
+  (https://freesound.org/s/825854/); mud from "Footsteps_Mountain_Boots_Mud_Mono.wav" by Nox_Sound
+  (https://freesound.org/s/548384/); wet ground from "WetFootsteps.wav" by sqeeeek (https://freesound.org/s/326543/).

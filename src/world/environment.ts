@@ -15,6 +15,7 @@ import { createStones, earthBank, type StoneSpot } from './realisticStones';
 import { REALISTIC } from '../rendering/quality';
 import type { Town } from './realisticTown';
 import { fallingWater } from './town/fallingWater';
+import { notePath } from './soundscape';
 import { wovenRug } from './town/rug';
 import { fountain, railFence, signpost, stoneLantern, trailPost } from './town/props';
 import { createRealisticWaterMaterial, registerWaterArea } from '../rendering/realisticWater';
@@ -528,6 +529,7 @@ export function buildFeatheredPathRibbon(
   const vec3s = points.map(([px, pz]) => new THREE.Vector3(px, y, pz));
   const curve = new THREE.CatmullRomCurve3(vec3s);
   const sampled = curve.getPoints(segments);
+  if (REALISTIC) notePath(sampled, halfWidth + featherWidth * 0.4); // for the sound of steps
 
   const positions: number[] = [];
   const uvs: number[] = [];

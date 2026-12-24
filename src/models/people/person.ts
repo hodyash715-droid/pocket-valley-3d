@@ -68,6 +68,23 @@ export interface PersonPieces {
 export const visitor = new THREE.Vector3(0, -1000, 0);
 /** While creatures fight, everybody near looks at them; `thrill` (0..1) jumps up when a blow lands. */
 export const stage: { fight: THREE.Vector3 | null; thrill: number } = { fight: null, thrill: 0 };
+/** A foot that comes down: where, how hard (0..1), and whether it is the player's own. */
+export interface Footfall {
+  x: number;
+  y: number;
+  z: number;
+  force: number;
+  /** A jump that lands on both feet. */
+  landing: boolean;
+  player: boolean;
+}
+/** Whoever wants to hear the steps of people (main.ts). */
+export const footfalls: { heard: ((step: Footfall) => void) | null } = { heard: null };
+const foot: Footfall = { x: 0, y: 0, z: 0, force: 0, landing: false, player: false };
+/** The heel meets the ground just after the foot was farthest ahead (part of a stride). */
+const HEEL = 0.11;
+/** Which foot came down last. */
+const side = (stride: number): number => Math.floor(((stride - HEEL + 1) % 1) * 2);
 const here = new THREE.Vector3();
 const eye = new THREE.Vector3();
 
@@ -79,6 +96,8 @@ export class Person {
   private readonly last = new THREE.Vector3(NaN, 0, 0);
   private speed = 0;
   private stride = 0;
+  /** Seconds since a foot came down. */
+  private trodden = 0;
   private mode: 'idle' | 'move' | 'air' | 'gesture' = 'idle';
   private gesture: Gesture | null = null;
   private seen = 0;
@@ -160,6 +179,7 @@ export class Person {
     this.last.copy(here);
     const pace = moved > 25 ? this.speed : moved;
     this.speed += (pace - this.speed) * Math.min(1, dt * 12);
+    this.trodden += dt;
 
     if (state.airborne) this.enter('air', 0.12);
     else if (state.moving) this.enter('move', 0.16);
@@ -201,6 +221,9 @@ export class Person {
 
   private enter(mode: 'idle' | 'move' | 'air', seconds: number): void {
     if (this.mode === mode) return;
+    if (this.mode === 'air') this.tread(0.9, true);
+    // the foot that is still in the air comes down when somebody stops
+    else if (this.mode === 'move' && mode === 'idle' && this.speed > 0.6 && this.trodden > 0.22) this.tread(0.28);
     const { pose } = this;
     this.mode = mode;
     this.gesture = null;
@@ -209,6 +232,18 @@ export class Person {
       pose.stop();
       this.stride = 0;
     } else pose.start(pose.motion(mode === 'air' ? 'air' : this.p.idle), seconds);
+  }
+
+  private tread(force: number, landing = false): void {
+    if (!footfalls.heard || (this.seen <= 0 && !this.p.isPlayer)) return;
+    this.trodden = 0;
+    foot.x = here.x;
+    foot.y = here.y;
+    foot.z = here.z;
+    foot.force = force;
+    foot.landing = landing;
+    foot.player = this.p.isPlayer;
+    footfalls.heard(foot);
   }
 
   /** Walk, jog and sprint share one stride and melt into each other with the speed. */
@@ -222,7 +257,10 @@ export class Person {
     // a person hurries into a jog early instead of walking absurdly fast
     const mix = low === walk ? Math.min(1, t * 1.7) : t;
     const reach = cycle(low) * (1 - mix) + cycle(high) * mix;
+    const before = this.stride;
     this.stride = (this.stride + (dt * v) / reach) % 1;
+    // one foot at the start of the stride, the other half a stride later
+    if (side(before) !== side(this.stride)) this.tread(Math.min(1, 0.3 + v * 0.085));
     pose.sample(low, (this.stride + low.foot) % 1);
     if (mix > 0.01) pose.sample(high, (this.stride + high.foot) % 1, mix);
   }
@@ -238,9 +276,9 @@ export class Person {
       const d2 = dx * dx + dz * dz;
       if (d2 < (stage.fight ? 200 : 64) && d2 > 0.2) {
         const e = this.root.matrixWorld.elements;
-        const side = dx * e[0] + dz * e[2];
+        const across = dx * e[0] + dz * e[2];
         const front = dx * e[8] + dz * e[10];
-        const angle = Math.atan2(side, front);
+        const angle = Math.atan2(across, front);
         if (Math.abs(angle) < 1.9) turn = Math.max(-1.05, Math.min(1.05, angle));
       }
     }

@@ -1,4 +1,5 @@
 import type { AudioEngineAPI } from '../types/game';
+import { createLayer, createLoader, type Load } from './recordings';
 
 /**
  * Computers: what the weather sounds like. Real recordings of rain, wind and thunder (public domain, see
@@ -8,8 +9,6 @@ import type { AudioEngineAPI } from '../types/game';
 const FILES = import.meta.glob('../assets/weather/hd-*.mp3', { query: '?url', import: 'default', eager: true }) as Record<string, string>;
 const urlOf = (name: string): string | undefined => FILES[`../assets/weather/hd-${name}.mp3`];
 
-/** The loops carry a quarter second of themselves before and after, so the seam never falls on the file's edge. */
-const EDGE = 0.25;
 const NEAR = [1, 2, 3, 4, 5].map((n) => `thunder-near-${n}`);
 const FAR = [1, 2, 3, 4].map((n) => `thunder-far-${n}`);
 /** The world is a small one: thunder comes as if the strokes were this many times farther away. */
@@ -43,69 +42,12 @@ const ease = (a: number, b: number, v: number): number => {
 export function createWeatherSound(audio: AudioEngineAPI): WeatherSound {
   let ctx: AudioContext | null = null;
   let gone = false;
-  const kept = new Map<string, Promise<AudioBuffer | null>>();
-
-  const load = (name: string): Promise<AudioBuffer | null> => {
-    let file = kept.get(name);
-    if (!file) {
-      const url = urlOf(name);
-      file = !url || !ctx
-        ? Promise.resolve(null)
-        : fetch(url)
-            .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
-            .then((bytes) => ctx!.decodeAudioData(bytes))
-            .catch(() => null);
-      kept.set(name, file);
-    }
-    return file;
-  };
-
-  /** One recording that runs in a circle while it can be heard, and rests otherwise. */
-  const makeLayer = (name: string, into: AudioNode) => {
-    const gain = ctx!.createGain();
-    gain.gain.value = 0;
-    gain.connect(into);
-    let source: AudioBufferSourceNode | null = null, asked = false, quiet = 0, level = 0;
-    return {
-      set(want: number, dt: number, glide = 0.35, rate = 1): void {
-        if (!ctx) return;
-        const now = ctx.currentTime;
-        if (want > 0.002 && !source && !asked) {
-          asked = true;
-          void load(name).then((buffer) => {
-            asked = false;
-            if (!buffer || !ctx || gone || source) return;
-            source = ctx.createBufferSource();
-            source.buffer = buffer;
-            source.loop = true;
-            source.loopStart = EDGE / 2;
-            source.loopEnd = EDGE / 2 + buffer.duration - EDGE * 2;
-            source.connect(gain);
-            source.start(0, EDGE + Math.random() * (buffer.duration - EDGE * 3));
-          });
-        }
-        if (Math.abs(want - level) > 0.004 || (want === 0 && level !== 0)) {
-          level = want;
-          gain.gain.setTargetAtTime(want, now, glide);
-        }
-        if (source && rate !== 1) source.playbackRate.setTargetAtTime(rate, now, 0.6);
-        quiet = want > 0.002 ? 0 : quiet + dt;
-        if (source && quiet > 5) {
-          source.stop();
-          source.disconnect();
-          source = null;
-        }
-      },
-      stop(): void {
-        source?.stop();
-        source = null;
-        gain.disconnect();
-      },
-    };
-  };
+  let load: Load = () => Promise.resolve(null);
 
   const build = (out: AudioNode) => {
     const c = ctx!;
+    load = createLoader(c, urlOf);
+    const makeLayer = (name: string, into: AudioNode) => createLayer(c, load, name, into);
     const all = c.createGain();
     all.gain.value = 0;
     all.connect(out);
