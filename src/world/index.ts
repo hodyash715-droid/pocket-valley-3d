@@ -334,7 +334,7 @@ export function createOverworld(
       hemiLight.intensity += stroke.power * 0.7;
       sunLight.shadow.intensity = 1;
       // for a moment the lightning is the sun: hard blue-white light and long shadows from where it struck
-      sunLight.intensity = Math.max(sunLight.intensity, stroke.power * 5.2);
+      sunLight.intensity = Math.max(sunLight.intensity, stroke.power * 3.9);
       sunLight.color.lerp(strokeColor, Math.min(1, stroke.power * 1.4));
       if (stroke.power > 0.12) lightOffset.copy(stroke.from).multiplyScalar(42);
     }

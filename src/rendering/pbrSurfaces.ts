@@ -316,7 +316,7 @@ pbrWet(pbrAlbedo, pbrRough, pbrWorldN, normalize(vPbrNrm), 1.0, uPbrPuddles);
     float off = distance(vPbrPos, uPlantEye);
     float lawnThere = uPlantReach.x > 0.0 ? 1.0 - smoothstep(uPlantReach.x * 0.35, uPlantReach.x * 0.95, off) : 0.0;
     float tallThere = 1.0 - smoothstep(uPlantReach.y * 0.6, uPlantReach.y, off);
-    pbrRough = mix(pbrRough, max(pbrRough, 0.8), plantCover.r * max(lawnThere, tallThere * plantCover.g)); // no wet shine down there
+    pbrRough = mix(pbrRough, max(pbrRough, 0.8), plantCover.r * max(lawnThere, tallThere * plantCover.g) * smoothstep(0.0, 0.2, uWet)); // no wet shine down there
     pbrAlbedo *= mix(1.0, 0.5, plantCover.r * lawnThere);
     pbrAlbedo *= mix(1.0, mix(0.62, 0.5, tallThere), plantCover.r * plantCover.g);
   }

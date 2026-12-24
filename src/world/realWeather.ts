@@ -62,7 +62,7 @@ const DROP_VERT = /* glsl */ `
     p.xz = boxed( aSeed.xy, size, uDrift );
     p.y = uCam.y - tall * 0.38 + fract( h1( aSeed.x + aSeed.w ) - uTime * speed / tall ) * tall;
     vec3 way = vec3( uWind.x, -speed, uWind.z );
-    vec3 tip = p - way * ( close ? 0.021 : 0.034 ) * ( 0.7 + 0.6 * aSeed.z );
+    vec3 tip = p - way * ( close ? 0.027 : 0.042 ) * ( 0.7 + 0.6 * aSeed.z );
     gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );
     vAt = vec2( 0.0 ); vLight = vec4( 0.0 );
     if ( h1( aSeed.y * 3.7 + aSeed.x ) > uAmount || p.y < shelterAt( p.xz ) ) return;
@@ -72,14 +72,14 @@ const DROP_VERT = /* glsl */ `
     along.x *= uPixel.x / uPixel.y;
     vec2 side = normalize( vec2( -along.y, along.x ) + 1e-6 );
     // never thinner than a pixel: a far drop gets fainter instead
-    float half_ = 0.0021 * projectionMatrix[ 1 ][ 1 ] / a.w * uPixel.y * 0.5, wide = max( half_, 0.62 );
+    float half_ = 0.0021 * projectionMatrix[ 1 ][ 1 ] / a.w * uPixel.y * 0.5, wide = max( half_, 0.7 );
     vec4 at = mix( a, b, position.y );
     at.xy += side * position.x * wide * 2.0 / uPixel * at.w;
     gl_Position = at;
     vAt = vec2( position.x, position.y );
     vec3 lit = uSky + lampGlow( p ) * 0.34;
     float faint = min( 1.0, half_ / wide ) * smoothstep( 0.45, 1.6, a.w ) * ( 1.0 - smoothstep( size * 0.42, size * 0.56, length( p.xz - uCam.xz ) ) );
-    vLight = vec4( lit, clamp( faint * 1.15 + 0.05, 0.0, 0.85 ) * ( close ? 0.62 : 0.5 ) );
+    vLight = vec4( lit * 1.18, clamp( faint * 1.4 + 0.10, 0.0, 1.0 ) * ( close ? 0.78 : 0.74 ) );
   }
 `;
 const DROP_FRAG = /* glsl */ `
@@ -116,7 +116,7 @@ const SPLASH_VERT = /* glsl */ `
     mid.z += 0.05;
     gl_Position = projectionMatrix * mid;
     vAt = vec3( position.x, position.y * 1.5 - 0.22, age );
-    vLight = vec4( uSky * 1.15 + lampGlow( p ) * 0.42, ( 1.0 - smoothstep( size * 0.45, size * 0.8, away ) ) * smoothstep( 1.2, 3.5, away ) * ( 0.4 + 0.35 * aSeed.z ) );
+    vLight = vec4( uSky * 1.15 + lampGlow( p ) * 0.42, ( 1.0 - smoothstep( size * 0.45, size * 0.8, away ) ) * smoothstep( 1.2, 3.5, away ) * ( 0.27 + 0.28 * aSeed.z ) );
   }
 `;
 const SPLASH_FRAG = /* glsl */ `
@@ -446,7 +446,7 @@ export function createRealWeather(shelter: Shelter): RealWeather {
       shared.uWind.value.set(wind.x, 0, wind.z);
       shared.uPixel.value.set(height * camera.aspect, height);
 
-      if (air.flash > seenFlash + 0.3) strike(camera);
+      if (air.flash > seenFlash + 0.3 && since > 2.5) strike(camera);
       seenFlash = air.flash;
       since += dt;
       let power = 0;

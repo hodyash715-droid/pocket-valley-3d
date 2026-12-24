@@ -1,5 +1,6 @@
 import { createTrophyModel } from '../models/trophy';
 import * as THREE from 'three';
+import { indoors } from '../rendering/weatherSurfaces';
 import { getSpecies } from '../data/creatures';
 import type { CreatureModelHandle, ElementType } from '../types/game';
 import type { ModelsAndVfxContract } from '../types/modules';
@@ -341,7 +342,7 @@ export function createStarterPreview3D(
       renderer.setSize(cw, ch, false);
     }
 
-    renderer.render(scene, camera);
+    indoors(() => renderer?.render(scene, camera));
     rafId = requestAnimationFrame(tick);
   };
   rafId = requestAnimationFrame(tick);
@@ -553,7 +554,7 @@ export function createBadgePreview3D(
       renderer.setSize(cw, ch, false);
     }
 
-    renderer.render(scene, camera);
+    indoors(() => renderer?.render(scene, camera));
     rafId = requestAnimationFrame(tick);
   };
   rafId = requestAnimationFrame(tick);

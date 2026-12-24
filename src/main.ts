@@ -1177,7 +1177,7 @@ function initGame(): void {
     if (REALISTIC) {
       // under a storm the day turns dark
       const heavy = air.precipitation === 'ash' ? 0 : Math.max(0, air.fall - 0.55) / 0.45;
-      renderer.toneMappingExposure *= 1 - 0.26 * heavy * air.daylight;
+      renderer.toneMappingExposure *= 1 - 0.2 * heavy * air.daylight;
       // haze: morning mist, a little evening haze, thicker in rain; light shafts by sun or moon
       const h = air.hour;
       const ss = (a: number, b: number, x: number) => Math.min(1, Math.max(0, (x - a) / (b - a)));

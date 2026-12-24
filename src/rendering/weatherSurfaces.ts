@@ -191,6 +191,17 @@ export function setSurfaceWeather(w: SurfaceWeather, mirrorOn: boolean, elapsed:
   now.y = mirrorOn && fresh ? THREE.MathUtils.smoothstep(w.wet, 0.12, 0.6) : 0;
 }
 
+/** Draws something that stands indoors, such as the creature book: no rain, snow or clouds on it. */
+export function indoors(draw: () => void): void {
+  const { x, y, z } = now, cover = clouds.w;
+  now.x = now.y = now.z = clouds.w = 0;
+  draw();
+  now.x = x;
+  now.y = y;
+  now.z = z;
+  clouds.w = cover;
+}
+
 /** Before a picture is drawn: keeps the last one as the mirror of the next. Nothing to do in dry weather. */
 export function keepMirror(renderer: THREE.WebGLRenderer, last: THREE.WebGLRenderTarget, camera: THREE.PerspectiveCamera, asked: boolean): void {
   if (!mirror || !asked || !last.depthTexture) {
