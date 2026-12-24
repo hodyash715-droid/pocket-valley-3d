@@ -194,8 +194,8 @@ const FLAKE_VERT = /* glsl */ `
     at.xy += ( dir * corner.y * ( wide + len * 0.5 ) + vec2( -dir.y, dir.x ) * corner.x * wide ) * 2.0 / uPixel * at.w;
     gl_Position = at;
     vAt = vec3( corner, lens ? 2.0 : aSeed.x );
-    float seen = lens ? 0.13 : min( 1.0, px * px / ( wide * wide ) * 1.3 + 0.12 ) * 0.92;
-    vLight = vec4( uSky + lampGlow( p ) * 0.4, seen * ( 1.0 - smoothstep( size * 0.42, size * 0.56, length( p.xz - uCam.xz ) ) ) );
+    float seen = lens ? 0.08 : min( 1.0, px * px / ( wide * wide ) * 1.3 + 0.12 ) * 0.92;
+    vLight = vec4( uSky + lampGlow( p ) * 0.16, seen * ( 1.0 - smoothstep( size * 0.42, size * 0.56, length( p.xz - uCam.xz ) ) ) );
   }
 `;
 const FLAKE_FRAG = /* glsl */ `
@@ -205,9 +205,9 @@ const FLAKE_FRAG = /* glsl */ `
     float d = length( vAt.xy ), a;
     if ( vAt.z > 1.5 ) a = smoothstep( 1.0, 0.82, d ) * ( 0.75 + 0.45 * smoothstep( 0.6, 0.95, d ) );
     else {
-      // clumps of crystals, none like the other
-      float turn = atan( vAt.y, vAt.x ), own = vAt.z * 43.0;
-      a = smoothstep( 1.0, 0.35, d * ( 1.0 + 0.22 * sin( turn * 3.0 + own ) + 0.16 * sin( turn * 7.0 + own * 2.3 ) ) );
+      // soft clumps, none quite round
+      float turn = atan( vAt.y, vAt.x );
+      a = smoothstep( 1.0, 0.25, d * ( 1.0 + 0.13 * sin( turn * 2.0 + vAt.z * 43.0 ) ) );
     }
     a *= vLight.a;
     if ( a < 0.006 ) discard;
@@ -407,11 +407,11 @@ export function createRealWeather(shelter: Shelter): RealWeather {
     const facing = Math.atan2(ahead.x, ahead.z);
     inSight = Math.random() < 0.68;
     const turn = inSight ? facing + (Math.random() - 0.5) * 0.95 : facing + Math.PI + (Math.random() - 0.5) * 3.4;
-    const away = 150 + Math.random() * 130;
+    const away = Math.random() < 0.5 ? 60 + Math.random() * 60 : 150 + Math.random() * 130; // in front of the mountains or behind them
     p1.set(camera.position.x + Math.sin(turn) * away, camera.position.y - 14, camera.position.z + Math.cos(turn) * away);
     p0.set(p1.x + (Math.random() - 0.5) * 60, camera.position.y + 62 + away * 0.26, p1.z + (Math.random() - 0.5) * 60);
     used = 0;
-    branch(p0, p1, 0.34 + Math.random() * 0.16, 0);
+    branch(p0, p1, (0.34 + Math.random() * 0.16) * Math.min(1, 0.3 + away / 215), 0);
     boltGeo.setDrawRange(0, used * 6);
     for (const name of ['position', 'aNext', 'aLook']) boltGeo.attributes[name].needsUpdate = true;
     bolt.from.subVectors(p0, camera.position).setY(0).normalize().setY(0.75).normalize();
@@ -467,7 +467,11 @@ export function createRealWeather(shelter: Shelter): RealWeather {
       flakes.set(snow > 0.01 ? snow : ash * 0.35);
       if (snow > 0.01) {
         flakeSky.value.copy(shared.uSky.value).multiplyScalar(1.25);
-        flakeSize.value = 1;
+        const dark = 1 - air.daylight;
+        flakeSky.value.r += dark * 0.055;
+        flakeSky.value.g += dark * 0.07;
+        flakeSky.value.b += dark * 0.1;
+        flakeSize.value = 1.25;
         flakeSpeed.value = 1.15;
       } else if (ash > 0.01) {
         flakeSky.value.copy(shared.uSky.value).multiplyScalar(0.34);

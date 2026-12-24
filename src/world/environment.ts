@@ -2539,7 +2539,7 @@ export function buildWorldEnvironment(textures: WorldTextureSet, town: Town | nu
       pollenMat.size = 0.44 + a.lamps * 0.22;
       if (REALISTIC) pollenMat.opacity = 0.86 * Math.max(0, 1 - a.fall * 2.5); // nothing flies in the rain
       cloudShadeUniform.value = 0.06 + a.daylight * 0.2;
-      ambientLife.setDaylight(a.daylight * (1 - a.lamps));
+      ambientLife.setDaylight(a.daylight * (1 - a.lamps) * (REALISTIC ? Math.max(0, 1 - a.fall * 2.5) : 1)); // butterflies shelter from the rain
       beamStrength = Math.max(0, a.sunGlow - 0.25) / 0.75;
       // realistic picture: the volumetric haze draws true shafts, so the painted cones stay hidden
       for (const sb of sunbeams) sb.mesh.visible = !REALISTIC && beamStrength > 0.02;

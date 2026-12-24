@@ -18,7 +18,7 @@ const now = { x: 0, y: 0, z: 0, w: 0 };
 /** Where snow stays: west, north, east, south edge (metres). */
 /** rgb = the clouds as a mirror shows them, w = how much of the sky they cover. */
 const clouds = { x: 0.3, y: 0.3, z: 0.3, w: 0 };
-const heights = { x: 34, y: -150, z: 96, w: -126 };
+const heights = { x: 34, y: -176, z: 96, w: -126 };
 const lastView = new Float32Array(16);
 const mirrorSize = { x: 1, y: 1 };
 let mirror: THREE.WebGLRenderTarget | null = null;
@@ -47,6 +47,7 @@ const DECLARE = /* glsl */ `
   uniform vec2 uWeatherSize;
   uniform sampler2D uWeatherMirror[ 1 ];
   ${NOISE}
+  float wxDrift( vec2 q ) { return wxNoise( q * 0.55 ) * 0.34 + wxNoise( q * 1.7 ) * 0.34 + wxNoise( q * 5.1 ) * 0.22 + wxNoise( q * 19.0 ) * 0.1; }
   // the ray from a wet spot through the last picture; a = how sure it is
   vec4 wetMirror( vec3 from, vec3 dir, float rough ) {
     float jitter = wxHash( gl_FragCoord.xy + uWeather.w );
@@ -100,7 +101,7 @@ const SETTLE = /* glsl */ `
     // soaked from the top: head and shoulders first, then runnels down the sides
     float run = wxNoise( vec2( wxAt.x * 9.0 + wxAt.z * 7.0, wxAt.y * 1.6 ) );
     float soak = uWeather.x * clamp( 0.42 + 0.5 * wxOut.y + 0.55 * run, 0.0, 1.0 );
-    diffuseColor.rgb *= 1.0 - 0.38 * soak;
+    diffuseColor.rgb *= 1.0 - 0.5 * soak;
     roughnessFactor = mix( roughnessFactor, max( 0.16, roughnessFactor * 0.42 ), soak );
   }
   #endif
@@ -109,12 +110,20 @@ const SETTLE = /* glsl */ `
     vec2 in0 = smoothstep( vec2( -2.0 ), vec2( 3.0 ), wxAt.xz - uWeatherHeights.xy ) * smoothstep( vec2( -2.0 ), vec2( 3.0 ), uWeatherHeights.zw - wxAt.xz );
     float place = in0.x * in0.y;
     if ( place > 0.0 ) {
-      float lumps = wxNoise( wxAt.xz * 1.3 ) * 0.6 + wxNoise( wxAt.xz * 5.1 ) * 0.28 + wxNoise( wxAt.xz * 19.0 ) * 0.12;
-      float lie = smoothstep( 0.0, 0.34, uWeather.z * place * 1.5 * smoothstep( 0.18, 0.82, wxOut.y ) - lumps * 0.86 );
-      diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.80, 0.84, 0.90 ) * ( 0.9 + 0.12 * lumps ), lie );
+      float lumps = wxDrift( wxAt.xz ), deep = uWeather.z * place;
+      #ifdef WET_BODY
+      deep *= 0.62; // warm bodies and swaying twigs keep less of it
+      #endif
+      float lie = smoothstep( 0.0, 0.34, deep * 1.5 * smoothstep( 0.18, 0.82, wxOut.y ) - lumps * 0.86 );
+      diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.85, 0.86, 0.88 ) * ( 0.72 + 0.4 * lumps ), lie );
       roughnessFactor = mix( roughnessFactor, 0.72, lie );
       metalnessFactor *= 1.0 - lie;
-      normal = normalize( mix( normal, nonPerturbedNormal, lie * 0.75 ) );
+      #ifndef WET_BODY
+      // soft drifts: the snow has a shape of its own
+      vec2 slope = vec2( wxDrift( wxAt.xz + vec2( 0.07, 0.0 ) ), wxDrift( wxAt.xz + vec2( 0.0, 0.07 ) ) ) - lumps;
+      vec3 drift = normalize( nonPerturbedNormal * mat3( viewMatrix ) - vec3( slope.x, 0.0, slope.y ) * 2.6 );
+      normal = normalize( mix( normal, mat3( viewMatrix ) * drift, lie * 0.85 ) );
+      #endif
       diffuseColor.a = mix( diffuseColor.a, max( diffuseColor.a, 0.98 ), lie * step( 0.5, diffuseColor.a ) );
     }
   }
