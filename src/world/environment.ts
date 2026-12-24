@@ -1528,11 +1528,12 @@ export function buildWorldEnvironment(textures: WorldTextureSet, town: Town | nu
 
   const fountainDrops: { angle: number; phase: number }[] = [];
   const dropMat = new THREE.MeshBasicMaterial({ color: 0xcdf4ff, transparent: true, opacity: 0.85 });
-  const dropGeo = new THREE.SphereGeometry(town ? 0.018 : 0.065, 6, 6);
+  const dropGeo = new THREE.SphereGeometry(0.065, 6, 6);
   const dropAt = new THREE.Object3D();
   const drops = new THREE.InstancedMesh(dropGeo, dropMat, 16);
   drops.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.4, 0), 2);
-  fountainGroup.add(drops);
+  // the detailed fountain has streams of real water; there the drops only hung in the night like sparks
+  if (!town) fountainGroup.add(drops);
   for (let i = 0; i < 16; i++) {
     fountainDrops.push({
       angle: (i / 16) * Math.PI * 2,
@@ -2500,7 +2501,7 @@ export function buildWorldEnvironment(textures: WorldTextureSet, town: Town | nu
       fountainDrops.forEach((d, i) => {
         const t = (elapsed * 1.15 + d.phase) % 1;
         const r = t * 0.92;
-        const h = (town ? 1.86 : 1.62) + t * 0.72 - t * t * 1.85;
+        const h = 1.62 + t * 0.72 - t * t * 1.85;
         dropAt.position.set(Math.cos(d.angle) * r, Math.max(0.52, h), Math.sin(d.angle) * r);
         const s = 0.7 + Math.sin(t * Math.PI) * 0.6;
         dropAt.scale.setScalar(s);
