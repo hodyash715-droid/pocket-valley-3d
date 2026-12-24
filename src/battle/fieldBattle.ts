@@ -194,7 +194,7 @@ export function createFieldBattle(
     color: 0xff9a3c,
     transparent: true,
     opacity: 0.95,
-    depthTest: false,
+    depthTest: REALISTIC, // on computers it lies on the ground, under whoever stands in it
     depthWrite: false,
   });
   const warnFillMat = new THREE.MeshBasicMaterial({
@@ -837,7 +837,7 @@ export function createFieldBattle(
 
   function faint(f: Fighter) {
     phase = 'faint';
-    until = clock + (REALISTIC ? 1.45 : 0.85); // there it falls, lies still and goes to dust
+    until = clock + (REALISTIC ? 1.6 : 0.85); // there it falls, lies still and goes to dust
     // Finishing blow: a beat of slow motion while the camera closes in on the fallen creature
     fainting = f;
     sigHold = null;

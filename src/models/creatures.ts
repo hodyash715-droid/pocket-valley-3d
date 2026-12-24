@@ -433,6 +433,7 @@ export function createCreatureModel(speciesId: string): CreatureModelHandle {
         tail: skin.tail,
         tailWave: skin.tailWave,
         trailing: TRAILING.test(look.asset),
+        hover: look.rig === 'flying' ? BASE_SIZE * k * 0.3 : 0,
       })
     : null;
   if (!motion) {

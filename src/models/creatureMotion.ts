@@ -41,6 +41,8 @@ interface MotionParts {
   gone: Float32Array;
   tail: Float32Array;
   tailWave: Float32Array;
+  /** How high it hangs in the air at rest (metres). */
+  hover: number;
   /** It wears a tail, cape or scarf without bones. */
   trailing: boolean;
 }
@@ -194,7 +196,7 @@ type Act = 'none' | 'look' | 'sniff' | 'shake' | 'stretch';
 const ACT_TIME: Record<Act, number> = { none: 0, look: 2.6, sniff: 2.4, shake: 1.15, stretch: 1.9 };
 
 export function createCreatureMotion(parts: MotionParts): CreatureMotion {
-  const { kind, group, rigRoot, model, body, mixer, clips, size, sway, wind, gone, tail, tailWave, trailing } = parts;
+  const { kind, group, rigRoot, model, body, mixer, clips, size, sway, wind, gone, tail, tailWave, trailing, hover } = parts;
   const { idle, walk, run, celebrate } = clips;
 
   // ---- bones ----
@@ -301,6 +303,8 @@ export function createCreatureMotion(parts: MotionParts): CreatureMotion {
   let style: CreatureAttackStyle = 'melee';
   let fallen = -1;
   let landed = false;
+  let floor = 0;
+  let drop = 0;
   let spin = 0;
 
   // ---- attention ----
@@ -325,6 +329,17 @@ export function createCreatureMotion(parts: MotionParts): CreatureMotion {
       unseen = 0;
     };
   }
+
+  /** Height of the lowest part of the body over the ground right now (a sample of its skin). */
+  const lowest = (): number => {
+    const skinned = body as THREE.SkinnedMesh | undefined;
+    if (!skinned?.isSkinnedMesh) return 0;
+    const count = skinned.geometry.attributes.position.count;
+    const hop = Math.max(1, Math.floor(count / 140));
+    let low = Infinity;
+    for (let i = 0; i < count; i += hop) low = Math.min(low, skinned.getVertexPosition(i, v0).applyMatrix4(skinned.matrixWorld).y);
+    return Math.max(0, (low - group.position.y) / Math.max(1e-4, group.scale.y));
+  };
 
   /** Turns a bone about the body's own axes: yaw left, pitch down, roll. */
   const turnBone = (b: THREE.Bone | undefined, yaw: number, down: number, tilt: number): void => {
@@ -604,6 +619,7 @@ export function createCreatureMotion(parts: MotionParts): CreatureMotion {
       fire(clip, kind === 'blob' ? 0.5 : 0.78);
       fallen = 0;
       landed = false;
+      drop = 0;
     },
     rise() {
       if (fallen < 0) return;
@@ -717,7 +733,12 @@ export function createCreatureMotion(parts: MotionParts): CreatureMotion {
           landed = true;
           squash.v += 3.4;
         }
-        gone[0] = smooth(fallen, 0.95, 1.65);
+        // nothing holds a flyer up any more: down to where its lowest part lies on the ground
+        if (hover) {
+          if (fallen < 0.9) floor = lowest() - drop;
+          posY += drop = Math.max(-floor, -hover) * Math.min(1, (Math.max(0, fallen - 0.2) / 0.42) ** 2);
+        }
+        gone[0] = clamp((fallen - 0.9) / 0.8, 0, 1);
       }
 
       // the spine takes most of a lean where there is one; round bodies tip as a whole

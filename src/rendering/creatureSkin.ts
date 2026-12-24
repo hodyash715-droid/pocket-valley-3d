@@ -126,10 +126,10 @@ export const SKIN_GONE = /* glsl */ `
 float lsEmber = 0.0;
 if (uLsGone > 0.0) {
   vec3 grain = vLsRest * uLsUnit;
-  float edge = uLsGone * 1.25 - 0.12;
+  float edge = mix(0.16, 0.86, uLsGone); // where nearly all of the grain lies
   float left = lsNoise(grain * 9.0) * 0.6 + lsNoise(grain * 31.0) * 0.4 - edge;
   if (left < 0.0) discard;
-  lsEmber = (1.0 - smoothstep(0.0, 0.13, left)) * smoothstep(0.0, 0.1, uLsGone);
+  lsEmber = (1.0 - smoothstep(0.0, 0.09, left)) * smoothstep(0.0, 0.1, uLsGone);
 }
 `;
 export const SKIN_EMBER = /* glsl */ `
