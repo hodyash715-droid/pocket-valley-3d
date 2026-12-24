@@ -330,15 +330,18 @@ export function createCreatureMotion(parts: MotionParts): CreatureMotion {
     };
   }
 
-  /** Height of the lowest part of the body over the ground right now (a sample of its skin). */
-  const lowest = (): number => {
+  /** How far a fallen body still is from lying on the ground, in its own units: above it, or sunk into it (negative). */
+  const restGap = (): number => {
     const skinned = body as THREE.SkinnedMesh | undefined;
     if (!skinned?.isSkinnedMesh) return 0;
     const count = skinned.geometry.attributes.position.count;
     const hop = Math.max(1, Math.floor(count / 140));
-    let low = Infinity;
-    for (let i = 0; i < count; i += hop) low = Math.min(low, skinned.getVertexPosition(i, v0).applyMatrix4(skinned.matrixWorld).y);
-    return Math.max(0, (low - group.position.y) / Math.max(1e-4, group.scale.y));
+    const heights: number[] = [];
+    for (let i = 0; i < count; i += hop) heights.push(skinned.getVertexPosition(i, v0).applyMatrix4(skinned.matrixWorld).y);
+    heights.sort((x, y) => x - y);
+    // a wing tip or a claw may dip into the grass, the body may not
+    const low = heights[0] - group.position.y > 0 ? heights[0] : Math.min(group.position.y, heights[Math.floor(heights.length * 0.14)]);
+    return (low - group.position.y) / Math.max(1e-4, group.scale.y);
   };
 
   /** Turns a bone about the body's own axes: yaw left, pitch down, roll. */
@@ -733,10 +736,11 @@ export function createCreatureMotion(parts: MotionParts): CreatureMotion {
           landed = true;
           squash.v += 3.4;
         }
-        // nothing holds a flyer up any more: down to where its lowest part lies on the ground
+        // nothing holds a flyer up any more: down onto the ground, and never into it
         if (hover) {
-          if (fallen < 0.9) floor = lowest() - drop;
-          posY += drop = Math.max(-floor, -hover) * Math.min(1, (Math.max(0, fallen - 0.2) / 0.42) ** 2);
+          if (fallen < 0.9) floor = restGap() - drop;
+          drop = floor < 0 ? Math.min(-floor, hover) : -Math.min(floor, hover) * Math.min(1, (Math.max(0, fallen - 0.2) / 0.42) ** 2);
+          posY += drop;
         }
         gone[0] = clamp((fallen - 0.9) / 0.8, 0, 1);
       }
