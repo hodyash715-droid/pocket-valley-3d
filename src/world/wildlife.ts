@@ -30,6 +30,8 @@ export interface Roamer {
   angle: number;
   turn: number;
   age: number;
+  /** Seconds of running away from trainers who are about to duel here. */
+  flight?: number;
 }
 
 export function createWildlife(scene: THREE.Scene, models: ModelsAndVfxContract, free: (x:number,z:number)=>boolean) {
@@ -40,7 +42,39 @@ export function createWildlife(scene: THREE.Scene, models: ModelsAndVfxContract,
     h.animal.model.dispose();
     h.animal = null;
   }
+  /** Runs straight away from where it was startled, then is gone. */
+  function flee(h: typeof habitats[number], dt: number, time: number) {
+    const a = h.animal!, g = a.model.group;
+    a.flight! -= dt;
+    if (a.flight! <= 0) {
+      release(h);
+      h.wait = 7;
+      return;
+    }
+    g.position.x += Math.sin(a.angle) * dt * 6.5;
+    g.position.z += Math.cos(a.angle) * dt * 6.5;
+    g.position.y = getGroundHeight(g.position.x, g.position.z);
+    const turn = a.angle - g.rotation.y;
+    g.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt * 14);
+    if (a.flight! < 0.3) g.scale.multiplyScalar(Math.max(0.01, 1 - dt * 6)); // lost from sight in the grass
+    a.model.setAnim('walk');
+    a.model.update(dt * 2, time);
+  }
   return {
+    /** Everyone within `r` metres of a coming duel takes to their heels. */
+    scatter(x: number, z: number, r: number) {
+      for (const { animal } of habitats) {
+        if (!animal) continue;
+        const p = animal.model.group.position;
+        if (Math.hypot(p.x - x, p.z - z) > r) continue;
+        animal.angle = Math.atan2(p.x - x, p.z - z);
+        animal.flight = 1.5;
+      }
+    },
+    /** Keeps those who run running while the rest of the wild holds its breath (a fight is on). */
+    updateFlight(dt: number, time: number) {
+      for (const h of habitats) if (h.animal?.flight !== undefined) flee(h, dt, time);
+    },
     update(dt:number, time:number, player:THREE.Vector3, sky?: WildSky) {
       const st = gameStore.getState();
       for (const h of habitats) {
@@ -70,6 +104,10 @@ export function createWildlife(scene: THREE.Scene, models: ModelsAndVfxContract,
         }
         const a = h.animal;
         if (!a) continue;
+        if (a.flight !== undefined) {
+          flee(h, dt, time);
+          continue;
+        }
         a.age += dt;
         const g = a.model.group, pos = g.position;
         const watching = pos.distanceTo(player) < 5.5;
@@ -93,7 +131,7 @@ export function createWildlife(scene: THREE.Scene, models: ModelsAndVfxContract,
     nearest(player:THREE.Vector3, limit:number) {
       let best:Roamer|null=null;
       for (const {animal} of habitats) {
-        if (!animal) continue;
+        if (!animal || animal.flight !== undefined) continue;
         const d=animal.model.group.position.distanceTo(player);
         if (d<limit) { best=animal; limit=d; }
       }

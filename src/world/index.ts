@@ -1530,7 +1530,9 @@ export function createOverworld(
 
     takePlaces(npcId: string): Promise<void> {
       const npc = npcs.get(npcId);
-      return duel && npc ? duel.open(npc, npc.def.role === 'gym-leader') : Promise.resolve();
+      if (!duel || !npc) return Promise.resolve();
+      wildlife.scatter((npc.x + playerX) / 2, (npc.z + playerZ) / 2, 10);
+      return duel.open(npc, npc.def.role === 'gym-leader');
     },
 
     leavePlaces(walkBack: boolean): void {
@@ -1839,6 +1841,7 @@ export function createOverworld(
       }
 
       // Live battle: Q/E swing the camera, WASD steer the selected partner relative to the view
+      if (REALISTIC && field.focus) wildlife.updateFlight(dt, elapsed);
       if (field.focus && !inputEnabled && !titleFlyover) {
         if (keys.has('KeyQ')) battleYawOffset += dt * 1.9;
         if (keys.has('KeyE')) battleYawOffset -= dt * 1.9;

@@ -157,7 +157,13 @@ function spareGrass(pass: N8AOPass): void {
   const patch = (): void => {
     const mat = ao.standardCompositerMaterial;
     if (!mat || mat.fragmentShader.includes('grassPixel')) return;
+    // several flashes on top of each other pass the largest number a pixel can hold; what follows would
+    // turn that into black holes in the middle of the light
     mat.fragmentShader = mat.fragmentShader.replace(
+      'vec4 sceneTexel = texture2D(sceneDiffuse, vUv);',
+      `vec4 sceneTexel = texture2D(sceneDiffuse, vUv);
+        for (int i = 0; i < 3; i++) sceneTexel[i] = isnan(sceneTexel[i]) || isinf(sceneTexel[i]) ? 100.0 : clamp(sceneTexel[i], 0.0, 100.0);`
+    ).replace(
       'finalAo = mix(finalAo, 1.0, fogFactor);',
       `finalAo = mix(finalAo, 1.0, fogFactor);
         float grassPixel = 1.0 - smoothstep(0.2, 0.42, sceneTexel.a);
