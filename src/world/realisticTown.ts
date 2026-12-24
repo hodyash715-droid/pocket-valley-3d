@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { getQualityLevel, onQualityChange, type QualityLevel } from '../rendering/quality';
+import type { NightLamp } from '../rendering/nightLight';
 import type { AtmosphereState } from './atmosphere';
 import { isleLight } from './isle/snow';
 import { chimneySmoke } from './isle/timber';
@@ -51,6 +52,8 @@ export interface Town {
   group: THREE.Group;
   /** Lanterns and hearths, for the pool of real lights. */
   lights: THREE.Vector3[];
+  /** Everything else that shines at night: windows, fires, and what callers name with `shine`. */
+  glow: NightLamp[];
   /** Raises what stands for a piece of the model kit. False: there is nothing better, use the kit. */
   add(piece: string, x: number, y: number, z: number, scale: number | [number, number, number], turn: number): boolean;
   /** Draws the cliffs from every mass of rock named so far; returns places for trees on top of them. */
@@ -63,6 +66,8 @@ export interface Town {
   arena(kind: ArenaKind, x: number, y: number, z: number, top: number): void;
   /** An open fire, `size` = 1 for a flame about two metres high. */
   fire(x: number, y: number, z: number, size: number): void;
+  /** Something bright (an orb, a crystal, lava): `power` 20 is a street lamp. */
+  shine(x: number, y: number, z: number, colour: number, power: number, reach: number, flicker?: number): void;
   /** Call once everything has been added. */
   finish(): void;
   applyAtmosphere(a: AtmosphereState): void;
@@ -84,6 +89,11 @@ export function createTown(): Town | null {
   const sites: Site[] = [];
   const turning: Turning[] = [];
   const lights: THREE.Vector3[] = [];
+  const glow: NightLamp[] = [];
+  const shine = (x: number, y: number, z: number, colour: number, power: number, reach: number, flicker = 0): void => {
+    const c = new THREE.Color(colour);
+    glow.push({ x, y, z, light: [c.r * power, c.g * power, c.b * power], reach, flicker });
+  };
   const smoke: THREE.Vector3[] = [];
   /** Small things, gathered by neighbourhood so that each neighbourhood is one or two draws. */
   const small = new Map<string, { place: THREE.Matrix4; y: number; fn: (b: TownBuilder) => void }[]>();
@@ -116,6 +126,11 @@ export function createTown(): Town | null {
     const n = make(true), f = make(false);
     lights.push(...n.b.lights);
     smoke.push(...n.b.smoke);
+    for (const { at, before, lit } of n.b.panes) {
+      if (at.y - y > 6) continue; // too high up to reach the ground
+      const fx = before.x - at.x, fz = before.z - at.z, long = Math.hypot(fx, fz) || 1;
+      glow.push({ x: at.x, y: at.y, z: at.z, light: [lit * 7, lit * 3.9, lit * 1.5], reach: 7, facing: [fx / long, fz / long] });
+    }
     const ball = new THREE.Sphere();
     n.list.forEach((m, i) => { const q = m.geometry.boundingSphere!; if (i === 0) ball.copy(q); else ball.union(q); });
     for (const m of n.list) m.visible = false;
@@ -145,6 +160,8 @@ export function createTown(): Town | null {
   return {
     group,
     lights,
+    glow,
+    shine,
     add(piece, x, y, z, scale, turn) {
       const tall = ROCK[piece.replace('_grass', '')];
       if (tall && typeof scale !== 'number') {
@@ -186,6 +203,7 @@ export function createTown(): Town | null {
     },
     fire(x, y, z, size) {
       fires.push({ p: V(x, y, z), size });
+      shine(x, y + 0.9 * size, z, 0xffa856, 50 * size, 15, 1);
     },
     raiseCliffs() {
       const perches: TreeSpot[] = [];

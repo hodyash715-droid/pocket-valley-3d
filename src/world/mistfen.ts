@@ -182,6 +182,7 @@ export function buildMistfen(textures: WorldTextureSet, town: Town | null = null
     [-27.4, -94.8], [-34.6, -96.8], [-43.6, -82.6], [-34.4, -76.0], [-44.0, -97.6], [-28.6, -97.4],
   ];
   for (const [cx, cz] of spots) {
+    town?.shine(cx, 0.7, cz, 0x7a8cff, 4, 5);
     const n = 2 + Math.floor(rand() * 3);
     for (let k = 0; k < n; k++) {
       const x = cx + (rand() - 0.5) * 1.1;
@@ -245,6 +246,7 @@ export function buildMistfen(textures: WorldTextureSet, town: Town | null = null
     tops.push(new THREE.Vector3(x, 6.1, z));
     if (town) {
       town.craft(x, 0, z, 0, stormRod);
+      town.shine(x, 6.1, z, 0x9be4ff, 60, 17);
       add(track(new THREE.SphereGeometry(0.33, 24, 16)), orbMat, x, 6.12, z);
       continue;
     }

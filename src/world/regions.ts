@@ -195,8 +195,10 @@ export function buildEasternRegions(textures: WorldTextureSet, town: Town | null
     const pillar = new THREE.Mesh(track(new THREE.CylinderGeometry(0.32, 0.4, 2.6, 10)), pillarMat);
     pillar.position.set(px, 1.3, pz);
     pillar.castShadow = true;
-    if (town) town.craft(px, 0, pz, 0, tidePillar);
-    else root.add(pillar);
+    if (town) {
+      town.craft(px, 0, pz, 0, tidePillar);
+      town.shine(px, 2.9, pz, 0x9adcf4, 24, 12);
+    } else root.add(pillar);
     const orb = new THREE.Mesh(track(new THREE.SphereGeometry(0.34, 16, 12)), orbMat);
     orb.position.set(px, 2.9, pz);
     root.add(orb);
@@ -255,6 +257,8 @@ export function buildEasternRegions(textures: WorldTextureSet, town: Town | null
     track(lava.geometry);
     track(lava.material as THREE.Material);
     root.add(lava);
+    // the melt lights its banks from below
+    for (const [x, z, w, d, turn] of streams) for (let k = -Math.floor(d / 5) / 2; k <= Math.floor(d / 5) / 2; k++) town.shine(x + Math.sin(turn) * k * 5, 0.5, z + Math.cos(turn) * k * 5, 0xff6a22, 1 + w * 0.7, 6.5, 0.35);
   } else for (const [x, z, w, d, rot] of streams) flat(w, d, lavaMat, x, 0.05, z, rot);
   animated.push((t) => {
     lavaMat.emissiveIntensity = 1.4 + Math.sin(t * 2.2) * 0.35;
@@ -269,6 +273,7 @@ export function buildEasternRegions(textures: WorldTextureSet, town: Town | null
   dais.receiveShadow = true;
   if (!town) root.add(dais);
   town?.arena('ember', ehX, 0, ehZ, 0.06);
+  if (town) for (let i = 0; i < 8; i++) town.shine(ehX + Math.cos((i / 8) * 6.283) * 7.4, 0.4, ehZ + Math.sin((i / 8) * 6.283) * 7.4, 0xff6a22, 2.4, 6.5, 0.35);
   const lavaRing = new THREE.Mesh(track(new THREE.RingGeometry(7.2, 7.9, 48)), lavaMat);
   lavaRing.rotation.x = -Math.PI / 2;
   lavaRing.position.set(ehX, 0.22, ehZ);
@@ -389,6 +394,7 @@ export function buildEasternRegions(textures: WorldTextureSet, town: Town | null
   starCore.position.set(starX + 0.15, 1.85, starZ + 0.1);
   starCore.scale.set(0.8, 1.5, 0.8);
   starCore.userData.dynamic = true;
+  town?.shine(starX + 0.15, 1.85, starZ + 0.1, 0xa8d8ff, 26, 13);
   if (town) {
     const heart = starHeart();
     starCore.geometry = track(heart.geometry);
@@ -427,6 +433,7 @@ export function buildEasternRegions(textures: WorldTextureSet, town: Town | null
       c.castShadow = true;
       if (!town) root.add(c);
     }
+    town?.shine(cx, 1.1, cz, [0xa889ff, 0x7fe7ff, 0xffd27a][i % 3], 9, 8);
     if (town) crystals.push({ x: cx, y: 0, z: cz, tall: 1.9 + ((i * 5) % 4) * 0.42, wide: 0.24 + (i % 3) * 0.05, count: 7 + (i % 3) * 2, hue: i % 3 });
   });
   for (const m of town ? starCrystals(crystals) : []) { track(m.geometry); track(m.material as THREE.Material); root.add(m); }

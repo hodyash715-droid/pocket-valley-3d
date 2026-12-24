@@ -46,6 +46,8 @@ export class TownBuilder {
   /** Places where a real light may shine at night. */
   readonly lights: THREE.Vector3[] = [];
   readonly smoke: THREE.Vector3[] = [];
+  /** Lit windows: the middle of the glass, a point one metre in front of it, and how much light comes out. */
+  readonly panes: { at: THREE.Vector3; before: THREE.Vector3; lit: number }[] = [];
 
   constructor(readonly fine: boolean, readonly rnd: () => number, private readonly ground: number) {}
 
@@ -500,6 +502,7 @@ export function windowOn(b: TownBuilder, o: Opening, trim: [number, number, numb
   const { x, y, w, h } = o;
   const lit = o.lit ?? (b.rnd() < 0.8 ? 0.7 + b.rnd() * 0.5 : 0.04);
   b.wear({ layer: GLASS, metres: b.rnd() * 6, tint: [lit, lit, lit], weather: 0 });
+  if (lit > 0.2) b.panes.push({ at: b.world(V(x, y + h / 2, 0.15)), before: b.world(V(x, y + h / 2, 1.15)), lit: lit * Math.min(1.6, w * h) });
   const n = OUT, a = V(x - w / 2, y, 0.012), c = V(x + w / 2, y + h, 0.012);
   const pane = (p: THREE.Vector3, u: number, v: number): void => b.vertex(p, n, u, v);
   pane(a, 0, 0); pane(V(c.x, a.y, a.z), 1, 0); pane(c, 1, 1); pane(a, 0, 0); pane(c, 1, 1); pane(V(a.x, c.y, a.z), 0, 1);

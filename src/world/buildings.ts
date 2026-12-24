@@ -607,7 +607,7 @@ export function buildAllBuildings(
 
       const fireLight = new THREE.PointLight(0xff9b3a, 3.6, 11.5);
       fireLight.position.set(bx, 2.32, bz + 0.25);
-      g.add(fireLight);
+      if (!town) g.add(fireLight); // with the detailed town its light is part of rendering/nightLight.ts
 
       const embers: BrazierFireUnit['embers'] = [];
       for (let e = 0; e < 5; e++) {

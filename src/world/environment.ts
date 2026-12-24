@@ -1368,7 +1368,8 @@ export function buildWorldEnvironment(textures: WorldTextureSet, town: Town | nu
   }
   const pierLight = new THREE.PointLight(0xffc966, 2.2, 9.5);
   pierLight.position.set(-8, 1.8, 24.7);
-  pierGroup.add(pierLight);
+  if (town) town.shine(-8, 1.8, 24.7, 0xffc27a, 14, 9);
+  else pierGroup.add(pierLight);
   root.add(pierGroup);
 
   // Meadow Trail Western Pond (WORLD_LAYOUT.ponds[1]) with GLSL water, lotus flowers & cattails!

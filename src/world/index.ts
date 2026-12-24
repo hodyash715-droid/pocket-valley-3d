@@ -42,8 +42,11 @@ import {
 import { gateTokens, setHeldCrests } from './terrain';
 import { type Atmosphere, createAtmosphere, isNightHour } from './atmosphere';
 import { createLamps } from './lamps';
+import { lampHalos } from './town/halos';
+import { townLight } from './town/surfaces';
 import { createDuel } from './duel';
 import { stage } from '../models/people/person';
+import { bakeNightLight, setNightLight, showNightLight, type NightLamp } from '../rendering/nightLight';
 import { aimSightline } from '../rendering/sightline';
 import { isTouchDevice, STICK_RUN, touchStick } from '../input/touch';
 import { buildEasternRegions } from './regions';
@@ -268,7 +271,17 @@ export function createOverworld(
 
   // Time of day and weather. The save keeps the hour, so the valley wakes up where it left off.
   const atmosphere: Atmosphere = createAtmosphere(gameStore.getState().timeOfDay ?? 9);
-  const lamps = createLamps(environment.lampSpots, isTouchDevice() ? 1 : 3, !!town); // each real light costs every lit pixel
+  // Computers: every lamp, window and fire lights its surroundings at once, so no real lights have to follow the player
+  const lantern = (p: { x: number; y: number; z: number }, light: NightLamp['light'] = [22, 13.8, 5.4]): NightLamp => ({ x: p.x, y: p.y, z: p.z, light, reach: 13 });
+  if (town) {
+    const posts = LAMP_POSTS.map(([x, z]) => new THREE.Vector3(x, getGroundHeight(x, z) + 2.8, z));
+    // houses and other high things throw shadows; the stands, the fountain and the fallen star are too low for that
+    const walls = [...WORLD_LAYOUT.buildings.map((b) => b.collider), ...WORLD_LAYOUT.colliders.filter((c) => c.w * c.d > 8 && c.d < 15 && !(c.x === 0 && c.z === -56) && !(c.x === 53.5 && c.z === -139.5))];
+    const shining = [...[...environment.lampSpots, ...posts].map((p) => lantern(p)), ...town.glow];
+    bakeNightLight('valley', shining, walls);
+    town.group.add(lampHalos(shining, townLight.glow));
+  }
+  const lamps = createLamps(environment.lampSpots, isTouchDevice() ? 1 : town ? 0 : 3, !!town); // each real light costs every lit pixel
   scene.add(lamps.group);
 
   const phoneView = isTouchDevice();
@@ -1986,9 +1999,11 @@ export function createOverworld(
           isleFurnished = true;
           lamps.add(realIsle.lights.warm);
           lamps.add(realIsle.lights.cold, 0x86d2ff);
+          if (town) bakeNightLight('isle', [...realIsle.lights.warm.map((p) => lantern(p)), ...realIsle.lights.cold.map((p) => lantern(p, [6, 14, 24]))], WORLD_LAYOUT.colliders.filter((c) => c.z > 300 && c.w > 4));
           for (const [x, z] of ISLE_LAMP_POSTS) staticAabbs.push({ x, z, w: 0.3, d: 0.3 });
         }
         showValley(!real);
+        showNightLight(real ? 'isle' : 'valley');
         // the ice mountains stand up to 340 m away, and the sea reaches the horizon
         camera.far = real ? 900 : island ? 240 : 480;
         camera.updateProjectionMatrix();
@@ -2073,6 +2088,7 @@ export function createOverworld(
       if (!titleFlyover) storeState.timeOfDay = atmosphere.state.hour;
       applyAtmosphere();
       lamps.update(field.focus?.x ?? playerX, field.focus?.z ?? playerZ, atmosphere.state.lamps);
+      if (town) setNightLight(atmosphere.state.lamps, elapsed);
       farCull?.update(dt, camera.position.x, camera.position.z);
       weatherFx.update(elapsed, camera, atmosphere.state);
       buildings.update(dt, elapsed);

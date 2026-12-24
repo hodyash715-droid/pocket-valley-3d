@@ -19,6 +19,7 @@ import { modelsAndVfx } from './models';
 import { createDynamicSkyEnvironment, createSunlitEnvironmentMap } from './rendering/environment';
 import { REALISTIC, getQualitySettings, isQualityManual, lowerQualityLevel, onQualityChange, setQualityLevel } from './rendering/quality';
 import { lensEvents } from './rendering/battleLens';
+import { installNightLight } from './rendering/nightLight';
 import { installSightline, withoutSightline } from './rendering/sightline';
 import { createPostFxPipeline } from './rendering/postfx';
 import { gameStore } from './state/gameStore';
@@ -77,7 +78,10 @@ function initGame(): void {
   // --- Shared WebGL Renderer ---
   // Phones and tablets run a lighter picture (see the quality governor below); desktops are untouched.
   const phone = isTouchDevice();
-  if (REALISTIC) installSightline();
+  if (REALISTIC) {
+    installSightline();
+    installNightLight();
+  }
   const renderer = new THREE.WebGLRenderer({
     canvas,
     antialias: !phone, // the picture goes through the post-processing target either way
