@@ -13,7 +13,9 @@ import { fallAt, NEAR, unblocked, type NightLamp, type Wall } from './nightLamps
  * The one light over a fight (moonlight, and the flash of every blow) gets pictures of its own.
  */
 const LAMP_SLOTS = 8;
-const FIGHT_SLOTS = 4;
+const FIGHT_SLOTS = 4; // one more than are thrown at a time, for the change from one body to another
+/** During a fight its own light throws the shadows that count, so fewer lamps do. */
+const LAMPS_IN_FIGHT = 3;
 const SLOTS = LAMP_SLOTS + FIGHT_SLOTS;
 const TILE = 256;
 const ACROSS = 4;
@@ -248,7 +250,7 @@ export function castLampShadows(renderer: THREE.WebGLRenderer, scene: THREE.Scen
   const flash = fight && fight.intensity > 1.5 ? fight : null;
   if (!most || (!lamps.length && !flash) || !casters.size) { slots.fill(null); return; }
   view.setFromProjectionMatrix(viewMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-  grant(0, LAMP_SLOTS, most, lamps.length ? wishes(scene, lamps, focus) : []);
+  grant(0, LAMP_SLOTS, flash ? Math.min(most, LAMPS_IN_FIGHT) : most, lamps.length ? wishes(scene, lamps, focus) : []);
   const near: Wish[] = [];
   if (flash) {
     Object.assign(overFight.lamp, { x: flash.position.x, y: flash.position.y, z: flash.position.z });
@@ -258,7 +260,7 @@ export function castLampShadows(renderer: THREE.WebGLRenderer, scene: THREE.Scen
       if (away < 9 && caster.parts.some((m) => m.castShadow) && standsIn(scene, caster.root)) near.push({ caster, lamp: overFight, score: 1 / (1 + away) });
     }
   }
-  grant(LAMP_SLOTS, SLOTS, FIGHT_SLOTS, near);
+  grant(LAMP_SLOTS, SLOTS, most < 6 ? 2 : 3, near);
 
   let final = -1;
   for (let i = 0; i < SLOTS; i++) {

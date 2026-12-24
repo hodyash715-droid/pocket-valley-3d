@@ -56,7 +56,7 @@ ${LAMP_SHADE_GLSL}#endif
 #endif
 ${THREE.ShaderChunk.lights_fragment_begin.replace('getPointLightInfo( pointLight, geometryPosition, directLight );', `$&
 		#ifdef NIGHT_LIGHT
-		if ( uNight.w > 0.0 ) {
+		if ( uNight.w > 0.0 && directLight.visible ) {
 			float past = fightShade( uNightMaps[ 2 ], cameraPosition + geometryPosition * mat3( viewMatrix ), cameraPosition + pointLight.position * mat3( viewMatrix ), uNight.w );
 			directLight.color *= past;
 			fightLit = min( fightLit, past );
