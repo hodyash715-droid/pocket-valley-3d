@@ -124,7 +124,7 @@ export function creatureSkin(asset: string, type: string, fold: number): Creatur
 }
 
 /** Lids at rest: how far the upper and lower one stand from the middle of the eye (radians). */
-const OPEN = 0.66;
+const OPEN = 0.56;
 const LOWER = 0.52;
 
 export interface EyeMood {
@@ -168,7 +168,7 @@ export function createEyeLife(skin: CreatureSkin): { update(dt: number, mood: Ey
       gy = toward(gy, ty, 38, dt);
       temper = toward(temper, mood.temper, 5, dt);
       shut = toward(shut, mood.shut, mood.shut > shut ? 30 : 7, dt);
-      pupil = toward(pupil, 0.36 + 0.24 * mood.dark - 0.06 * mood.temper, 3, dt);
+      pupil = toward(pupil, 0.36 + 0.17 * mood.dark - 0.06 * mood.temper, 3, dt);
       // down fast, up a little slower
       const lids = blink < 0.4 ? 1 - blink / 0.4 : Math.min(1, (blink - 0.4) / 0.6);
       const open = Math.min(lids * lids * (3 - 2 * lids), 1 - shut);

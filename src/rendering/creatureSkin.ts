@@ -248,7 +248,7 @@ vec3 lsFlat = normal;
   vec3 tint = mix(vec3(0.76, 0.80, 0.88), vec3(1.17, 1.08, 0.96), broad) * mix(1.08, 0.80, back);
   tint *= 1.0 - 0.32 * fleck * (0.35 + 0.65 * back) * (soft + cap + coat * 0.5);
   diffuseColor.rgb *= mix(vec3(1.0), tint, body);
-  diffuseColor.rgb *= mix(1.0, mix(0.42, 1.12, lsCav), max(grip * 0.8, coat));
+  diffuseColor.rgb *= mix(1.0, mix(0.5, 1.22, lsCav), max(grip * 0.8, coat));
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722))), 0.1 * body);
   // teeth and claws: old ivory with a grain, darker where they were chewed on
   if (lsTooth > 0.0) {
@@ -343,6 +343,6 @@ vec3 lsCoatM = vLsRest * uLsUnit;
   float rim = 1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition)));
   diffuseColor.rgb *= mix(vec3(0.78, 0.82, 0.88), vec3(1.16, 1.08, 0.97), broad) * mix(1.08, 0.82, back);
   // roots in the shade of the coat, tips catching the light, every hair a shade of its own
-  diffuseColor.rgb *= mix(0.34, 1.24, max(up, rim * rim * 0.8) * (0.3 + 0.7 * tuft)) * (0.80 + 0.40 * lock.b);
+  diffuseColor.rgb *= mix(0.42, 1.5, max(up, rim * rim * 0.8) * (0.3 + 0.7 * tuft)) * (0.80 + 0.40 * lock.b);
 }
 `;

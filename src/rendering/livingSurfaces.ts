@@ -263,7 +263,10 @@ export function makeLivingMaterial(src: THREE.MeshStandardMaterial, opts: Living
   mat.iridescenceIOR = 1.6;
   mat.envMapIntensity = 1;
   mat.defines = { ...(mat.defines ?? {}), ALWAYS_SEEN: '' }; // see rendering/sightline.ts
-  if (hair) mat.defines.LS_SHELL = '';
+  if (hair) {
+    mat.defines.LS_SHELL = '';
+    mat.side = THREE.FrontSide; // the far side of the coat, seen from within, would light up along the edges
+  }
   const uniforms: Record<string, THREE.IUniform> = {
     uLsSss: { value: new THREE.Vector3(...f.sss) },
     uLsWrap: { value: f.wrap },
