@@ -7,7 +7,7 @@ import { addOutline, applyToonShading } from './toon';
 import { getQualitySettings, REALISTIC } from '../rendering/quality';
 import { creatureFamily, livingFillUniform, makeLivingMaterial, type LivingFamily } from '../rendering/livingSurfaces';
 import { throwsLampShadow, throwsNoLampShadow } from '../rendering/lampShadow';
-import { bakeCreatureOcclusion, makeCoatGeometry } from '../rendering/creatureDetail';
+import { bakeCreatureOcclusion, makeCoatGeometry, setCoatDetail } from '../rendering/creatureDetail';
 import { creatureHidesReady, type CreatureSkin } from '../rendering/creatureSkin';
 import { CREATURE_ANATOMY } from './creatureAnatomy';
 import { createEyeLife, creatureSkin, markBody } from './creatureEyes';
@@ -217,6 +217,7 @@ function growCoat(asset: string, onto: THREE.SkinnedMesh[], family: LivingFamily
   const { fur, down, eyes } = CREATURE_ANATOMY[asset] ?? {};
   if (!layers || !creatureHidesReady() || !(fur || down)) return [];
   const plain: THREE.SkinnedMesh[] = [];
+  markBody(getModelAsset(asset).scene, asset);
   getModelAsset(asset).scene.traverse((o) => void ((o as THREE.SkinnedMesh).isSkinnedMesh && plain.push(o as THREE.SkinnedMesh)));
   if (plain.length !== onto.length) return [];
   const coats: THREE.SkinnedMesh[] = [];
@@ -231,14 +232,15 @@ function growCoat(asset: string, onto: THREE.SkinnedMesh[], family: LivingFamily
     coat.quaternion.copy(body.quaternion);
     coat.scale.copy(body.scale);
     coat.frustumCulled = false;
+    coat.renderOrder = -1; // before the body, most of which it hides
     coat.castShadow = false;
     coat.receiveShadow = false;
     coat.bind(body.skeleton, body.bindMatrix);
     // farther away fewer layers do, and far off the painted coat is enough
-    const whole = geo.index!.count;
     coat.onBeforeRender = (_r, _s, camera) => {
       const away = coatSpot.setFromMatrixPosition(coat.matrixWorld).distanceTo(eyeSpot.setFromMatrixPosition(camera.matrixWorld));
-      geo.setDrawRange(0, away < 8 ? whole : away < 15 ? whole / 2 : away < 28 ? whole / 4 : 0);
+      if (away > 26) geo.setDrawRange(0, 0);
+      else setCoatDetail(geo, away < 9 ? 0 : away < 16 ? 1 : 2);
     };
     body.parent?.add(coat);
     coats.push(coat);
@@ -322,13 +324,13 @@ export function createCreatureModel(speciesId: string): CreatureModelHandle {
     markBody(model, look.asset);
   }
   const family = creatureFamily(look.asset, species.type);
-  const skin = creatureSkin(look.asset, species.type, HIDE_FOLD[family]);
-  const eyes = REALISTIC ? createEyeLife(skin) : null;
+  const skin = REALISTIC ? creatureSkin(look.asset, species.type, HIDE_FOLD[family]) : null;
+  const eyes = skin && createEyeLife(skin);
   const bodies: THREE.SkinnedMesh[] = [];
   model.traverse((o) => {
     const mesh = o as THREE.Mesh;
     if (!mesh.isMesh) return;
-    if (REALISTIC) {
+    if (skin) {
       // real surfaces: hide, scales, coat, leaves, rock or crystal, by what the creature is
       mesh.material = makeLivingMaterial(mesh.material as THREE.MeshStandardMaterial, { family, skin: { ...skin, unit: restUnit(mesh) }, baked: hd });
       if ((mesh as THREE.SkinnedMesh).isSkinnedMesh) bodies.push(mesh as THREE.SkinnedMesh);
@@ -344,7 +346,7 @@ export function createCreatureModel(speciesId: string): CreatureModelHandle {
     mesh.frustumCulled = false;
   });
 
-  if (REALISTIC) growCoat(look.asset, bodies, family, skin, getQualitySettings().coatLayers);
+  if (skin) growCoat(look.asset, bodies, family, skin, getQualitySettings().coatLayers);
 
   const baseShadow = Math.max(0.3, fit.shadow);
   const shadowDisc = createContactShadow(baseShadow, baseShadow * 0.86);

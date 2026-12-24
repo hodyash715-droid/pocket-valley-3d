@@ -175,17 +175,19 @@ export function bakeCreatureOcclusion(root: THREE.Object3D): void {
 
 const coatCache = new WeakMap<THREE.BufferGeometry, Map<number, THREE.BufferGeometry | null>>();
 
-/** Which layers a distant coat keeps: every fourth first, then every second, then the rest. */
-function layerOrder(layers: number): number[] {
-  const order: number[] = [];
-  for (const [step, from] of [[4, 4], [4, 2], [2, 1]]) for (let l = from; l <= layers; l += step) order.push(l);
-  return order;
+/** How a coat is drawn: all of its layers, every second, or every fourth (farther away). */
+export type CoatDetail = 0 | 1 | 2;
+
+/** Picks how many layers of a coat are drawn next (its index holds the three choices one after the other). */
+export function setCoatDetail(coat: THREE.BufferGeometry, detail: CoatDetail): void {
+  const { start, count } = (coat.userData.coat as { start: number; count: number }[])[detail];
+  coat.setDrawRange(start, count);
 }
 
 /**
  * The furry part of a body repeated `layers` times (a multiple of four), each copy tagged with its
  * height in the coat (0..1]. `lengthOf` says how long the hair is on each palette square (0 = none).
- * Hair stays short round the eyes (eight numbers each, see creatureAnatomy.ts). Null when the mesh has no hair at all.
+ * Hair stays short round the eyes (eight numbers each, see creatureAnatomy.ts) and off the eyeballs ('lsEye'). Null when the mesh has no hair at all.
  */
 export function makeCoatGeometry(src: THREE.BufferGeometry, layers: number, lengthOf: (cell: string) => number, eyes: readonly number[] = []): THREE.BufferGeometry | null {
   const known = coatCache.get(src) ?? coatCache.set(src, new Map()).get(src)!;
@@ -194,6 +196,7 @@ export function makeCoatGeometry(src: THREE.BufferGeometry, layers: number, leng
   const pos = src.attributes.position as THREE.BufferAttribute;
   const nrm = src.attributes.normal as THREE.BufferAttribute;
   const uv = src.attributes.uv as THREE.BufferAttribute;
+  const ball = src.attributes.lsEye as THREE.BufferAttribute | undefined;
   const count = pos.count;
   // hair length by paint; and normals averaged over seams, so hard edges do not split the coat open
   const long = new Float32Array(count);
@@ -208,6 +211,8 @@ export function makeCoatGeometry(src: THREE.BufferGeometry, layers: number, leng
       const d = Math.hypot(pos.getX(i) - eyes[e], pos.getY(i) - eyes[e + 1], pos.getZ(i) - eyes[e + 2]) / eyes[e + 3];
       long[i] *= Math.min(1, Math.max(0.3, (d - 0.9) / 1.6));
     }
+    // eyeballs may share their paint with feathers
+    if (ball && ball.getX(i) ** 2 + ball.getY(i) ** 2 + ball.getZ(i) ** 2 > 0) long[i] = 0;
     const key = `${pos.getX(i).toFixed(4)},${pos.getY(i).toFixed(4)},${pos.getZ(i).toFixed(4)}`;
     let s = spots.get(key);
     if (s === undefined) {
@@ -237,7 +242,6 @@ export function makeCoatGeometry(src: THREE.BufferGeometry, layers: number, leng
   }
   const from = [...place.keys()];
   const m = from.length;
-  const order = layerOrder(layers);
   const geo = new THREE.BufferGeometry();
   for (const name of ['position', 'normal', 'uv', 'skinIndex', 'skinWeight']) {
     const a = src.attributes[name] as THREE.BufferAttribute | undefined;
@@ -251,17 +255,25 @@ export function makeCoatGeometry(src: THREE.BufferGeometry, layers: number, leng
   const grow = new Float32Array(m * layers * 3);
   const fur = new Float32Array(m * layers);
   const height = new Float32Array(m * layers);
-  const out = new Uint32Array(tris.length * layers);
   for (let l = 0; l < layers; l++) {
     for (let i = 0; i < m; i++) {
       const s = spot[from[i]];
       v.copy(sums[s]).normalize().toArray(grow, (l * m + i) * 3);
       // the coat thins out where it meets bare skin
       fur[l * m + i] = long[from[i]] * (bald[s] ? 0.4 : 1);
-      height[l * m + i] = order[l] / layers;
+      height[l * m + i] = (l + 1) / layers;
     }
-    for (let k = 0; k < tris.length; k++) out[l * tris.length + k] = tris[k] + l * m;
   }
+  // always from the tips down, so what the outer hair covers is not worked out for nothing
+  const out = new Uint32Array((tris.length * layers * 7) / 4);
+  const ranges: { start: number; count: number }[] = [];
+  let at = 0;
+  for (const step of [1, 2, 4]) {
+    const start = at;
+    for (let l = layers - 1; l >= 0; l -= step) for (const i of tris) out[at++] = i + l * m;
+    ranges.push({ start, count: at - start });
+  }
+  geo.userData.coat = ranges;
   geo.setAttribute('lsShellN', new THREE.BufferAttribute(grow, 3));
   geo.setAttribute('lsFur', new THREE.BufferAttribute(fur, 1));
   geo.setAttribute('lsShell', new THREE.BufferAttribute(height, 1));

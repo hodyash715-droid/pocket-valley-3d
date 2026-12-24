@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { hideTiles, SKIN_COAT, SKIN_COAT_END, SKIN_COAT_MATERIAL, SKIN_COMMON, SKIN_MATERIAL, SKIN_NORMAL, SKIN_VERT_BODY, SKIN_VERT_DECL, type CreatureSkin } from './creatureSkin';
+import { hideTiles, SKIN_COAT, SKIN_COAT_END, SKIN_COAT_LIGHT, SKIN_COAT_MATERIAL, SKIN_COAT_SKY, SKIN_COMMON, SKIN_MATERIAL, SKIN_NORMAL, SKIN_VERT_BODY, SKIN_VERT_DECL, type CreatureSkin } from './creatureSkin';
 
 /**
  * Realistic picture (computers only): materials for living things.
@@ -253,7 +253,7 @@ export function makeLivingMaterial(src: THREE.MeshStandardMaterial, opts: Living
   mat.metalness = 0;
   // a baked roughness map already holds the surface's own shine
   mat.roughness = baked ? 1 : hair ? FAMILIES.fur.rough : f.rough;
-  mat.sheen = hair ? 0.35 : f.sheen;
+  mat.sheen = hair ? 0 : f.sheen; // hair is drawn many times over: only what shows
   mat.sheenRoughness = f.sheenRough;
   mat.sheenColor.setRGB(1, 1, 1);
   // a hair of clear coat keeps the coat path compiled so eyes can be glossy on any creature
@@ -303,7 +303,8 @@ export function makeLivingMaterial(src: THREE.MeshStandardMaterial, opts: Living
       .replace('#include <color_fragment>', `#include <color_fragment>\n${hair ? SKIN_COAT : ''}`)
       .replace('#include <normal_fragment_maps>', skin ? SKIN_NORMAL : `#include <normal_fragment_maps>\n${FRAG_NORMAL}`)
       .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>\n${hair ? SKIN_COAT_MATERIAL : skin ? SKIN_MATERIAL : FRAG_MATERIAL}`)
-      .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>\n${FRAG_LIGHT}`)
+      .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>\n${hair ? SKIN_COAT_LIGHT : FRAG_LIGHT}`)
+      .replace('#include <lights_fragment_maps>', hair ? SKIN_COAT_SKY : '#include <lights_fragment_maps>')
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${FRAG_FILL}`)
       .replace('#include <dithering_fragment>', `#include <dithering_fragment>\n${hair ? SKIN_COAT_END : ''}`);
   };

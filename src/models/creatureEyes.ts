@@ -37,11 +37,12 @@ export function markBody(model: THREE.Object3D, asset: string): void {
 function markEye(geo: THREE.BufferGeometry, eye: readonly number[], out: Float32Array): boolean {
   const pos = geo.attributes.position as THREE.BufferAttribute;
   const [cx, cy, cz, r, fx, fy, fz, side] = eye;
-  // everything that lies on the ball...
+  // everything that lies on the ball (and the bead that some have for a pupil)...
+  const [near, far] = Math.abs(side) > 1 ? [0.5, 1.4] : [0.9, 1.08];
   const on = new Map<number, number>();
   for (let i = 0; i < pos.count; i++) {
     const d = Math.hypot(pos.getX(i) - cx, pos.getY(i) - cy, pos.getZ(i) - cz) / r;
-    if (d > 0.9 && d < 1.08) on.set(i, i);
+    if (d > near && d < far) on.set(i, i);
   }
   if (on.size < 100) return false;
   // ...except skin that only happens to touch it: that belongs to triangles that lead away
@@ -84,7 +85,7 @@ function markEye(geo: THREE.BufferGeometry, eye: readonly number[], out: Float32
     out[i * 4] = v.dot(x);
     out[i * 4 + 1] = v.dot(y);
     out[i * 4 + 2] = v.dot(f);
-    out[i * 4 + 3] = side;
+    out[i * 4 + 3] = Math.sign(side);
     count++;
   }
   return count > 0;

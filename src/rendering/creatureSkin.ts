@@ -47,7 +47,7 @@ export function loadCreatureHides(): Promise<void> {
     tex.magFilter = THREE.LinearFilter;
     tex.minFilter = THREE.LinearMipmapLinearFilter;
     tex.generateMipmaps = true;
-    tex.anisotropy = 8;
+    tex.anisotropy = 4;
     tex.needsUpdate = true;
     hideTiles.value = tex;
   })().catch((err) => {
@@ -114,13 +114,14 @@ float lsGrip = 0.0;   // how much hide there is here at all
 float lsWool = 0.0;   // fur, feathers, velvet: what catches light with a soft bloom
 float sq(float x) { return x * x; }
 
-// one tile laid on from three sides: slope of the relief in rest space, and its height
-vec4 lsLaid(vec3 p, vec3 w, float tile) {
-  vec3 x = texture(uLsHide, vec3(p.zy, tile)).rgb;
-  vec3 y = texture(uLsHide, vec3(p.xz, tile)).rgb;
-  vec3 z = texture(uLsHide, vec3(p.xy, tile)).rgb;
-  vec3 g = w.x * vec3(0.0, x.g - 0.5, x.r - 0.5) + w.y * vec3(y.r - 0.5, 0.0, y.g - 0.5) + w.z * vec3(z.r - 0.5, z.g - 0.5, 0.0);
-  return vec4(g, dot(w, vec3(x.b, y.b, z.b)));
+// one tile laid on from three sides: slope of the relief in rest space, and its height.
+// Most spots face one side only: sides that would hardly show are not read at all
+vec4 lsLaid(vec3 p, vec3 dx, vec3 dy, vec3 w, float tile) {
+  vec4 sum = vec4(0.0);
+  if (w.x > 0.0) { vec3 x = textureGrad(uLsHide, vec3(p.zy, tile), dx.zy, dy.zy).rgb; sum += w.x * vec4(0.0, x.g - 0.5, x.r - 0.5, x.b); }
+  if (w.y > 0.0) { vec3 y = textureGrad(uLsHide, vec3(p.xz, tile), dx.xz, dy.xz).rgb; sum += w.y * vec4(y.r - 0.5, 0.0, y.g - 0.5, y.b); }
+  if (w.z > 0.0) { vec3 z = textureGrad(uLsHide, vec3(p.xy, tile), dx.xy, dy.xy).rgb; sum += w.z * vec4(z.r - 0.5, z.g - 0.5, 0.0, z.b); }
+  return sum;
 }
 `;
 
@@ -210,7 +211,8 @@ vec3 lsFlat = normal;
   float rock = smoothstep(0.855, 0.875, rr);
   float coat = down_ * uLsCoated;
   float cap = down_ - coat;
-  vec3 w = pow(abs(vLsRestN), vec3(4.0));
+  vec3 w = vLsRestN * vLsRestN;
+  w = max(w * w - 0.03, 0.0);
   w /= w.x + w.y + w.z;
   float isSkin = step(0.5, soft + cap);
   float scaly = isSkin * uLsScaled * (1.0 - step(1e-4, R));
@@ -218,8 +220,11 @@ vec3 lsFlat = normal;
   float tile = coat > 0.5 ? 2.0 : isSkin > 0.5 ? (scaly > 0.5 ? 1.0 : 0.0) : 3.0;
   // tiles a metre, and how steep the relief is
   float often = tile > 2.5 ? 2.0 : scaly > 0.5 ? 3.6 : 2.0;
-  vec4 a = lsLaid(m * often, w, tile);
-  vec4 b = lsLaid(m * often * 3.3 + 0.37, w, tile);
+  vec4 a = lsLaid(m * often, mx * often, my * often, w, tile);
+  often *= 3.3;
+  // the finer copy only counts where it is large enough to see
+  vec4 b = a;
+  if (grip > 0.05 && length(mx) * often < 0.05) b = lsLaid(m * often + 0.37, mx * often, my * often, w, tile);
   if (coat < 0.5) {
     vec3 slope = (a.xyz * (scaly > 0.5 ? 1.1 : tile > 2.5 ? 2.4 : 2.1) + b.xyz * 0.8) * grip * uLsFold;
     lift += vec2(dot(slope, mx), dot(slope, my));
@@ -237,17 +242,19 @@ vec3 lsFlat = normal;
   normal = lsPerturb(seen, normal, lift, faceDirection);
   // ---- colour: no animal is one flat paint. Broad patches, a darker back, freckles, deep grooves
   float body = (1.0 - lsBall) * (1.0 - lsTooth) * smoothstep(0.34, 0.4, rr);
-  float broad = lsNoise(m * 2.6 + 3.1) * 0.65 + lsNoise(m * 6.3) * 0.35;
+  float broad = lsNoise(m * 3.1 + 3.1);
   float back = smoothstep(-0.35, 0.9, vLsRestN.y - vLsRestN.z * 0.35);
-  float fleck = smoothstep(0.60, 0.74, lsNoise(m * 17.0) * 0.6 + lsNoise(m * 7.0 + 5.0) * 0.4);
+  float fleck = smoothstep(0.62, 0.78, lsNoise(m * 13.0) * 0.8 + broad * 0.2);
   vec3 tint = mix(vec3(0.76, 0.80, 0.88), vec3(1.17, 1.08, 0.96), broad) * mix(1.08, 0.80, back);
   tint *= 1.0 - 0.32 * fleck * (0.35 + 0.65 * back) * (soft + cap + coat * 0.5);
   diffuseColor.rgb *= mix(vec3(1.0), tint, body);
   diffuseColor.rgb *= mix(1.0, mix(0.42, 1.12, lsCav), max(grip * 0.8, coat));
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722))), 0.1 * body);
   // teeth and claws: old ivory with a grain, darker where they were chewed on
-  float grain = lsNoise(m * vec3(60.0, 9.0, 60.0)) * 0.6 + lsNoise(m * 21.0) * 0.4;
-  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.05, 0.9, 0.66) * (0.6 + 0.6 * grain), lsTooth);
+  if (lsTooth > 0.0) {
+    float grain = lsNoise(m * vec3(60.0, 9.0, 60.0)) * 0.6 + lsNoise(m * 21.0) * 0.4;
+    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.05, 0.9, 0.66) * (0.6 + 0.6 * grain), lsTooth);
+  }
 }
 #endif
 `;
@@ -284,10 +291,24 @@ export const SKIN_MATERIAL = /* glsl */ `
 export const SKIN_COAT_MATERIAL = /* glsl */ `
 material.specularF90 = 0.2;
 material.specularColor *= 0.5;
-#ifdef USE_SHEEN
-material.sheenColor = material.diffuseColor * 0.7;
+`;
+/** Coat layers: soft light only, wrapped round the body and shining through at its edges. A dozen layers lie on each other here. */
+export const SKIN_COAT_LIGHT = /* glsl */ `
+void RE_Direct_Coat( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight ) {
+  float lit = max( 0.0, ( dot( geometryNormal, directLight.direction ) + 0.35 ) / 1.35 );
+  float back = pow( saturate( dot( geometryViewDir, -normalize( directLight.direction + geometryNormal * 0.45 ) ) ), 3.0 ) * uLsTrans;
+  reflectedLight.directDiffuse += directLight.color * material.diffuseColor * ( lit + back ) * RECIPROCAL_PI;
+}
+#undef RE_Direct
+#define RE_Direct RE_Direct_Coat
+`;
+/** Coat layers: the sky's light, without its mirror image. */
+export const SKIN_COAT_SKY = /* glsl */ `
+#if defined( USE_ENVMAP ) && defined( STANDARD ) && defined( ENVMAP_TYPE_CUBE_UV )
+iblIrradiance += getIBLIrradiance( geometryNormal );
 #endif
 `;
+
 /** Coat layers: single hairs would catch the contact shadows as black specks (see postfx.ts). */
 export const SKIN_COAT_END = `gl_FragColor.a = ${GRASS_ALPHA};`;
 
@@ -306,15 +327,17 @@ vec3 lsCoatM = vLsRest * uLsUnit;
   vec2 ux = sx ? dx.zy : sy ? dx.xz : dx.xy;
   vec2 uy = sx ? dy.zy : sy ? dy.xz : dy.xy;
   vec3 hair = textureGrad(uLsHide, vec3(uv * LAID, 2.0), ux * LAID, uy * LAID).rgb;
+  // the longest hair this spot could have: most of the outer layers end here
+  if (vLsFur < 0.1 || vLsShell > (0.55 + 0.53 * hair.g) * vLsFur) discard;
   // locks inside the tufts; hair lies along the body, so both are longer than they are wide
   vec3 lock = textureGrad(uLsHide, vec3(uv * LAID * 2.7 + 0.31, 2.0), ux * LAID * 2.7, uy * LAID * 2.7).rgb;
   float tuft = hair.g * 0.55 + lock.g * 0.45;
   // hairs a pixel: far away single hairs give way to whole locks, so nothing shimmers
   float many = smoothstep(0.35, 1.1, max(length(ux), length(uy)) * 112.0);
   float len = mix(hair.r * (0.55 + 0.6 * tuft), 0.12 + 0.95 * tuft, many) * vLsFur;
-  if (vLsFur < 0.1 || vLsShell > len) discard;
+  if (vLsShell > len) discard;
   float up = vLsShell / max(len, 0.05);
-  float broad = lsNoise(lsCoatM * 2.6 + 3.1) * 0.65 + lsNoise(lsCoatM * 6.3) * 0.35;
+  float broad = lsNoise(lsCoatM * 3.1 + 3.1);
   float back = smoothstep(-0.35, 0.9, vLsRestN.y - vLsRestN.z * 0.35);
   // seen edge on, light comes through the thin outer hair
   float rim = 1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition)));
