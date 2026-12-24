@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { NightLamp } from '../rendering/nightLight';
 import { groundPhotosReady } from '../rendering/pbrSurfaces';
 import { createRealisticWaterMaterial, registerWaterArea } from '../rendering/realisticWater';
 import type { AtmosphereState } from './atmosphere';
@@ -36,7 +37,7 @@ export interface RealisticIsle {
   prepare(): Promise<void>;
   readonly ready: boolean;
   /** Lanterns, and the hall's glowing ice, for the pool of real lights. Empty until it is ready. */
-  readonly lights: { warm: readonly THREE.Vector3[]; cold: readonly THREE.Vector3[] };
+  readonly lights: { warm: readonly THREE.Vector3[]; cold: readonly THREE.Vector3[]; windows: readonly NightLamp[] };
   show(on: boolean): void;
   applyAtmosphere(a: AtmosphereState): void;
   update(elapsed: number, actors: IsleActors): void;
@@ -75,6 +76,7 @@ function seaGeometry(): THREE.BufferGeometry {
 
 interface Built {
   lanterns: readonly THREE.Vector3[];
+  windows: readonly NightLamp[];
   applyAtmosphere(a: AtmosphereState): void;
   update(elapsed: number, actors: IsleActors): void;
   prepareFrame: RealisticIsle['prepareFrame'];
@@ -117,6 +119,7 @@ function build(group: THREE.Group): Built | null {
   const walkers = { hero: {}, ally: {}, foe: {} };
   return {
     lanterns: village.lanterns,
+    windows: village.windows,
     applyAtmosphere(a) {
       mountains.applyAtmosphere(a);
       isleLight.glow.value = a.lamps;
@@ -199,7 +202,7 @@ export function createRealisticIsle(): RealisticIsle {
       return built !== null;
     },
     get lights() {
-      return { warm: built?.lanterns ?? [], cold: built ? [[-10, 434], [10, 434], [-10, 448], [10, 448]].map(([x, z]) => new THREE.Vector3(x * 0.88, 2.4, z)) : [] };
+      return { warm: built?.lanterns ?? [], cold: built ? [[-10, 434], [10, 434], [-10, 448], [10, 448]].map(([x, z]) => new THREE.Vector3(x * 0.88, 2.4, z)) : [], windows: built?.windows ?? [] };
     },
     prepare() {
       job ??= (async () => {

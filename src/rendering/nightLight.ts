@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { castLampShadows, LAMP_SHADE_GLSL, lampShade, type FightLight, type StandingLamp } from './lampShadow';
+import { brightness, fallAt, NEAR, unblocked, wallsNear, type NightLamp, type Wall } from './nightLamps';
 
 /**
  * Computers: every lantern, window, brazier, crystal and stream of lava lights what stands round it, all at
@@ -8,34 +10,15 @@ import * as THREE from 'three';
  * much light of which colour arrives at each spot (walls already cast their shadows in it), a second one from
  * where it comes and how high the lamp hangs. The rule that reads them sits in three's own shader pieces, so
  * ground, walls, grass, people and creatures all follow it, each with its own way of catching light.
+ * Bodies that move are not in the pictures; lampShadow.ts adds their shadows.
  */
-export interface NightLamp {
-  x: number;
-  y: number;
-  z: number;
-  /** Linear colour times strength; 20 is a good street lamp. */
-  light: [number, number, number];
-  /** Metres after which nothing is left of it. */
-  reach: number;
-  /** 0 = steady, 1 = an open fire. */
-  flicker?: number;
-  /** A window: shines only to this side (unit vector on the ground). */
-  facing?: [number, number];
-}
-
-export interface Wall { x: number; z: number; w: number; d: number }
-
+export type { NightLamp } from './nightLamps';
 /** Metres to one cell of the pictures. */
 const CELL = 0.4;
 const COLUMNS = 512;
 /** The valley in the first rows, the island in the rest. */
 const ROWS = { valley: 520, isle: 248 };
 export type NightArea = keyof typeof ROWS;
-/** The walls of a house are met this far inside its collider, so that its own face stays lit. */
-const SKIN = 0.45;
-/** Keeps the spot right beside a lamp from burning out (square metres). */
-const NEAR = 1.8;
-
 const HEIGHT = ROWS.valley + ROWS.isle;
 const picture = (): THREE.DataTexture => {
   const t = new THREE.DataTexture(new Uint16Array(COLUMNS * HEIGHT * 4), COLUMNS, HEIGHT, THREE.RGBAFormat, THREE.HalfFloatType);
@@ -49,22 +32,28 @@ let way: THREE.DataTexture | null = null;
 // plain objects on purpose: three copies vectors for each material, but passes plain objects on as they are
 const now = { x: 0, y: 0, z: 0, w: 0 };
 const area = { x: 0, y: 0, z: 1, w: 1 };
-const places: Partial<Record<NightArea, { x: number; y: number }>> = {};
+const places: Partial<Record<NightArea, { x: number; y: number; lamps: StandingLamp[] }>> = {};
+let here: StandingLamp[] = [];
 
 /** Before the first material is built. */
 export function installNightLight(): void {
   sum = picture();
   way = picture();
   const lib = THREE.ShaderLib as unknown as Record<string, { uniforms: Record<string, { value: unknown }> }>;
-  for (const kind of ['physical', 'standard', 'lambert', 'phong']) Object.assign(lib[kind].uniforms, { uNight: { value: now }, uNightArea: { value: area }, uNightMaps: { value: [sum, way] } });
+  for (const kind of ['physical', 'standard', 'lambert', 'phong']) Object.assign(lib[kind].uniforms, { uNight: { value: now }, uNightArea: { value: area }, uNightMaps: { value: [sum, way, lampShade.picture] }, uLampShade: { value: lampShade.slots } });
   THREE.ShaderChunk.lights_pars_begin += /* glsl */ `
 #if defined( STANDARD ) || defined( LAMBERT ) || defined( PHONG )
   #define NIGHT_LIGHT
   uniform vec4 uNight;
   uniform vec4 uNightArea;
-  uniform sampler2D uNightMaps[ 2 ];
-#endif
+  uniform sampler2D uNightMaps[ 3 ];
+${LAMP_SHADE_GLSL}#endif
 `;
+  // the light over a fight is one of three's own
+  THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replace('getPointLightInfo( pointLight, geometryPosition, directLight );', `$&
+		#ifdef NIGHT_LIGHT
+		if ( uNight.w > 0.0 ) directLight.color *= fightShade( uNightMaps[ 2 ], cameraPosition + geometryPosition * mat3( viewMatrix ), cameraPosition + pointLight.position * mat3( viewMatrix ) );
+		#endif`);
   THREE.ShaderChunk.lights_fragment_begin += /* glsl */ `
 #if defined( NIGHT_LIGHT ) && defined( RE_Direct )
   if ( uNight.x > 0.0 ) {
@@ -82,42 +71,16 @@ export function installNightLight(): void {
       // 1 = all from one side, 0 = from all round
       float oneSided = clamp( length( nightWay.xy ) / sqrt( nightWay.w + 0.01 ), 0.0, 1.0 );
       directLight.direction = normalize( ( viewMatrix * vec4( nightWay.x, rise + 0.05, nightWay.y, 0.0 ) ).xyz );
-      directLight.color = falls * mix( 0.6, 1.0, oneSided );
+      float open = uNight.z > 0.0 ? lampShade( uNightMaps[ 2 ], nightAt, dot( nightSum.rgb, vec3( 0.3, 0.6, 0.1 ) ), uNight.z ) : 1.0;
+      directLight.color = falls * mix( 0.6, 1.0, oneSided ) * open;
       directLight.visible = true;
       RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
       // what the lit surroundings throw back
-      reflectedLight.indirectDiffuse += falls * ( 0.16 + 0.24 * ( 1.0 - oneSided ) ) * BRDF_Lambert( material.diffuseColor );
+      reflectedLight.indirectDiffuse += falls * ( 0.45 + 0.55 * open ) * ( 0.16 + 0.24 * ( 1.0 - oneSided ) ) * BRDF_Lambert( material.diffuseColor );
     }
   }
 #endif
 `;
-}
-
-/** How much of a lamp gets past the walls to a spot: 0..1, soft at the edge. */
-function unblocked(lx: number, lz: number, x: number, z: number, walls: readonly Wall[]): number {
-  if (!walls.length) return 1;
-  let through = 0;
-  for (const [jx, jz] of [[0.17, 0.06], [-0.06, 0.17], [-0.17, -0.06], [0.06, -0.17]]) {
-    const ax = lx + jx, az = lz + jz, dx = x - ax, dz = z - az;
-    let free = 1;
-    for (const w of walls) {
-      const hx = w.w / 2 - SKIN, hz = w.d / 2 - SKIN;
-      let t0 = 0, t1 = 1;
-      for (const [o, d, c, h] of [[ax, dx, w.x, hx], [az, dz, w.z, hz]]) {
-        if (Math.abs(d) < 1e-6) { if (Math.abs(o - c) > h) t1 = -1; continue; }
-        const p = (c - h - o) / d, q = (c + h - o) / d;
-        t0 = Math.max(t0, Math.min(p, q));
-        t1 = Math.min(t1, Math.max(p, q));
-      }
-      if (t0 >= t1) continue;
-      // a gate or a niche lies inside the outline of its house: light still gets a little way in
-      const deep = (t1 - t0) * Math.hypot(dx, dz);
-      free = Math.min(free, t1 > 0.999 ? Math.max(0, 1 - deep / 4) : 0);
-      if (free === 0) break;
-    }
-    through += free / 4;
-  }
-  return through;
 }
 
 /** Works out the light of all lamps of an area. Costs about a tenth of a second; call it once. */
@@ -128,18 +91,16 @@ export function bakeNightLight(place: NightArea, lamps: readonly NightLamp[], wa
   for (const l of lamps) box.expandByPoint(new THREE.Vector2(l.x, l.z));
   const x0 = (box.min.x + box.max.x) / 2 - (COLUMNS * CELL) / 2, z0 = (box.min.y + box.max.y) / 2 - (rows * CELL) / 2;
   const E = new Float32Array(COLUMNS * rows * 4), W = new Float32Array(COLUMNS * rows * 5);
+  const standing: StandingLamp[] = [];
   for (const l of lamps) {
-    const r = l.reach, bright = l.light[0] * 0.3 + l.light[1] * 0.6 + l.light[2] * 0.1;
-    const close = walls.filter((w) => Math.abs(w.x - l.x) < r + w.w / 2 && Math.abs(w.z - l.z) < r + w.d / 2 && !(Math.abs(w.x - l.x) < w.w / 2 - SKIN && Math.abs(w.z - l.z) < w.d / 2 - SKIN));
+    const r = l.reach, bright = brightness(l.light), close = wallsNear(l, walls);
+    standing.push({ lamp: l, bright, walls: close });
     const c0 = Math.max(0, Math.floor((l.x - r - x0) / CELL)), c1 = Math.min(COLUMNS - 1, Math.ceil((l.x + r - x0) / CELL));
     const r0 = Math.max(1, Math.floor((l.z - r - z0) / CELL)), r1 = Math.min(rows - 2, Math.ceil((l.z + r - z0) / CELL));
     for (let j = r0; j <= r1; j++)
       for (let i = c0; i <= c1; i++) {
         const x = x0 + (i + 0.5) * CELL, z = z0 + (j + 0.5) * CELL, dx = l.x - x, dz = l.z - z, d2 = dx * dx + dz * dz;
-        if (d2 >= r * r) continue;
-        const fade = (1 - (d2 * d2) / (r * r * r * r)) ** 2;
-        let e = fade / (d2 + NEAR);
-        if (l.facing) e *= Math.max(0, -(dx * l.facing[0] + dz * l.facing[1]) / Math.sqrt(d2 + 0.05));
+        const e = fallAt(l, x, z);
         if (e <= 0) continue;
         const k = (j * COLUMNS + i), w = e * bright;
         // from where: walls are left out here, or the edge of a shadow would mix with "nowhere"
@@ -156,7 +117,7 @@ export function bakeNightLight(place: NightArea, lamps: readonly NightLamp[], wa
     for (let c = 0; c < 4; c++) b[o + c] = half(w > 0 ? W[k * 5 + c] / w : 0);
   }
   sum.needsUpdate = way.needsUpdate = true;
-  places[place] = { x: x0, y: z0 - from * CELL };
+  places[place] = { x: x0, y: z0 - from * CELL, lamps: standing };
   showNightLight(place);
 }
 
@@ -164,6 +125,7 @@ export function bakeNightLight(place: NightArea, lamps: readonly NightLamp[], wa
 export function showNightLight(place: NightArea): void {
   const p = places[place];
   if (!p) return;
+  here = p.lamps;
   area.x = p.x;
   area.y = p.y;
   area.z = 1 / (COLUMNS * CELL);
@@ -174,4 +136,11 @@ export function showNightLight(place: NightArea): void {
 export function setNightLight(lamps: number, elapsed: number): void {
   now.x = lamps < 0.01 ? 0 : lamps;
   now.y = elapsed % 1000;
+}
+
+/** Every frame before the picture is drawn: the shadows of people and creatures near `focus` in the light of the lamps and of a fight. */
+export function shadeNightLight(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, focus: { x: number; z: number }, fight: FightLight | null, elapsed: number): void {
+  castLampShadows(renderer, scene, camera, now.x > 0 ? here : [], focus, fight, elapsed);
+  now.z = lampShade.used;
+  now.w = lampShade.fight;
 }

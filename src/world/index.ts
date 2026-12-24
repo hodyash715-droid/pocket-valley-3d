@@ -46,7 +46,7 @@ import { lampHalos } from './town/halos';
 import { townLight } from './town/surfaces';
 import { createDuel } from './duel';
 import { stage } from '../models/people/person';
-import { bakeNightLight, setNightLight, showNightLight, type NightLamp } from '../rendering/nightLight';
+import { bakeNightLight, setNightLight, shadeNightLight, showNightLight, type NightLamp } from '../rendering/nightLight';
 import { aimSightline } from '../rendering/sightline';
 import { isTouchDevice, STICK_RUN, touchStick } from '../input/touch';
 import { buildEasternRegions } from './regions';
@@ -552,7 +552,7 @@ export function createOverworld(
   /** The latest blow: how bright, where and which colour. */
   const blow = { power: 0, at: new THREE.Vector3(), tint: new THREE.Color() };
   /** Between blows the same light hangs over a night fight like moonlight through a gap in the clouds. */
-  const moonPool = { power: 0, at: new THREE.Vector3() };
+  const moonPool = { power: 0, at: new THREE.Vector3(), side: 0 };
   const MOON_POOL = new THREE.Color(0xc9d8ff);
   let punchApplied = 0;
   let battleBulk = 1;
@@ -1999,7 +1999,12 @@ export function createOverworld(
           isleFurnished = true;
           lamps.add(realIsle.lights.warm);
           lamps.add(realIsle.lights.cold, 0x86d2ff);
-          if (town) bakeNightLight('isle', [...realIsle.lights.warm.map((p) => lantern(p)), ...realIsle.lights.cold.map((p) => lantern(p, [6, 14, 24]))], WORLD_LAYOUT.colliders.filter((c) => c.z > 300 && c.w > 4));
+          if (town) {
+            const { warm, cold, windows } = realIsle.lights;
+            const shining = [...warm.map((p) => lantern(p)), ...cold.map((p) => lantern(p, [6, 14, 24])), ...windows];
+            bakeNightLight('isle', shining, WORLD_LAYOUT.colliders.filter((c) => c.z > 300 && c.w > 4));
+            realIsle.group.add(lampHalos(shining, townLight.glow));
+          }
           for (const [x, z] of ISLE_LAMP_POSTS) staticAabbs.push({ x, z, w: 0.3, d: 0.3 });
         }
         showValley(!real);
@@ -2115,11 +2120,16 @@ export function createOverworld(
         blow.power *= Math.exp(-13 * dt);
         if (blow.power < 0.05) blow.power = 0;
         const night = field.focus ? THREE.MathUtils.clamp(1 - atmosphere.state.daylight * 1.6, 0, 1) : 0;
-        moonPool.power += (night * 58 - moonPool.power) * (1 - Math.exp(-2.2 * dt));
+        moonPool.power += (night * 74 - moonPool.power) * (1 - Math.exp(-2.2 * dt));
         if (moonPool.power < 0.05) moonPool.power = 0;
         if (field.focus) {
-          const f = field.focus, away = Math.max(0.5, Math.hypot(camera.position.x - f.x, camera.position.z - f.z));
-          moonPool.at.set(f.x + ((camera.position.x - f.x) / away) * 2.6, f.y + 5.4, f.z + ((camera.position.z - f.z) / away) * 2.6);
+          // it stands to the side and a little behind the fighters, so that their shadows lie across the ground towards the viewer;
+          // it stays where it is while the camera moves, and only comes along when it would end up in front or right behind
+          const f = field.focus, look = Math.atan2(camera.position.x - f.x, camera.position.z - f.z);
+          const off = Math.atan2(Math.sin(moonPool.side - look), Math.cos(moonPool.side - look));
+          const good = Math.sign(off || 1) * THREE.MathUtils.clamp(Math.abs(off), 1.65, 2.3);
+          moonPool.side = look + (moonPool.power === 0 ? good : off + (good - off) * (1 - Math.exp(-2.4 * dt)));
+          moonPool.at.set(f.x + Math.sin(moonPool.side) * 3.9, f.y + 4.9, f.z + Math.cos(moonPool.side) * 3.9);
         }
         const share = blow.power / Math.max(0.001, blow.power + moonPool.power * 0.25);
         impactLight.position.lerpVectors(moonPool.at, blow.at, share);
@@ -2335,6 +2345,7 @@ export function createOverworld(
       town?.update(camera.position, elapsed);
       if (town?.group.visible) regions.clouds?.update(camera.position, elapsed);
       realIsle?.prepareFrame(renderer, camera, at, !!field.focus, elapsed, wetUniform.value);
+      if (town) shadeNightLight(renderer, scene, camera, at, impactLight, elapsed);
     },
 
     dispose(): void {

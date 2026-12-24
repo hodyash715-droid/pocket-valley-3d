@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { NightLamp } from '../../rendering/nightLight';
 import { getSurfaceTextures } from '../../rendering/pbrSurfaces';
 import { fbm, ISLE_LAMP_POSTS, seeded, smooth } from './land';
 import { ISLE_NOISE, isleLight, SNOW_COLOUR, SNOW_HEX } from './snow';
@@ -253,13 +254,16 @@ export function paneMaterial(): THREE.MeshStandardMaterial {
 
 const V = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z);
 
-export interface Village { group: THREE.Group; update(elapsed: number): void; lanterns: THREE.Vector3[]; dispose(): void }
+export interface Village { group: THREE.Group; update(elapsed: number): void; lanterns: THREE.Vector3[]; windows: NightLamp[]; dispose(): void }
 
 /** Where lanterns hang; the world's lamp lights use the same places. */
 export const ISLE_LANTERNS: readonly [number, number, number][] = [
   [-9.35, 2.18, 377.25], [12.65, 2.18, 377.25], // by the cabin doors
   [-1.75, 2.3, 363.4], [5.75, 2.3, 353.4], // on the landing stage
 ];
+
+/** The fire in the hearth shines out through every window: `size` = square metres of glass. */
+const shiningWindow = (x: number, y: number, z: number, facing: [number, number], size: number): NightLamp => ({ x, y, z, light: [23 * size, 10.2 * size, 2.9 * size], reach: 9, facing, flicker: 0.35 });
 
 /** A log cabin 6 m wide with its door to the south (+z). */
 function cabin(b: Builder, panes: Builder, ice: { x: number; y: number; z: number; r: number; l: number }[], x: number, z: number, sign: number, medic: boolean, seed: number): void {
@@ -676,6 +680,10 @@ export function createVillage(ice: THREE.Material): Village {
   geos.push(smoke.geometry);
   return {
     group,
+    windows: [
+      ...[-11, 11].flatMap((x) => [-1.65, 1.65].map((dx) => shiningWindow(x + dx, 1.57, 374.4 + 2.4, [0, 1], 0.75))),
+      ...[-1, 1].map((s) => shiningWindow(8.75 + s * 1.06, 1.62, 351.2, [s, 0], 0.42)),
+    ],
     lanterns: [...ISLE_LANTERNS.map(([x, y, z]) => V(x, y, z)), ...ISLE_LAMP_POSTS.map(([x, z]) => V(x + (x < 0 ? 0.52 : -0.52), 2.1, z))],
     update() {
       flame.emissiveIntensity = 0.55 + isleLight.glow.value * 3.0;

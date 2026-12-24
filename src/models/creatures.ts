@@ -6,6 +6,7 @@ import { applyGlowWhite, collectGlowMaterials, createContactShadow } from './mat
 import { addOutline, applyToonShading } from './toon';
 import { REALISTIC } from '../rendering/quality';
 import { creatureFamily, makeLivingMaterial } from '../rendering/livingSurfaces';
+import { throwsLampShadow, throwsNoLampShadow } from '../rendering/lampShadow';
 import { bakeCreatureOcclusion, makeShellGeometry } from '../rendering/creatureDetail';
 
 /**
@@ -312,6 +313,7 @@ export function createCreatureModel(speciesId: string): CreatureModelHandle {
   const baseShadow = Math.max(0.3, fit.shadow);
   const shadowDisc = createContactShadow(baseShadow, baseShadow * 0.86);
   group.add(shadowDisc);
+  if (REALISTIC) throwsLampShadow(group);
 
   const glowEntries = collectGlowMaterials(model);
   // Ink outline, added after the glow list so flashes only touch the real materials.
@@ -535,6 +537,7 @@ export function createCreatureModel(speciesId: string): CreatureModelHandle {
   const dispose = (): void => {
     if (disposed) return;
     disposed = true;
+    throwsNoLampShadow(group);
     mixer.stopAllAction();
     mixer.uncacheRoot(model);
     group.removeFromParent();

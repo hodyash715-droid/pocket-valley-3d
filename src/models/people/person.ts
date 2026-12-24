@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Motion, Motions, PersonMesh, PersonPart } from './files';
 import { personMaterial, type PersonDyes } from './materials';
 import { PoseMixer } from './pose';
+import { throwsLampShadow, throwsNoLampShadow } from '../../rendering/lampShadow';
 
 export type Gesture = 'interact' | 'cheer' | 'throw' | 'land' | 'use' | 'flinch' | 'command' | 'call' | 'slump';
 
@@ -127,12 +128,21 @@ export class Person {
     }
     if (p.fur) add(p.fur, personMaterial('hair', { colour: p.strands }, { hair: p.furColour }));
     this.bodies[0].mesh.onBeforeRender = (_renderer, _scene, camera) => {
+      if (camera.userData.lampShadow) return;
       this.seen = 3;
       const lens = camera as THREE.PerspectiveCamera;
       eye.setFromMatrixPosition(camera.matrixWorld);
       const distance = eye.distanceTo(here.setFromMatrixPosition(this.root.matrixWorld)) * (lens.isPerspectiveCamera ? Math.tan((lens.fov * Math.PI) / 360) / 0.414 : 1);
       this.level = distance < LEVEL_AT[0] ? 0 : distance < LEVEL_AT[1] ? 1 : 2;
     };
+    throwsLampShadow(this.root, (ball) => {
+      const size = this.root.getWorldScale(eye).y;
+      ball.center.setFromMatrixPosition(this.root.matrixWorld).y += 0.95 * size;
+      ball.radius = 1.12 * size;
+    }, (on) => {
+      const level = this.seen > 0 ? this.level : 2;
+      for (const b of this.bodies) b.mesh.geometry = b.levels[Math.min(on ? Math.max(1, level) : level, b.levels.length - 1)];
+    });
   }
 
   play(kind: Gesture): void {
@@ -239,6 +249,7 @@ export class Person {
   }
 
   dispose(): void {
+    throwsNoLampShadow(this.root);
     this.root.removeFromParent();
     this.skeleton.dispose();
     for (const b of this.bodies) (b.mesh.material as THREE.Material).dispose();
