@@ -341,6 +341,8 @@ export interface CreatureModelHandle {
   triggerHit(): void;
   /** Battle body language: forward lean and sideways roll (radians) plus squash (+) or stretch (-). */
   setBody?(pitch: number, roll: number, squash: number): void;
+  /** Computers: who the creature is watching (world place of their face), and whether it expects a blow. */
+  setFocus?(target: THREE.Vector3 | null, alert?: boolean): void;
   setGlowWhite(amount: number): void; // 0..1 for evolution morph & hit flash
   update(dt: number, elapsed: number): void;
   dispose(): void;

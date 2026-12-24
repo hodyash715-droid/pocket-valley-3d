@@ -409,6 +409,7 @@ export function createFieldBattle(
     };
   }
 
+  const gazeAt = new THREE.Vector3();
   function retire(f: Fighter, withRecallFlash = false) {
     if (withRecallFlash) {
       spawnFlash(f.pos, 0xff5555);
@@ -836,7 +837,7 @@ export function createFieldBattle(
 
   function faint(f: Fighter) {
     phase = 'faint';
-    until = clock + 0.85;
+    until = clock + (REALISTIC ? 1.45 : 0.85); // there it falls, lies still and goes to dust
     // Finishing blow: a beat of slow motion while the camera closes in on the fallen creature
     fainting = f;
     sigHold = null;
@@ -1846,6 +1847,12 @@ export function createFieldBattle(
       f.ring.material.opacity = f === selected ? 0.95 : f === foe ? 0.8 : 0.38;
       f.ring.scale.setScalar(f === selected ? 1.2 + 0.07 * Math.sin(clock * 5.2) : f === foe ? 1.25 : 0.8);
       if (phase === 'end' && f !== foe && f.mon.currentHp > 0) f.model.setAnim('celebrate');
+      if (REALISTIC) {
+        // eyes on the opponent, and ready for it
+        const rival = f === foe ? (selected ?? allies[0]) : foe;
+        const seen = !!rival && rival.mon.currentHp > 0 && rival.model.group.visible && phase !== 'evolve' && phase !== 'end';
+        f.model.setFocus?.(seen ? gazeAt.copy(rival.pos).setY(rival.pos.y + 0.75 * rival.dyn.bulk) : null, phase === 'fight');
+      }
       f.model.update(dt, clock);
     }
 

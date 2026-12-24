@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { hideTiles, SKIN_COAT, SKIN_COAT_END, SKIN_COAT_LIGHT, SKIN_COAT_MATERIAL, SKIN_COAT_SKY, SKIN_COMMON, SKIN_MATERIAL, SKIN_NORMAL, SKIN_VERT_BODY, SKIN_VERT_DECL, type CreatureSkin } from './creatureSkin';
+import { hideTiles, SKIN_COAT, SKIN_COAT_END, SKIN_COAT_LIGHT, SKIN_COAT_MATERIAL, SKIN_COAT_SKY, SKIN_COAT_SWAY, SKIN_COMMON, SKIN_EMBER, SKIN_GONE, SKIN_MATERIAL, SKIN_NORMAL, SKIN_VERT_BODY, SKIN_VERT_DECL, type CreatureSkin } from './creatureSkin';
 
 /**
  * Realistic picture (computers only): materials for living things.
@@ -292,6 +292,9 @@ export function makeLivingMaterial(src: THREE.MeshStandardMaterial, opts: Living
       uLsIris: { value: skin.iris },
       uLsIrisInner: { value: skin.irisInner },
       uLsLid: { value: skin.lid },
+      uLsSway: { value: skin.sway },
+      uLsWind: { value: skin.wind },
+      uLsGone: { get value() { return skin.gone[0]; } },
     });
   }
   mat.userData.living = uniforms;
@@ -300,10 +303,12 @@ export function makeLivingMaterial(src: THREE.MeshStandardMaterial, opts: Living
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${VERT_DECL}${skin ? SKIN_VERT_DECL : ''}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n${VERT_BODY}${skin ? SKIN_VERT_BODY : ''}`)
+      .replace('#include <skinning_vertex>', `#include <skinning_vertex>\n${hair ? SKIN_COAT_SWAY : ''}`)
       .replace('#include <defaultnormal_vertex>', `#include <defaultnormal_vertex>\n${VERT_NORMAL}`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${FRAG_COMMON}${skin ? SKIN_COMMON : ''}`)
-      .replace('#include <color_fragment>', `#include <color_fragment>\n${hair ? SKIN_COAT : ''}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>\n${skin ? SKIN_GONE : ''}${hair ? SKIN_COAT : ''}`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${skin ? SKIN_EMBER : ''}`)
       .replace('#include <normal_fragment_maps>', skin ? SKIN_NORMAL : `#include <normal_fragment_maps>\n${FRAG_NORMAL}`)
       .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>\n${hair ? SKIN_COAT_MATERIAL : skin ? SKIN_MATERIAL : FRAG_MATERIAL}`)
       .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>\n${hair ? SKIN_COAT_LIGHT : FRAG_LIGHT}`)
@@ -311,6 +316,6 @@ export function makeLivingMaterial(src: THREE.MeshStandardMaterial, opts: Living
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${FRAG_FILL}`)
       .replace('#include <dithering_fragment>', `#include <dithering_fragment>\n${hair ? SKIN_COAT_END : ''}`);
   };
-  mat.customProgramCacheKey = () => `living-v3${skin ? (hair ? '-coat' : '-skin') : ''}`;
+  mat.customProgramCacheKey = () => `living-v4${skin ? (hair ? '-coat' : '-skin') : ''}`;
   return mat;
 }

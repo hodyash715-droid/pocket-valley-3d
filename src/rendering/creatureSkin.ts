@@ -74,11 +74,19 @@ export interface CreatureSkin {
   iris: THREE.Color;
   irisInner: THREE.Color;
   lid: THREE.Color;
+  /** Hair: how far the tips lean (mesh units) and the time; the wind's push; and how far the body has gone to dust (0..1). */
+  sway: Float32Array;
+  wind: Float32Array;
+  gone: Float32Array;
 }
 
 export const SKIN_VERT_DECL = /* glsl */ `
 attribute vec4 lsEye;
 attribute float lsWear;
+#ifdef LS_SHELL
+uniform vec4 uLsSway;
+uniform vec3 uLsWind;
+#endif
 varying vec4 vLsEye;
 varying vec3 vLsRestN;
 varying float vLsWear;
@@ -89,7 +97,35 @@ vLsRestN = normal;
 vLsWear = lsWear;
 `;
 
+/** After the skeleton has placed the hair: tips trail behind the body and ripple in the wind. */
+export const SKIN_COAT_SWAY = /* glsl */ `
+#ifdef LS_SHELL
+{
+  float give = lsFur * lsShell * lsShell;
+  vec3 at = position * (0.075 / uLsFurLen);
+  float wave = 0.5 + 0.5 * sin(dot(at, vec3(5.1, 7.3, 4.3)) - uLsSway.w * 3.4) * (0.6 + 0.4 * sin(dot(at, vec3(-13.0, 9.0, 11.0)) + uLsSway.w * 5.3));
+  transformed += (uLsSway.xyz * (0.8 + 0.4 * wave) + uLsWind * wave * 1.6) * give;
+}
+#endif
+`;
+
+/** A beaten creature goes to dust: grain by grain, glowing where it lets go. */
+export const SKIN_GONE = /* glsl */ `
+float lsEmber = 0.0;
+if (uLsGone > 0.0) {
+  vec3 grain = vLsRest * uLsUnit;
+  float edge = uLsGone * 1.25 - 0.12;
+  float left = lsNoise(grain * 9.0) * 0.6 + lsNoise(grain * 31.0) * 0.4 - edge;
+  if (left < 0.0) discard;
+  lsEmber = (1.0 - smoothstep(0.0, 0.13, left)) * smoothstep(0.0, 0.1, uLsGone);
+}
+`;
+export const SKIN_EMBER = /* glsl */ `
+totalEmissiveRadiance += lsEmber * lsEmber * mix(uLsIrisInner, vec3(1.0, 0.92, 0.8), 0.45) * 1.7;
+`;
+
 export const SKIN_COMMON = /* glsl */ `
+uniform float uLsGone;
 precision highp sampler2DArray;
 varying vec4 vLsEye;
 varying vec3 vLsRestN;

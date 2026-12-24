@@ -6,6 +6,7 @@ import { wildLevelBonus } from '../systems/journey';
 import type { CreatureModelHandle, GrassPatchDefinition } from '../types/game';
 import type { ModelsAndVfxContract } from '../types/modules';
 import { getGroundHeight } from './terrain';
+import { REALISTIC } from '../rendering/quality';
 
 export function fitFieldModel(model: CreatureModelHandle) {
   if (model.group.userData.fitted) return; // real models are already normalised to field size
@@ -32,10 +33,14 @@ export interface Roamer {
   age: number;
   /** Seconds of running away from trainers who are about to duel here. */
   flight?: number;
+  /** Computers: metres a second right now, and whether it is standing about. */
+  pace?: number;
+  resting?: boolean;
 }
 
 export function createWildlife(scene: THREE.Scene, models: ModelsAndVfxContract, free: (x:number,z:number)=>boolean) {
   const habitats = WORLD_LAYOUT.grassPatches.map(patch => ({patch, wait: 0, warm: 0, animal: null as Roamer | null}));
+  const face = new THREE.Vector3();
   function release(h: typeof habitats[number]) {
     if (!h.animal) return;
     h.animal.model.group.removeFromParent();
@@ -58,7 +63,38 @@ export function createWildlife(scene: THREE.Scene, models: ModelsAndVfxContract,
     g.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt * 14);
     if (a.flight! < 0.3) g.scale.multiplyScalar(Math.max(0.01, 1 - dt * 6)); // lost from sight in the grass
     a.model.setAnim('walk');
+    a.model.setFocus?.(null);
     a.model.update(dt * 2, time);
+  }
+  /** Computers: strolls, stops to look round, sniffs, and watches whoever comes near before it turns to them. */
+  function live(h: typeof habitats[number], dt: number, time: number, player: THREE.Vector3) {
+    const a = h.animal!, p = h.patch, g = a.model.group, pos = g.position;
+    const watching = pos.distanceTo(player) < 5.5;
+    if ((a.turn -= dt) <= 0) {
+      a.resting = !a.resting && Math.random() < 0.7;
+      a.turn = a.resting ? 2.5 + Math.random() * 4.5 : 1.8 + Math.random() * 3;
+      if (!a.resting) a.angle = g.rotation.y + (Math.random() - 0.5) * 3.6;
+    }
+    const heading = watching ? Math.atan2(player.x - pos.x, player.z - pos.z) : a.angle;
+    const off = Math.atan2(Math.sin(heading - g.rotation.y), Math.cos(heading - g.rotation.y));
+    // the head goes first; the body follows only when that is not enough
+    if (watching ? Math.abs(off) > 0.7 : !a.resting) g.rotation.y += THREE.MathUtils.clamp(off * 3.2, -2.4, 2.4) * dt;
+    const want = watching || a.resting ? 0 : 0.92 * Math.max(0.25, 1 - Math.abs(off) * 0.6);
+    a.pace = (a.pace ?? 0) + (want - (a.pace ?? 0)) * (1 - Math.exp(-(want ? 3 : 5) * dt));
+    if (a.pace > 0.02) {
+      const x = pos.x + Math.sin(g.rotation.y) * dt * a.pace, z = pos.z + Math.cos(g.rotation.y) * dt * a.pace;
+      if (Math.abs(x - p.x) < p.w * 0.43 && Math.abs(z - p.z) < p.d * 0.43 && free(x, z)) pos.set(x, getGroundHeight(x, z), z);
+      else {
+        // the edge of its patch: back towards the middle
+        a.angle = Math.atan2(p.x - pos.x, p.z - pos.z) + (Math.random() - 0.5);
+        a.resting = false;
+        a.turn = 2;
+        a.pace *= 0.5;
+      }
+    }
+    a.model.setAnim(a.pace > 0.06 ? 'walk' : 'idle');
+    a.model.setFocus?.(watching ? face.copy(player).setY(player.y + 1.5) : null);
+    a.model.update(dt, time);
   }
   return {
     /** Everyone within `r` metres of a coming duel takes to their heels. */
@@ -109,6 +145,10 @@ export function createWildlife(scene: THREE.Scene, models: ModelsAndVfxContract,
           continue;
         }
         a.age += dt;
+        if (REALISTIC) {
+          live(h, dt, time, player);
+          continue;
+        }
         const g = a.model.group, pos = g.position;
         const watching = pos.distanceTo(player) < 5.5;
         if ((a.turn-=dt)<=0) {

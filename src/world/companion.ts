@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { CreatureModelHandle } from '../types/game';
 import type { ModelsAndVfxContract } from '../types/modules';
 import { getGroundHeight } from './terrain';
+import { REALISTIC } from '../rendering/quality';
 
 // Follow the trainer's actual path around corners and over ledges.
 // The queue contains only the last stride, sampled by distance, not frame count.
@@ -12,6 +13,9 @@ export function createCompanion(scene: THREE.Scene, models: ModelsAndVfxContract
   let model: CreatureModelHandle | null = null;
   let size = 1;
   const target = new THREE.Vector3();
+  const face = new THREE.Vector3();
+  let waited = 0;
+  let turning = false;
   const reset = () => { path.length = 0; };
   const dispose = () => {
     model?.group.removeFromParent();
@@ -74,6 +78,15 @@ export function createCompanion(scene: THREE.Scene, models: ModelsAndVfxContract
         g.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-18 * dt));
       }
       g.position.copy(target);
+      if (REALISTIC) {
+        // left standing, it looks at the trainer, and turns round when they are behind it
+        waited = walking ? 0 : waited + dt;
+        const off = Math.atan2(player.x - target.x, player.z - target.z) - g.rotation.y;
+        const wide = Math.atan2(Math.sin(off), Math.cos(off));
+        turning = waited > 0.9 && Math.abs(wide) > (turning ? 0.35 : 1.15);
+        if (turning) g.rotation.y += THREE.MathUtils.clamp(wide * 3, -2.6, 2.6) * dt;
+        model.setFocus?.(waited > 0.35 ? face.copy(player).setY(player.y + 1.5) : null);
+      }
       // Tuck away on tight reversals so the trainer remains visible.
       const separation = Math.hypot(player.x - target.x, player.z - target.z);
       g.scale.setScalar(size * THREE.MathUtils.smoothstep(separation, 0.38, 1.32));

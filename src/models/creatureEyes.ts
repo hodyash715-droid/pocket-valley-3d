@@ -120,6 +120,9 @@ export function creatureSkin(asset: string, type: string, fold: number): Creatur
     iris: new THREE.Color(...rim),
     irisInner: new THREE.Color(...inner),
     lid: new THREE.Color(a.lid ?? 0x808080),
+    sway: new Float32Array(4),
+    wind: new Float32Array(3),
+    gone: new Float32Array(1),
   };
 }
 
@@ -134,6 +137,8 @@ export interface EyeMood {
   shut: number;
   /** 0 day .. 1 night: pupils widen. */
   dark: number;
+  /** What the head could not turn far enough for (radians): left, down. */
+  gaze?: { x: number; y: number };
 }
 
 /** Drives one creature's eyes; call `update` every frame. */
@@ -176,8 +181,8 @@ export function createEyeLife(skin: CreatureSkin): { update(dt: number, mood: Ey
       const lower = LOWER - 0.12 * temper;
       eyeLive[0] = -lower * 0.55 + (upper + lower * 0.55) * open;
       eyeLive[1] = lower * (0.55 + 0.45 * open);
-      eyeLive[2] = gx;
-      eyeLive[3] = gy;
+      eyeLive[2] = gx + (mood.gaze?.x ?? 0);
+      eyeLive[3] = gy - (mood.gaze?.y ?? 0);
       eyeLook[0] = 0.1 + 0.34 * temper;
       eyeLook[1] = pupil;
     },

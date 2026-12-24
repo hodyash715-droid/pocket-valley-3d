@@ -65,6 +65,7 @@ import { toonRimUniform } from '../models/toon';
 import { livingFillUniform } from '../rendering/livingSurfaces';
 import { lensEvents } from '../rendering/battleLens';
 import { REALISTIC, getQualitySettings, onQualityChange } from '../rendering/quality';
+import { creatureWind } from '../models/creatureMotion';
 import { dressEnergy, Energy, energyCard } from '../vfx/realEnergy';
 import { dressDust, dustCard, matterLight } from '../vfx/realMatter';
 import { createRealisticBackdrop } from './realisticBackdrop';
@@ -1866,6 +1867,7 @@ export function createOverworld(
       if (!field.focus) {
         companion.update(companionOut ? lead?.speciesId : undefined, field.player, playerFacing, dt, elapsed);
         const air = atmosphere.state;
+        creatureWind.force = 0.011 + 0.02 * air.fall;
         wildlife.update(dt, elapsed, field.player, {
           night: isNightHour(air.hour),
           wet: air.precipitation === 'rain' && air.fall > 0.3,

@@ -11,6 +11,7 @@ import { bakeCreatureOcclusion, makeCoatGeometry, setCoatDetail } from '../rende
 import { creatureHidesReady, type CreatureSkin } from '../rendering/creatureSkin';
 import { CREATURE_ANATOMY } from './creatureAnatomy';
 import { createEyeLife, creatureSkin, markBody } from './creatureEyes';
+import { createCreatureMotion } from './creatureMotion';
 
 /**
  * Creatures are rigged, hand-animated models (see CREDITS.md). Three body plans share three
@@ -412,21 +413,41 @@ export function createCreatureModel(speciesId: string): CreatureModelHandle {
   // Stagger idles so a herd does not breathe in unison.
   const phase = Math.random() * 10;
 
-  fadeTo(idle, 0);
-  if (idle) idle.time = (phase % 1) * idle.getClip().duration;
+  // computers: steps that fit the ground covered, weight, attention and everything that hangs loose
+  const motion = skin
+    ? createCreatureMotion({
+        kind: look.rig,
+        group,
+        rigRoot,
+        model,
+        body: bodies[0],
+        mixer,
+        clips: { idle, walk: look.rig === 'flying' ? null : action('Walk') ?? walk, run: look.rig === 'blob' ? null : walk, celebrate },
+        size: k,
+        sway: skin.sway,
+        wind: skin.wind,
+        gone: skin.gone,
+      })
+    : null;
+  if (!motion) {
+    fadeTo(idle, 0);
+    if (idle) idle.time = (phase % 1) * idle.getClip().duration;
+  }
 
   const triggerAttack = (style: CreatureAttackStyle = 'melee'): void => {
     attackTimer = ATTACK_DURATION;
     temper = 1.6;
     attackLunge = LUNGE[style];
     const clip = style === 'ranged' ? ranged : style === 'boost' ? boost : attack;
-    fadeTo(clip, 0.06, fitSpeed(clip, ATTACK_DURATION + 0.16), true);
+    if (motion) motion.strike(clip, ATTACK_DURATION + 0.16, attackLunge, style);
+    else fadeTo(clip, 0.06, fitSpeed(clip, ATTACK_DURATION + 0.16), true);
   };
 
   const triggerHit = (): void => {
     hitTimer = HIT_DURATION;
     temper = 1.6;
-    if (animState !== 'faint') fadeTo(hit, 0.05, fitSpeed(hit, HIT_DURATION + 0.1), true);
+    if (motion) motion.flinch(hit, HIT_DURATION + 0.1);
+    else if (animState !== 'faint') fadeTo(hit, 0.05, fitSpeed(hit, HIT_DURATION + 0.1), true);
   };
 
   const setAnim = (state: CreatureAnimState): void => {
@@ -437,9 +458,13 @@ export function createCreatureModel(speciesId: string): CreatureModelHandle {
     else if (state === 'faint') {
       if (previous !== 'faint') {
         faintProgress = 0;
-        fadeTo(faint, 0.08, fitSpeed(faint, FAINT_DURATION * 0.75), true);
+        if (motion) motion.fall(faint);
+        else fadeTo(faint, 0.08, fitSpeed(faint, FAINT_DURATION * 0.75), true);
       }
-    } else faintProgress = 0;
+    } else {
+      faintProgress = 0;
+      motion?.rise();
+    }
     if (state !== 'evolve') evolveTime = 0;
   };
 
@@ -459,6 +484,7 @@ export function createCreatureModel(speciesId: string): CreatureModelHandle {
     bodyPitch = pitch;
     bodyRoll = roll;
     bodySquash = squash;
+    motion?.setBody(pitch, roll, squash);
   };
 
   const update = (dt: number, elapsed: number): void => {
@@ -480,97 +506,107 @@ export function createCreatureModel(speciesId: string): CreatureModelHandle {
       // Crisp double-pulse white hit flash
       hitFlashWhite =
         hitProgress < 0.25 ? 0.6 : hitProgress < 0.45 ? 0.18 : hitProgress < 0.68 ? 0.42 : Math.max(0, (1 - hitProgress) * 0.9);
-      if (REALISTIC) hitFlashWhite *= 0.12; // a real body does not turn to plaster
+      if (REALISTIC) hitFlashWhite *= 0.05; // a real body does not turn to plaster
       if (hitTimer === 0 && animState === 'hit') animState = 'idle';
     }
 
-    // 1. Looping clip for the current state, once any one-shot has played out
-    if (animState !== 'faint' && attackTimer <= 0 && hitTimer <= 0) {
-      if (animState === 'walk') fadeTo(walk, 0.16, look.rig === 'big' ? 1.15 : 1.3);
-      else if (animState === 'celebrate') fadeTo(celebrate, 0.18, 1.25);
-      else fadeTo(idle, 0.2);
-    }
-    mixer.update(safeDt);
     if (eyes) {
       temper = Math.max(0, temper - safeDt * 0.12);
       const shut = animState === 'faint' ? 1 : hitProgress > 0 && hitProgress < 0.7 ? 0.8 : animState === 'celebrate' ? 0.3 : 0;
-      eyes.update(safeDt, { temper: Math.min(1, temper), shut, dark: Math.min(1, livingFillUniform.value * 3) });
+      eyes.update(safeDt, { temper: Math.min(1, temper), shut, dark: Math.min(1, livingFillUniform.value * 3), gaze: motion?.gaze });
     }
 
-    // 2. Quick procedural impulses on the whole body
-    let posX = 0;
-    let posY = 0;
-    let posZ = 0;
-    let rotX = 0;
-    let rotY = 0;
-    let rotZ = 0;
-    let scale = 1;
-    let stretchY = 1;
-
-    if (animState === 'faint') {
-      faintProgress = Math.min(1, faintProgress + safeDt / FAINT_DURATION);
-      const sink = Math.max(0, (faintProgress - 0.6) / 0.4);
-      const ease = sink * sink;
-      scale = Math.max(0.02, 1 - ease * 0.98);
-      posY -= ease * 0.25 * k;
-    } else if (animState === 'evolve') {
-      evolveTime += safeDt;
-      const spinSpeed = 2.6 + Math.min(evolveTime * 2.2, 12);
-      posY += (0.24 + Math.sin(elapsed * 6.5) * 0.08) * k;
-      rotY = (rigRoot.rotation.y + spinSpeed * safeDt) % (Math.PI * 2);
-      const pulse = 1 + Math.sin(elapsed * 16) * 0.06;
-      scale = pulse;
-      stretchY = 1 / (pulse * Math.sqrt(pulse));
-    } else if (animState === 'celebrate') {
-      const hop = Math.abs(Math.sin((elapsed + phase) * 6.4));
-      posY += hop * 0.2 * k;
-    } else if (look.rig === 'flying') {
-      posY += Math.sin((elapsed + phase) * 2.3) * 0.05 * k;
-    }
-
-    if (attackProgress > 0 && animState !== 'faint') {
-      const reach = attackLunge;
-      if (attackProgress < 0.26) {
-        const t = attackProgress / 0.26;
-        posZ -= t * 0.2 * k * reach;
-        rotX -= t * 0.1 * reach;
-      } else if (attackProgress < 0.62) {
-        const t = (attackProgress - 0.26) / 0.36;
-        const burst = Math.sin(t * Math.PI);
-        posZ += (-0.2 * (1 - t) + burst * 0.72) * k * reach;
-        posY += burst * 0.14 * k * reach;
-        rotX += burst * 0.16 * reach;
-      } else {
-        const t = (attackProgress - 0.62) / 0.38;
-        posZ -= Math.sin(t * Math.PI) * (1 - t) * 0.1 * k * reach;
+    if (motion) {
+      motion.update(safeDt, elapsed, { state: animState, attack: attackProgress, hit: hitProgress });
+      const left = 1 - skin!.gone[0];
+      const thin = Math.max(0.45, 1 - Math.max(0, motion.rise01) * 0.32) * left;
+      shadowDisc.scale.set(baseShadow * thin, baseShadow * 0.86 * thin, 1);
+      shadowDisc.position.set(rigRoot.position.x, 0.02, rigRoot.position.z);
+      for (const mesh of bodies) mesh.castShadow = left > 0.45;
+    } else {
+      // 1. Looping clip for the current state, once any one-shot has played out
+      if (animState !== 'faint' && attackTimer <= 0 && hitTimer <= 0) {
+        if (animState === 'walk') fadeTo(walk, 0.16, look.rig === 'big' ? 1.15 : 1.3);
+        else if (animState === 'celebrate') fadeTo(celebrate, 0.18, 1.25);
+        else fadeTo(idle, 0.2);
       }
-    }
+      mixer.update(safeDt);
 
-    if (hitProgress > 0 && animState !== 'faint') {
-      const decay = 1 - hitProgress;
-      const knock = Math.sin(Math.min(1, hitProgress * 2.2) * Math.PI) * 0.3;
-      posZ -= knock * k;
-      posX += Math.sin(hitProgress * Math.PI * 10) * 0.1 * decay * k;
-      rotX -= knock * 0.5;
-      rotZ += Math.sin(hitProgress * Math.PI * 8) * 0.14 * decay;
-    }
+      // 2. Quick procedural impulses on the whole body
+      let posX = 0;
+      let posY = 0;
+      let posZ = 0;
+      let rotX = 0;
+      let rotY = 0;
+      let rotZ = 0;
+      let scale = 1;
+      let stretchY = 1;
 
-    let wide = 1;
-    if (animState !== 'faint' && animState !== 'evolve') {
-      rotX += bodyPitch;
-      rotZ += bodyRoll;
-      const sq = Math.max(-0.3, Math.min(0.3, bodySquash));
-      stretchY *= 1 - sq;
-      wide = 1 + sq * 0.5;
-    }
-    rigRoot.position.set(posX, posY, posZ);
-    rigRoot.rotation.set(rotX, rotY, rotZ);
-    rigRoot.scale.set(scale * wide, scale * stretchY, scale * wide);
+      if (animState === 'faint') {
+        faintProgress = Math.min(1, faintProgress + safeDt / FAINT_DURATION);
+        const sink = Math.max(0, (faintProgress - 0.6) / 0.4);
+        const ease = sink * sink;
+        scale = Math.max(0.02, 1 - ease * 0.98);
+        posY -= ease * 0.25 * k;
+      } else if (animState === 'evolve') {
+        evolveTime += safeDt;
+        const spinSpeed = 2.6 + Math.min(evolveTime * 2.2, 12);
+        posY += (0.24 + Math.sin(elapsed * 6.5) * 0.08) * k;
+        rotY = (rigRoot.rotation.y + spinSpeed * safeDt) % (Math.PI * 2);
+        const pulse = 1 + Math.sin(elapsed * 16) * 0.06;
+        scale = pulse;
+        stretchY = 1 / (pulse * Math.sqrt(pulse));
+      } else if (animState === 'celebrate') {
+        const hop = Math.abs(Math.sin((elapsed + phase) * 6.4));
+        posY += hop * 0.2 * k;
+      } else if (look.rig === 'flying') {
+        posY += Math.sin((elapsed + phase) * 2.3) * 0.05 * k;
+      }
 
-    // 3. Contact shadow follows the body and thins out with height / fainting
-    const heightShrink = Math.max(0.45, 1 - Math.max(0, posY) * 0.32);
-    shadowDisc.scale.set(baseShadow * heightShrink * scale, baseShadow * 0.86 * heightShrink * scale, 1);
-    shadowDisc.position.set(posX, 0.02, posZ);
+      if (attackProgress > 0 && animState !== 'faint') {
+        const reach = attackLunge;
+        if (attackProgress < 0.26) {
+          const t = attackProgress / 0.26;
+          posZ -= t * 0.2 * k * reach;
+          rotX -= t * 0.1 * reach;
+        } else if (attackProgress < 0.62) {
+          const t = (attackProgress - 0.26) / 0.36;
+          const burst = Math.sin(t * Math.PI);
+          posZ += (-0.2 * (1 - t) + burst * 0.72) * k * reach;
+          posY += burst * 0.14 * k * reach;
+          rotX += burst * 0.16 * reach;
+        } else {
+          const t = (attackProgress - 0.62) / 0.38;
+          posZ -= Math.sin(t * Math.PI) * (1 - t) * 0.1 * k * reach;
+        }
+      }
+
+      if (hitProgress > 0 && animState !== 'faint') {
+        const decay = 1 - hitProgress;
+        const knock = Math.sin(Math.min(1, hitProgress * 2.2) * Math.PI) * 0.3;
+        posZ -= knock * k;
+        posX += Math.sin(hitProgress * Math.PI * 10) * 0.1 * decay * k;
+        rotX -= knock * 0.5;
+        rotZ += Math.sin(hitProgress * Math.PI * 8) * 0.14 * decay;
+      }
+
+      let wide = 1;
+      if (animState !== 'faint' && animState !== 'evolve') {
+        rotX += bodyPitch;
+        rotZ += bodyRoll;
+        const sq = Math.max(-0.3, Math.min(0.3, bodySquash));
+        stretchY *= 1 - sq;
+        wide = 1 + sq * 0.5;
+      }
+      rigRoot.position.set(posX, posY, posZ);
+      rigRoot.rotation.set(rotX, rotY, rotZ);
+      rigRoot.scale.set(scale * wide, scale * stretchY, scale * wide);
+
+      // 3. Contact shadow follows the body and thins out with height / fainting
+      const heightShrink = Math.max(0.45, 1 - Math.max(0, posY) * 0.32);
+      shadowDisc.scale.set(baseShadow * heightShrink * scale, baseShadow * 0.86 * heightShrink * scale, 1);
+      shadowDisc.position.set(posX, 0.02, posZ);
+    }
 
     // 4. White glow (evolution or hit flash)
     const targetGlow = Math.max(manualGlowWhite, hitFlashWhite);
@@ -593,5 +629,7 @@ export function createCreatureModel(speciesId: string): CreatureModelHandle {
     (shadowDisc.material as THREE.Material).dispose();
   };
 
-  return { group, speciesId: species.id, setAnim, triggerAttack, triggerHit, setGlowWhite, setBody, update, dispose };
+  const setFocus = motion ? (target: THREE.Vector3 | null, alert = false): void => motion.setFocus(target, alert) : undefined;
+
+  return { group, speciesId: species.id, setAnim, triggerAttack, triggerHit, setGlowWhite, setBody, setFocus, update, dispose };
 }
