@@ -82,3 +82,58 @@ CC0 asks for no credit; thank you to the recordists all the same. Cut, joined in
   (https://freesound.org/s/559459/); ash and gravel from "Footsteps Gravel Stones - Walk" by Vrymaa
   (https://freesound.org/s/825854/); mud from "Footsteps_Mountain_Boots_Mud_Mono.wav" by Nox_Sound
   (https://freesound.org/s/548384/); wet ground from "WetFootsteps.wav" by sqeeeek (https://freesound.org/s/326543/).
+
+## Voices of the creatures and sounds of the attacks (computers only)
+
+The voices in `src/assets/voices/` and the blows in `src/assets/blows/` are cut from recordings released under CC0 1.0 or, where
+it says so, made by the government of the United States and in the public domain. No credit is asked for; thank you to the
+recordists all the same. Cut, cleaned of background noise, some laid over one another, levelled and saved as MP3.
+
+- **Mammals**: "angry tiger.wav" by schots (https://freesound.org/s/439280/); pigs by felix.blume (https://freesound.org/s/158746/)
+  and tompallant (https://freesound.org/s/257858/); cows by felix.blume (https://freesound.org/s/163727/,
+  https://freesound.org/s/202111/) and lolamadeus (https://freesound.org/s/194899/); sea lions
+  (https://freesound.org/s/499564/), a donkey (https://freesound.org/s/157763/) and dolphins (https://freesound.org/s/161691/) by
+  felix.blume; bears by the U.S. Fish & Wildlife Service (public domain) and "Beast Snarling" by Christopherderp
+  (https://freesound.org/s/342204/); apes by J0ck0 (https://freesound.org/s/397054/), mosaichorse
+  (https://freesound.org/s/763202/), stamperadam (https://freesound.org/s/59834/) and kfledman (https://freesound.org/s/205891/);
+  cats by tuberatanka (https://freesound.org/s/110010/, https://freesound.org/s/110011/), philsapphire
+  (https://freesound.org/s/256452/), Oneirophile (https://freesound.org/s/120160/) and aminut (https://freesound.org/s/177614/);
+  a horse by foxen10 (https://freesound.org/s/149024/); sheep by mikewest (https://freesound.org/s/414342/) and zwier
+  (https://freesound.org/s/200329/); dogs by davidmenke (https://freesound.org/s/231762/), ivolipa
+  (https://freesound.org/s/332176/), CmdRobot (https://freesound.org/s/439535/), unfa (https://freesound.org/s/160478/) and
+  johnnydekk (https://freesound.org/s/615307/); bats by polymorpheva (https://freesound.org/s/104205/); an elk by the
+  U.S. National Park Service (public domain, https://www.nps.gov/subjects/sound/sounds-elk.htm).
+- **Growls**: "Demon_Lion_Monster_Growl_Roar" by Manim8 (https://freesound.org/s/469123/), "growl1.wav" by ubecareful
+  (https://freesound.org/s/20208/), "DRAGON_ROAR.wav" by JoelAudio (https://freesound.org/s/85568/).
+- **Birds**: a bald eagle by the U.S. National Park Service (public domain, https://www.nps.gov/subjects/sound/sounds-bald-eagle.htm);
+  a pigeon by JavierSerrat (https://freesound.org/s/524345/); an owl by Gerent (https://freesound.org/s/558397/); macaws by
+  loganzsound (https://freesound.org/s/875522/); crows by nigelcoop (https://freesound.org/s/75162/), conleec
+  (https://freesound.org/s/173865/) and Bansemer (https://freesound.org/s/117293/); hens by felix.blume
+  (https://freesound.org/s/187549/); a turkey by JarredGibb (https://freesound.org/s/233125/); penguins by Bidone
+  (https://freesound.org/s/66150/); geese by the U.S. Fish & Wildlife Service (public domain); small birds, ringing in glass, by
+  keweldog (https://freesound.org/s/181132/).
+- **Others**: an alligator by the U.S. Fish & Wildlife Service (public domain); frogs by kayceemixer
+  (https://freesound.org/s/251495/), egomassive (https://freesound.org/s/536759/) and craigsmith
+  (https://freesound.org/s/479833/); flies by galeku (https://freesound.org/s/46938/) and jamesrodavidson
+  (https://freesound.org/s/195517/).
+- **Blows and swings**: G40X (https://freesound.org/s/770176/), NearTheAtmoshphere (https://freesound.org/s/676461/,
+  https://freesound.org/s/676465/, https://freesound.org/s/676466/, https://freesound.org/s/676468/), Kinoton
+  (https://freesound.org/s/503277/), nebulasnails (https://freesound.org/s/405537/), Paul368 (https://freesound.org/s/322250/,
+  https://freesound.org/s/237980/), Nightflame (https://freesound.org/s/422494/, https://freesound.org/s/422495/,
+  https://freesound.org/s/422499/, https://freesound.org/s/422500/, https://freesound.org/s/422504/,
+  https://freesound.org/s/422508/), ReadeOnly (https://freesound.org/s/186956/), qubodup (https://freesound.org/s/171255/),
+  SoundDesignForYou (https://freesound.org/s/646664/), alegemaate (https://freesound.org/s/364690/), leonelmail
+  (https://freesound.org/s/461697/), a drum by sazanami12 (https://freesound.org/s/856549/), booms by xkeril
+  (https://freesound.org/s/701308/, https://freesound.org/s/701309/) and ROHHSADOTCOM (https://freesound.org/s/825964/).
+- **Fire, water, leaves, sparks and stone**: "Fireball" by NearTheAtmoshphere (https://freesound.org/s/683179/), "Fireball
+  Explosion.wav" by Blankened (https://freesound.org/s/431174/), explosions by bevibeldesign (https://freesound.org/s/315826/),
+  Cyberios (https://freesound.org/s/145788/), qubodup (https://freesound.org/s/182429/) and derplayer
+  (https://freesound.org/s/587193/), a campfire by moxobna (https://freesound.org/s/62487/); "Big Water Splash" by qubodup
+  (https://freesound.org/s/442773/), "Water Explosion" by Sheyvan (https://freesound.org/s/519008/), a stream by jackthemurray
+  (https://freesound.org/s/433589/); leaves by DSOADigital (https://freesound.org/s/362253/); sparks by JoelAudio
+  (https://freesound.org/s/136542/), elliott.klein (https://freesound.org/s/189630/), michael_grinnell
+  (https://freesound.org/s/512471/), AnthonyChan0 (https://freesound.org/s/264779/) and NachtmahrTV
+  (https://freesound.org/s/556717/), lightning by loganzsound (https://freesound.org/s/840628/); stones by Sheyvan
+  (https://freesound.org/s/569510/), deleted_user_1887925 (https://freesound.org/s/132929/), xkeril
+  (https://freesound.org/s/703247/) and "Vintage Debris Smash", recorded by ElevatorFan2020 (https://freesound.org/s/848472/);
+  the crunch of teeth is made of steps in snow and gravel by mshahen and Vrymaa (see above).

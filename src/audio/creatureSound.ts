@@ -41,12 +41,12 @@ interface Tone {
   end: number;
 }
 const TONES: Record<Mood, Tone> = {
-  call: { short: false, gain: 0.8, rate: 1, half: 9, end: 34 },
-  soft: { short: true, gain: 0.42, rate: 1.04, half: 6, end: 18 },
+  call: { short: false, gain: 1.35, rate: 1, half: 13, end: 40 },
+  soft: { short: true, gain: 0.6, rate: 1.04, half: 6, end: 18 },
   war: { short: false, gain: 1, rate: 0.94, half: 14, end: 60 },
   attack: { short: true, gain: 0.8, rate: 1, half: 14, end: 60 },
   hurt: { short: true, gain: 0.8, rate: 1.1, half: 14, end: 60 },
-  startled: { short: true, gain: 0.6, rate: 1.14, half: 9, end: 30 },
+  startled: { short: true, gain: 0.95, rate: 1.14, half: 13, end: 40 },
   cheer: { short: false, gain: 0.85, rate: 1.05, half: 14, end: 60 },
   faint: { short: false, gain: 1, rate: 0.97, half: 14, end: 60 },
 };
