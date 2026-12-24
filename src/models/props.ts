@@ -80,6 +80,12 @@ export function createCaptureOrbModel(kind: 'capture-orb' | 'super-orb' = 'captu
   }
 
   enableShadows(group);
+  // the pod and its cap throw the shadow; the ribs and the rim lie inside it, and the sprout is a few centimetres
+  for (const part of group.children) {
+    if (part === pod || part === cap) continue;
+    part.castShadow = false;
+    part.userData.noCast = true;
+  }
   return group;
 }
 

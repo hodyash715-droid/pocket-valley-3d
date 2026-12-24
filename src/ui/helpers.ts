@@ -375,7 +375,7 @@ export function createFamilyRow(
   return row;
 }
 
-export type SkyIcon = 'sun' | 'moon' | 'cloud' | 'rain' | 'storm' | 'snow' | 'ash';
+export type SkyIcon = 'sun' | 'moon' | 'cloud' | 'rain' | 'storm' | 'snow';
 
 /** Small weather glyph for the HUD clock. */
 export function svgSky(kind: SkyIcon, size = 15): string {
@@ -387,7 +387,6 @@ export function svgSky(kind: SkyIcon, size = 15): string {
     rain: cloud.replace('17h11', '14h11').replace('z"', 'z" transform="translate(0 -1)"') + '<g stroke="#7cc4ff" stroke-width="2" stroke-linecap="round"><path d="M7 16.5l-1 3M11 16.5l-1 3M15 16.5l-1 3"/></g>',
     storm: cloud.replace('17h11', '14h11').replace('z"', 'z" transform="translate(0 -1)"') + '<path d="M11.5 13.5 8.5 18h2.6l-1 3.5 3.6-5h-2.6l1.2-3z" fill="#ffd166"/>',
     snow: cloud.replace('17h11', '14h11').replace('z"', 'z" transform="translate(0 -1)"') + '<g fill="#ffffff"><circle cx="7" cy="18" r="1.3"/><circle cx="11" cy="19.4" r="1.3"/><circle cx="15" cy="18" r="1.3"/></g>',
-    ash: cloud.replace('#e8eef8', '#a79a94').replace('17h11', '14h11').replace('z"', 'z" transform="translate(0 -1)"') + '<g fill="#ff9d4d"><circle cx="7" cy="18.4" r="1.2"/><circle cx="11" cy="17.2" r="1.2"/><circle cx="15" cy="19" r="1.2"/></g>',
   };
   return `<svg width="${size}" height="${size}" viewBox="0 0 22 22" aria-hidden="true">${body[kind]}</svg>`;
 }

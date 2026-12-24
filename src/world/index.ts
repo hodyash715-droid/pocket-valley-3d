@@ -2132,7 +2132,7 @@ export function createOverworld(
         realWeather.update(dt, elapsed, camera, atmosphere.state, canvas.height);
         blowWind(dt, Math.hypot(realWeather.wind.x, realWeather.wind.z));
         const { fall, precipitation } = atmosphere.state, { from, power } = realWeather.bolt;
-        stormSky.cover.value = precipitation === 'ash' ? 0 : fall;
+        stormSky.cover.value = precipitation === 'none' ? 0 : fall;
         stormSky.flash.value.set(from.x, from.y * 0.35, from.z, power);
       }
       buildings.update(dt, elapsed);

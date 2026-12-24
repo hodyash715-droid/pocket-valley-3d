@@ -18,7 +18,7 @@ import { createWaterMirror, setWaterEnvironment, setWaterRain } from './renderin
 import { startApp } from './app/install';
 import { modelsAndVfx } from './models';
 import { createDynamicSkyEnvironment, createSunlitEnvironmentMap } from './rendering/environment';
-import { REALISTIC, getQualitySettings, isQualityManual, lowerQualityLevel, onQualityChange, setQualityLevel } from './rendering/quality';
+import { REALISTIC, getQualityLevel, getQualitySettings, isQualityManual, lowerQualityLevel, onQualityChange, setQualityLevel } from './rendering/quality';
 import { lensEvents } from './rendering/battleLens';
 import { installNightLight } from './rendering/nightLight';
 import { installSightline, withoutSightline } from './rendering/sightline';
@@ -31,6 +31,7 @@ import { groundAt } from './world/soundscape';
 import { footfalls } from './models/people/person';
 import { installWeatherSurfaces, onHeights, setSurfaceWeather } from './rendering/weatherSurfaces';
 import { createPostFxPipeline } from './rendering/postfx';
+import { withoutTiny } from './rendering/tooSmall';
 import { gameStore } from './state/gameStore';
 import {
   buyItem,
@@ -1058,8 +1059,8 @@ function initGame(): void {
     return true;
   };
   const governQuality = (rawDt: number): void => {
-    if (rawDt > 0.25 || navigator.webdriver) return; // tab was in the background / automated test
-    frameEma += (rawDt - frameEma) * 0.08;
+    if (rawDt > 1 || navigator.webdriver) return; // tab was in the background / automated test
+    frameEma += (Math.min(rawDt, 0.25) - frameEma) * 0.08; // a very slow computer needs this most of all
     if (phone) {
       slowFor = frameEma > 1 / 42 ? slowFor + rawDt : 0;
       if (slowFor > 1.5) {
@@ -1195,7 +1196,7 @@ function initGame(): void {
     postFx.setDaylight(air.daylight);
     if (REALISTIC) {
       // under a storm the day turns dark
-      const heavy = air.precipitation === 'ash' ? 0 : Math.max(0, air.fall - 0.55) / 0.45;
+      const heavy = air.precipitation === 'none' ? 0 : Math.max(0, air.fall - 0.55) / 0.45;
       renderer.toneMappingExposure *= 1 - 0.2 * heavy * air.daylight;
       // haze: morning mist, a little evening haze, thicker in rain; light shafts by sun or moon
       const h = air.hour;
@@ -1258,10 +1259,10 @@ function initGame(): void {
       const falling = air.fall > 0.25;
       const night = air.daylight < 0.35;
       const icon = falling
-        ? air.precipitation === 'rain' ? (air.weather === 'storm' ? 'storm' : 'rain') : air.precipitation
+        ? air.precipitation === 'rain' ? (air.weather === 'storm' ? 'storm' : 'rain') : 'snow'
         : air.overcast > 0.55 ? 'cloud' : night ? 'moon' : 'sun';
       const label = falling
-        ? { rain: 'Rain', storm: 'Thunderstorm', snow: 'Snowfall', ash: 'Falling ash' }[icon as 'rain' | 'storm' | 'snow' | 'ash']
+        ? { rain: 'Rain', storm: 'Thunderstorm', snow: 'Snowfall' }[icon as 'rain' | 'storm' | 'snow']
         : icon === 'cloud' ? 'Cloudy' : night ? 'Clear night' : 'Clear skies';
       ui.setSky(air.hour, icon, label);
     }
@@ -1290,9 +1291,9 @@ function initGame(): void {
     overworld.prepareFrame?.(renderer, elapsed);
     if (waterMirror) {
       const mirrorScale = (window as unknown as { __pvNoMirror?: boolean }).__pvNoMirror ? 0 : getQualitySettings().waterReflect;
-      withoutSightline(() => waterMirror.render(overworld.scene, overworld.camera, mirrorScale, st.mode === 'battle'));
+      withoutSightline(() => waterMirror.render(overworld.scene, overworld.camera, mirrorScale, st.mode === 'battle', getQualityLevel() !== 'ultra'));
     }
-    postFx.render(overworld.scene, overworld.camera);
+    withoutTiny(overworld.camera, false, () => postFx.render(overworld.scene, overworld.camera));
     if (fpsMeter && fpsMeter.style.display !== 'none') {
       fpsFrames++;
       fpsTime += rawDt;

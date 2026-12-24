@@ -160,11 +160,25 @@ function spareGrass(pass: N8AOPass): void {
     const mat = ao.standardCompositerMaterial;
     if (!mat || mat.fragmentShader.includes('grassPixel')) return;
     // several flashes on top of each other pass the largest number a pixel can hold; what follows would
-    // turn that into black holes in the middle of the light
+    // turn that into black holes in the middle of the light. And one lone pixel now and then comes out broken
+    // or blinding, and would hang in the air as a glowing dot: it may be no brighter than those around it
     mat.fragmentShader = mat.fragmentShader.replace(
+      'void main() {',
+      `vec3 whole(vec3 c) {
+        for (int i = 0; i < 3; i++) c[i] = isnan(c[i]) || isinf(c[i]) ? 100.0 : clamp(c[i], 0.0, 100.0);
+        return c;
+      }
+      void main() {`
+    ).replace(
       'vec4 sceneTexel = texture2D(sceneDiffuse, vUv);',
       `vec4 sceneTexel = texture2D(sceneDiffuse, vUv);
-        for (int i = 0; i < 3; i++) sceneTexel[i] = isnan(sceneTexel[i]) || isinf(sceneTexel[i]) ? 100.0 : clamp(sceneTexel[i], 0.0, 100.0);`
+        sceneTexel.rgb = whole(sceneTexel.rgb);
+        if (max(sceneTexel.r, max(sceneTexel.g, sceneTexel.b)) > 20.0) {
+          vec2 px = 2.0 / vec2(textureSize(sceneDiffuse, 0));
+          vec3 around = max(max(whole(texture2D(sceneDiffuse, vUv + vec2(px.x, 0.0)).rgb), whole(texture2D(sceneDiffuse, vUv - vec2(px.x, 0.0)).rgb)),
+            max(whole(texture2D(sceneDiffuse, vUv + vec2(0.0, px.y)).rgb), whole(texture2D(sceneDiffuse, vUv - vec2(0.0, px.y)).rgb)));
+          sceneTexel.rgb = min(sceneTexel.rgb, around);
+        }`
     ).replace(
       'finalAo = mix(finalAo, 1.0, fogFactor);',
       `finalAo = mix(finalAo, 1.0, fogFactor);

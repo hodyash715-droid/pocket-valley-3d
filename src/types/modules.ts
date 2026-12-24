@@ -217,7 +217,7 @@ export interface UiController {
   showGymVictory(badgeName: string): void;
   showToast(message: string): void;
   /** Clock and weather chip of the overworld HUD. */
-  setSky(hour: number, icon: 'sun' | 'moon' | 'cloud' | 'rain' | 'storm' | 'snow' | 'ash', label: string): void;
+  setSky(hour: number, icon: 'sun' | 'moon' | 'cloud' | 'rain' | 'storm' | 'snow', label: string): void;
 
   dispose(): void;
 }

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { AtmosphereState } from './atmosphere';
 
 /*
- * Rain, snow and drifting ash. Each is one draw call: the drops live in a box that wraps around
+ * Rain and snow. Each is one draw call: the drops live in a box that wraps around
  * the camera, and the fall itself runs in the vertex shader, so the CPU cost is two uniforms.
  */
 
@@ -87,7 +87,7 @@ export function createWeatherFx(): WeatherFx {
   rain.renderOrder = 5;
   group.add(rain);
 
-  // ---- Snow and ash: soft round flakes ----
+  // ---- Snow: soft round flakes ----
   const flakePos = new Float32Array(FLAKE_COUNT * 3);
   const flakeSeed = new Float32Array(FLAKE_COUNT * 3);
   for (let i = 0; i < FLAKE_COUNT; i++) {
@@ -107,19 +107,16 @@ export function createWeatherFx(): WeatherFx {
       uColor: { value: new THREE.Color(0xffffff) },
       uSpeed: { value: 2.4 },
       uSize: { value: 1 },
-      uRise: { value: 0 },
     },
     vertexShader: /* glsl */ `
       ${WRAP}
       uniform float uSpeed;
       uniform float uSize;
-      uniform float uRise;
       varying float vAlpha;
       void main() {
         float sway = uTime * (0.25 + aSeed.x * 0.3) + aSeed.y * 6.28;
         vec2 drift = vec2(sin(sway), cos(sway * 0.8)) * 0.012 + vec2(uTime * 0.004, 0.0);
-        // ash rises on the heat, snow falls
-        vec3 p = wrapAroundCamera(position, mix(uSpeed, -uSpeed * 0.5, uRise) * (0.7 + aSeed.x * 0.6), drift);
+        vec3 p = wrapAroundCamera(position, uSpeed * (0.7 + aSeed.x * 0.6), drift);
         vAlpha = aSeed.z < uAmount ? 0.55 + aSeed.y * 0.4 : 0.0;
         vec4 mv = viewMatrix * vec4(p, 1.0);
         gl_PointSize = min(uSize * (0.6 + aSeed.y * 0.8) * 150.0 / max(1.0, -mv.z), 11.0 * uSize);
@@ -143,7 +140,6 @@ export function createWeatherFx(): WeatherFx {
   group.add(flakes);
 
   const snowColor = new THREE.Color(0xffffff);
-  const ashColor = new THREE.Color(2.2, 1.0, 0.35); // glowing embers, bright enough to bloom
   const camPos = new THREE.Vector3();
 
   return {
@@ -161,16 +157,10 @@ export function createWeatherFx(): WeatherFx {
         rainMat.uniforms.uColor.value.setRGB(0.55 + a.daylight * 0.3, 0.66 + a.daylight * 0.26, 0.86 + a.daylight * 0.14);
       }
       if (flakes.visible) {
-        const ash = a.precipitation === 'ash';
         flakeMat.uniforms.uCam.value.copy(camPos);
         flakeMat.uniforms.uTime.value = elapsed;
-        flakeMat.uniforms.uAmount.value = flakeAmount * (ash ? 0.5 : 1);
-        flakeMat.uniforms.uColor.value.copy(ash ? ashColor : snowColor);
-        if (!ash) flakeMat.uniforms.uColor.value.multiplyScalar(0.55 + a.daylight * 0.45);
-        flakeMat.uniforms.uSpeed.value = ash ? 1.6 : 2.4;
-        flakeMat.uniforms.uSize.value = ash ? 0.7 : 1;
-        flakeMat.uniforms.uRise.value = ash ? 1 : 0;
-        flakeMat.blending = ash ? THREE.AdditiveBlending : THREE.NormalBlending;
+        flakeMat.uniforms.uAmount.value = flakeAmount;
+        flakeMat.uniforms.uColor.value.copy(snowColor).multiplyScalar(0.55 + a.daylight * 0.45);
       }
     },
     dispose() {

@@ -10,7 +10,7 @@ import type { ZoneId } from '../types/game';
  */
 
 export type WeatherKind = 'clear' | 'cloudy' | 'rain' | 'storm';
-export type Precipitation = 'rain' | 'snow' | 'ash';
+export type Precipitation = 'rain' | 'snow' | 'none';
 
 /** Real seconds for one full day and night. */
 export const DAY_SECONDS = 600;
@@ -60,7 +60,7 @@ export interface AtmosphereState {
   bloomBoost: number;
   weather: WeatherKind;
   overcast: number;
-  /** Strength of falling rain, snow or ash right now (0..1), and which one falls here. */
+  /** Strength of falling rain or snow right now (0..1), and which one falls here. */
   fall: number;
   precipitation: Precipitation;
   /** Lightning flash, 1 at the strike and fading within half a second. */
@@ -180,7 +180,7 @@ const smooth = (a: number, b: number, x: number) => {
 
 /** Zones where water never falls as rain. */
 function precipitationFor(zone: ZoneId): Precipitation {
-  if (zone === 'ember-pass' || zone === 'ember-hall') return 'ash';
+  if (zone === 'ember-pass' || zone === 'ember-hall') return 'none'; // the ember country is dry
   if (zone === 'cloud-summit' || zone === 'starfall-plateau' || zone.startsWith('frostveil')) return 'snow';
   return 'rain';
 }
@@ -292,9 +292,9 @@ export function createAtmosphere(startHour = 9): Atmosphere {
     rainLevel += (wantRain - rainLevel) * ease;
 
     state.precipitation = precipitationFor(zone);
-    // Ember country always has a little ash in the air; the heights get flurries under any cloud.
-    const base = state.precipitation === 'ash' ? 0.35 : state.precipitation === 'snow' ? state.overcast * 0.45 : 0;
-    state.fall = Math.min(1, Math.max(base, state.precipitation === 'ash' ? base : rainLevel));
+    // The heights get flurries under any cloud.
+    const base = state.precipitation === 'snow' ? state.overcast * 0.45 : 0;
+    state.fall = state.precipitation === 'none' ? 0 : Math.min(1, Math.max(base, rainLevel));
 
     const oc = state.overcast;
     if (oc > 0.001) {

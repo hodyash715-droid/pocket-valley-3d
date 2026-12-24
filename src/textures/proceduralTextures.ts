@@ -31,7 +31,6 @@ export interface WorldTextureSet {
   healEmblem: THREE.CanvasTexture;
   gymEmblem: THREE.CanvasTexture;
   woodSign: THREE.CanvasTexture;
-  pollenSprite: THREE.CanvasTexture;
   dispose(): void;
 }
 
@@ -1284,24 +1283,6 @@ export function createWoodSignTexture(): THREE.CanvasTexture {
   return finalizeTexture(canvas, false, true);
 }
 
-export function createPollenSpriteTexture(): THREE.CanvasTexture {
-  const size = 64;
-  const [canvas, ctx] = makeCanvas(size, size);
-  ctx.clearRect(0, 0, size, size);
-
-  const grad = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
-  grad.addColorStop(0, 'rgba(255, 253, 224, 1)');
-  grad.addColorStop(0.38, 'rgba(255, 232, 125, 0.85)');
-  grad.addColorStop(0.75, 'rgba(255, 210, 80, 0.25)');
-  grad.addColorStop(1, 'rgba(255, 210, 80, 0)');
-  ctx.fillStyle = grad;
-  ctx.beginPath();
-  ctx.arc(32, 32, 30, 0, Math.PI * 2);
-  ctx.fill();
-
-  return finalizeTexture(canvas, false, true);
-}
-
 export function createWorldTextures(): WorldTextureSet {
   const grassPair = createGrassPair(101);
   const forestGrass = createForestGrassTexture(202);
@@ -1324,7 +1305,6 @@ export function createWorldTextures(): WorldTextureSet {
   const healEmblem = createHealEmblemTexture();
   const gymEmblem = createGymEmblemTexture();
   const woodSign = createWoodSignTexture();
-  const pollenSprite = createPollenSpriteTexture();
 
   const all: THREE.Texture[] = [
     grassPair.map,
@@ -1357,7 +1337,6 @@ export function createWorldTextures(): WorldTextureSet {
     healEmblem,
     gymEmblem,
     woodSign,
-    pollenSprite,
   ];
 
   return {
@@ -1391,7 +1370,6 @@ export function createWorldTextures(): WorldTextureSet {
     healEmblem,
     gymEmblem,
     woodSign,
-    pollenSprite,
     dispose(): void {
       for (const tex of all) {
         tex.dispose();

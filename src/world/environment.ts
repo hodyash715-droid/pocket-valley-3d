@@ -19,14 +19,13 @@ import { notePath } from './soundscape';
 import { wovenRug } from './town/rug';
 import { fountain, railFence, signpost, stoneLantern, trailPost } from './town/props';
 import { createRealisticWaterMaterial, registerWaterArea } from '../rendering/realisticWater';
-import { createAmbientLife } from './ambientLife';
 import { getGroundHeight, isInsideStoryGate, isWithinWalkableZones } from './terrain';
 
 export interface EnvironmentHandle {
   group: THREE.Group;
   emitGrassRustleBurst(x: number, z: number): void;
   update(dt: number, elapsed: number, playerX: number, playerZ: number, playerMoving: boolean, battle?: THREE.Vector3 | null, camera?: THREE.Vector3, roamers?: THREE.Vector3[]): void;
-  /** Recolours sky, clouds, water, lamps and fireflies for the current time of day and weather. */
+  /** Recolours sky, clouds, water and lamps for the current time of day and weather. */
   applyAtmosphere(a: AtmosphereState, openAir?: boolean): void;
   /** Moves the sky dome (Frostveil Isle lies far outside the valley's dome); no argument puts it back. */
   setSkyCentre(centre?: { x: number; z: number; scale: number }): void;
@@ -75,20 +74,6 @@ interface FlowerRecord {
   z: number;
   scale: number;
   phase: number;
-}
-
-interface ButterflyRecord {
-  group: THREE.Group;
-  leftWing: THREE.Mesh;
-  rightWing: THREE.Mesh;
-  centerX: number;
-  centerY: number;
-  centerZ: number;
-  radiusX: number;
-  radiusZ: number;
-  speed: number;
-  phase: number;
-  flapSpeed: number;
 }
 
 export const OVERWORLD_SUN_DIR = new THREE.Vector3(18, 32, 20).normalize();
@@ -1541,14 +1526,15 @@ export function buildWorldEnvironment(textures: WorldTextureSet, town: Town | nu
     fountainGroup.add(bowlWater, fallingWater(0.785, 1.50, 0.90, 0.51));
   }
 
-  const fountainDrops: { mesh: THREE.Mesh; angle: number; phase: number }[] = [];
+  const fountainDrops: { angle: number; phase: number }[] = [];
   const dropMat = new THREE.MeshBasicMaterial({ color: 0xcdf4ff, transparent: true, opacity: 0.85 });
   const dropGeo = new THREE.SphereGeometry(town ? 0.018 : 0.065, 6, 6);
+  const dropAt = new THREE.Object3D();
+  const drops = new THREE.InstancedMesh(dropGeo, dropMat, 16);
+  drops.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.4, 0), 2);
+  fountainGroup.add(drops);
   for (let i = 0; i < 16; i++) {
-    const drop = new THREE.Mesh(dropGeo, dropMat);
-    fountainGroup.add(drop);
     fountainDrops.push({
-      mesh: drop,
       angle: (i / 16) * Math.PI * 2,
       phase: (i % 4) * 0.25,
     });
@@ -2376,116 +2362,9 @@ export function buildWorldEnvironment(textures: WorldTextureSet, town: Town | nu
   if (realGround) meadowState.flowers = flowers; // real flowers grow there instead (realisticFlowers.ts)
   else root.add(flowerStemInst, flowerHeadInst);
 
-  // --- 13. Fluttering Painted Butterflies Dancing Across Meadows & Glades! ---
-  const butterflies: ButterflyRecord[] = [];
-  const wingGeo = new THREE.PlaneGeometry(0.22, 0.18);
-  wingGeo.translate(0.11, 0, 0); // Pivot along butterfly spine!
-  const butterflyColors = [0xffa938, 0x62d4ff, 0xffe45e, 0xff82b2];
-  const butterflySpots: [number, number][] = [
-    [-8.5, 9.5],
-    [4.5, 11.0],
-    [-14.5, 14.2],
-    [0.5, -12.5],
-    [-6.5, -14.5],
-    [7.2, -17.5],
-    [-5.8, -26.8],
-    [7.5, -29.2],
-    [-6.2, -38.0],
-    [-1.5, -55.0],
-    [2.2, -57.2],
-    [-32.5, -49.5],
-    [-43.5, -55.8],
-    [-35.0, -61.8],
-    [-29.5, -55.2],
-    [13.2, -59.0],
-  ];
-
-  for (let i = 0; i < butterflySpots.length; i++) {
-    const [bx, bz] = butterflySpots[i];
-    const col = butterflyColors[i % butterflyColors.length];
-    const wingMat = new THREE.MeshStandardMaterial({
-      color: col,
-      emissive: col,
-      emissiveIntensity: 0.45,
-      side: THREE.DoubleSide,
-      roughness: 0.4,
-    });
-    const bg = new THREE.Group();
-    const leftWing = new THREE.Mesh(wingGeo, wingMat);
-    const rightWing = new THREE.Mesh(wingGeo, wingMat);
-    rightWing.rotation.y = Math.PI;
-    bg.add(leftWing, rightWing);
-    const by = getGroundHeight(bx, bz) + 1.15 + rand() * 1.1;
-    bg.position.set(bx, by, bz);
-    if (!REALISTIC) root.add(bg);
-
-    butterflies.push({
-      group: bg,
-      leftWing,
-      rightWing,
-      centerX: bx,
-      centerY: by,
-      centerZ: bz,
-      radiusX: 1.4 + rand() * 1.6,
-      radiusZ: 1.4 + rand() * 1.6,
-      speed: 0.55 + rand() * 0.45,
-      phase: rand() * Math.PI * 2,
-      flapSpeed: 12.0 + rand() * 5.0,
-    });
-  }
-
-  // --- 14. Floating HDR Golden Pollen / Firefly Atmospheric Particles ---
-  const pollenCount = 220;
-  const pollenPositions = new Float32Array(pollenCount * 3);
-  const pollenBase = new Float32Array(pollenCount * 3);
-  const pollenPhases = new Float32Array(pollenCount);
-
-  for (let i = 0; i < pollenCount; i++) {
-    let px: number;
-    let pz: number;
-    if (i < 85) {
-      px = -52 + rand() * 28;
-      pz = -66 + rand() * 20;
-    } else if (i < 155) {
-      px = -18 + rand() * 36;
-      pz = -66 + rand() * 60;
-    } else {
-      px = -22 + rand() * 44;
-      pz = i < 192 ? -6 + rand() * 26 : -95 + rand() * 26;
-    }
-    const py = getGroundHeight(px, pz) + 0.7 + rand() * 4.4;
-    pollenBase[i * 3] = px;
-    pollenBase[i * 3 + 1] = py;
-    pollenBase[i * 3 + 2] = pz;
-    pollenPositions[i * 3] = px;
-    pollenPositions[i * 3 + 1] = py;
-    pollenPositions[i * 3 + 2] = pz;
-    pollenPhases[i] = rand() * Math.PI * 2;
-  }
-
-  const pollenGeo = new THREE.BufferGeometry();
-  pollenGeo.setAttribute('position', new THREE.BufferAttribute(pollenPositions, 3));
-  const pollenMat = new THREE.PointsMaterial({
-    map: textures.pollenSprite,
-    size: 0.44,
-    transparent: true,
-    opacity: 0.86,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-    color: new THREE.Color(1.45, 1.24, 0.7),
-  });
-  const pollenPoints = new THREE.Points(pollenGeo, pollenMat);
-  root.add(pollenPoints);
-
-  // Butterflies near the player and a flock of birds high over the valley (daytime only)
-  const ambientLife = createAmbientLife(isTouchDevice(), REALISTIC);
-  root.add(ambientLife.group);
-
   const matrixDummy = new THREE.Object3D();
 
   const waterMats = [lakeWaterMat, pondWaterMat, fountainWaterMat];
-  const pollenDay = new THREE.Color(1.45, 1.24, 0.7);
-  const pollenNight = new THREE.Color(1.5, 2.1, 0.75);
 
   return {
     group: root,
@@ -2532,16 +2411,12 @@ export function buildWorldEnvironment(textures: WorldTextureSet, town: Town | nu
         // realistic water: the glitter uses the same sun (or moon) the world is lit by
         mat.uniforms.uSunColor?.value.copy(a.sunColor).multiplyScalar(a.sunIntensity * (1.1 + 1.4 * a.daylight));
       }
-      // Lanterns smoulder by day and burn bright at night; fireflies take over from pollen.
+      // Lanterns smoulder by day and burn bright at night.
       warmTrailLampMat.emissiveIntensity = 0.7 + a.lamps * 2.3;
       lanternCoreMat.emissiveIntensity = 0.7 + a.lamps * 2.4;
       glowMossMat.emissiveIntensity = 1.0 + a.lamps * 1.3;
       groundCover.mossGlow.value = a.lamps * 1.1;
-      pollenMat.color.copy(pollenDay).lerp(pollenNight, a.lamps);
-      pollenMat.size = 0.44 + a.lamps * 0.22;
-      if (REALISTIC) pollenMat.opacity = 0.86 * Math.max(0, 1 - a.fall * 2.5); // nothing flies in the rain
       cloudShadeUniform.value = 0.06 + a.daylight * 0.2;
-      ambientLife.setDaylight(a.daylight * (1 - a.lamps) * (REALISTIC ? Math.max(0, 1 - a.fall * 2.5) : 1)); // butterflies shelter from the rain
       beamStrength = Math.max(0, a.sunGlow - 0.25) / 0.75;
       // realistic picture: the volumetric haze draws true shafts, so the painted cones stay hidden
       for (const sb of sunbeams) sb.mesh.visible = !REALISTIC && beamStrength > 0.02;
@@ -2609,7 +2484,6 @@ export function buildWorldEnvironment(textures: WorldTextureSet, town: Town | nu
       }
       // 1. Drive GLSL sky, water & tree-wind shaders
       windTimeUniform.value = elapsed;
-      ambientLife.update(elapsed, playerX, playerZ);
       skyMat.uniforms.uTime.value = elapsed;
       lakeWaterMat.uniforms.uTime.value = elapsed;
       pondWaterMat.uniforms.uTime.value = elapsed;
@@ -2623,14 +2497,17 @@ export function buildWorldEnvironment(textures: WorldTextureSet, town: Town | nu
       }
 
       // 3. Animate Crossroads Town sparkling fountain spray arcs
-      for (const d of fountainDrops) {
+      fountainDrops.forEach((d, i) => {
         const t = (elapsed * 1.15 + d.phase) % 1;
         const r = t * 0.92;
         const h = (town ? 1.86 : 1.62) + t * 0.72 - t * t * 1.85;
-        d.mesh.position.set(Math.cos(d.angle) * r, Math.max(0.52, h), Math.sin(d.angle) * r);
+        dropAt.position.set(Math.cos(d.angle) * r, Math.max(0.52, h), Math.sin(d.angle) * r);
         const s = 0.7 + Math.sin(t * Math.PI) * 0.6;
-        d.mesh.scale.setScalar(s);
-      }
+        dropAt.scale.setScalar(s);
+        dropAt.updateMatrix();
+        drops.setMatrixAt(i, dropAt.matrix);
+      });
+      drops.instanceMatrix.needsUpdate = true;
 
       // 4. Shimmer Sunlit Forest diagonal golden sunbeam shafts
       for (const sb of sunbeams) {
@@ -2704,39 +2581,9 @@ export function buildWorldEnvironment(textures: WorldTextureSet, town: Town | nu
       }
       flowerStemInst.instanceMatrix.needsUpdate = true;
       flowerHeadInst.instanceMatrix.needsUpdate = true;
-
-      // 8. Animate fluttering painted butterflies along playful figure-eight paths
-      for (const b of butterflies) {
-        const t = elapsed * b.speed + b.phase;
-        const nx = b.centerX + Math.sin(t) * b.radiusX;
-        const nz = b.centerZ + Math.sin(t * 2) * 0.5 * b.radiusZ;
-        const ny = b.centerY + Math.sin(t * 2.7) * 0.34;
-        const dx = Math.cos(t) * b.radiusX;
-        const dz = Math.cos(t * 2) * b.radiusZ;
-        b.group.position.set(nx, ny, nz);
-        b.group.rotation.y = Math.atan2(dx, dz);
-
-        const flap = Math.sin(elapsed * b.flapSpeed + b.phase * 5) * 0.85;
-        b.leftWing.rotation.z = flap;
-        b.rightWing.rotation.z = flap;
-      }
-
-      // 9. Float golden pollen & firefly motes
-      const posAttr = pollenGeo.getAttribute('position') as THREE.BufferAttribute;
-      for (let i = 0; i < pollenCount; i++) {
-        const ph = pollenPhases[i];
-        posAttr.setXYZ(
-          i,
-          pollenBase[i * 3] + Math.sin(elapsed * 0.55 + ph) * 0.85,
-          pollenBase[i * 3 + 1] + Math.sin(elapsed * 0.9 + ph * 1.7) * 0.45,
-          pollenBase[i * 3 + 2] + Math.cos(elapsed * 0.5 + ph * 1.3) * 0.85
-        );
-      }
-      posAttr.needsUpdate = true;
     },
 
     dispose(): void {
-      ambientLife.dispose();
       for (const p of leafParticles) {
         root.remove(p.mesh);
       }

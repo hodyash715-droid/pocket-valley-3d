@@ -83,7 +83,7 @@ function normalizeModelToDiameter(model: THREE.Group, targetDiameter: number): T
 function enableShadows(obj: THREE.Object3D, cast = true, receive = true): void {
   obj.traverse((child) => {
     if (child instanceof THREE.Mesh && !child.userData.noShadow) {
-      child.castShadow = cast;
+      child.castShadow = cast && !child.userData.noCast;
       child.receiveShadow = receive;
     }
   });

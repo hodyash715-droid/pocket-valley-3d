@@ -4,7 +4,7 @@ import type { AtmosphereState } from './atmosphere';
 import { SHELTER_GLSL, type Shelter } from './shelter';
 
 /**
- * Computers: rain, snow, embers and lightning that look like the real thing.
+ * Computers: rain, snow and lightning that look like the real thing.
  *
  * Every drop, splash and flake is worked out in the vertex shader from its number and the time, in a box that
  * moves with the camera but stays fixed to the ground, so the processor only sets a few numbers a frame. They
@@ -215,47 +215,6 @@ const FLAKE_FRAG = /* glsl */ `
   }
 `;
 
-const EMBER_VERT = /* glsl */ `
-  ${COMMON}
-  varying vec3 vAt;
-  varying vec4 vLight;
-  void main() {
-    float size = aSeed.w < 0.5 ? 14.0 : 34.0, tall = 11.0, speed = 0.5 + 1.5 * aSeed.z, up = fract( h1( aSeed.x + aSeed.w ) + uTime * speed / tall );
-    float spin = uTime * ( 0.9 + 1.4 * aSeed.z ) + aSeed.x * 40.0;
-    vec3 sway = vec3( sin( spin ) + 0.6 * sin( spin * 2.3 + aSeed.y * 7.0 ), 0.0, cos( spin * 0.8 + 2.0 ) + 0.6 * sin( spin * 1.9 ) ) * 0.42;
-    vec3 way = vec3( cos( spin ) * 0.5 + uWind.x * 0.4, speed, -sin( spin * 0.8 ) * 0.4 + uWind.z * 0.4 );
-    vec3 p;
-    p.xz = boxed( aSeed.xy, size, uDrift * 0.4 ) + sway.xz * up;
-    float floor_ = shelterAt( p.xz );
-    p.y = max( floor_, uCam.y - 8.0 ) + up * tall;
-    gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );
-    vAt = vec3( 0.0 ); vLight = vec4( 0.0 );
-    if ( h1( aSeed.y * 3.7 + aSeed.x ) > uAmount || floor_ < -900.0 ) return;
-    vec4 at = projectionMatrix * viewMatrix * vec4( p, 1.0 ), next = projectionMatrix * viewMatrix * vec4( p + way * 0.03, 1.0 );
-    if ( at.w < 0.8 ) return;
-    float r = 0.004 + 0.008 * aSeed.z * aSeed.x, px = r * projectionMatrix[ 1 ][ 1 ] / at.w * uPixel.y * 0.5, wide = max( px, 0.8 );
-    vec2 line = ( next.xy / next.w - at.xy / at.w ) * uPixel * 0.5;
-    float len = length( line );
-    vec2 dir = len > 0.01 ? line / len : vec2( 0.0, 1.0 ), corner = vec2( position.x, position.y * 2.0 - 1.0 );
-    at.xy += ( dir * corner.y * ( wide * 1.5 + len ) + vec2( -dir.y, dir.x ) * corner.x * wide * 1.5 ) * 2.0 / uPixel * at.w;
-    gl_Position = at;
-    // white-hot when it leaves the ground, dull red when it dies
-    float heat = ( 1.0 - up ) * ( 0.7 + 0.3 * sin( uTime * 13.0 + aSeed.x * 90.0 ) );
-    vec3 glow = mix( vec3( 0.9, 0.10, 0.01 ), vec3( 3.4, 1.35, 0.32 ), heat ) * ( 0.5 + 2.6 * heat );
-    vAt = vec3( corner, 0.0 );
-    vLight = vec4( glow, min( 1.0, px / wide * 1.4 + 0.1 ) * smoothstep( 0.0, 0.05, up ) * smoothstep( 1.0, 0.75, up ) * ( 1.0 - smoothstep( size * 0.42, size * 0.56, length( p.xz - uCam.xz ) ) ) );
-  }
-`;
-const EMBER_FRAG = /* glsl */ `
-  varying vec3 vAt;
-  varying vec4 vLight;
-  void main() {
-    float d = length( vAt.xy ), a = ( smoothstep( 0.55, 0.1, d ) + 0.25 * smoothstep( 1.0, 0.0, d ) ) * vLight.a;
-    if ( a < 0.004 ) discard;
-    gl_FragColor = vec4( vLight.rgb * a, 1.0 );
-  }
-`;
-
 const BOLT_VERT = /* glsl */ `
   attribute vec3 aNext; attribute vec3 aLook; uniform vec2 uPixel; varying vec2 vAt; varying float vSide;
   void main() {
@@ -329,7 +288,6 @@ export function createRealWeather(shelter: Shelter): RealWeather {
   const splashes = cards(MAX.splashes, 6, SPLASH_VERT, SPLASH_FRAG);
   const flakeSize = { value: 1 }, flakeSpeed = { value: 1.1 }, flakeSky = { value: new THREE.Color() };
   const flakes = cards(MAX.flakes, 7, FLAKE_VERT, FLAKE_FRAG, { uSize: flakeSize, uSpeed: flakeSpeed, uSky: flakeSky });
-  const embers = cards(1400, 7, EMBER_VERT, EMBER_FRAG, {}, THREE.AdditiveBlending);
 
   const veils = [19, 41].map((radius, i) => {
     const geo = new THREE.CylinderGeometry(radius, radius, 32, 40, 1, true);
@@ -433,7 +391,7 @@ export function createRealWeather(shelter: Shelter): RealWeather {
       flakes.geo.instanceCount = Math.min(MAX.flakes, a.flakes);
     },
     update(dt, elapsed, camera, air, height) {
-      const rain = air.precipitation === 'rain' ? air.fall : 0, snow = air.precipitation === 'snow' ? air.fall : 0, ash = air.precipitation === 'ash' ? air.fall : 0;
+      const rain = air.precipitation === 'rain' ? air.fall : 0, snow = air.precipitation === 'snow' ? air.fall : 0;
       // wind: a breeze that grows with the weather, in slow gusts
       const gust = 0.5 + 0.5 * Math.sin(elapsed * 0.31 + 1.4 * Math.sin(elapsed * 0.13)) , stormy = Math.max(0, rain - 0.7) / 0.3, blow = rain * 1.1 + snow * 1.3 + stormy * 2.4 + 0.25;
       const speed = blow * (0.55 + 0.85 * gust);
@@ -466,7 +424,7 @@ export function createRealWeather(shelter: Shelter): RealWeather {
         v.mesh.visible = rain > 0.05;
         v.mesh.position.copy(shared.uCam.value);
       }
-      flakes.set(snow > 0.01 ? snow : ash * 0.35);
+      flakes.set(snow);
       if (snow > 0.01) {
         flakeSky.value.copy(shared.uSky.value).multiplyScalar(1.25);
         const dark = 1 - air.daylight;
@@ -475,12 +433,7 @@ export function createRealWeather(shelter: Shelter): RealWeather {
         flakeSky.value.b += dark * 0.1;
         flakeSize.value = 1.25;
         flakeSpeed.value = 1.15;
-      } else if (ash > 0.01) {
-        flakeSky.value.copy(shared.uSky.value).multiplyScalar(0.34);
-        flakeSize.value = 0.62;
-        flakeSpeed.value = 0.5;
       }
-      embers.set(Math.min(1, ash * 1.4));
     },
     dispose() {
       group.removeFromParent();

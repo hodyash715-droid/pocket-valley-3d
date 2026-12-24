@@ -7,6 +7,8 @@ import { createCrowd, type Seat } from './crowd';
 
 /** The audience is fetched when the player comes this close to the arena, in metres. */
 const NEAR = 95;
+/** Farther away than this, hills, walls and haze leave nothing of the people to be seen, so they are not drawn. */
+const SEEN = 75;
 /** Feet to edge of the seat, edge of the seat to the middle of its step, and the height of one step. */
 const REACH = 0.15;
 const HALF_STEP = 0.65;
@@ -46,11 +48,13 @@ export function seatAudience(root: THREE.Object3D, spots: Seat[], middle: number
   return track({
     group,
     update(t) {
+      const away = Math.hypot(visitor.x - spots[0].x, visitor.z - spots[0].z);
+      group.visible = away < SEEN;
       if (shown) {
         shown.update(t);
         return;
       }
-      if (asked || Math.hypot(visitor.x - spots[0].x, visitor.z - spots[0].z) > NEAR) return;
+      if (asked || away > NEAR) return;
       asked = true;
       if (!peopleAvailable()) {
         show(createCrowd(spots));

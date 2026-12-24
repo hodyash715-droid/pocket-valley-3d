@@ -353,12 +353,12 @@ test('the sky runs a full day without a jump: bright noon, starry midnight, lamp
   assert.ok(minLight>.3,'moonlight is too weak');
   sky.setHour(0);sky.update(0,'starter-town');
   assert.ok(sky.state.stars>.99&&sky.state.moonGlow>.5);
-  // weather: a forced storm darkens the day, lights the lamps and rains in town, snows on the heights, and ash falls at the pass
+  // weather: a forced storm darkens the day, lights the lamps and rains in town, snows on the heights, and the ember country stays dry
   sky.setHour(13);sky.setWeather('storm',true);sky.update(.1,'starter-town');
   assert.equal(sky.state.precipitation,'rain');assert.ok(sky.state.fall>.9&&sky.state.lamps>.5&&sky.state.sunIntensity<.7);
   sky.update(.1,'cloud-summit');assert.equal(sky.state.precipitation,'snow');
-  sky.setWeather('clear',true);sky.update(.1,'ember-pass');
-  assert.equal(sky.state.precipitation,'ash');assert.ok(sky.state.fall>.3);
+  sky.update(.1,'ember-pass');
+  assert.equal(sky.state.precipitation,'none');assert.equal(sky.state.fall,0);
 });
 
 test('night and rain change who lives in the tall grass',async()=>{

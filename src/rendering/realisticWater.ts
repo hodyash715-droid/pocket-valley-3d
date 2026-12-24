@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { withoutTiny } from './tooSmall';
 import { AIR_FOG_GLSL } from '../world/realisticBackdrop';
 
 /**
@@ -318,10 +319,14 @@ export interface WaterMirror {
   /**
    * Draws the mirror image for this frame if water is near and in view; scale 0 turns it off.
    * `blurred` = the background is out of focus (a fight), so distant water does without.
+   * `rest` = every other frame keeps the last image, which stays where it was in the world, unless the view jumped.
    */
-  render(scene: THREE.Scene, camera: THREE.Camera, scale: number, blurred?: boolean): void;
+  render(scene: THREE.Scene, camera: THREE.Camera, scale: number, blurred?: boolean, rest?: boolean): void;
   dispose(): void;
 }
+
+/** How much wider than the view the mirror image is. */
+const WIDER = 1.15;
 
 /** The flipped-camera mirror at water level (Reflector-style oblique clipping). */
 export function createWaterMirror(renderer: THREE.WebGLRenderer): WaterMirror {
@@ -350,6 +355,10 @@ export function createWaterMirror(renderer: THREE.WebGLRenderer): WaterMirror {
   const span = new THREE.Vector3();
   const hiddenState: THREE.Material[] = [];
   let fade = 0;
+  let rested = true;
+  const lastPos = new THREE.Vector3();
+  const lastTurn = new THREE.Quaternion();
+  const turn = new THREE.Quaternion();
 
   /** How clearly the mirror shows on the water in view: 1 near by .. 0 too far away to tell. */
   const pickVisible = (camera: THREE.Camera, blurred: boolean): number => {
@@ -374,7 +383,7 @@ export function createWaterMirror(renderer: THREE.WebGLRenderer): WaterMirror {
 
   return {
     hide,
-    render(scene, camera, scale, blurred = false) {
+    render(scene, camera, scale, blurred = false, rest = false) {
       const cam = camera as THREE.PerspectiveCamera;
       if (scale <= 0 || !cam.isPerspectiveCamera) {
         sharedReflect.on.value = 0;
@@ -383,16 +392,30 @@ export function createWaterMirror(renderer: THREE.WebGLRenderer): WaterMirror {
       // fades out with distance rather than popping
       fade = pickVisible(cam, blurred);
       sharedReflect.on.value = fade;
-      if (fade <= 0.001) return;
+      if (fade <= 0.001) {
+        rested = true; // the image is old by the time water comes into view again
+        return;
+      }
       if (camPos.y <= planeY + 0.05) {
         sharedReflect.on.value = 0;
+        rested = true;
         return;
       }
 
       renderer.getDrawingBufferSize(size);
       const w = Math.max(64, Math.round(size.x * scale));
       const h = Math.max(64, Math.round(size.y * scale));
-      if (target.width !== w || target.height !== h) target.setSize(w, h);
+      const resized = target.width !== w || target.height !== h;
+      if (resized) target.setSize(w, h);
+
+      turn.setFromRotationMatrix(cam.matrixWorld);
+      if (rest && !rested && !resized && lastPos.distanceTo(camPos) < 0.2 && lastTurn.angleTo(turn) < 0.02) {
+        rested = true;
+        return;
+      }
+      rested = false;
+      lastPos.copy(camPos);
+      lastTurn.copy(turn);
 
       // camera flipped under the water line (as three.js Reflector does it)
       view.subVectors(planePoint.set(camPos.x, planeY, camPos.z), camPos);
@@ -406,8 +429,11 @@ export function createWaterMirror(renderer: THREE.WebGLRenderer): WaterMirror {
       virtualCam.near = cam.near;
       virtualCam.far = Math.min(cam.far, 260);
       virtualCam.updateMatrixWorld();
+      // a little wider than the view: ripples look past its edges, and so does a turning head while the image rests
       virtualCam.projectionMatrix.copy(cam.projectionMatrix);
-      virtualCam.projectionMatrixInverse.copy(cam.projectionMatrixInverse);
+      virtualCam.projectionMatrix.elements[0] /= WIDER;
+      virtualCam.projectionMatrix.elements[5] /= WIDER;
+      virtualCam.projectionMatrixInverse.copy(virtualCam.projectionMatrix).invert();
       virtualCam.layers.mask = cam.layers.mask;
 
       const tm = sharedReflect.matrix.value;
@@ -445,7 +471,7 @@ export function createWaterMirror(renderer: THREE.WebGLRenderer): WaterMirror {
       renderer.shadowMap.needsUpdate = false;
       renderer.setRenderTarget(target);
       renderer.clear();
-      renderer.render(scene, virtualCam);
+      withoutTiny(cam, true, () => renderer.render(scene, virtualCam));
       renderer.setRenderTarget(prevTarget);
       renderer.shadowMap.autoUpdate = prevShadow;
       renderer.shadowMap.needsUpdate = prevNeeds;
