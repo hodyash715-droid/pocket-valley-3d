@@ -59,8 +59,8 @@ const DECLARE = /* glsl */ `
     vec3 sum = min( texture2DLodEXT( uWeatherMirror[ 0 ], uv, lod ).rgb, vec3( 24.0 ) );
     if ( reach < 0.004 ) return sum;
     float all = 1.0;
-    for ( int k = 1; k < 4; k ++ ) {
-      float off = float( k ) * reach, w = 1.0 - 0.24 * float( k );
+    for ( int k = 1; k < 3; k ++ ) {
+      float off = float( k ) * reach * 1.4, w = 1.0 - 0.32 * float( k );
       vec2 step_ = vec2( 0.0, off );
       sum += w * ( min( texture2DLodEXT( uWeatherMirror[ 0 ], uv + step_, lod ).rgb, vec3( 24.0 ) ) + min( texture2DLodEXT( uWeatherMirror[ 0 ], uv - step_, lod ).rgb, vec3( 24.0 ) ) );
       all += 2.0 * w;
@@ -72,7 +72,10 @@ const DECLARE = /* glsl */ `
     float jitter = wxHash( gl_FragCoord.xy + uWeather.w );
     float t = 0.12 + 0.18 * jitter, back = 0.0;
     vec4 found = vec4( 0.0 );
+    // stones blur what they mirror: longer strides will do
+    bool stones = rough > 0.02;
     for ( int i = 0; i < 18; i ++ ) {
+      if ( stones && i > 10 ) break;
       vec4 c = uWeatherView * vec4( from + dir * t, 1.0 );
       vec2 uv = c.xy / c.w * 0.5 + 0.5;
       if ( c.w < 0.05 || uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0 ) break;
@@ -81,6 +84,7 @@ const DECLARE = /* glsl */ `
         // closer in, between the last free step and this one
         float a = back, b = t;
         for ( int k = 0; k < 4; k ++ ) {
+          if ( stones && k > 1 ) break;
           float m = ( a + b ) * 0.5;
           vec4 q = uWeatherView * vec4( from + dir * m, 1.0 );
           if ( q.w > texture2DLodEXT( uWeatherMirror[ 0 ], q.xy / q.w * 0.5 + 0.5, 0.0 ).a + 0.02 ) b = m; else a = m;
@@ -94,7 +98,7 @@ const DECLARE = /* glsl */ `
         break;
       }
       back = t;
-      t *= 1.42;
+      t *= stones ? 1.66 : 1.42;
     }
     if ( found.a == 0.0 ) {
       // nothing in the way: the clouds themselves, where the last picture shows them
