@@ -22,6 +22,8 @@ import { REALISTIC, getQualitySettings, isQualityManual, lowerQualityLevel, onQu
 import { lensEvents } from './rendering/battleLens';
 import { installNightLight } from './rendering/nightLight';
 import { installSightline, withoutSightline } from './rendering/sightline';
+import { skyLight } from './world/realWeather';
+import { installWeatherSurfaces, setSurfaceWeather } from './rendering/weatherSurfaces';
 import { createPostFxPipeline } from './rendering/postfx';
 import { gameStore } from './state/gameStore';
 import {
@@ -82,6 +84,7 @@ function initGame(): void {
   if (REALISTIC) {
     installSightline();
     installNightLight();
+    installWeatherSurfaces();
   }
   const renderer = new THREE.WebGLRenderer({
     canvas,
@@ -407,6 +410,7 @@ function initGame(): void {
       fightWild: (id: string, level: number) => runBattleSequence(createWildBattleContext(id, level)),
       setHour: (hour: number) => overworld.atmosphere.setHour(hour),
       setWet: (v: number) => { wetUniform.value = v; },
+      setSnow: (v: number) => { snowDepth = v; },
       setWeather: (kind: 'clear' | 'cloudy' | 'rain' | 'storm' | null) => overworld.atmosphere.setWeather(kind, true),
       talkTo: (npcId: string) => {
         const npc = WORLD_LAYOUT.npcs.find((n) => n.id === npcId);
@@ -1108,6 +1112,8 @@ function initGame(): void {
   // --- Main 60fps Game Loop ---
   let lastTime = performance.now();
   let elapsed = 0;
+  let snowDepth = 0;
+  const cloudMirror = new THREE.Color();
   let saveTimer = 0;
   let lastMinimapX = Number.NaN;
   let lastMinimapZ = Number.NaN;
@@ -1169,18 +1175,28 @@ function initGame(): void {
     renderer.toneMappingExposure = air.exposure * (REALISTIC ? REALISTIC_EXPOSURE * (0.9 + 0.1 * air.daylight) : 1);
     postFx.setDaylight(air.daylight);
     if (REALISTIC) {
+      // under a storm the day turns dark
+      const heavy = air.precipitation === 'ash' ? 0 : Math.max(0, air.fall - 0.55) / 0.45;
+      renderer.toneMappingExposure *= 1 - 0.26 * heavy * air.daylight;
       // haze: morning mist, a little evening haze, thicker in rain; light shafts by sun or moon
       const h = air.hour;
       const ss = (a: number, b: number, x: number) => Math.min(1, Math.max(0, (x - a) / (b - a)));
       const dawn = ss(4.3, 6.0, h) * (1 - ss(7.6, 9.4, h));
       const dusk = ss(17.2, 18.6, h) * (1 - ss(20.2, 21.5, h));
       // (among the mountains, distance has its own haze: the low mist can be thinner on a clear day)
-      volState.density = ((overworld.scene.fog as THREE.Fog).near < 0 ? 0.0013 : 0.0022) + dawn * 0.009 + dusk * 0.001 + air.overcast * 0.006 + air.fall * 0.01 + (1 - air.daylight) * 0.002;
+      volState.density = ((overworld.scene.fog as THREE.Fog).near < 0 ? 0.0013 : 0.0022) + dawn * 0.009 + dusk * 0.001 + air.overcast * 0.006 + air.fall * 0.006 + (1 - air.daylight) * 0.002;
       volState.lightDir.copy(air.lightDir);
       // a low sun lights a long, thick path of air: hold it back so sunsets stay clear instead of milky
       const sunUp = Math.min(1, Math.max(0, air.lightDir.y / 0.4));
       volState.lightColor.copy(air.sunColor).multiplyScalar(air.sunIntensity * (0.45 + 0.65 * air.daylight) * (1 - air.overcast * 0.7) * (0.3 + 0.7 * sunUp));
-      volState.ambient.copy(air.horizon).multiplyScalar(0.12 + 0.22 * air.daylight);
+      volState.ambient.copy(air.horizon).multiplyScalar((0.12 + 0.22 * air.daylight) * (1 - 0.3 * heavy));
+      const stroke = overworld.lightning;
+      if (stroke > 0) {
+        // the rain itself lights up
+        volState.ambient.r += stroke * 0.05;
+        volState.ambient.g += stroke * 0.065;
+        volState.ambient.b += stroke * 0.1;
+      }
       volState.shafts = 1;
       if ((window as unknown as { __pvNoVol?: boolean }).__pvNoVol) volState.density = 0;
       // the ground soaks up rain within ~20 s and dries over ~2 minutes
@@ -1188,6 +1204,10 @@ function initGame(): void {
       const wetRate = raining > wetUniform.value ? 0.05 : 0.008;
       wetUniform.value += Math.sign(raining - wetUniform.value) * Math.min(Math.abs(raining - wetUniform.value), wetRate * dt);
       rainUniform.value = raining;
+      // on the heights the same clouds bring snow: it lies after a minute and melts in the sun
+      const snowing = air.weather === 'rain' || air.weather === 'storm';
+      snowDepth = Math.min(1, Math.max(0, snowDepth + (snowing ? 0.018 : -0.006) * dt));
+      setSurfaceWeather({ wet: wetUniform.value, rain: raining, snow: snowDepth, sky: skyLight(cloudMirror, air, overworld.lightning), cover: air.overcast }, getQualitySettings().wetMirror, elapsed);
       setWaterRain(raining);
       rainTimeUniform.value = elapsed;
       postFx.setVolumetrics(volState);

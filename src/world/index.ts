@@ -28,6 +28,7 @@ import {
   OVERWORLD_FOG_COLOR,
   OVERWORLD_FOG_FAR,
   OVERWORLD_FOG_NEAR,
+  stormSky,
 } from './environment';
 import {
   buildStaticAabbColliders,
@@ -58,6 +59,9 @@ import { isQuestGiver, questBeacon } from '../data/quests';
 const QUEST_NEW_COLOR = 0x6ee05a;
 const QUEST_READY_COLOR = 0xffc300;
 import { createWeatherFx } from './weatherFx';
+import { createRealWeather } from './realWeather';
+import { createShelter } from './shelter';
+import { blowWind } from './wind';
 import { beginStaticBatch } from './staticBatch';
 import { upgradeKitMaterial, upgradeWorldSurfaces, wetUniform } from '../rendering/pbrSurfaces';
 import { getKitMaterial } from '../assets/library';
@@ -286,9 +290,16 @@ export function createOverworld(
   scene.add(lamps.group);
 
   const phoneView = isTouchDevice();
-  const weatherFx = createWeatherFx();
-  scene.add(weatherFx.group);
+  const shelter = REALISTIC ? createShelter() : null;
+  const realWeather = shelter ? createRealWeather(shelter) : null;
+  const weatherFx = realWeather ? null : createWeatherFx();
+  scene.add((realWeather ?? weatherFx)!.group);
+  if (realWeather) {
+    realWeather.setAmounts(getQualitySettings());
+    onQualityChange((q) => realWeather.setAmounts(q));
+  }
   const lightOffset = new THREE.Vector3(18, 32, 20);
+  const strokeColor = new THREE.Color(0.74, 0.84, 1);
   let clockOnHold = false;
   const applyAtmosphere = (): void => {
     const a = atmosphere.state;
@@ -311,6 +322,22 @@ export function createOverworld(
       skyRimLight.intensity = a.rimIntensity;
     }
     lightOffset.copy(a.lightDir).multiplyScalar(42);
+    const stroke = realWeather?.bolt;
+    if (realWeather) {
+      // under rain clouds light comes from the whole sky: soft shade, no hard shadows
+      const veil = Math.min(1, Math.max(0, (a.overcast - 0.4) / 0.45)) * (0.5 + 0.5 * a.fall);
+      sunLight.intensity *= 1 - 0.55 * veil * a.daylight;
+      hemiLight.intensity *= 1 + 0.75 * veil * a.daylight;
+      sunLight.shadow.intensity = 1 - 0.6 * veil;
+    }
+    if (stroke?.power) {
+      hemiLight.intensity += stroke.power * 0.7;
+      sunLight.shadow.intensity = 1;
+      // for a moment the lightning is the sun: hard blue-white light and long shadows from where it struck
+      sunLight.intensity = Math.max(sunLight.intensity, stroke.power * 5.2);
+      sunLight.color.lerp(strokeColor, Math.min(1, stroke.power * 1.4));
+      if (stroke.power > 0.12) lightOffset.copy(stroke.from).multiplyScalar(42);
+    }
     const fog = scene.fog as THREE.Fog;
     fog.color.copy(a.fogColor);
     // phones draw a shorter distance (see farCull), so their haze closes in a little sooner
@@ -2097,7 +2124,14 @@ export function createOverworld(
       lamps.update(field.focus?.x ?? playerX, field.focus?.z ?? playerZ, atmosphere.state.lamps);
       if (town) setNightLight(atmosphere.state.lamps, elapsed);
       farCull?.update(dt, camera.position.x, camera.position.z);
-      weatherFx.update(elapsed, camera, atmosphere.state);
+      weatherFx?.update(elapsed, camera, atmosphere.state);
+      if (realWeather) {
+        realWeather.update(dt, elapsed, camera, atmosphere.state, canvas.height);
+        blowWind(dt, Math.hypot(realWeather.wind.x, realWeather.wind.z));
+        const { fall, precipitation } = atmosphere.state, { from, power } = realWeather.bolt;
+        stormSky.cover.value = precipitation === 'ash' ? 0 : fall;
+        stormSky.flash.value.set(from.x, from.y * 0.35, from.z, power);
+      }
       buildings.update(dt, elapsed);
       environment.update(dt, elapsed, field.focus?.x ?? playerX, field.focus?.z ?? playerZ, playerMoving, field.focus, camera.position, wildlife.positions());
 
@@ -2340,6 +2374,11 @@ export function createOverworld(
       camera.updateProjectionMatrix();
     },
 
+    /** Computers: how bright the lightning is right now, 0 to 1. */
+    get lightning(): number {
+      return realWeather?.bolt.power ?? 0;
+    },
+
     prepareFrame(renderer: THREE.WebGLRenderer, elapsed: number): void {
       backdrop?.prepare(renderer, elapsed, wetUniform.value);
       const at = field.focus ?? playerModel.group.position;
@@ -2347,6 +2386,7 @@ export function createOverworld(
       town?.update(camera.position, elapsed);
       if (town?.group.visible) regions.clouds?.update(camera.position, elapsed);
       realIsle?.prepareFrame(renderer, camera, at, !!field.focus, elapsed, wetUniform.value);
+      if (atmosphere.state.fall > 0.01) shelter?.update(renderer, scene, at);
       if (town) shadeNightLight(renderer, scene, camera, at, impactLight, elapsed);
     },
 
@@ -2400,7 +2440,9 @@ export function createOverworld(
       frostveil.dispose();
       realIsle?.dispose();
       lamps.dispose();
-      weatherFx.dispose();
+      weatherFx?.dispose();
+      realWeather?.dispose();
+      shelter?.dispose();
       textures.dispose();
     },
   };

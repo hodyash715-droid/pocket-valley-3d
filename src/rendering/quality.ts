@@ -44,13 +44,19 @@ export interface QualitySettings {
   lampShadows: number;
   /** Layers of hair on furry and feathered creatures (a multiple of four, 0 = a flat coat). */
   coatLayers: number;
+  /** Rain and snow: how many drops, splashes and flakes. */
+  drops: number;
+  splashes: number;
+  flakes: number;
+  /** Wet streets mirror the houses and lamps round them. */
+  wetMirror: boolean;
 }
 
 export const QUALITY_SETTINGS: Record<QualityLevel, QualitySettings> = {
-  ultra: { label: 'Ultra', shadowMap: 4096, shadowExtent: 34, aoHalfRes: false, aoSamples: 16, aoDenoise: 8, msaa: 4, maxPixelRatio: 2, volSteps: 24, dofBlur: 12, waterReflect: 0.75, lampShadows: 8, coatLayers: 20 },
-  high: { label: 'High', shadowMap: 2048, shadowExtent: 34, aoHalfRes: true, aoSamples: 10, aoDenoise: 6, msaa: 4, maxPixelRatio: 1.5, volSteps: 12, dofBlur: 9, waterReflect: 0.5, lampShadows: 6, coatLayers: 12 },
-  medium: { label: 'Medium', shadowMap: 2048, shadowExtent: 29, aoHalfRes: true, aoSamples: 6, aoDenoise: 4, msaa: 2, maxPixelRatio: 1, volSteps: 8, dofBlur: 6, waterReflect: 0, lampShadows: 3, coatLayers: 8 },
-  low: { label: 'Low', shadowMap: 1024, shadowExtent: 24, aoHalfRes: true, aoSamples: 4, aoDenoise: 2, msaa: 0, maxPixelRatio: 0.85, volSteps: 0, dofBlur: 0, waterReflect: 0, lampShadows: 0, coatLayers: 0 },
+  ultra: { label: 'Ultra', shadowMap: 4096, shadowExtent: 34, aoHalfRes: false, aoSamples: 16, aoDenoise: 8, msaa: 4, maxPixelRatio: 2, volSteps: 24, dofBlur: 12, waterReflect: 0.75, lampShadows: 8, coatLayers: 20, drops: 10000, splashes: 1500, flakes: 9000, wetMirror: true },
+  high: { label: 'High', shadowMap: 2048, shadowExtent: 34, aoHalfRes: true, aoSamples: 10, aoDenoise: 6, msaa: 4, maxPixelRatio: 1.5, volSteps: 12, dofBlur: 9, waterReflect: 0.5, lampShadows: 6, coatLayers: 12, drops: 6500, splashes: 1000, flakes: 6500, wetMirror: true },
+  medium: { label: 'Medium', shadowMap: 2048, shadowExtent: 29, aoHalfRes: true, aoSamples: 6, aoDenoise: 4, msaa: 2, maxPixelRatio: 1, volSteps: 8, dofBlur: 6, waterReflect: 0, lampShadows: 3, coatLayers: 8, drops: 3500, splashes: 500, flakes: 3500, wetMirror: false },
+  low: { label: 'Low', shadowMap: 1024, shadowExtent: 24, aoHalfRes: true, aoSamples: 4, aoDenoise: 2, msaa: 0, maxPixelRatio: 0.85, volSteps: 0, dofBlur: 0, waterReflect: 0, lampShadows: 0, coatLayers: 0, drops: 1800, splashes: 220, flakes: 1600, wetMirror: false },
 };
 
 function readLevel(): QualityLevel {

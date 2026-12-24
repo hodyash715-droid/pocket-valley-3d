@@ -93,6 +93,21 @@ ${THREE.ShaderChunk.lights_fragment_begin.replace('getPointLightInfo( pointLight
 `;
 }
 
+/** For drops and flakes in the air: `lampGlow( place )` = the light of the lamps that arrives there. */
+export const LAMP_GLOW_GLSL = /* glsl */ `
+  uniform vec4 uNight;
+  uniform vec4 uNightArea;
+  uniform sampler2D uNightMaps[ 2 ];
+  vec3 lampGlow( vec3 at ) {
+    vec2 cell = ( at.xz - uNightArea.xy ) * uNightArea.zw;
+    if ( uNight.x <= 0.0 || cell.x < 0.0 || cell.x > 1.0 || cell.y < 0.0 || cell.y > 1.0 ) return vec3( 0.0 );
+    vec4 way = texture2D( uNightMaps[ 1 ], cell );
+    float rise = way.z - at.y;
+    return texture2D( uNightMaps[ 0 ], cell ).rgb * uNight.x * ( way.w + ${NEAR.toFixed(1)} ) / ( way.w + rise * rise + ${NEAR.toFixed(1)} );
+  }
+`;
+export const lampGlowUniforms = (): Record<string, THREE.IUniform> => ({ uNight: { value: now }, uNightArea: { value: area }, uNightMaps: { value: [sum, way] } });
+
 /** Works out the light of all lamps of an area. Costs about a tenth of a second; call it once. */
 export function bakeNightLight(place: NightArea, lamps: readonly NightLamp[], walls: readonly Wall[]): void {
   if (!sum || !way || !lamps.length) return;

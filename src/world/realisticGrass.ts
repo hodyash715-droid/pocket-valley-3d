@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import { getQualityLevel, onQualityChange, type QualityLevel } from '../rendering/quality';
 import { wetUniform } from '../rendering/pbrSurfaces';
+import { windClock, windForce } from './wind';
 import { GROUND_NOISE, groundCover, MOSS_LIGHT, GRASS_ALPHA } from '../rendering/groundCover';
 import { isWaterMaterial } from '../rendering/realisticWater';
 import { WORLD_LAYOUT } from '../data/worldLayout';
@@ -389,7 +390,7 @@ function bladeGeometry(laid: ReturnType<typeof layBlades>, rows: number, tiles: 
 /** Shared by the blades and the small plants among them: where a plant stands and how it moves. */
 export const FIELD_VERT = /* glsl */ `
 uniform sampler2D uGround; uniform sampler2D uInfo; uniform sampler2D uPress;
-uniform vec3 uBounds; uniform vec3 uEye; uniform vec4 uField; uniform vec2 uHeroAt; uniform float uGrassTime;
+uniform vec3 uBounds; uniform vec3 uEye; uniform vec4 uField; uniform vec2 uHeroAt; uniform float uGrassTime; uniform float uBlow;
 attribute vec4 aTile; attribute vec4 aPlace; attribute vec4 aShape;
 varying vec4 vBlade; // colour, height along the blade
 varying vec4 vLook;  // side, hue, tall, thickness of the grass round it
@@ -409,7 +410,7 @@ vec3 fieldPress(vec2 w) {
 vec2 fieldWind(vec2 w, float seed) {
   float gust = groundNoise(w * 0.09 - vec2(uGrassTime * 0.42, uGrassTime * 0.15));
   float ripple = groundNoise(w * 0.55 - vec2(uGrassTime * 1.5, uGrassTime * 0.6));
-  float push = 0.06 + gust * gust * 0.62 + ripple * 0.16 * gust;
+  float push = (0.06 + gust * gust * 0.62 + ripple * 0.16 * gust) * (1.0 + 0.75 * uBlow) + 0.12 * uBlow;
   return vec2(0.92, 0.38) * push + vec2(sin(uGrassTime * 2.6 + seed * 19.0 + w.x), cos(uGrassTime * 2.1 + seed * 31.0 + w.y)) * (0.035 + 0.06 * gust);
 }
 `;
@@ -578,7 +579,8 @@ export function createRealisticGrass(renderer: THREE.WebGLRenderer, scene: THREE
     /** share of blades, metres of full density, reach, whether the short lawn is drawn */
     uField: { value: new THREE.Vector4(1, 7, 36, 1) },
     uHeroAt: { value: new THREE.Vector2() },
-    uGrassTime: { value: 0 },
+    uGrassTime: windClock,
+    uBlow: windForce,
     /** Size of one pixel at one metre. */
     uPixel: { value: 0.001 },
     /** Metres to which the small plants are drawn. */
@@ -743,7 +745,6 @@ export function createRealisticGrass(renderer: THREE.WebGLRenderer, scene: THREE
       camera.updateMatrixWorld();
       camera.getWorldPosition(uniforms.uEye.value);
       uniforms.uHeroAt.value.set(heroX, heroZ);
-      uniforms.uGrassTime.value = elapsed;
       uniforms.uPixel.value = (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)) / Math.max(1, renderer.domElement.height);
       groundCover.eye.value.copy(uniforms.uEye.value);
       updatePress(dt, heroX, heroZ);

@@ -117,6 +117,9 @@ function cloneTex(tex: THREE.CanvasTexture, rx: number, ry: number): THREE.Canva
  * GLSL sky dome. Every colour comes from world/atmosphere.ts, so the same shader draws a blue
  * noon, a burning sunset and a starry night with a crescent moon.
  */
+/** Computers: how much of the sky storm clouds fill (x), and the lightning in them: from where (xyz) and how bright (w). */
+export const stormSky = { cover: { value: 0 }, flash: { value: new THREE.Vector4(0, 1, 0, 0) } };
+
 function createAtmosphericSkyMaterial(sunDir: THREE.Vector3): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     side: THREE.BackSide,
@@ -139,6 +142,7 @@ function createAtmosphericSkyMaterial(sunDir: THREE.Vector3): THREE.ShaderMateri
       uSunGlow: { value: 1 },
       uMoonGlow: { value: 0 },
       uStars: { value: 0 },
+      ...(REALISTIC ? { uStorm: stormSky.cover, uFlash: stormSky.flash } : {}),
     },
     vertexShader: /* glsl */ `
       varying vec3 vDir;
@@ -168,6 +172,8 @@ function createAtmosphericSkyMaterial(sunDir: THREE.Vector3): THREE.ShaderMateri
       varying vec3 vDir;
 
       #ifdef PHYSICAL_SKY
+      uniform float uStorm;
+      uniform vec4 uFlash;
       float cHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float cNoise(vec2 p) {
         vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -295,6 +301,23 @@ function createAtmosphericSkyMaterial(sunDir: THREE.Vector3): THREE.ShaderMateri
             cc = mix(cc, uHorizon, smoothstep(0.25, 0.0, h) * 0.6); // distance haze
             col = mix(col, cc, cloud * 0.96);
           }
+        }
+        // rain clouds: a low, torn ceiling with dark bellies, lighter where it thins out and along the horizon
+        if (uStorm > 0.01 && h > -0.05) {
+          float up = max(h, 0.0);
+          vec2 suv = dir.xz / (up + 0.16) * 0.62 + vec2(uTime * 0.013, uTime * 0.0052);
+          vec2 warp = vec2(cNoise(suv * 0.9 + 3.1), cNoise(suv * 0.9 + 17.7)) - 0.5;
+          float big = cFbm(suv * 0.55 + warp * 0.5), torn = cFbm(suv * 1.7 + warp * 1.4 + uTime * 0.004);
+          float belly = smoothstep(0.26, 0.66, big * 0.72 + torn * 0.36);
+          float grey = dot(uHorizon, vec3(0.3, 0.5, 0.2));
+          vec3 thin = mix(uHorizon, vec3(grey * 0.94, grey, grey * 1.08), 0.7) * 0.78;
+          vec3 dark = mix(uCloudUnder, vec3(dot(uCloudUnder, vec3(0.3, 0.5, 0.2))), 0.4) * mix(0.62, 0.3, uStorm);
+          vec3 sc = mix(thin, dark, belly * (0.55 + 0.45 * smoothstep(0.02, 0.3, h)));
+          sc *= 0.86 + 0.3 * torn;
+          // lightning lights the clouds from inside, most where it is and where they are thin
+          float near = max(dot(dir, normalize(uFlash.xyz)), 0.0);
+          sc += vec3(0.62, 0.74, 1.05) * uFlash.w * (0.14 + 1.5 * pow(near, 5.0)) * (0.35 + 1.1 * (1.0 - belly)) * (0.6 + 0.8 * torn);
+          col = mix(col, sc, smoothstep(0.0, 0.6, uStorm) * smoothstep(-0.05, 0.03, h));
         }
         #else
         col += sunTint * wideHalo * uSunGlow;
@@ -2514,6 +2537,7 @@ export function buildWorldEnvironment(textures: WorldTextureSet, town: Town | nu
       groundCover.mossGlow.value = a.lamps * 1.1;
       pollenMat.color.copy(pollenDay).lerp(pollenNight, a.lamps);
       pollenMat.size = 0.44 + a.lamps * 0.22;
+      if (REALISTIC) pollenMat.opacity = 0.86 * Math.max(0, 1 - a.fall * 2.5); // nothing flies in the rain
       cloudShadeUniform.value = 0.06 + a.daylight * 0.2;
       ambientLife.setDaylight(a.daylight * (1 - a.lamps));
       beamStrength = Math.max(0, a.sunGlow - 0.25) / 0.75;

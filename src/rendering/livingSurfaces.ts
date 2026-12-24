@@ -300,6 +300,7 @@ export function makeLivingMaterial(src: THREE.MeshStandardMaterial, opts: Living
     });
   }
   mat.userData.living = uniforms;
+  mat.defines = { ...mat.defines, WET_BODY: '' };
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader

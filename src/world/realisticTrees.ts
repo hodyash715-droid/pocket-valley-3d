@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { getQualityLevel, onQualityChange, REALISTIC, type QualityLevel } from '../rendering/quality';
-import { wetUniform } from '../rendering/pbrSurfaces';
+import { windClock, windForce } from './wind';
 
 /**
  * Realistic picture (computers only): the trees of the valley.
@@ -120,7 +120,7 @@ export function treesReady(): boolean {
 const VERT_PARS = /* glsl */ `
 attribute vec4 aLeaf; // openness to the sky, how freely it sways, card number, leaf (1) or wood (0)
 attribute vec4 aOff;  // from the foot of the card to this corner
-uniform float uTreeTime;
+uniform float uTreeTime; uniform float uBlow;
 uniform vec3 uTreeSpan; // this version is drawn from .x to .y metres away, changing over +-.z
 uniform vec3 uTreeCam;
 uniform vec4 uTreeFocus; // the hero (or the fight), and how wide a view to keep open
@@ -167,9 +167,10 @@ vec3 transformed = position;
   }
   // wind: the whole tree leans a little, boughs nod, leaves tremble
   float ph = at.x * 0.22 + at.z * 0.19;
-  float gust = 0.75 + 0.45 * sin(uTreeTime * 0.37 + at.x * 0.05 + at.z * 0.04);
+  float gust = (0.75 + 0.45 * sin(uTreeTime * 0.37 + at.x * 0.05 + at.z * 0.04)) * (1.0 + 1.35 * uBlow);
   float y = transformed.y;
   transformed.xz += (y * y * 0.0016) * gust * vec2(sin(uTreeTime * 1.1 + ph) + 0.5 * sin(uTreeTime * 2.3 + ph * 1.7), 0.7 * cos(uTreeTime * 0.9 + ph));
+  transformed.xz += (y * y * 0.0034) * uBlow * vec2(0.92, 0.38) * (0.7 + 0.5 * sin(uTreeTime * 0.8 + at.x * 0.11)); // a storm bends them
   transformed += aLeaf.y * aLeaf.y * 0.055 * gust * vec3(sin(uTreeTime * 1.9 + position.x * 1.3 + ph), 0.7 * sin(uTreeTime * 2.3 + position.z * 1.1 + ph), cos(uTreeTime * 1.7 + position.y * 0.9 + ph));
   transformed += normal * aLeaf.w * k * dot(off, off) * 0.030 * gust * sin(uTreeTime * 5.3 + aLeaf.z * 47.0 + ph);
   vTree = vec3(aLeaf.x, aLeaf.w, aLeaf.z);
@@ -256,7 +257,7 @@ const LEAF_AO = /* glsl */ `
 }
 `;
 
-type Shared = Record<'uTreeTime' | 'uTreeCam' | 'uTreeFocus' | 'uLeafDat' | 'uTreeLook', THREE.IUniform>;
+type Shared = Record<'uTreeTime' | 'uBlow' | 'uTreeCam' | 'uTreeFocus' | 'uLeafDat' | 'uTreeLook', THREE.IUniform>;
 
 function patchVertex(shader: THREE.WebGLProgramParametersWithUniforms, shared: Shared, span: THREE.IUniform<THREE.Vector3>): void {
   Object.assign(shader.uniforms, shared, { uTreeSpan: span });
@@ -267,6 +268,7 @@ function patchVertex(shader: THREE.WebGLProgramParametersWithUniforms, shared: S
 
 function leafMaterial(a: TreeAssets, shared: Shared, span: THREE.IUniform<THREE.Vector3>, far = false, snow = false): THREE.MeshStandardMaterial {
   const mat = new THREE.MeshStandardMaterial({ map: a.leafCol, roughness: 0.66, side: THREE.DoubleSide, alphaTest: 0.42, alphaToCoverage: true });
+  mat.defines = { ...mat.defines, WET_BODY: '' };
   mat.shadowSide = THREE.DoubleSide;
   mat.onBeforeCompile = (shader) => {
     patchVertex(shader, shared, span);
@@ -285,6 +287,7 @@ function leafMaterial(a: TreeAssets, shared: Shared, span: THREE.IUniform<THREE.
 
 function woodMaterial(a: TreeAssets, bark: Bark, shared: Shared, span: THREE.IUniform<THREE.Vector3>): THREE.MeshStandardMaterial {
   const mat = new THREE.MeshStandardMaterial({ map: a.bark[bark].col, normalMap: a.bark[bark].nrm, roughness: 0.92 });
+  mat.defines = { ...mat.defines, WET_BODY: '' };
   mat.normalScale.set(1.25, -1.25); // v runs downwards
   mat.onBeforeCompile = (shader) => {
     patchVertex(shader, shared, span);
@@ -355,7 +358,8 @@ export function createRealisticTrees(spots: TreeSpot[], snow = false): Realistic
   group.userData.noGrassBake = true; // grass grows right up to the trunks
 
   const shared: Shared = {
-    uTreeTime: { value: 0 },
+    uTreeTime: windClock,
+    uBlow: windForce,
     uTreeCam: { value: new THREE.Vector3() },
     uTreeFocus: { value: new THREE.Vector4() },
     uLeafDat: { value: a.leafDat },
@@ -483,7 +487,6 @@ export function createRealisticTrees(spots: TreeSpot[], snow = false): Realistic
     },
     prepare(camera, focus, fight, elapsed) {
       if (!group.visible) return;
-      shared.uTreeTime.value = elapsed * (1 + wetUniform.value * 0.25);
       camera.updateMatrixWorld();
       const eye = camera.position;
       (shared.uTreeCam.value as THREE.Vector3).copy(eye);

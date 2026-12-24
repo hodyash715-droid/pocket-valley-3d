@@ -83,6 +83,7 @@ export function personMaterial(
     mat.roughness = 0.62;
     mat.envMapIntensity = 0.3;
   }
+  mat.defines = { ...mat.defines, WET_BODY: '' };
   const uniforms = {
     uFill: livingFillUniform,
     uFillColor: livingFillColor,

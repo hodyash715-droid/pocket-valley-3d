@@ -134,6 +134,8 @@ export interface OverworldController {
   leavePlaces(walkBack: boolean): void;
   update(dt: number, elapsed: number): void;
   /** Computers: anything the world must draw off-screen before the frame (mountain shadows). */
+  /** Computers: how bright the lightning is right now, 0 to 1. */
+  readonly lightning: number;
   prepareFrame?(renderer: THREE.WebGLRenderer, elapsed: number): void;
   resize(width: number, height: number): void;
   dispose(): void;

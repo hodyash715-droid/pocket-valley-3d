@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { REALISTIC } from '../rendering/quality';
 import type { ZoneId } from '../types/game';
 
 /*
@@ -324,7 +325,8 @@ export function createAtmosphere(startHour = 9): Atmosphere {
       }
     }
     state.flash = Math.max(0, state.flash - dt * 2.6);
-    if (state.flash > 0.01) {
+    // (computers draw the stroke itself, and its light comes from there)
+    if (state.flash > 0.01 && !REALISTIC) {
       const f = state.flash * (0.6 + 0.4 * Math.sin(state.flash * 40));
       state.hemiIntensity += f * 1.5;
       state.exposure += f * 0.25;

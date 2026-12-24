@@ -194,21 +194,23 @@ void pbrWet(inout vec3 albedo, inout float rough, inout vec3 worldN, vec3 geoN, 
   if (uWet < 0.002) return;
   float up = smoothstep(0.55, 0.95, geoN.y);
   float wet = uWet * mix(0.55, 1.0, up);
-  albedo *= mix(1.0, 0.58, wet * porous);
-  rough = mix(rough, rough * 0.32, wet);
+  float bright = dot(albedo, vec3(0.3, 0.5, 0.2)); // the gaps between stones are dark, and they fill first
+  albedo *= mix(1.0, mix(0.58, 0.34, puddles), wet * porous);
+  rough = mix(rough, max(rough * 0.42, 0.2), wet);
   float flatUp = smoothstep(0.93, 0.995, geoN.y) * puddles;
   if (flatUp > 0.0) {
     float pm = pbrNoise(vPbrPos.xz * 0.34 + 11.0) * 0.65 + pbrNoise(vPbrPos.xz * 1.3) * 0.35;
     float lo = 0.69 - 0.08 * uWet;
-    float rim = flatUp * smoothstep(lo - 0.07, lo, pm) * smoothstep(0.35, 0.9, uWet);
-    float puddle = flatUp * smoothstep(lo, lo + 0.025, pm) * smoothstep(0.35, 0.9, uWet);
+    float full = flatUp * smoothstep(0.35, 0.9, uWet), level = pm - lo - 0.17 * smoothstep(0.05, 0.42, bright);
+    float rim = full * smoothstep(-0.22, 0.0, level);
+    float puddle = full * smoothstep(0.0, 0.035, level), deep = smoothstep(0.0, 0.2, level);
     // soaked, darker band around each puddle, then the water itself
     albedo *= 1.0 - 0.3 * rim;
     rough = mix(rough, rough * 0.4, rim);
     pbrPuddleAmt = puddle;
     if (puddle > 0.001) {
-      albedo = mix(albedo, albedo * 0.18, puddle);
-      rough = mix(rough, 0.015, puddle);
+      albedo = mix(albedo, albedo * mix(0.7, 0.3, deep), puddle); // the ground still shows through shallow water
+      rough = mix(rough, 0.16, puddle); // smoother, and every lamp would burn a white spot into it
       vec2 rip = pbrRipples(vPbrPos.xz, uRainTime) * uRain;
       vec3 still = normalize(vec3(rip.x, 1.0, -rip.y));
       worldN = normalize(mix(worldN, still, puddle));
@@ -314,6 +316,7 @@ pbrWet(pbrAlbedo, pbrRough, pbrWorldN, normalize(vPbrNrm), 1.0, uPbrPuddles);
     float off = distance(vPbrPos, uPlantEye);
     float lawnThere = uPlantReach.x > 0.0 ? 1.0 - smoothstep(uPlantReach.x * 0.35, uPlantReach.x * 0.95, off) : 0.0;
     float tallThere = 1.0 - smoothstep(uPlantReach.y * 0.6, uPlantReach.y, off);
+    pbrRough = mix(pbrRough, max(pbrRough, 0.8), plantCover.r * max(lawnThere, tallThere * plantCover.g)); // no wet shine down there
     pbrAlbedo *= mix(1.0, 0.5, plantCover.r * lawnThere);
     pbrAlbedo *= mix(1.0, mix(0.62, 0.5, tallThere), plantCover.r * plantCover.g);
   }
@@ -438,7 +441,7 @@ function upgradeSurface(mat: THREE.MeshStandardMaterial, kind: SurfaceKind, canv
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${APPLY_ROUGH_SURF}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${APPLY_NORMAL}`)
       // still water reflects far more than its grazing Fresnel gives a single env sample credit for
-      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\nreflectedLight.indirectSpecular *= 1.0 + pbrPuddleAmt * 2.6;${mossLit ? '\nreflectedLight.indirectDiffuse += mossLight(vPbrPos.xz) * BRDF_Lambert(diffuseColor.rgb);' : ''}`);
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\nreflectedLight.indirectSpecular *= 1.0 + pbrPuddleAmt * 1.5;${mossLit ? '\nreflectedLight.indirectDiffuse += mossLight(vPbrPos.xz) * BRDF_Lambert(diffuseColor.rgb);' : ''}`);
   });
 }
 
