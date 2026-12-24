@@ -6,8 +6,8 @@ import * as THREE from 'three';
  *  - Baked occlusion: every vertex learns how much of the sky its own body hides from it
  *    (armpits, under the chin, between toes, inside the mouth). It is baked once per model, in its
  *    rest pose, on a coarse voxel copy of the body, so it costs a few milliseconds and no files.
- *  - Fur shells: furry creatures get a dozen thin layers above the skin that only keep the
- *    fragments where a hair stands, so the coat has real depth and a soft, uneven outline.
+ *  - Coats: furry and feathered creatures get thin layers above the skin that only keep the spots
+ *    where a hair stands, so the coat has real depth and a soft, uneven outline.
  */
 
 const RES = 40;
@@ -165,8 +165,6 @@ export function bakeCreatureOcclusion(root: THREE.Object3D): void {
       for (let i = 0; i < count; i++) if (cnt[i] > 0) occ[i] = occ[i] * 0.5 + (sum[i] / cnt[i]) * 0.5;
     }
     geo.setAttribute('lsOcc', new THREE.BufferAttribute(occ, 1));
-    // where the body's own colours are (detail goes there, not on eyes, teeth or tongue)
-    geo.setAttribute('lsBody', new THREE.BufferAttribute(colourMask(geo, 0.14, 4), 1));
     baked.add(geo);
   }
   // running total, readable from the console as __pvBakeMs (how long all bakes took)
@@ -175,146 +173,100 @@ export function bakeCreatureOcclusion(root: THREE.Object3D): void {
   g.__pvBakes = (g.__pvBakes ?? 0) + 1;
 }
 
-const shellCache = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
+const coatCache = new WeakMap<THREE.BufferGeometry, Map<number, THREE.BufferGeometry | null>>();
 
-/** The same body repeated `layers` times, each copy tagged with its height in the coat (0..1]. */
-export function makeShellGeometry(src: THREE.BufferGeometry, layers: number): THREE.BufferGeometry {
-  const cached = shellCache.get(src);
-  if (cached) return cached;
-  const geo = new THREE.BufferGeometry();
-  const count = src.attributes.position.count;
-  for (const name of Object.keys(src.attributes)) {
-    const a = src.attributes[name] as THREE.BufferAttribute;
-    const Ctor = (a.array as Float32Array).constructor as new (n: number) => Float32Array;
-    const arr = new Ctor(a.array.length * layers);
-    // interleaved or plain, copy element by element through the attribute
-    const item = a.itemSize;
-    for (let l = 0; l < layers; l++) {
-      for (let i = 0; i < count; i++) {
-        for (let k = 0; k < item; k++) arr[(l * count + i) * item + k] = a.getComponent(i, k);
-      }
-    }
-    geo.setAttribute(name, new THREE.BufferAttribute(arr, item, a.normalized));
-  }
-  // the coat grows along normals averaged over seams, so hard edges do not split it open
-  geo.setAttribute('lsShellN', new THREE.BufferAttribute(smoothNormals(src, layers), 3));
-  // hair only on the coat: the two palette colours that cover most of the body (not eyes, teeth, tongue)
-  const fur = erodeMask(src, colourMask(src, 0, 2), 2);
-  const furArr = new Float32Array(count * layers);
-  for (let l = 0; l < layers; l++) furArr.set(fur, l * count);
-  geo.setAttribute('lsFur', new THREE.BufferAttribute(furArr, 1));
-  const t = new Float32Array(count * layers);
-  for (let l = 0; l < layers; l++) t.fill((l + 1) / layers, l * count, (l + 1) * count);
-  geo.setAttribute('lsShell', new THREE.BufferAttribute(t, 1));
-  if (src.index) {
-    const idx = src.index;
-    const out = new Uint32Array(idx.count * layers);
-    for (let l = 0; l < layers; l++) for (let k = 0; k < idx.count; k++) out[l * idx.count + k] = idx.getX(k) + l * count;
-    geo.setIndex(new THREE.BufferAttribute(out, 1));
-  }
-  geo.boundingSphere = src.boundingSphere?.clone() ?? null;
-  shellCache.set(src, geo);
-  return geo;
+/** Which layers a distant coat keeps: every fourth first, then every second, then the rest. */
+function layerOrder(layers: number): number[] {
+  const order: number[] = [];
+  for (const [step, from] of [[4, 4], [4, 2], [2, 1]]) for (let l = from; l <= layers; l += step) order.push(l);
+  return order;
 }
 
 /**
- * 1 on vertices painted with one of the body's main palette colours (at most `most` of them, each
- * covering at least `share` of the surface), else 0.
+ * The furry part of a body repeated `layers` times (a multiple of four), each copy tagged with its
+ * height in the coat (0..1]. `lengthOf` says how long the hair is on each palette square (0 = none).
+ * Hair stays short round the eyes (eight numbers each, see creatureAnatomy.ts). Null when the mesh has no hair at all.
  */
-function colourMask(src: THREE.BufferGeometry, share: number, most: number): Float32Array {
-  const count = src.attributes.position.count;
-  const out = new Float32Array(count);
-  const uv = src.attributes.uv as THREE.BufferAttribute | undefined;
-  if (!uv) return out.fill(1);
-  const cells = new Map<string, number>();
-  const keys: string[] = [];
-  for (let i = 0; i < count; i++) {
-    // the palette is a grid of flat colour squares: a coarse UV cell is one colour
-    keys.push(`${Math.floor(uv.getX(i) * 32)},${Math.floor(uv.getY(i) * 32)}`);
-  }
-  // weigh each colour by the surface it covers (eyes and teeth have many small triangles)
-  const pos = src.attributes.position as THREE.BufferAttribute;
-  const idx = src.index;
-  const tri = idx ? idx.count / 3 : count / 3;
-  const a = new THREE.Vector3();
-  const b = new THREE.Vector3();
-  const c = new THREE.Vector3();
-  for (let t = 0; t < tri; t++) {
-    const i0 = idx ? idx.getX(t * 3) : t * 3;
-    const i1 = idx ? idx.getX(t * 3 + 1) : t * 3 + 1;
-    const i2 = idx ? idx.getX(t * 3 + 2) : t * 3 + 2;
-    a.fromBufferAttribute(pos, i0);
-    b.fromBufferAttribute(pos, i1).sub(a);
-    c.fromBufferAttribute(pos, i2).sub(a);
-    const area = b.cross(c).length() * 0.5;
-    const k = keys[i0];
-    cells.set(k, (cells.get(k) ?? 0) + area);
-  }
-  let total = 0;
-  for (const v of cells.values()) total += v;
-  const top = [...cells.entries()]
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, most)
-    .filter((e, i) => i === 0 || e[1] >= total * share)
-    .map((e) => e[0]);
-  for (let i = 0; i < count; i++) out[i] = top.includes(keys[i]) ? 1 : 0;
-  return out;
-}
-
-/** Normals averaged over every vertex at the same spot, repeated for each layer. */
-function smoothNormals(src: THREE.BufferGeometry, layers: number): Float32Array {
+export function makeCoatGeometry(src: THREE.BufferGeometry, layers: number, lengthOf: (cell: string) => number, eyes: readonly number[] = []): THREE.BufferGeometry | null {
+  const known = coatCache.get(src) ?? coatCache.set(src, new Map()).get(src)!;
+  const cached = known.get(layers);
+  if (cached !== undefined) return cached;
   const pos = src.attributes.position as THREE.BufferAttribute;
   const nrm = src.attributes.normal as THREE.BufferAttribute;
+  const uv = src.attributes.uv as THREE.BufferAttribute;
   const count = pos.count;
-  const sums = new Map<string, THREE.Vector3>();
-  const keys: string[] = [];
+  // hair length by paint; and normals averaged over seams, so hard edges do not split the coat open
+  const long = new Float32Array(count);
+  const spot = new Int32Array(count);
+  const spots = new Map<string, number>();
+  const sums: THREE.Vector3[] = [];
+  const bald: boolean[] = [];
   const v = new THREE.Vector3();
   for (let i = 0; i < count; i++) {
-    const k = `${pos.getX(i).toFixed(4)},${pos.getY(i).toFixed(4)},${pos.getZ(i).toFixed(4)}`;
-    keys.push(k);
-    const sum = sums.get(k) ?? sums.set(k, new THREE.Vector3()).get(k)!;
-    sum.add(v.fromBufferAttribute(nrm, i));
-  }
-  const out = new Float32Array(count * 3 * layers);
-  for (let i = 0; i < count; i++) {
-    v.copy(sums.get(keys[i])!).normalize();
-    for (let l = 0; l < layers; l++) {
-      const o = (l * count + i) * 3;
-      out[o] = v.x;
-      out[o + 1] = v.y;
-      out[o + 2] = v.z;
+    long[i] = lengthOf(`${Math.min(31, Math.floor(uv.getX(i) * 32))},${Math.min(31, Math.floor(uv.getY(i) * 32))}`);
+    for (let e = 0; e < eyes.length; e += 8) {
+      const d = Math.hypot(pos.getX(i) - eyes[e], pos.getY(i) - eyes[e + 1], pos.getZ(i) - eyes[e + 2]) / eyes[e + 3];
+      long[i] *= Math.min(1, Math.max(0.3, (d - 0.9) / 1.6));
     }
-  }
-  return out;
-}
-
-/** Pulls a 0/1 vertex mask back from its edges by `rings` triangles (welded by position). */
-function erodeMask(src: THREE.BufferGeometry, mask: Float32Array, rings: number): Float32Array {
-  const pos = src.attributes.position as THREE.BufferAttribute;
-  const count = pos.count;
-  const weld = new Map<string, number>();
-  const id = new Int32Array(count);
-  for (let i = 0; i < count; i++) {
-    const k = `${pos.getX(i).toFixed(4)},${pos.getY(i).toFixed(4)},${pos.getZ(i).toFixed(4)}`;
-    let w = weld.get(k);
-    if (w === undefined) weld.set(k, (w = weld.size));
-    id[i] = w;
+    const key = `${pos.getX(i).toFixed(4)},${pos.getY(i).toFixed(4)},${pos.getZ(i).toFixed(4)}`;
+    let s = spots.get(key);
+    if (s === undefined) {
+      spots.set(key, (s = sums.length));
+      sums.push(new THREE.Vector3());
+      bald.push(false);
+    }
+    spot[i] = s;
+    sums[s].add(v.fromBufferAttribute(nrm, i));
+    if (long[i] === 0) bald[s] = true;
   }
   const idx = src.index;
-  const tri = idx ? idx.count / 3 : count / 3;
-  let cur = new Uint8Array(weld.size).fill(1);
-  for (let i = 0; i < count; i++) if (mask[i] < 0.5) cur[id[i]] = 0;
-  for (let r = 0; r < rings; r++) {
-    const next = cur.slice();
-    for (let t = 0; t < tri; t++) {
-      const a = id[idx ? idx.getX(t * 3) : t * 3];
-      const b = id[idx ? idx.getX(t * 3 + 1) : t * 3 + 1];
-      const c = id[idx ? idx.getX(t * 3 + 2) : t * 3 + 2];
-      if (!cur[a] || !cur[b] || !cur[c]) next[a] = next[b] = next[c] = 0;
+  const n = idx ? idx.count : count;
+  const tris: number[] = [];
+  const place = new Map<number, number>();
+  for (let t = 0; t < n; t += 3) {
+    const tri = [0, 1, 2].map((k) => (idx ? idx.getX(t + k) : t + k));
+    if (tri.some((i) => long[i] === 0)) continue;
+    for (const i of tri) {
+      if (!place.has(i)) place.set(i, place.size);
+      tris.push(place.get(i)!);
     }
-    cur = next;
   }
-  const out = new Float32Array(count);
-  for (let i = 0; i < count; i++) out[i] = cur[id[i]];
-  return out;
+  if (tris.length === 0) {
+    known.set(layers, null);
+    return null;
+  }
+  const from = [...place.keys()];
+  const m = from.length;
+  const order = layerOrder(layers);
+  const geo = new THREE.BufferGeometry();
+  for (const name of ['position', 'normal', 'uv', 'skinIndex', 'skinWeight']) {
+    const a = src.attributes[name] as THREE.BufferAttribute | undefined;
+    if (!a) continue;
+    const item = a.itemSize;
+    const arr = name === 'skinIndex' ? new Uint16Array(m * layers * item) : new Float32Array(m * layers * item);
+    for (let i = 0; i < m; i++) for (let k = 0; k < item; k++) arr[i * item + k] = a.getComponent(from[i], k);
+    for (let l = 1; l < layers; l++) arr.copyWithin(l * m * item, 0, m * item);
+    geo.setAttribute(name, new THREE.BufferAttribute(arr, item));
+  }
+  const grow = new Float32Array(m * layers * 3);
+  const fur = new Float32Array(m * layers);
+  const height = new Float32Array(m * layers);
+  const out = new Uint32Array(tris.length * layers);
+  for (let l = 0; l < layers; l++) {
+    for (let i = 0; i < m; i++) {
+      const s = spot[from[i]];
+      v.copy(sums[s]).normalize().toArray(grow, (l * m + i) * 3);
+      // the coat thins out where it meets bare skin
+      fur[l * m + i] = long[from[i]] * (bald[s] ? 0.4 : 1);
+      height[l * m + i] = order[l] / layers;
+    }
+    for (let k = 0; k < tris.length; k++) out[l * tris.length + k] = tris[k] + l * m;
+  }
+  geo.setAttribute('lsShellN', new THREE.BufferAttribute(grow, 3));
+  geo.setAttribute('lsFur', new THREE.BufferAttribute(fur, 1));
+  geo.setAttribute('lsShell', new THREE.BufferAttribute(height, 1));
+  geo.setIndex(new THREE.BufferAttribute(out, 1));
+  geo.boundingSphere = src.boundingSphere?.clone() ?? null;
+  known.set(layers, geo);
+  return geo;
 }

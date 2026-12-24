@@ -42,13 +42,15 @@ export interface QualitySettings {
   waterReflect: number;
   /** Shadows that people and creatures throw in the light of lamps at night: how many at most (0 = none). */
   lampShadows: number;
+  /** Layers of hair on furry and feathered creatures (a multiple of four, 0 = a flat coat). */
+  coatLayers: number;
 }
 
 export const QUALITY_SETTINGS: Record<QualityLevel, QualitySettings> = {
-  ultra: { label: 'Ultra', shadowMap: 4096, shadowExtent: 34, aoHalfRes: false, aoSamples: 16, aoDenoise: 8, msaa: 4, maxPixelRatio: 2, volSteps: 24, dofBlur: 12, waterReflect: 0.75, lampShadows: 8 },
-  high: { label: 'High', shadowMap: 2048, shadowExtent: 34, aoHalfRes: true, aoSamples: 10, aoDenoise: 6, msaa: 4, maxPixelRatio: 1.5, volSteps: 12, dofBlur: 9, waterReflect: 0.5, lampShadows: 6 },
-  medium: { label: 'Medium', shadowMap: 2048, shadowExtent: 29, aoHalfRes: true, aoSamples: 6, aoDenoise: 4, msaa: 2, maxPixelRatio: 1, volSteps: 8, dofBlur: 6, waterReflect: 0, lampShadows: 3 },
-  low: { label: 'Low', shadowMap: 1024, shadowExtent: 24, aoHalfRes: true, aoSamples: 4, aoDenoise: 2, msaa: 0, maxPixelRatio: 0.85, volSteps: 0, dofBlur: 0, waterReflect: 0, lampShadows: 0 },
+  ultra: { label: 'Ultra', shadowMap: 4096, shadowExtent: 34, aoHalfRes: false, aoSamples: 16, aoDenoise: 8, msaa: 4, maxPixelRatio: 2, volSteps: 24, dofBlur: 12, waterReflect: 0.75, lampShadows: 8, coatLayers: 24 },
+  high: { label: 'High', shadowMap: 2048, shadowExtent: 34, aoHalfRes: true, aoSamples: 10, aoDenoise: 6, msaa: 4, maxPixelRatio: 1.5, volSteps: 12, dofBlur: 9, waterReflect: 0.5, lampShadows: 6, coatLayers: 16 },
+  medium: { label: 'Medium', shadowMap: 2048, shadowExtent: 29, aoHalfRes: true, aoSamples: 6, aoDenoise: 4, msaa: 2, maxPixelRatio: 1, volSteps: 8, dofBlur: 6, waterReflect: 0, lampShadows: 3, coatLayers: 12 },
+  low: { label: 'Low', shadowMap: 1024, shadowExtent: 24, aoHalfRes: true, aoSamples: 4, aoDenoise: 2, msaa: 0, maxPixelRatio: 0.85, volSteps: 0, dofBlur: 0, waterReflect: 0, lampShadows: 0, coatLayers: 0 },
 };
 
 function readLevel(): QualityLevel {

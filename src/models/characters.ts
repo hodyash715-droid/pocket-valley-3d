@@ -234,9 +234,7 @@ export function createCharacterModel(options: CharacterModelOptions): CharacterM
         // real surfaces: skin, cloth, leather and armour told apart by colour
         const living = makeLivingMaterial(mesh.material as THREE.MeshStandardMaterial, {
           family: 'skin',
-          worldScale: mesh.getWorldScale(meshScale).x,
-          people: true,
-          metalLook: look.body === 'knight' || look.body === 'barbarian' ? 1 : 0.25,
+          person: { worldScale: mesh.getWorldScale(meshScale).x, metalLook: look.body === 'knight' || look.body === 'barbarian' ? 1 : 0.25 },
         });
         living.sheen = 0.6;
         living.sheenRoughness = 0.55;

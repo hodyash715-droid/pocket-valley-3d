@@ -4,10 +4,13 @@ import { getSpecies } from '../data/creatures';
 import type { CreatureAnimState, CreatureAttackStyle, CreatureModelHandle } from '../types/game';
 import { applyGlowWhite, collectGlowMaterials, createContactShadow } from './materials';
 import { addOutline, applyToonShading } from './toon';
-import { REALISTIC } from '../rendering/quality';
-import { creatureFamily, makeLivingMaterial } from '../rendering/livingSurfaces';
+import { getQualitySettings, REALISTIC } from '../rendering/quality';
+import { creatureFamily, livingFillUniform, makeLivingMaterial, type LivingFamily } from '../rendering/livingSurfaces';
 import { throwsLampShadow, throwsNoLampShadow } from '../rendering/lampShadow';
-import { bakeCreatureOcclusion, makeShellGeometry } from '../rendering/creatureDetail';
+import { bakeCreatureOcclusion, makeCoatGeometry } from '../rendering/creatureDetail';
+import { creatureHidesReady, type CreatureSkin } from '../rendering/creatureSkin';
+import { CREATURE_ANATOMY } from './creatureAnatomy';
+import { createEyeLife, creatureSkin, markBody } from './creatureEyes';
 
 /**
  * Creatures are rigged, hand-animated models (see CREDITS.md). Three body plans share three
@@ -200,10 +203,59 @@ function fitAsset(look: CreatureLook, speciesScale: number): AssetFit {
   return fit;
 }
 
-/** Fur coat on computers: layers, hair length in metres, hairs per metre. */
-const FUR_LAYERS = 16;
-const FUR_LENGTH = 0.07;
-const FUR_STRANDS = 42;
+/** How deep the folds of each kind of hide are (1 = a toad's). */
+const HIDE_FOLD: Record<LivingFamily, number> = { skin: 0.7, fur: 0.6, wet: 1, plant: 0.6, velvet: 0.5, stone: 1, crystal: 0.4, bone: 0.7 };
+
+/** Coats on computers: how long hair is (metres), and down compared with it. */
+const HAIR = 0.075;
+const DOWN = 0.62;
+const eyeSpot = new THREE.Vector3();
+const coatSpot = new THREE.Vector3();
+
+/** The coat grows on the plain model's skin: the same skeleton, far fewer triangles, and its paint says where hair is. */
+function growCoat(asset: string, onto: THREE.SkinnedMesh[], family: LivingFamily, skin: CreatureSkin, layers: number): THREE.SkinnedMesh[] {
+  const { fur, down, eyes } = CREATURE_ANATOMY[asset] ?? {};
+  if (!layers || !creatureHidesReady() || !(fur || down)) return [];
+  const plain: THREE.SkinnedMesh[] = [];
+  getModelAsset(asset).scene.traverse((o) => void ((o as THREE.SkinnedMesh).isSkinnedMesh && plain.push(o as THREE.SkinnedMesh)));
+  if (plain.length !== onto.length) return [];
+  const coats: THREE.SkinnedMesh[] = [];
+  plain.forEach((from, i) => {
+    const geo = makeCoatGeometry(from.geometry, layers, (cell) => (fur?.includes(cell) ? 1 : down?.includes(cell) ? DOWN : 0), eyes);
+    if (!geo) return;
+    const body = onto[i];
+    const own = { ...skin, unit: restUnit(body) };
+    const coat = new THREE.SkinnedMesh(geo, makeLivingMaterial(from.material as THREE.MeshStandardMaterial, { family, skin: own, coat: HAIR / own.unit }));
+    coat.name = `${body.name}-coat`;
+    coat.position.copy(body.position);
+    coat.quaternion.copy(body.quaternion);
+    coat.scale.copy(body.scale);
+    coat.frustumCulled = false;
+    coat.castShadow = false;
+    coat.receiveShadow = false;
+    coat.bind(body.skeleton, body.bindMatrix);
+    // farther away fewer layers do, and far off the painted coat is enough
+    const whole = geo.index!.count;
+    coat.onBeforeRender = (_r, _s, camera) => {
+      const away = coatSpot.setFromMatrixPosition(coat.matrixWorld).distanceTo(eyeSpot.setFromMatrixPosition(camera.matrixWorld));
+      geo.setDrawRange(0, away < 8 ? whole : away < 15 ? whole / 2 : away < 28 ? whole / 4 : 0);
+    };
+    body.parent?.add(coat);
+    coats.push(coat);
+  });
+  return coats;
+}
+
+/** Metres in one unit of a skinned mesh's rest shape (the skeleton may scale it too). */
+function restUnit(mesh: THREE.Mesh): number {
+  mesh.getWorldScale(unitScale);
+  const { skeleton } = mesh as THREE.SkinnedMesh;
+  if (!skeleton) return unitScale.x;
+  unitBone.multiplyMatrices(skeleton.bones[0].matrixWorld, skeleton.boneInverses[0]);
+  return unitScale.setFromMatrixColumn(unitBone, 0).length();
+}
+const unitScale = new THREE.Vector3();
+const unitBone = new THREE.Matrix4();
 
 const highDetailName = (speciesId: string): string => `hd-${(LOOKS[getSpecies(speciesId).id] ?? LOOKS.emberkit).asset}`;
 
@@ -264,38 +316,22 @@ export function createCreatureModel(speciesId: string): CreatureModelHandle {
   rigRoot.add(model);
 
   model.updateMatrixWorld(true);
-  const meshScale = new THREE.Vector3();
-  // computers: each model learns once where its own body shades itself (geometry is shared)
-  if (REALISTIC) bakeCreatureOcclusion(model);
+  // computers: each model learns once where its own body shades itself, and where its eyes are (geometry is shared)
+  if (REALISTIC) {
+    bakeCreatureOcclusion(model);
+    markBody(model, look.asset);
+  }
   const family = creatureFamily(look.asset, species.type);
-  const furShells: THREE.SkinnedMesh[] = [];
+  const skin = creatureSkin(look.asset, species.type, HIDE_FOLD[family]);
+  const eyes = REALISTIC ? createEyeLife(skin) : null;
+  const bodies: THREE.SkinnedMesh[] = [];
   model.traverse((o) => {
     const mesh = o as THREE.Mesh;
     if (!mesh.isMesh) return;
     if (REALISTIC) {
-      // the relief is laid out on the mesh's own rest shape: find how big one of its units is in metres
-      mesh.getWorldScale(meshScale);
-      const src = mesh.material as THREE.MeshStandardMaterial;
-      // real surfaces: skin, fur, scales, wet hide, leaves, rock or crystal, by what the creature is
-      mesh.material = makeLivingMaterial(src, { family, worldScale: meshScale.x, baked: hd });
-      const skinned = mesh as THREE.SkinnedMesh;
-      if (family === 'fur' && skinned.isSkinnedMesh && !hd) {
-        // a real coat: thin layers over the skin that keep only the hairs, moving with the body
-        const shell = new THREE.SkinnedMesh(
-          makeShellGeometry(skinned.geometry, FUR_LAYERS),
-          makeLivingMaterial(src, { family, worldScale: meshScale.x, shell: { furLen: FUR_LENGTH / meshScale.x, strandFreq: FUR_STRANDS } })
-        );
-        shell.name = `${mesh.name}-fur`;
-        shell.position.copy(mesh.position);
-        shell.quaternion.copy(mesh.quaternion);
-        shell.scale.copy(mesh.scale);
-        shell.frustumCulled = false;
-        shell.castShadow = false;
-        shell.receiveShadow = false;
-        shell.bind(skinned.skeleton, skinned.bindMatrix);
-        furShells.push(shell);
-        (shell.userData as { parentMesh?: THREE.Object3D }).parentMesh = mesh.parent ?? undefined;
-      }
+      // real surfaces: hide, scales, coat, leaves, rock or crystal, by what the creature is
+      mesh.material = makeLivingMaterial(mesh.material as THREE.MeshStandardMaterial, { family, skin: { ...skin, unit: restUnit(mesh) }, baked: hd });
+      if ((mesh as THREE.SkinnedMesh).isSkinnedMesh) bodies.push(mesh as THREE.SkinnedMesh);
     } else {
       const mat = (mesh.material as THREE.MeshStandardMaterial).clone();
       mat.roughness = 0.78;
@@ -308,7 +344,7 @@ export function createCreatureModel(speciesId: string): CreatureModelHandle {
     mesh.frustumCulled = false;
   });
 
-  for (const shell of furShells) (shell.userData as { parentMesh?: THREE.Object3D }).parentMesh?.add(shell);
+  if (REALISTIC) growCoat(look.asset, bodies, family, skin, getQualitySettings().coatLayers);
 
   const baseShadow = Math.max(0.3, fit.shadow);
   const shadowDisc = createContactShadow(baseShadow, baseShadow * 0.86);
@@ -367,6 +403,7 @@ export function createCreatureModel(speciesId: string): CreatureModelHandle {
   let hitTimer = 0;
   let faintProgress = 0;
   let evolveTime = 0;
+  let temper = 0; // computers: how roused the eyes look, up with every blow and slowly down again
   let manualGlowWhite = 0;
   let lastAppliedGlow = 0;
   let disposed = false;
@@ -378,6 +415,7 @@ export function createCreatureModel(speciesId: string): CreatureModelHandle {
 
   const triggerAttack = (style: CreatureAttackStyle = 'melee'): void => {
     attackTimer = ATTACK_DURATION;
+    temper = 1.6;
     attackLunge = LUNGE[style];
     const clip = style === 'ranged' ? ranged : style === 'boost' ? boost : attack;
     fadeTo(clip, 0.06, fitSpeed(clip, ATTACK_DURATION + 0.16), true);
@@ -385,6 +423,7 @@ export function createCreatureModel(speciesId: string): CreatureModelHandle {
 
   const triggerHit = (): void => {
     hitTimer = HIT_DURATION;
+    temper = 1.6;
     if (animState !== 'faint') fadeTo(hit, 0.05, fitSpeed(hit, HIT_DURATION + 0.1), true);
   };
 
@@ -450,6 +489,11 @@ export function createCreatureModel(speciesId: string): CreatureModelHandle {
       else fadeTo(idle, 0.2);
     }
     mixer.update(safeDt);
+    if (eyes) {
+      temper = Math.max(0, temper - safeDt * 0.12);
+      const shut = animState === 'faint' ? 1 : hitProgress > 0 && hitProgress < 0.7 ? 0.8 : animState === 'celebrate' ? 0.3 : 0;
+      eyes.update(safeDt, { temper: Math.min(1, temper), shut, dark: Math.min(1, livingFillUniform.value * 3) });
+    }
 
     // 2. Quick procedural impulses on the whole body
     let posX = 0;
