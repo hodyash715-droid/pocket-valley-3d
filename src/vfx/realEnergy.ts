@@ -65,7 +65,7 @@ if ( uKind == 3 || uKind == 8 || uKind == 11 ) {
   mvPosition = modelViewMatrix * vec4( position, 1.0 );
   vec3 across = normalize( normalMatrix * normal );
   vSide = abs( dot( across, normalize( - mvPosition.xyz ) ) );
-  vCard = uKind == 9 ? position.xy : uv;
+  vCard = uKind == 9 ? position.xy : uKind == 10 ? vec2( - mvPosition.z, uv.y ) : uv;
 } else {
   float size = length( modelMatrix[0].xyz ) * uSize;
   mvPosition = viewMatrix * vec4( modelMatrix[3].xyz, 1.0 );
@@ -171,7 +171,8 @@ const FRAGMENT = /* glsl */ `
     c = mix( tint, vec3( 1.0 ), 0.55 ) * uPower;
     a = tips * tips * ( edge * edge * 0.85 + 0.12 ) * ( 0.25 + 0.95 * n );
   } else if ( uKind == 10 ) { // light around a bolt
-    a = pow( vSide, 3.0 );
+    // none of it right in front of the lens, and no cut ends
+    a = pow( vSide, 3.0 ) * smoothstep( 2.0, 6.0, vCard.x ) * smoothstep( 0.0, 0.10, vCard.y ) * smoothstep( 1.0, 0.86, vCard.y );
     c = tint * uPower;
   } else { // the marks that show who fights and where a blow will land
     float turn = atan( vCard.y, vCard.x ), wide = fwidth( r );

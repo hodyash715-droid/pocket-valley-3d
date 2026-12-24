@@ -195,6 +195,17 @@ export class BattleVfxManager implements BattleVfxController {
     this.discGeo.rotateX(-Math.PI / 2);
     this.pillarGeo = new THREE.CylinderGeometry(1, 1, 1, 20, 1, true);
     this.pillarGeo.translate(0, 0.5, 0);
+    if (REALISTIC) this.prepare();
+  }
+
+  /** One speck of every material goes through the first picture, so that no blow has to wait for its shaders. */
+  private prepare(): void {
+    const speck = { pos: new THREE.Vector3(0, -40, 0), lifetime: 0.4, scaleStart: 0.001, scaleEnd: 0.001 };
+    this.spawnParticle({ ...speck, geo: this.sphereGeo, color: 0xff8a2a, additive: true });
+    this.spawnParticle({ ...speck, geo: this.sphereGeo, color: 0xa89878 });
+    this.spawnParticle({ ...speck, geo: this.boulderGeo, color: 0x7a6e5c, standard: true });
+    this.spawnParticle({ ...speck, geo: this.leafGeo, color: 0x4d8a3a, standard: true });
+    for (const p of this.particles) p.mesh.frustumCulled = false;
   }
 
   /** Runs fn after `delay` seconds of effect time. */
@@ -406,6 +417,7 @@ export class BattleVfxManager implements BattleVfxController {
     const tube = (width: (t: number) => number, sides: number): THREE.BufferGeometry => {
       const position: number[] = [];
       const normal: number[] = [];
+      const uv: number[] = [];
       const index: number[] = [];
       path.forEach((p, i) => {
         const ahead = path[Math.min(i + 1, path.length - 1)].clone().sub(path[Math.max(i - 1, 0)]).normalize();
@@ -417,13 +429,14 @@ export class BattleVfxManager implements BattleVfxController {
           const w = width(i / (path.length - 1));
           position.push(p.x + n.x * w, p.y + n.y * w, p.z + n.z * w);
           normal.push(n.x, n.y, n.z);
+          uv.push(k / sides, i / (path.length - 1));
           if (i) index.push(i * sides + k, (i - 1) * sides + k, i * sides + ((k + 1) % sides), i * sides + ((k + 1) % sides), (i - 1) * sides + k, (i - 1) * sides + ((k + 1) % sides));
         }
       });
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
       g.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
-      g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((position.length / 3) * 2), 2));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
       g.setIndex(index);
       owned.push(g);
       return g;

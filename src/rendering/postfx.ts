@@ -100,7 +100,8 @@ const FilmGradeShader = {
       float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
       // calmer, more natural colour: strong primaries lose a little more than soft ones
       float chroma = max(col.r, max(col.g, col.b)) - min(col.r, min(col.g, col.b));
-      col = mix(vec3(luma), col, uSaturation - chroma * 0.12);
+      // (limited: in the heart of a flash the pull would turn colours negative, and those end as black holes)
+      col = max(mix(vec3(luma), col, uSaturation - min(chroma, 4.0) * 0.12), vec3(0.0));
 
       // contrast around middle grey, in a log-like space so highlights do not clip
       vec3 lg = log2(col + 1e-4) - log2(0.18);

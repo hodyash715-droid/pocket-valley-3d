@@ -181,6 +181,29 @@ export interface Audience {
   dispose(): void;
 }
 
+/** Hair for a head seen from afar: every other lock is left out, which cannot be told from there. */
+const thinned = new WeakMap<THREE.BufferGeometry, THREE.BufferAttribute>();
+function thinHair(hair: THREE.BufferGeometry): THREE.BufferAttribute {
+  const known = thinned.get(hair);
+  if (known) return known;
+  const index = hair.index!.array, root = new Uint32Array(hair.attributes.position.count).map((_, i) => i);
+  const find = (i: number): number => {
+    while (root[i] !== i) i = root[i] = root[root[i]];
+    return i;
+  };
+  for (let i = 0; i < index.length; i += 3) for (const k of [1, 2]) root[find(index[i + k])] = find(index[i]);
+  const order = new Map<number, number>(), kept: number[] = [];
+  for (let i = 0; i < index.length; i += 3) {
+    const lock = find(index[i]);
+    if (!order.has(lock)) order.set(lock, order.size);
+    if (order.get(lock)! % 2 === 0) kept.push(index[i], index[i + 1], index[i + 2]);
+  }
+  const thin = new THREE.BufferAttribute(new Uint16Array(kept), 1);
+  if (order.size < 12) thin.copy(hair.index as THREE.BufferAttribute); // one piece, not locks
+  thinned.set(hair, thin);
+  return thin;
+}
+
 /** Fetches what is needed and seats everybody; rejects when a file is missing. */
 export async function gatherAudience(seats: AudienceSeat[], rnd: () => number): Promise<Audience> {
   if (!peopleAvailable()) throw new Error('No realistic people here');
@@ -230,7 +253,7 @@ export async function gatherAudience(seats: AudienceSeat[], rnd: () => number): 
         const body = mesh.levels[Math.min(level, mesh.levels.length - 1)];
         const g = new THREE.BufferGeometry();
         for (const [name, a] of Object.entries(body.attributes)) g.setAttribute(name, a);
-        g.setIndex(body.index);
+        g.setIndex(kind === 'hair' && level > 1 ? thinHair(body) : body.index);
         g.setAttribute('aWho', new THREE.InstancedBufferAttribute(new Float32Array(room), 1).setUsage(THREE.DynamicDrawUsage));
         g.boundingSphere = body.boundingSphere;
         geometries.push(g);
@@ -251,10 +274,10 @@ export async function gatherAudience(seats: AudienceSeat[], rnd: () => number): 
       list.push({ near: drawn(1), far: drawn(2) });
     };
     add('outfit', outfit.mesh, outfit, true);
-    add('skin', head.mesh, head, true);
+    add('skin', head.mesh, head, false); // the shadow of a small head is lost among the seats
     const band = hat ? { y: joints[top + 1] + HAT_LINE + 0.012, z: joints[top + 2] + 0.012, lean: Math.tan(0.1) } : undefined;
     add('hair', hair, { colour: strands }, false, false, band);
-    if (hat) add('outfit', hat.mesh, hat, true, true);
+    if (hat) add('outfit', hat.mesh, hat, false, true);
     return list;
   });
 
