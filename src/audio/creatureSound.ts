@@ -43,12 +43,12 @@ interface Tone {
 const TONES: Record<Mood, Tone> = {
   call: { short: false, gain: 1.35, rate: 1, half: 13, end: 40 },
   soft: { short: true, gain: 0.6, rate: 1.04, half: 6, end: 18 },
-  war: { short: false, gain: 1, rate: 0.94, half: 14, end: 60 },
+  war: { short: false, gain: 1.4, rate: 0.94, half: 14, end: 60 },
   attack: { short: true, gain: 0.8, rate: 1, half: 14, end: 60 },
   hurt: { short: true, gain: 0.8, rate: 1.1, half: 14, end: 60 },
   startled: { short: true, gain: 0.95, rate: 1.14, half: 13, end: 40 },
   cheer: { short: false, gain: 0.85, rate: 1.05, half: 14, end: 60 },
-  faint: { short: false, gain: 1, rate: 0.97, half: 14, end: 60 },
+  faint: { short: false, gain: 1.2, rate: 0.97, half: 14, end: 60 },
 };
 
 const clamp = (v: number, a = 0, b = 1): number => Math.min(b, Math.max(a, v));
@@ -216,9 +216,9 @@ export function createCreatureSound(audio: AudioEngineAPI): CreatureEars {
     hit(move, by, at, how) {
       if (!awake() || silent()) return false;
       const rate = weight(by), weak = how === 'weak', big = how === 'signature';
-      const gain = (big ? 1 : force(move)) * (weak ? 0.62 : 0.95);
+      const gain = (big ? 1 : force(move)) * (weak ? 0.74 : 0.95);
       const heard = matterOf(move)
-        .map((kind, i) => strike(kind, 'hit', at, { gain: gain * (i ? 0.55 : 1), rate: rate * (big ? 0.88 : 1), dull: weak ? 2600 : undefined }))
+        .map((kind, i) => strike(kind, 'hit', at, { gain: gain * (i ? 0.55 : 1), rate: rate * (big ? 0.88 : 1), dull: weak ? 4200 : undefined }))
         .some(Boolean);
       if (!heard && !big) return false;
       if (how === 'strong') strike('heavy', 'hit', at, { gain: 0.7, rate });
