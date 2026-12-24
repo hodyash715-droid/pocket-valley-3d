@@ -185,21 +185,21 @@ export function createWorldSound(audio: AudioEngineAPI): WorldSound {
         if (gain > 0) layer.from(sideOf(h, wide) * ease(0, wide, h.away));
       };
       put(mix.lap, lake, near(lake.away, 5, 24) * (0.55 + 0.12 * heard.wind) * 1.15, 9);
-      put(mix.waves, sea, sea.away > 400 ? 0 : near(sea.away, 12, 90) * (0.6 + 0.08 * heard.wind) * 0.85, 26);
+      put(mix.waves, sea, sea.away > 400 ? 0 : near(sea.away, 12, 90) * (0.6 + 0.08 * heard.wind) * 1.2, 26);
       put(mix.fountain, fountain, near(fountain.away, 3.6, 26) * 0.95, 5);
       put(mix.mill, mill, near(mill.away, 5, 28) * 0.8, 6, 0.82);
-      put(mix.fire, fire, near(fire.away, 2.6, 15) * 1.7, 4);
+      put(mix.fire, fire, near(fire.away, 2.6, 15) * 1.15, 4);
 
       if (level > 0.5) {
         if (voices.owls > 0 && night > 0.6 && dry > 0.6 && (nextOwl -= step) < 0) {
           nextOwl = (22 + Math.random() * 40) / Math.max(0.3, voices.owls);
           const far = 0.25 + Math.random() * 0.75;
-          call(Math.random() < 0.5 ? 'owl-1' : 'owl-2', 0.42, far);
+          call(Math.random() < 0.5 ? 'owl-1' : 'owl-2', 0.6, far);
         }
         if (voices.gulls > 0 && day > 0.4 && heard.fall < 0.4 && (nextGull -= step) < 0) {
           nextGull = (5 + Math.random() * 16) / Math.max(0.25, voices.gulls);
           const far = 0.2 + Math.random() * 0.8;
-          for (let i = 0, wait = 0; i < 1 + Math.random() * 3; i++, wait += 0.55 + Math.random() * 0.5) call(`gull-${1 + Math.floor(Math.random() * 4)}`, 0.26, far, wait);
+          for (let i = 0, wait = 0; i < 1 + Math.random() * 3; i++, wait += 0.55 + Math.random() * 0.5) call(`gull-${1 + Math.floor(Math.random() * 4)}`, 0.42, far, wait);
         }
       }
     },
