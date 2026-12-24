@@ -280,7 +280,7 @@ export function createAudioEngine(): AudioEngineAPI {
     }
   }
 
-  function duckMusic(durationSec: number): void {
+  function duckMusic(durationSec: number, level = 0.1): void {
     if (!ctx || !musicDuckGain || durationSec <= 0) return;
     const now = ctx.currentTime;
     const targetEnd = Math.max(duckUntilTime, now + durationSec);
@@ -290,8 +290,8 @@ export function createAudioEngine(): AudioEngineAPI {
     try {
       musicDuckGain.gain.cancelScheduledValues(now);
       musicDuckGain.gain.setValueAtTime(musicDuckGain.gain.value, now);
-      musicDuckGain.gain.linearRampToValueAtTime(0.1, now + 0.035);
-      musicDuckGain.gain.setValueAtTime(0.1, holdUntil);
+      musicDuckGain.gain.linearRampToValueAtTime(level, now + 0.035);
+      musicDuckGain.gain.setValueAtTime(level, holdUntil);
       musicDuckGain.gain.linearRampToValueAtTime(1.0, targetEnd);
     } catch {
       // Ignore gain errors
@@ -408,6 +408,10 @@ export function createAudioEngine(): AudioEngineAPI {
 
     getVolume(): number {
       return volume;
+    },
+
+    hush(seconds, level) {
+      if (activeSession) duckMusic(seconds, level);
     },
 
     openAir() {

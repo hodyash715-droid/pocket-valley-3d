@@ -3,6 +3,7 @@ import type { CreatureModelHandle } from '../types/game';
 import type { ModelsAndVfxContract } from '../types/modules';
 import { getGroundHeight } from './terrain';
 import { REALISTIC } from '../rendering/quality';
+import { cries } from '../audio/cries';
 
 // Follow the trainer's actual path around corners and over ledges.
 // The queue contains only the last stride, sampled by distance, not frame count.
@@ -16,6 +17,7 @@ export function createCompanion(scene: THREE.Scene, models: ModelsAndVfxContract
   const face = new THREE.Vector3();
   let waited = 0;
   let turning = false;
+  let word = 9;
   const reset = () => { path.length = 0; };
   const dispose = () => {
     model?.group.removeFromParent();
@@ -83,6 +85,11 @@ export function createCompanion(scene: THREE.Scene, models: ModelsAndVfxContract
         waited = walking ? 0 : waited + dt;
         const off = Math.atan2(player.x - target.x, player.z - target.z) - g.rotation.y;
         const wide = Math.atan2(Math.sin(off), Math.cos(off));
+        // and now and then it has a word to say
+        if ((word -= walking ? dt * 0.4 : dt) <= 0) {
+          word = 16 + Math.random() * 24;
+          cries.on?.cry(model.speciesId, 'soft', target);
+        }
         turning = waited > 0.9 && Math.abs(wide) > (turning ? 0.35 : 1.15);
         if (turning) g.rotation.y += THREE.MathUtils.clamp(wide * 3, -2.6, 2.6) * dt;
         model.setFocus?.(waited > 0.35 ? face.copy(player).setY(player.y + 1.5) : null);

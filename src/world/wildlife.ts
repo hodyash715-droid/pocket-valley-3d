@@ -7,6 +7,7 @@ import type { CreatureModelHandle, GrassPatchDefinition } from '../types/game';
 import type { ModelsAndVfxContract } from '../types/modules';
 import { getGroundHeight } from './terrain';
 import { REALISTIC } from '../rendering/quality';
+import { cries } from '../audio/cries';
 
 export function fitFieldModel(model: CreatureModelHandle) {
   if (model.group.userData.fitted) return; // real models are already normalised to field size
@@ -36,11 +37,16 @@ export interface Roamer {
   /** Computers: metres a second right now, and whether it is standing about. */
   pace?: number;
   resting?: boolean;
+  /** Computers: seconds until it may call again, and whether it has noticed the player. */
+  hush?: number;
+  noticed?: boolean;
 }
 
 export function createWildlife(scene: THREE.Scene, models: ModelsAndVfxContract, free: (x:number,z:number)=>boolean) {
   const habitats = WORLD_LAYOUT.grassPatches.map(patch => ({patch, wait: 0, warm: 0, animal: null as Roamer | null}));
   const face = new THREE.Vector3();
+  /** Seconds since any of them called: they do not talk over one another. */
+  let still = 0;
   function release(h: typeof habitats[number]) {
     if (!h.animal) return;
     h.animal.model.group.removeFromParent();
@@ -92,6 +98,15 @@ export function createWildlife(scene: THREE.Scene, models: ModelsAndVfxContract,
         a.pace *= 0.5;
       }
     }
+    // it calls when it notices the player, and now and then for itself
+    a.hush = (a.hush ?? 3 + Math.random() * 14) - dt;
+    const met = watching && !a.noticed && a.hush < 12;
+    a.noticed = watching;
+    if (still > (met ? 0.8 : 2.5) && (met || a.hush <= 0)) {
+      still = 0;
+      a.hush = 14 + Math.random() * 22;
+      cries.on?.cry(a.model.speciesId, 'call', pos);
+    }
     a.model.setAnim(a.pace > 0.06 ? 'walk' : 'idle');
     a.model.setFocus?.(watching ? face.copy(player).setY(player.y + 1.5) : null);
     a.model.update(dt, time);
@@ -105,6 +120,7 @@ export function createWildlife(scene: THREE.Scene, models: ModelsAndVfxContract,
         if (Math.hypot(p.x - x, p.z - z) > r) continue;
         animal.angle = Math.atan2(p.x - x, p.z - z);
         animal.flight = 1.5;
+        cries.on?.cry(animal.model.speciesId, 'startled', p, Math.random() * 0.25);
       }
     },
     /** Keeps those who run running while the rest of the wild holds its breath (a fight is on). */
@@ -113,6 +129,7 @@ export function createWildlife(scene: THREE.Scene, models: ModelsAndVfxContract,
     },
     update(dt:number, time:number, player:THREE.Vector3, sky?: WildSky) {
       const st = gameStore.getState();
+      still += dt;
       for (const h of habitats) {
         const p = h.patch;
         const distance = Math.hypot(p.x-player.x, p.z-player.z);
@@ -137,6 +154,7 @@ export function createWildlife(scene: THREE.Scene, models: ModelsAndVfxContract,
           scene.add(model.group);
           model.group.position.set(x, getGroundHeight(x, z), z);
           h.animal = { model, level: roll.level, turn: 0, angle: 0, age: 0 };
+          cries.on?.ready(roll.speciesId);
         }
         const a = h.animal;
         if (!a) continue;

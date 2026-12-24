@@ -25,6 +25,8 @@ import { installSightline, withoutSightline } from './rendering/sightline';
 import { skyLight } from './world/realWeather';
 import { createWeatherSound } from './audio/weatherSound';
 import { createWorldSound } from './audio/worldSound';
+import { createCreatureSound } from './audio/creatureSound';
+import { cries } from './audio/cries';
 import { groundAt } from './world/soundscape';
 import { footfalls } from './models/people/person';
 import { installWeatherSurfaces, onHeights, setSurfaceWeather } from './rendering/weatherSurfaces';
@@ -107,6 +109,8 @@ function initGame(): void {
   const audio = createAudioEngine();
   const weatherSound = REALISTIC ? createWeatherSound(audio) : null;
   const worldSound = REALISTIC ? createWorldSound(audio) : null;
+  const creatureSound = REALISTIC ? createCreatureSound(audio) : null;
+  cries.on = creatureSound;
   let strokesHeard = 0;
 
   // Unlock Web Audio cleanly on the very first user gesture anywhere
@@ -413,7 +417,7 @@ function initGame(): void {
 
   if (import.meta.env.DEV) {
     (window as unknown as Record<string, unknown>).__pv = {
-      weatherSound, worldSound,
+      weatherSound, worldSound, creatureSound,
       renderer, overworld, battle, gameStore, audio, ui, postFx, grass,
       fightWild: (id: string, level: number) => runBattleSequence(createWildBattleContext(id, level)),
       setHour: (hour: number) => overworld.atmosphere.setHour(hour),
@@ -1232,6 +1236,7 @@ function initGame(): void {
       const sounds = overworld.soundsAround;
       if (worldSound && sounds) {
         const { scene, x, z, rightX, rightZ } = sounds;
+        creatureSound?.listen(sounds);
         worldSound.update(rawDt, {
           scene, x, z, rightX, rightZ,
           daylight: air.daylight, hour: air.hour, fall: air.fall, wind: around?.wind ?? 0,

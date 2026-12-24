@@ -27,6 +27,7 @@ import { getGroundHeight } from '../world/terrain';
 import { fitFieldModel } from '../world/wildlife';
 import { TYPE_COLORS } from '../data/typesChart';
 import { REALISTIC } from '../rendering/quality';
+import { cries } from '../audio/cries';
 import { dressEnergy, Energy, energyCard, energyMaterial } from '../vfx/realEnergy';
 import { SIGNATURE_IMPACT_TIME } from '../vfx/signature';
 import { canEvolve, cooldown, range, techniques } from './fieldRules';
@@ -245,6 +246,8 @@ export function createFieldBattle(
   let sigHold: { f: Fighter; target: Fighter; left: number } | null = null;
   let solo: Fighter | null = null;
   let fainting: Fighter | null = null;
+  /** Computers: when the beaten body comes down. */
+  let thudAt = Infinity;
   let orbLanded = false;
   let introUntil = 0;
   /** When each trainer may call out the next attack. */
@@ -462,6 +465,7 @@ export function createFieldBattle(
     const landPos = pickAllyLandingPos(all());
     field.facePlayerToward(landPos.x, landPos.z);
     const origin = field.getThrowOrigin();
+    getReady(mon);
     say(`Go, ${name(mon)}!`, 1.2);
 
     queueBallThrow(origin, landPos, staggerDelay, () => {
@@ -478,12 +482,19 @@ export function createFieldBattle(
       spawnFlash(fighter.pos, 0xfff0c0);
       field.dust?.(fighter.pos.x, fighter.pos.z, 5, 1.3);
       audio.playSfx('orb-absorb');
+      cries.on?.cry(mon.speciesId, 'call', fighter.pos, 0.22);
       if (control || !selected) select(fighter);
       paint();
     });
   }
 
+  /** Computers: its voice and the sounds of its attacks are fetched while the seed is still in the air. */
+  function getReady(mon: CreatureInstance) {
+    cries.on?.ready(mon.speciesId, [...techniques(mon), signatureMove(mon, false)]);
+  }
+
   function summonEnemy(enemyMon: CreatureInstance, wildModel: CreatureModelHandle | null) {
+    getReady(enemyMon);
     if (wildModel) {
       // Wild monster is ALREADY standing right there live in the 3D overworld!
       foe = spawn(enemyMon, wildModel, allies, undefined, false);
@@ -524,6 +535,7 @@ export function createFieldBattle(
     if (!foe) return;
     gameStore.registerSeen(foe.mon.speciesId);
     foe.next = clock + 2.2;
+    cries.on?.cry(foe.mon.speciesId, 'war', foe.pos, 0.25);
     say((ctx.trainerName ?? 'Wild') + ' · ' + name(foe.mon) + ' joined the battle!', 2);
     if (ctx.trainerName !== 'Practice') {
       // Opening beat: the camera swings in on the opponent under a title card
@@ -551,6 +563,7 @@ export function createFieldBattle(
     sigHold = null;
     solo = null;
     fainting = null;
+    thudAt = Infinity;
     orbLanded = false;
     nextCall.foe = nextCall.hero = 1.5;
     introUntil = 0;
@@ -626,6 +639,7 @@ export function createFieldBattle(
       f.order = null;
     }
     warning.visible = false;
+    if (result === 'win' && selected?.mon.currentHp) cries.on?.cry(selected.mon.speciesId, 'cheer', selected.pos, 0.5);
     if (result === 'win') {
       gameStore.addCoins(ctx.rewardCoins);
       if (ctx.trainerId) gameStore.markTrainerDefeated(ctx.trainerId);
@@ -722,6 +736,7 @@ export function createFieldBattle(
     ally.cast = null;
     ally.order = null;
     ally.model.setAnim('evolve');
+    cries.on?.ready(species.evolvesTo ?? mon.speciesId);
     audio.playMusic('evolution');
     audio.playSfx('burst-charge');
     fx.spawnEvolutionCharge(species.type, center(ally.pos), EVO_CHARGE);
@@ -755,9 +770,10 @@ export function createFieldBattle(
     const type = getSpecies(e.to).type;
     fx.spawnEvolutionBurst(type, center(pos));
     hud.flash?.('#ffffff', 0.9);
-    audio.playSfx('burst-hit');
+    if (!cries.on?.body('change', pos)) audio.playSfx('burst-hit');
     audio.playSfx('level-up');
     field.heroEmote?.('cheer');
+    cries.on?.cry(e.to, 'war', pos, 0.55);
     hud.evolveCaption?.(`${getSpecies(e.from).name} evolved into ${getSpecies(e.to).name}!`, TYPE_COLORS[type]);
     e.stage = 'reveal';
     e.t = 0;
@@ -853,7 +869,10 @@ export function createFieldBattle(
     f.model.setAnim('faint');
     if (f !== foe) field.heroEmote?.('flinch');
     else if (ctx.trainerId) field.npcEmote?.(ctx.trainerId, ctx.enemyParty.some((m) => m.currentHp > 0) ? 'flinch' : 'slump');
-    audio.playSfx('faint');
+    if (cries.on) {
+      cries.on.cry(f.mon.speciesId, 'faint', f.pos, 0.06);
+      thudAt = clock + 0.6;
+    } else audio.playSfx('faint');
     say(`${name(f.mon)} fainted!`);
   }
 
@@ -922,7 +941,7 @@ export function createFieldBattle(
     orb = models.createCaptureOrbModel(item);
     orb.scale.setScalar(0.36);
     scene.add(orb);
-    audio.playSfx('orb-throw');
+    if (!cries.on?.body('throw', field.getThrowOrigin())) audio.playSfx('orb-throw');
     say(`You threw a ${ITEMS[item].name}!`, 3);
   }
 
@@ -966,6 +985,7 @@ export function createFieldBattle(
       foe.model.group.visible = true;
       spawnFlash(foe.pos, 0xff8a65);
       audio.playSfx('catch-fail');
+      cries.on?.cry(foe.mon.speciesId, 'attack', foe.pos, 0.1);
       say(`Oh no! ${name(foe.mon)} broke free!`);
       phase = 'fight';
       foe.next = clock + 0.65;
@@ -979,7 +999,7 @@ export function createFieldBattle(
       if (!tr.launched) {
         tr.launched = true;
         tr.orb.visible = true;
-        audio.playSfx('orb-throw');
+        if (!cries.on?.body('throw', tr.from)) audio.playSfx('orb-throw');
       }
       const p = Math.min(1, (clock - tr.startAt) / tr.duration);
       tr.orb.position.lerpVectors(tr.from, tr.to, p);
@@ -1271,7 +1291,10 @@ export function createFieldBattle(
     f.face = Math.atan2(target.pos.x - f.pos.x, target.pos.z - f.pos.z);
     f.model.group.rotation.y = f.face;
     f.model.setAnim('idle');
-    audio.playSfx('burst-charge');
+    if (cries.on) {
+      cries.on.cry(f.mon.speciesId, 'war', f.pos);
+      audio.hush((cinematic ? hold : 0.05) + SIGNATURE_IMPACT_TIME + 1.3, 0.4);
+    } else audio.playSfx('burst-charge');
     hud.cutIn?.(
       f.mon.speciesId,
       enemy ? `${ctx.trainerName ?? 'Opponent'} · ${name(f.mon)}` : name(f.mon),
@@ -1352,16 +1375,21 @@ export function createFieldBattle(
     target.model.triggerHit();
     const strong = signature || hit.effectiveness > 1 || hit.isCritical || countered;
     fx.spawnHitBurst(center(target.pos), strong);
+    const blow = signature ? 'signature' : hit.effectiveness < 1 && !hit.isCritical ? 'weak' : strong ? 'strong' : 'plain';
+    const heard = cries.on?.hit(move, f.mon.speciesId, target.pos, blow);
+    if (target.mon.currentHp && (strong || Math.random() < 0.6)) cries.on?.cry(target.mon.speciesId, 'hurt', target.pos, 0.07);
     if (signature) {
-      audio.playSfx('burst-hit');
+      if (!heard) audio.playSfx('burst-hit');
       hud.flash?.(move.type === 'normal' || move.type === 'wind' ? '#fff2c4' : TYPE_COLORS[move.type], 0.26);
       slowLeft = Math.max(slowLeft, 0.5);
       slowScale = 0.3;
     } else {
       fx.spawnTypeImpact(move.type, center(target.pos), strong);
-      audio.playSfx(
-        hit.effectiveness > 1 ? 'hit-super' : hit.effectiveness < 1 ? 'hit-weak' : 'hit-normal'
-      );
+      if (!heard) {
+        audio.playSfx(
+          hit.effectiveness > 1 ? 'hit-super' : hit.effectiveness < 1 ? 'hit-weak' : 'hit-normal'
+        );
+      }
       if (strong) hud.flash?.('#ffffff', 0.1);
       gainBurst(f, strong ? 30 : 22);
       gainBurst(target, 12);
@@ -1487,7 +1515,7 @@ export function createFieldBattle(
         f.ready[f.cast.index] = clock; // an interrupted wind-up is refunded
         f.cast = null;
       }
-      audio.playSfx('run-away');
+      if (!cries.on?.body('dash', f.pos)) audio.playSfx('run-away');
       field.dust?.(f.pos.x, f.pos.z, 5, 1.4);
       f.dyn.squashV -= 4.2; // stretch into the dash
       // Perfect dodge: slipping an attack at the last moment powers up the next hit
@@ -1561,6 +1589,7 @@ export function createFieldBattle(
           cast.fired = true;
           f.model.triggerAttack('ranged');
           fx.spawnSignature(cast.move.type, center(f.pos), center(cast.aim));
+          if (cries.on && !cries.on.cast(cast.move, f.mon.speciesId, f.pos)) audio.playSfx('burst-charge');
         }
       } else if (!cast.fired && cast.hit - clock <= 0.38) {
         cast.fired = true;
@@ -1569,6 +1598,10 @@ export function createFieldBattle(
         );
         f.dyn.squashV -= 3.2; // and the body springs out of it
         void fx.spawnMoveVfx(cast.move.vfx, center(f.pos), center(cast.aim));
+        cries.on?.cast(cast.move, f.mon.speciesId, f.pos);
+        // it shouts with about every other blow, and always when shouting is all it does
+        if (cast.move.power <= 0) cries.on?.cry(f.mon.speciesId, cast.move.id === 'growl' ? 'war' : 'attack', f.pos);
+        else if (Math.random() < 0.45) cries.on?.cry(f.mon.speciesId, 'attack', f.pos);
       }
       if (clock >= cast.hit) impact(f);
       return;
@@ -1776,6 +1809,10 @@ export function createFieldBattle(
       dt *= slowScale;
     }
     clock += dt;
+    if (clock >= thudAt) {
+      thudAt = Infinity;
+      if (fainting) cries.on?.body('fall', fainting.pos);
+    }
     gameStore.getState().playTimeSeconds += dt;
 
     updateThrowsAndFlashes(dt);
