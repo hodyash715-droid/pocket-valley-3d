@@ -300,6 +300,7 @@ export function createOverworld(
   }
   const lightOffset = new THREE.Vector3(18, 32, 20);
   const strokeColor = new THREE.Color(0.74, 0.84, 1);
+  const weatherAround = { wind: 0, cover: 0, strokes: 0, away: 0, side: 0 };
   let clockOnHold = false;
   const applyAtmosphere = (): void => {
     const a = atmosphere.state;
@@ -2377,6 +2378,18 @@ export function createOverworld(
     /** Computers: how bright the lightning is right now, 0 to 1. */
     get lightning(): number {
       return realWeather?.bolt.power ?? 0;
+    },
+
+    get weatherAround() {
+      if (!realWeather || !shelter) return null;
+      const { wind, bolt } = realWeather, at = field.focus ?? playerModel.group.position;
+      const eye = camera.matrixWorld.elements; // its first column points to the right of the picture
+      weatherAround.wind = Math.hypot(wind.x, wind.z);
+      weatherAround.cover = atmosphere.state.fall > 0.01 ? shelter.over(at.x, at.y, at.z) : 0;
+      weatherAround.strokes = bolt.count;
+      weatherAround.away = bolt.away;
+      weatherAround.side = (bolt.from.x * eye[0] + bolt.from.z * eye[2]) / Math.max(0.01, Math.hypot(bolt.from.x, bolt.from.z));
+      return weatherAround;
     },
 
     prepareFrame(renderer: THREE.WebGLRenderer, elapsed: number): void {

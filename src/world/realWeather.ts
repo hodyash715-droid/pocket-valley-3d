@@ -20,8 +20,8 @@ export interface RealWeather {
   group: THREE.Group;
   /** Metres a second. Leaves, grass and fur may follow it. */
   wind: { x: number; z: number };
-  /** The light of a stroke right now (0 = none) and where it comes from. */
-  bolt: { power: number; from: THREE.Vector3 };
+  /** The light of a stroke right now (0 = none), where it comes from, how far away it struck and how many there were. */
+  bolt: { power: number; from: THREE.Vector3; away: number; count: number };
   setAmounts(a: WeatherAmounts): void;
   update(dt: number, elapsed: number, camera: THREE.PerspectiveCamera, air: AtmosphereState, height: number): void;
   dispose(): void;
@@ -369,7 +369,7 @@ export function createRealWeather(shelter: Shelter): RealWeather {
   group.add(boltMesh);
   kept.push(boltGeo, boltMat);
 
-  const bolt = { power: 0, from: new THREE.Vector3(0, 1, 0) };
+  const bolt = { power: 0, from: new THREE.Vector3(0, 1, 0), away: 0, count: 0 };
   const wind = { x: 0, z: 0 };
   let used = 0, since = 99, seenFlash = 0, inSight = false;
   let strokes: { at: number; bright: number }[] = [];
@@ -415,6 +415,8 @@ export function createRealWeather(shelter: Shelter): RealWeather {
     boltGeo.setDrawRange(0, used * 6);
     for (const name of ['position', 'aNext', 'aLook']) boltGeo.attributes[name].needsUpdate = true;
     bolt.from.subVectors(p0, camera.position).setY(0).normalize().setY(0.75).normalize();
+    bolt.away = away;
+    bolt.count++;
     strokes = [{ at: 0, bright: 0.75 + Math.random() * 0.25 }];
     // never more than three flashes in a second: more can harm people who are sensitive to flicker
     for (let t = 0.07 + Math.random() * 0.06, n = 1 + Math.floor(Math.random() * 2); n > 0; n--, t += 0.06 + Math.random() * 0.12) strokes.push({ at: t, bright: 0.45 + Math.random() * 0.55 });

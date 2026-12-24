@@ -23,6 +23,7 @@ import { lensEvents } from './rendering/battleLens';
 import { installNightLight } from './rendering/nightLight';
 import { installSightline, withoutSightline } from './rendering/sightline';
 import { skyLight } from './world/realWeather';
+import { createWeatherSound } from './audio/weatherSound';
 import { installWeatherSurfaces, setSurfaceWeather } from './rendering/weatherSurfaces';
 import { createPostFxPipeline } from './rendering/postfx';
 import { gameStore } from './state/gameStore';
@@ -101,6 +102,8 @@ function initGame(): void {
   renderer.outputColorSpace = THREE.SRGBColorSpace;
 
   const audio = createAudioEngine();
+  const weatherSound = REALISTIC ? createWeatherSound(audio) : null;
+  let strokesHeard = 0;
 
   // Unlock Web Audio cleanly on the very first user gesture anywhere
   let audioUnlocked = false;
@@ -406,6 +409,7 @@ function initGame(): void {
 
   if (import.meta.env.DEV) {
     (window as unknown as Record<string, unknown>).__pv = {
+      weatherSound,
       renderer, overworld, battle, gameStore, audio, ui, postFx, grass,
       fightWild: (id: string, level: number) => runBattleSequence(createWildBattleContext(id, level)),
       setHour: (hour: number) => overworld.atmosphere.setHour(hour),
@@ -1208,6 +1212,12 @@ function initGame(): void {
       const snowing = air.weather === 'rain' || air.weather === 'storm';
       snowDepth = Math.min(1, Math.max(0, snowDepth + (snowing ? 0.018 : -0.006) * dt));
       setSurfaceWeather({ wet: wetUniform.value, rain: raining, snow: snowDepth, sky: skyLight(cloudMirror, air, overworld.lightning), cover: air.overcast }, getQualitySettings().wetMirror, elapsed);
+      const around = overworld.weatherAround;
+      if (weatherSound && around) {
+        weatherSound.update(rawDt, { rain: raining, snow: air.precipitation === 'snow' ? air.fall : 0, wind: around.wind, cover: around.cover, level: st.mode === 'battle' ? 0.7 : st.mode === 'title' ? 0.6 : 1 });
+        if (around.strokes !== strokesHeard) weatherSound.thunder(around.away, around.side);
+        strokesHeard = around.strokes;
+      }
       setWaterRain(raining);
       rainTimeUniform.value = elapsed;
       postFx.setVolumetrics(volState);

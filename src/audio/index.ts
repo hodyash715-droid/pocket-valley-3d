@@ -48,6 +48,9 @@ export function createAudioEngine(): AudioEngineAPI {
   let masterGain: GainNode | null = null;
   let musicDuckGain: GainNode | null = null;
   let sfxBusGain: GainNode | null = null;
+  let limiterIn: AudioNode | null = null;
+  /** Computers: the way out for recordings of the weather. They keep their high notes, so they pass the warmth filter by. */
+  let airGain: GainNode | null = null;
 
   let muted = false;
   let volume = DEFAULT_VOLUME;
@@ -67,6 +70,7 @@ export function createAudioEngine(): AudioEngineAPI {
         masterGain.gain.setValueAtTime(masterGain.gain.value, now);
         masterGain.gain.linearRampToValueAtTime(target, now + 0.02);
       }
+      airGain?.gain.setTargetAtTime(target, now, 0.02);
     } catch {
       // Ignore audio automation errors on closed/restricted contexts
     }
@@ -115,8 +119,10 @@ export function createAudioEngine(): AudioEngineAPI {
         limiter.release.setValueAtTime(0.08, audioCtx.currentTime);
         warmthFilter.connect(limiter);
         limiter.connect(audioCtx.destination);
+        limiterIn = limiter;
       } else {
         warmthFilter.connect(audioCtx.destination);
+        limiterIn = audioCtx.destination;
       }
 
       audioCtx.onstatechange = () => {
@@ -402,6 +408,16 @@ export function createAudioEngine(): AudioEngineAPI {
 
     getVolume(): number {
       return volume;
+    },
+
+    openAir() {
+      if (!ctx || !limiterIn) return null;
+      if (!airGain) {
+        airGain = ctx.createGain();
+        airGain.gain.value = muted ? 0 : volume;
+        airGain.connect(limiterIn);
+      }
+      return { ctx, out: airGain };
     },
   };
 }

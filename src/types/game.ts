@@ -319,6 +319,8 @@ export interface AudioEngineAPI {
   isMuted(): boolean;
   setVolume(vol: number): void;
   getVolume(): number;
+  /** Computers: where the sounds of the weather are played into. Nothing before the first key or click. */
+  openAir(): { ctx: AudioContext; out: AudioNode } | null;
 }
 
 export type CreatureAnimState =

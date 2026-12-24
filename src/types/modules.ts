@@ -136,6 +136,8 @@ export interface OverworldController {
   /** Computers: anything the world must draw off-screen before the frame (mountain shadows). */
   /** Computers: how bright the lightning is right now, 0 to 1. */
   readonly lightning: number;
+  /** Computers: what the ear needs to know. Wind in metres a second, cover 0 (open sky) to 1 (roof), the last stroke of lightning. */
+  readonly weatherAround: { wind: number; cover: number; strokes: number; away: number; side: number } | null;
   prepareFrame?(renderer: THREE.WebGLRenderer, elapsed: number): void;
   resize(width: number, height: number): void;
   dispose(): void;

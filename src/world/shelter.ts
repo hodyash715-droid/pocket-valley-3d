@@ -18,6 +18,8 @@ export interface Shelter {
   /** x, z of its middle, 1 / metres across, height its zero stands for. A plain object, shared by the shaders. */
   place: { x: number; y: number; z: number; w: number };
   update(renderer: THREE.WebGLRenderer, scene: THREE.Scene, at: { x: number; y: number; z: number }): void;
+  /** How much of a roof is over somebody who stands here: 0 = open sky, 1 = a low roof all round. */
+  over(x: number, y: number, z: number): number;
   dispose(): void;
 }
 
@@ -58,6 +60,14 @@ export function createShelter(): Shelter {
   });
   const clear = new THREE.Color();
   let waited = 0;
+  // the same heights for the processor, read back without making the picture wait
+  let known: { heights: Uint16Array; x: number; z: number; zero: number } | null = null;
+  const read = (renderer: THREE.WebGLRenderer): void => {
+    const heights = new Uint16Array(SIZE * SIZE * 4), x = place.x, z = place.y, floor = place.w;
+    renderer.readRenderTargetPixelsAsync(target, 0, 0, SIZE, SIZE, heights).then(() => {
+      known = { heights, x, z, zero: floor };
+    }, () => undefined);
+  };
 
   /** Everything that stands still and is solid enough to throw a shadow, and the ground itself. */
   const mark = (scene: THREE.Scene): void => {
@@ -104,6 +114,21 @@ export function createShelter(): Shelter {
       renderer.shadowMap.autoUpdate = before.auto;
       scene.overrideMaterial = before.over;
       scene.background = before.back;
+      read(renderer);
+    },
+    over(x, y, z) {
+      if (!known) return 0;
+      let sum = 0;
+      for (let i = -2; i <= 2; i++) {
+        for (let j = -2; j <= 2; j++) {
+          const u = Math.floor(((x + i * 0.55 - known.x) / SHELTER_SPAN + 0.5) * SIZE), v = Math.floor((0.5 - (z + j * 0.55 - known.z) / SHELTER_SPAN) * SIZE);
+          if (u < 0 || v < 0 || u >= SIZE || v >= SIZE) continue;
+          const above = THREE.DataUtils.fromHalfFloat(known.heights[(v * SIZE + u) * 4]) + known.zero - y;
+          // a high crown of leaves keeps less of the rain away than a roof
+          if (above > 1.7) sum += above < 4 ? 1 : Math.max(0.25, 1 - (above - 4) / 5);
+        }
+      }
+      return sum / 25;
     },
     dispose() {
       target.dispose();

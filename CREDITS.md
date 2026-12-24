@@ -41,3 +41,20 @@ The hero, trainers and villagers in `src/assets/people/` were made for this game
   Clip files taken from https://github.com/IAFahim/humanoid-clips
 
 Everything else (tunics, coats, robes, armour, packs, scarves, hats, fur and hair) was cut, draped and painted by script in Blender.
+
+## Sounds of the weather (computers only)
+
+The rain, wind and thunder in `src/assets/weather/` are cut from field recordings released under CC0 1.0 on Freesound.
+CC0 asks for no credit; thank you to the recordists all the same. Cut, joined into seamless loops, levelled and saved as MP3.
+
+- **Rain**: "Light rain.wav" by Jeffreys2 (https://freesound.org/s/137022/), "Rain and Thunder Ambience Tübingen" by Sheyvan
+  (https://freesound.org/s/369547/), "Soft rain on a tile roof" by richwise (https://freesound.org/s/466241/),
+  "Rain from Half Open Window 2.aif" by RutgerMuller (https://freesound.org/s/158689/), "Heavy_Rain_Loop.wav" by Rubaoliva
+  (https://freesound.org/s/624645/), "Rain Indoor Cabin (loop)" by PhilllChabbb (https://freesound.org/s/232731/).
+- **Wind**: "Wind on bushes with muffled gust of wind, twig branch, close to desert ground" by felix.blume
+  (https://freesound.org/s/711106/), "Howling winter storm ambient sounds" by DBlover (https://freesound.org/s/505999/).
+- **Thunder**: "Closeup Thunder Strike 01" by loganzsound (https://freesound.org/s/840628/), "big thunder clap" by seth-m
+  (https://freesound.org/s/458015/), "Thunderclap" by Fission9 (https://freesound.org/s/534023/), "Thunder Clap And Rumble #1"
+  by Kinoton (https://freesound.org/s/397952/), "210914 Thunder, crack, pretty close" by TRP (https://freesound.org/s/616992/),
+  "230405 Thunder DRY rolling distant low rumbles" by TRP (https://freesound.org/s/717845/), "2016-10-06 Thunder Crack.wav" by
+  kingsrow (https://freesound.org/s/361772/), "Thunder (close up)" by Martineerok (https://freesound.org/s/264826/).
