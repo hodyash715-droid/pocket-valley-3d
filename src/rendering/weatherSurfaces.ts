@@ -24,6 +24,12 @@ const mirrorSize = { x: 1, y: 1 };
 let mirror: THREE.WebGLRenderTarget | null = null;
 let copy: FullScreenQuad | null = null;
 let fresh = false;
+/** Size of the last picture; nothing before one was drawn. */
+const drawn = { width: 0, height: 0 };
+/** The picture changes its size: the last one is gone. */
+export const forgetView = (): void => {
+  drawn.width = 0;
+};
 let wanted = false;
 /** Is anything wet enough to mirror? */
 export const wetMirrorWanted = (): boolean => wanted;
@@ -204,7 +210,8 @@ export function indoors(draw: () => void): void {
 
 /** Before a picture is drawn: keeps the last one as the mirror of the next. Nothing to do in dry weather. */
 export function keepMirror(renderer: THREE.WebGLRenderer, last: THREE.WebGLRenderTarget, camera: THREE.PerspectiveCamera, asked: boolean): void {
-  if (!mirror || !asked || !last.depthTexture) {
+  // (a picture that has only just changed its size was not drawn yet: reading it now would spoil it for good)
+  if (!mirror || !asked || !last.depthTexture || drawn.width !== last.width || drawn.height !== last.height) {
     fresh = false;
     return;
   }
@@ -219,7 +226,10 @@ export function keepMirror(renderer: THREE.WebGLRenderer, last: THREE.WebGLRende
         void main() {
           float z = texture2D( tDepth, vUv ).x;
           float away = uNear * uFar / ( uFar - z * ( uFar - uNear ) );
-          gl_FragColor = vec4( min( texture2D( tColour, vUv ).rgb, vec3( 60.0 ) ), min( away, 6e4 ) );
+          vec3 c = texture2D( tColour, vUv ).rgb;
+          // a broken value must not live on from picture to picture
+          if ( ! ( c.r >= 0.0 && c.g >= 0.0 && c.b >= 0.0 ) ) c = vec3( 0.0 );
+          gl_FragColor = vec4( min( c, vec3( 60.0 ) ), min( away, 6e4 ) );
         }`,
       depthTest: false,
       depthWrite: false,
@@ -241,7 +251,9 @@ export function keepMirror(renderer: THREE.WebGLRenderer, last: THREE.WebGLRende
 }
 
 const m = new THREE.Matrix4();
-/** After a picture was drawn: from where it was seen. */
-export function rememberView(camera: THREE.PerspectiveCamera): void {
+/** After a picture was drawn: from where it was seen, and how large it is. */
+export function rememberView(camera: THREE.PerspectiveCamera, picture: THREE.WebGLRenderTarget): void {
+  drawn.width = picture.width;
+  drawn.height = picture.height;
   lastView.set(m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).elements);
 }

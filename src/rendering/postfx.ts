@@ -7,7 +7,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { N8AOPass } from 'n8ao';
 import { getQualitySettings, onQualityChange, type QualitySettings } from './quality';
 import { createBattleLens, type BattleLens } from './battleLens';
-import { keepMirror, rememberView, wetMirrorWanted } from './weatherSurfaces';
+import { forgetView, keepMirror, rememberView, wetMirrorWanted } from './weatherSurfaces';
 import { createVolumetricPass, type VolumetricPass, type VolumetricState } from './volumetricFog';
 
 /**
@@ -300,9 +300,9 @@ export function createPostFxPipeline(
         }
         lens?.setDepth(aoPass?.beautyRenderTarget.depthTexture ?? null);
         const eye = camera as THREE.PerspectiveCamera;
-        if (aoPass) keepMirror(renderer, aoPass.beautyRenderTarget, eye, wetMirrorWanted());
+        if (aoPass?.enabled) keepMirror(renderer, aoPass.beautyRenderTarget, eye, wetMirrorWanted());
         composer.render();
-        if (aoPass) rememberView(eye);
+        if (aoPass?.enabled) rememberView(eye, aoPass.beautyRenderTarget);
       },
       resize(w: number, h: number, pixelRatio?: number): void {
         const safeW = Math.max(1, w);
@@ -310,6 +310,7 @@ export function createPostFxPipeline(
         const ratio = pixelRatio ?? Math.min(window.devicePixelRatio || 1, 2);
         composer.setPixelRatio(ratio);
         composer.setSize(safeW, safeH);
+        forgetView();
         pixelW = safeW * ratio;
         pixelH = safeH * ratio;
         bloomPass.resolution.set(safeW, safeH);
