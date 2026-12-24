@@ -54,6 +54,19 @@ const DECLARE = /* glsl */ `
   uniform sampler2D uWeatherMirror[ 1 ];
   ${NOISE}
   float wxDrift( vec2 q ) { return wxNoise( q * 0.55 ) * 0.34 + wxNoise( q * 1.7 ) * 0.34 + wxNoise( q * 5.1 ) * 0.22 + wxNoise( q * 19.0 ) * 0.1; }
+  // uneven wet stones draw every lamp out into a long upright streak
+  vec3 wetStreak( vec2 uv, float lod, float reach ) {
+    vec3 sum = min( texture2DLodEXT( uWeatherMirror[ 0 ], uv, lod ).rgb, vec3( 24.0 ) );
+    if ( reach < 0.004 ) return sum;
+    float all = 1.0;
+    for ( int k = 1; k < 4; k ++ ) {
+      float off = float( k ) * reach, w = 1.0 - 0.24 * float( k );
+      vec2 step_ = vec2( 0.0, off );
+      sum += w * ( min( texture2DLodEXT( uWeatherMirror[ 0 ], uv + step_, lod ).rgb, vec3( 24.0 ) ) + min( texture2DLodEXT( uWeatherMirror[ 0 ], uv - step_, lod ).rgb, vec3( 24.0 ) ) );
+      all += 2.0 * w;
+    }
+    return sum / all;
+  }
   // the ray from a wet spot through the last picture; a = how sure it is
   vec4 wetMirror( vec3 from, vec3 dir, float rough ) {
     float jitter = wxHash( gl_FragCoord.xy + uWeather.w );
@@ -77,7 +90,7 @@ const DECLARE = /* glsl */ `
         vec2 rim = smoothstep( vec2( 0.0 ), vec2( 0.07 ), uv ) * smoothstep( vec2( 0.0 ), vec2( 0.07 ), 1.0 - uv );
         // rough stones smear what they mirror, the more the farther away it is
         float lod = clamp( log2( 1.0 + rough * b * uWeatherSize.y / max( c.w, 0.5 ) * 0.55 ), 0.0, 5.0 );
-        found = vec4( min( texture2DLodEXT( uWeatherMirror[ 0 ], uv, lod ).rgb, vec3( 24.0 ) ), rim.x * rim.y );
+        found = vec4( wetStreak( uv, max( lod, rough * 9.0 ), rough > 0.02 ? 0.02 + rough * 0.17 : 0.0 ), rim.x * rim.y );
         break;
       }
       back = t;
@@ -89,7 +102,7 @@ const DECLARE = /* glsl */ `
       vec2 uv = c.xy / max( c.w, 0.01 ) * 0.5 + 0.5, rim = smoothstep( vec2( 0.0 ), vec2( 0.12 ), uv ) * smoothstep( vec2( 0.0 ), vec2( 0.12 ), 1.0 - uv );
       if ( c.w > 1.0 && rim.x * rim.y > 0.0 ) {
         vec4 there = texture2DLodEXT( uWeatherMirror[ 0 ], uv, 1.0 + rough * 8.0 );
-        found = vec4( there.rgb, rim.x * rim.y * smoothstep( 40.0, 90.0, there.a ) );
+        found = vec4( wetStreak( uv, 1.0 + rough * 8.0, rough > 0.02 ? 0.02 + rough * 0.17 : 0.0 ), rim.x * rim.y * smoothstep( 40.0, 90.0, there.a ) );
       }
     }
     return found;
@@ -150,6 +163,8 @@ const MIRROR = /* glsl */ `
       vec3 wxRay = reflect( normalize( wxFrom - cameraPosition ), wxFlat );
       vec4 seen = wetMirror( wxFrom + vec3( 0.0, 0.03, 0.0 ), wxRay, max( 0.0, material.roughness - 0.15 ) * 1.2 );
       float gloss = 1.0 - smoothstep( 0.24, 0.52, material.roughness );
+      // lamps in wet stone at night: the eye sees them far stronger than this film of water alone would show
+      seen.rgb *= mix( 1.9, 1.0, smoothstep( 0.04, 0.28, uWeatherSky.g ) );
       radiance = mix( radiance, seen.rgb, seen.a * gloss * uWeather.y * smoothstep( 0.72, 0.86, wxN.y ) );
     }
   }

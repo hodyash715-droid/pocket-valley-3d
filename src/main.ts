@@ -1184,12 +1184,12 @@ function initGame(): void {
       const dawn = ss(4.3, 6.0, h) * (1 - ss(7.6, 9.4, h));
       const dusk = ss(17.2, 18.6, h) * (1 - ss(20.2, 21.5, h));
       // (among the mountains, distance has its own haze: the low mist can be thinner on a clear day)
-      volState.density = ((overworld.scene.fog as THREE.Fog).near < 0 ? 0.0013 : 0.0022) + dawn * 0.009 + dusk * 0.001 + air.overcast * 0.006 + air.fall * 0.006 + (1 - air.daylight) * 0.002;
+      volState.density = ((overworld.scene.fog as THREE.Fog).near < 0 ? 0.0013 : 0.0022) + dawn * 0.009 + dusk * 0.001 + air.overcast * 0.006 + air.fall * 0.003 + (1 - air.daylight) * 0.002;
       volState.lightDir.copy(air.lightDir);
       // a low sun lights a long, thick path of air: hold it back so sunsets stay clear instead of milky
       const sunUp = Math.min(1, Math.max(0, air.lightDir.y / 0.4));
       volState.lightColor.copy(air.sunColor).multiplyScalar(air.sunIntensity * (0.45 + 0.65 * air.daylight) * (1 - air.overcast * 0.7) * (0.3 + 0.7 * sunUp));
-      volState.ambient.copy(air.horizon).multiplyScalar((0.12 + 0.22 * air.daylight) * (1 - 0.3 * heavy));
+      volState.ambient.copy(air.horizon).multiplyScalar((0.12 + 0.22 * air.daylight) * (1 - 0.12 * air.fall - 0.25 * heavy));
       const stroke = overworld.lightning;
       if (stroke > 0) {
         // the rain itself lights up

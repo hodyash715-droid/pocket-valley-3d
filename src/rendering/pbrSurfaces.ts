@@ -190,13 +190,15 @@ vec2 pbrRipples(vec2 p, float t) {
 }
 // wet look: darker, glossier, and on flat ground standing puddles that mirror the sky
 float pbrPuddleAmt = 0.0;
+float pbrFilm = 0.0; // the thin skin of water on wet stones
 void pbrWet(inout vec3 albedo, inout float rough, inout vec3 worldN, vec3 geoN, float porous, float puddles) {
   if (uWet < 0.002) return;
   float up = smoothstep(0.55, 0.95, geoN.y);
   float wet = uWet * mix(0.55, 1.0, up);
   float bright = dot(albedo, vec3(0.3, 0.5, 0.2)); // the gaps between stones are dark, and they fill first
-  albedo *= mix(1.0, mix(0.58, 0.34, puddles), wet * porous);
-  rough = mix(rough, max(rough * 0.42, 0.2), wet);
+  albedo *= mix(1.0, mix(0.58, 0.29, puddles), wet * porous);
+  rough = mix(rough, max(rough * mix(0.42, 0.3, puddles), 0.2), wet);
+  pbrFilm = wet * puddles;
   float flatUp = smoothstep(0.93, 0.995, geoN.y) * puddles;
   if (flatUp > 0.0) {
     float pm = pbrNoise(vPbrPos.xz * 0.34 + 11.0) * 0.65 + pbrNoise(vPbrPos.xz * 1.3) * 0.35;
@@ -441,7 +443,7 @@ function upgradeSurface(mat: THREE.MeshStandardMaterial, kind: SurfaceKind, canv
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${APPLY_ROUGH_SURF}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${APPLY_NORMAL}`)
       // still water reflects far more than its grazing Fresnel gives a single env sample credit for
-      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\nreflectedLight.indirectSpecular *= 1.0 + pbrPuddleAmt * 1.5;${mossLit ? '\nreflectedLight.indirectDiffuse += mossLight(vPbrPos.xz) * BRDF_Lambert(diffuseColor.rgb);' : ''}`);
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\nreflectedLight.indirectSpecular *= 1.0 + max(pbrPuddleAmt * 1.5, pbrFilm * 0.35);${mossLit ? '\nreflectedLight.indirectDiffuse += mossLight(vPbrPos.xz) * BRDF_Lambert(diffuseColor.rgb);' : ''}`);
   });
 }
 
