@@ -49,11 +49,19 @@ export function installNightLight(): void {
   uniform sampler2D uNightMaps[ 3 ];
 ${LAMP_SHADE_GLSL}#endif
 `;
-  // the light over a fight is one of three's own
-  THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replace('getPointLightInfo( pointLight, geometryPosition, directLight );', `$&
+  // the light over a fight is one of three's own; `fightLit` = how much of it gets past the bodies
+  THREE.ShaderChunk.lights_fragment_begin = `
+#ifdef NIGHT_LIGHT
+  float fightLit = 1.0;
+#endif
+${THREE.ShaderChunk.lights_fragment_begin.replace('getPointLightInfo( pointLight, geometryPosition, directLight );', `$&
 		#ifdef NIGHT_LIGHT
-		if ( uNight.w > 0.0 ) directLight.color *= fightShade( uNightMaps[ 2 ], cameraPosition + geometryPosition * mat3( viewMatrix ), cameraPosition + pointLight.position * mat3( viewMatrix ) );
-		#endif`);
+		if ( uNight.w > 0.0 ) {
+			float past = fightShade( uNightMaps[ 2 ], cameraPosition + geometryPosition * mat3( viewMatrix ), cameraPosition + pointLight.position * mat3( viewMatrix ) );
+			directLight.color *= past;
+			fightLit = min( fightLit, past );
+		}
+		#endif`)}`;
   THREE.ShaderChunk.lights_fragment_begin += /* glsl */ `
 #if defined( NIGHT_LIGHT ) && defined( RE_Direct )
   if ( uNight.x > 0.0 ) {
@@ -72,6 +80,8 @@ ${LAMP_SHADE_GLSL}#endif
       float oneSided = clamp( length( nightWay.xy ) / sqrt( nightWay.w + 0.01 ), 0.0, 1.0 );
       directLight.direction = normalize( ( viewMatrix * vec4( nightWay.x, rise + 0.05, nightWay.y, 0.0 ) ).xyz );
       float open = uNight.z > 0.0 ? lampShade( uNightMaps[ 2 ], nightAt, dot( nightSum.rgb, vec3( 0.3, 0.6, 0.1 ) ), uNight.z ) : 1.0;
+      // many lamps round an arena would wash the shadows of the fighters off the ground
+      open *= mix( 1.0, fightLit, 0.6 * max( nightOut.y, 0.0 ) );
       directLight.color = falls * mix( 0.6, 1.0, oneSided ) * open;
       directLight.visible = true;
       RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );

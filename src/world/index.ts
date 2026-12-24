@@ -2127,7 +2127,7 @@ export function createOverworld(
           // it stays where it is while the camera moves, and only comes along when it would end up in front or right behind
           const f = field.focus, look = Math.atan2(camera.position.x - f.x, camera.position.z - f.z);
           const off = Math.atan2(Math.sin(moonPool.side - look), Math.cos(moonPool.side - look));
-          const good = Math.sign(off || 1) * THREE.MathUtils.clamp(Math.abs(off), 1.65, 2.3);
+          const good = Math.sign(off || 1) * THREE.MathUtils.clamp(Math.abs(off), 1.5, 2.15);
           moonPool.side = look + (moonPool.power === 0 ? good : off + (good - off) * (1 - Math.exp(-2.4 * dt)));
           moonPool.at.set(f.x + Math.sin(moonPool.side) * 3.9, f.y + 4.9, f.z + Math.cos(moonPool.side) * 3.9);
         }
