@@ -139,9 +139,9 @@ export class Person {
       const size = this.root.getWorldScale(eye).y;
       ball.center.setFromMatrixPosition(this.root.matrixWorld).y += 0.95 * size;
       ball.radius = 1.12 * size;
-    }, (on) => {
+    }, (on, close) => {
       const level = this.seen > 0 ? this.level : 2;
-      for (const b of this.bodies) b.mesh.geometry = b.levels[Math.min(on ? Math.max(1, level) : level, b.levels.length - 1)];
+      for (const b of this.bodies) b.mesh.geometry = b.levels[Math.min(on ? (close ? Math.max(1, level) : 2) : level, b.levels.length - 1)];
     });
   }
 

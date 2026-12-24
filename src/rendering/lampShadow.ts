@@ -20,6 +20,8 @@ const ACROSS = 4;
 const DOWN = SLOTS / ACROSS;
 /** Bodies further from the player than this throw none (metres). */
 const RANGE = 24;
+/** Bodies further than this get a rough shape, and a new picture only every third frame. */
+const CLOSE = 6;
 /** Lamps that give less than this part of the light at a body throw no shadow of it. */
 const LEAST = 0.13;
 
@@ -31,10 +33,10 @@ interface Caster {
   /** A ball round the body as it stands now. */
   around(ball: THREE.Sphere): void;
   /** Swaps in a simpler shape, which is enough for a shadow, and back. */
-  simple?(on: boolean): void;
+  simple?(on: boolean, close?: boolean): void;
   parts: THREE.Mesh[];
 }
-interface Slot { caster: Caster; lamp: StandingLamp; amount: number; wanted: boolean }
+interface Slot { caster: Caster; lamp: StandingLamp; amount: number; wanted: boolean; drawn: boolean }
 
 const casters = new Map<THREE.Object3D, Caster>();
 const slots: (Slot | null)[] = new Array<Slot | null>(SLOTS).fill(null);
@@ -48,8 +50,12 @@ const target = new THREE.WebGLRenderTarget(TILE * ACROSS, TILE * DOWN, {
 });
 target.scissorTest = true;
 
-/** What the night light reads: the pictures, and four numbers times four for each of them. */
-export const lampShade = { target, picture: target.texture, slots: new Float32Array(SLOTS * 16), used: 0, fight: 0 };
+/** Numbers for each picture, five times four: see the shader. */
+const NUMBERS = 20;
+/** What the night light reads: the pictures, the numbers (lamps first, without gaps, then the fight) and how many of each. */
+export const lampShade = { target, picture: target.texture, slots: new Float32Array(SLOTS * NUMBERS), used: 0, fight: 0 };
+/** The same numbers by picture. */
+const byPicture = new Float32Array(SLOTS * NUMBERS);
 
 /** r = a body is here, g = how far it is from the lamp. */
 const paint = new THREE.ShaderMaterial({
@@ -73,20 +79,28 @@ const paint = new THREE.ShaderMaterial({
 });
 
 export const LAMP_SHADE_GLSL = /* glsl */ `
-  uniform vec4 uLampShade[ ${SLOTS * 4} ];
-  // how much of lamp i a body keeps from a spot; d = the way from the lamp to the spot
-  float bodyShade( sampler2D bodies, int i, vec3 d ) {
-    vec4 ahead = uLampShade[ i * 4 + 1 ];   // the way to the body, half the opening
-    vec3 right = uLampShade[ i * 4 + 2 ].xyz;
-    vec4 more = uLampShade[ i * 4 + 3 ];    // side it shines to, size of the lamp, distance of the body
-    float z = dot( d, ahead.xyz );
-    if ( z <= 0.05 ) return 0.0;
+  // for each: 0 = where the lamp hangs, cosine squared of half the opening; 1 = the way to the body, tangent of the same;
+  // 2 = sideways, strength; 3 = side the lamp shines to, its size, distance of the body; 4 = 1 / reach, number of the picture
+  uniform vec4 uLampShade[ ${SLOTS * 5} ];
+  // most spots lie outside: this has to be cheap
+  bool bodyBetween( int i, vec3 at, out vec3 d, out float z ) {
+    vec4 lamp = uLampShade[ i ];
+    vec4 ahead = uLampShade[ i + 1 ];
+    d = at - lamp.xyz;
+    z = dot( d, ahead.xyz );
+    return z > 0.05 && z * z > lamp.w * dot( d, d );
+  }
+  // how much of a lamp a body keeps from a spot; d = the way from the lamp to the spot, z = the part of it towards the body
+  float bodyShade( sampler2D bodies, int i, vec3 d, float z ) {
+    vec4 ahead = uLampShade[ i + 1 ];
+    vec3 right = uLampShade[ i + 2 ].xyz;
+    vec4 more = uLampShade[ i + 3 ];
+    float number = uLampShade[ i + 4 ].y;
     vec2 p = vec2( dot( d, right ), dot( d, cross( right, ahead.xyz ) ) ) / ( z * ahead.w );
-    if ( max( abs( p.x ), abs( p.y ) ) >= 1.0 ) return 0.0;
     float wide = clamp( more.z * ( z - more.w ) / ( more.w * z * ahead.w ) * ${(TILE / 2).toFixed(1)}, 1.6, 44.0 );
     float level = log2( wide * 0.6 );
     float edge = 0.5 - 0.5 * exp2( ceil( level ) ) / ${TILE.toFixed(1)};
-    vec2 middle = vec2( float( i % ${ACROSS} ), float( i / ${ACROSS} ) ) + 0.5;
+    vec2 middle = vec2( mod( number, ${ACROSS.toFixed(1)} ), floor( number / ${ACROSS.toFixed(1)} ) ) + 0.5;
     vec2 seen = vec2( 0.0 );
     for ( int k = 0; k < 4; k ++ ) {
       vec2 o = vec2( k < 2 ? 0.26 : - 0.26, k == 0 || k == 3 ? 0.1 : - 0.1 );
@@ -96,40 +110,35 @@ export const LAMP_SHADE_GLSL = /* glsl */ `
     // a body does not darken its own lit side
     return seen.x < 0.004 ? 0.0 : seen.x * smoothstep( 0.08, 0.3, length( d ) - seen.y / seen.x );
   }
-  // what still arrives of the night light; total = brightness of all of it
+  // what still arrives of the night light; total = brightness of all of it, used = how many bodies
   float lampShade( sampler2D bodies, vec3 at, float total, float used ) {
-    float lit = 1.0;
-    for ( int i = 0; i < ${LAMP_SLOTS}; i ++ ) {
-      if ( float( i ) >= used ) break;
-      float strength = uLampShade[ i * 4 + 2 ].w;
-      if ( strength <= 0.0 ) continue;
-      vec4 lamp = uLampShade[ i * 4 ];      // where it hangs, 1 / reach
-      vec3 d = at - lamp.xyz;
-      float shade = bodyShade( bodies, i, d );
-      if ( shade <= 0.0 ) continue;
-      vec2 side = uLampShade[ i * 4 + 3 ].xy;
-      float d2 = dot( d.xz, d.xz ), gone = d2 * lamp.w * lamp.w, own = max( 0.0, 1.0 - gone * gone );
+    float lit = 1.0, z;
+    vec3 d;
+    for ( int i = 0; i < int( used ) * 5; i += 5 ) {
+      if ( ! bodyBetween( i, at, d, z ) ) continue;
+      float shade = bodyShade( bodies, i, d, z );
+      vec2 side = uLampShade[ i + 3 ].xy;
+      float d2 = dot( d.xz, d.xz ), gone = d2 * uLampShade[ i + 4 ].x * uLampShade[ i + 4 ].x, own = max( 0.0, 1.0 - gone * gone );
       own *= own / ( d2 + ${NEAR.toFixed(1)} );
       if ( dot( side, side ) > 0.0 ) own *= max( 0.0, dot( d.xz, side ) / sqrt( d2 + 0.05 ) );
       // a little more is taken away than the lamp gave: the eye expects it
-      lit -= min( 1.0, 1.35 * strength * own / total ) * shade;
+      lit -= min( 1.0, 1.35 * uLampShade[ i + 2 ].w * own / total ) * shade;
     }
     return max( lit, 0.0 );
   }
   // the same for the light over a fight
-  float fightShade( sampler2D bodies, vec3 at, vec3 light ) {
-    if ( distance( light, uLampShade[ ${LAMP_SLOTS * 4} ].xyz ) > 0.2 ) return 1.0;
-    float lit = 1.0;
-    for ( int i = ${LAMP_SLOTS}; i < ${SLOTS}; i ++ ) {
-      float strength = uLampShade[ i * 4 + 2 ].w;
-      if ( strength > 0.0 ) lit *= 1.0 - 0.88 * strength * bodyShade( bodies, i, at - light );
-    }
+  float fightShade( sampler2D bodies, vec3 at, vec3 light, float used ) {
+    vec3 d = light - uLampShade[ ${LAMP_SLOTS * 5} ].xyz;
+    if ( dot( d, d ) > 0.04 ) return 1.0;
+    float lit = 1.0, z;
+    for ( int i = ${LAMP_SLOTS * 5}; i < ${LAMP_SLOTS * 5} + int( used ) * 5; i += 5 )
+      if ( bodyBetween( i, at, d, z ) ) lit *= 1.0 - 0.88 * uLampShade[ i + 2 ].w * bodyShade( bodies, i, d, z );
     return lit;
   }
 `;
 
 /** A person or creature that throws shadows from now on. `around` measures it; without it the bones do. */
-export function throwsLampShadow(root: THREE.Object3D, around?: (ball: THREE.Sphere) => void, simple?: (on: boolean) => void): void {
+export function throwsLampShadow(root: THREE.Object3D, around?: (ball: THREE.Sphere) => void, simple?: (on: boolean, close?: boolean) => void): void {
   const parts: THREE.Mesh[] = [];
   const bones: THREE.Object3D[] = [];
   root.traverse((o) => {
@@ -183,6 +192,7 @@ room.overrideMaterial = paint;
 const black = new THREE.Color(0, 0, 0);
 const wasColour = new THREE.Color();
 let last = 0;
+let frame = 0;
 
 interface Wish { caster: Caster; lamp: StandingLamp; score: number }
 
@@ -221,7 +231,7 @@ function grant(from: number, to: number, most: number, list: Wish[]): void {
     const has = mine.find(holds(w));
     if (has) { has.wanted = true; continue; }
     const free = slots.findIndex((s, i) => i >= from && i < to && !s);
-    if (free >= 0) slots[free] = { caster: w.caster, lamp: w.lamp, amount: 0, wanted: true };
+    if (free >= 0) slots[free] = { caster: w.caster, lamp: w.lamp, amount: 0, wanted: true, drawn: false };
   }
 }
 
@@ -258,22 +268,26 @@ export function castLampShadows(renderer: THREE.WebGLRenderer, scene: THREE.Scen
     if ((!s.wanted && s.amount === 0) || !casters.has(s.caster.root) || !standsIn(scene, s.caster.root)) slots[i] = null;
     else final = i;
   }
-  const data = lampShade.slots;
-  for (let i = 0; i < SLOTS; i++) data[i * 16 + 11] = 0;
+  const data = byPicture;
+  for (let i = 0; i < SLOTS; i++) data[i * NUMBERS + 11] = 0;
   if (final < 0) return;
 
   const before = renderer.getRenderTarget(), auto = renderer.autoClear, alpha = renderer.getClearAlpha();
   renderer.getClearColor(wasColour);
   renderer.autoClear = false;
   renderer.setClearColor(black, 0);
-  target.scissor.set(0, 0, TILE * ACROSS, TILE * DOWN);
-  target.viewport.copy(target.scissor);
-  renderer.setRenderTarget(target);
-  renderer.clear(true, true, false);
+  frame++;
+  let fresh = false;
   for (let i = 0; i <= final; i++) {
     const s = slots[i];
     if (!s) continue;
     const { lamp, bright } = s.lamp, { caster } = s, f = lamp.flicker ?? 0;
+    whereStands(caster);
+    const close = s.lamp === overFight || Math.hypot(stand.x - focus.x, stand.z - focus.z) < CLOSE;
+    if (!close && s.drawn && (frame + i) % 3) {
+      data[i * NUMBERS + 11] = s.amount * bright;
+      continue;
+    }
     // the whole way, skins included: they keep a matrix of their own up to date in here
     caster.root.updateMatrixWorld(true);
     caster.around(ball);
@@ -291,32 +305,36 @@ export function castLampShadows(renderer: THREE.WebGLRenderer, scene: THREE.Scen
     lens.lookAt(ball.center);
     lens.updateProjectionMatrix();
     lens.updateMatrixWorld(true);
-    const e = lens.matrixWorld.elements, o = i * 16;
-    data.set([lens.position.x, lens.position.y, lens.position.z, 1 / lamp.reach, -e[8], -e[9], -e[10], Math.tan(half), e[0], e[1], e[2], s.amount * bright, lamp.facing?.[0] ?? 0, lamp.facing?.[1] ?? 0, lamp.facing ? 0.4 : 0.1 + 0.16 * f, far], o);
+    const e = lens.matrixWorld.elements;
+    data.set([lens.position.x, lens.position.y, lens.position.z, Math.cos(half) ** 2, -e[8], -e[9], -e[10], Math.tan(half), e[0], e[1], e[2], s.amount * bright, lamp.facing?.[0] ?? 0, lamp.facing?.[1] ?? 0, lamp.facing ? 0.4 : 0.1 + 0.16 * f, far, 1 / lamp.reach, i], i * NUMBERS);
     const hidden = caster.parts.filter((m) => m.visible && !m.castShadow);
     for (const m of hidden) m.visible = false;
     room.children = [caster.root];
     target.scissor.set((i % ACROSS) * TILE, Math.floor(i / ACROSS) * TILE, TILE, TILE);
     target.viewport.copy(target.scissor);
     renderer.setRenderTarget(target);
-    caster.simple?.(true);
+    renderer.clear(true, true, false);
+    caster.simple?.(true, close);
     renderer.render(room, lens);
     caster.simple?.(false);
     for (const m of hidden) m.visible = true;
+    s.drawn = fresh = true;
   }
-  // only once, after the last body
-  target.texture.generateMipmaps = true;
   room.children = [];
-  renderer.setRenderTarget(target);
-  renderer.render(room, lens);
-  target.texture.generateMipmaps = false;
+  if (fresh) {
+    // only once, after the last body
+    target.texture.generateMipmaps = true;
+    renderer.setRenderTarget(target);
+    renderer.render(room, lens);
+    target.texture.generateMipmaps = false;
+  }
   renderer.setRenderTarget(before);
   renderer.autoClear = auto;
   renderer.setClearColor(wasColour, alpha);
+  // without gaps, so that the picture has as little as possible to look through
   for (let i = 0; i < SLOTS; i++) {
-    if (data[i * 16 + 11] <= 0) continue;
-    if (i < LAMP_SLOTS) lampShade.used = i + 1;
-    else lampShade.fight = 1;
+    if (data[i * NUMBERS + 11] <= 0) continue;
+    const to = i < LAMP_SLOTS ? lampShade.used++ : LAMP_SLOTS + lampShade.fight++;
+    lampShade.slots.set(data.subarray(i * NUMBERS, (i + 1) * NUMBERS), to * NUMBERS);
   }
-  if (lampShade.fight) data.set([overFight.lamp.x, overFight.lamp.y, overFight.lamp.z], LAMP_SLOTS * 16);
 }
