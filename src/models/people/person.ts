@@ -155,7 +155,9 @@ export class Person {
     else if (state.moving) this.enter('move', 0.16);
     else if (this.mode !== 'gesture') this.enter('idle', 0.28);
 
-    for (const b of this.bodies) b.mesh.geometry = b.levels[Math.min(this.level, b.levels.length - 1)];
+    // whoever is out of sight still throws a shadow: the roughest shape is enough for that
+    const level = this.seen > 0 ? this.level : 2;
+    for (const b of this.bodies) b.mesh.geometry = b.levels[Math.min(level, b.levels.length - 1)];
 
     // out of sight: keep time, but move only now and then
     this.wait += dt;

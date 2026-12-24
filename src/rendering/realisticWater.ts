@@ -315,8 +315,11 @@ export interface WaterArea {
 export interface WaterMirror {
   /** Other materials to leave out of the mirror image (the water itself is always left out). */
   hide: Set<THREE.Material>;
-  /** Draws the mirror image for this frame if water is near and in view; scale 0 turns it off. */
-  render(scene: THREE.Scene, camera: THREE.Camera, scale: number): void;
+  /**
+   * Draws the mirror image for this frame if water is near and in view; scale 0 turns it off.
+   * `blurred` = the background is out of focus (a fight), so distant water does without.
+   */
+  render(scene: THREE.Scene, camera: THREE.Camera, scale: number, blurred?: boolean): void;
   dispose(): void;
 }
 
@@ -344,14 +347,16 @@ export function createWaterMirror(renderer: THREE.WebGLRenderer): WaterMirror {
   const clipPlane = new THREE.Vector4();
   const q = new THREE.Vector4();
   const size = new THREE.Vector2();
+  const span = new THREE.Vector3();
   const hiddenState: THREE.Material[] = [];
   let fade = 0;
 
-  const pickVisible = (camera: THREE.Camera): number => {
+  /** How clearly the mirror shows on the water in view: 1 near by .. 0 too far away to tell. */
+  const pickVisible = (camera: THREE.Camera, blurred: boolean): number => {
     projView.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     frustum.setFromProjectionMatrix(projView);
     camPos.setFromMatrixPosition(camera.matrixWorld);
-    let best = Infinity;
+    let best = 0;
     for (let i = areas.length - 1; i >= 0; i--) {
       const a = areas[i];
       if (!waterMaterials.has(a.mat as THREE.ShaderMaterial)) {
@@ -359,23 +364,24 @@ export function createWaterMirror(renderer: THREE.WebGLRenderer): WaterMirror {
         continue;
       }
       if (!frustum.intersectsBox(a.box)) continue;
-      best = Math.min(best, a.box.distanceToPoint(camPos));
+      // a pond is a sliver of light long before a lake is
+      a.box.getSize(span);
+      const reach = THREE.MathUtils.clamp(Math.max(span.x, span.z) * 3.8, 20, 85) * (blurred ? 0.5 : 1);
+      best = Math.max(best, 1 - THREE.MathUtils.smoothstep(a.box.distanceToPoint(camPos), reach * 0.65, reach));
     }
     return best;
   };
 
   return {
     hide,
-    render(scene, camera, scale) {
+    render(scene, camera, scale, blurred = false) {
       const cam = camera as THREE.PerspectiveCamera;
       if (scale <= 0 || !cam.isPerspectiveCamera) {
         sharedReflect.on.value = 0;
         return;
       }
-      const near = pickVisible(cam);
-      // fade the mirror out with distance rather than popping it
-      const want = 1 - THREE.MathUtils.smoothstep(near, 55, 85);
-      fade = want;
+      // fades out with distance rather than popping
+      fade = pickVisible(cam, blurred);
       sharedReflect.on.value = fade;
       if (fade <= 0.001) return;
       if (camPos.y <= planeY + 0.05) {

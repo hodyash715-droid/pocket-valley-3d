@@ -1230,7 +1230,7 @@ function initGame(): void {
     overworld.prepareFrame?.(renderer, elapsed);
     if (waterMirror) {
       const mirrorScale = (window as unknown as { __pvNoMirror?: boolean }).__pvNoMirror ? 0 : getQualitySettings().waterReflect;
-      withoutSightline(() => waterMirror.render(overworld.scene, overworld.camera, mirrorScale));
+      withoutSightline(() => waterMirror.render(overworld.scene, overworld.camera, mirrorScale, st.mode === 'battle'));
     }
     postFx.render(overworld.scene, overworld.camera);
     if (fpsMeter && fpsMeter.style.display !== 'none') {
