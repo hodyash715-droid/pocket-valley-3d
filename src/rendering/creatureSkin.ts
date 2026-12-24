@@ -78,11 +78,17 @@ export interface CreatureSkin {
   sway: Float32Array;
   wind: Float32Array;
   gone: Float32Array;
+  /** Tails, capes and scarves without bones: where the end trails to (mesh units) and where they begin behind the
+   *  body (rest units, 0 = none); then the side to side wave (mesh units) and its moment. */
+  tail: Float32Array;
+  tailWave: Float32Array;
 }
 
 export const SKIN_VERT_DECL = /* glsl */ `
 attribute vec4 lsEye;
 attribute float lsWear;
+uniform vec4 uLsTail;
+uniform vec4 uLsTailWave;
 #ifdef LS_SHELL
 uniform vec4 uLsSway;
 uniform vec3 uLsWind;
@@ -97,8 +103,14 @@ vLsRestN = normal;
 vLsWear = lsWear;
 `;
 
-/** After the skeleton has placed the hair: tips trail behind the body and ripple in the wind. */
-export const SKIN_COAT_SWAY = /* glsl */ `
+/** After the skeleton: tails swing after the body, hair tips trail behind it and ripple in the wind. */
+export const SKIN_SWAY = /* glsl */ `
+if (uLsTail.w > 0.0) {
+  // measured in lengths of its own start: twice as far back is well out on the tail
+  float out_ = clamp(-position.z / uLsTail.w - 1.0, 0.0, 2.6);
+  float bend = out_ * out_ / (0.8 + out_ * 0.7);
+  transformed += (uLsTail.xyz + uLsTailWave.xyz * sin(uLsTailWave.w - out_ * 1.7)) * bend;
+}
 #ifdef LS_SHELL
 {
   float give = lsFur * lsShell * lsShell;

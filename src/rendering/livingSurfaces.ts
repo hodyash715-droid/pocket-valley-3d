@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { hideTiles, SKIN_COAT, SKIN_COAT_END, SKIN_COAT_LIGHT, SKIN_COAT_MATERIAL, SKIN_COAT_SKY, SKIN_COAT_SWAY, SKIN_COMMON, SKIN_EMBER, SKIN_GONE, SKIN_MATERIAL, SKIN_NORMAL, SKIN_VERT_BODY, SKIN_VERT_DECL, type CreatureSkin } from './creatureSkin';
+import { hideTiles, SKIN_COAT, SKIN_COAT_END, SKIN_COAT_LIGHT, SKIN_COAT_MATERIAL, SKIN_COAT_SKY, SKIN_COMMON, SKIN_EMBER, SKIN_GONE, SKIN_MATERIAL, SKIN_NORMAL, SKIN_SWAY, SKIN_VERT_BODY, SKIN_VERT_DECL, type CreatureSkin } from './creatureSkin';
 
 /**
  * Realistic picture (computers only): materials for living things.
@@ -294,6 +294,8 @@ export function makeLivingMaterial(src: THREE.MeshStandardMaterial, opts: Living
       uLsLid: { value: skin.lid },
       uLsSway: { value: skin.sway },
       uLsWind: { value: skin.wind },
+      uLsTail: { value: skin.tail },
+      uLsTailWave: { value: skin.tailWave },
       uLsGone: { get value() { return skin.gone[0]; } },
     });
   }
@@ -303,7 +305,7 @@ export function makeLivingMaterial(src: THREE.MeshStandardMaterial, opts: Living
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${VERT_DECL}${skin ? SKIN_VERT_DECL : ''}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n${VERT_BODY}${skin ? SKIN_VERT_BODY : ''}`)
-      .replace('#include <skinning_vertex>', `#include <skinning_vertex>\n${hair ? SKIN_COAT_SWAY : ''}`)
+      .replace('#include <skinning_vertex>', `#include <skinning_vertex>\n${skin ? SKIN_SWAY : ''}`)
       .replace('#include <defaultnormal_vertex>', `#include <defaultnormal_vertex>\n${VERT_NORMAL}`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${FRAG_COMMON}${skin ? SKIN_COMMON : ''}`)

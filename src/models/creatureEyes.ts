@@ -123,6 +123,8 @@ export function creatureSkin(asset: string, type: string, fold: number): Creatur
     sway: new Float32Array(4),
     wind: new Float32Array(3),
     gone: new Float32Array(1),
+    tail: new Float32Array(4),
+    tailWave: new Float32Array(4),
   };
 }
 

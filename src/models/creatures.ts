@@ -207,6 +207,9 @@ function fitAsset(look: CreatureLook, speciesScale: number): AssetFit {
 /** How deep the folds of each kind of hide are (1 = a toad's). */
 const HIDE_FOLD: Record<LivingFamily, number> = { skin: 0.7, fur: 0.6, wet: 1, plant: 0.6, velvet: 0.5, stone: 1, crystal: 0.4, bone: 0.7 };
 
+/** Models with a tail, cape or scarf that is modelled but has no bones: it swings in the shader. */
+const TRAILING = /tidal|abyss|cinder|volcan|infern|tempest|maelstr|squall|umbra|eclips|duskr|garden|eden|whorlbloom|toxi|miasma|veno|tadbit|marshking|deluge|mire|nimbray|aether|zephyrion|cyclonis|strato/;
+
 /** Coats on computers: how long hair is (metres), and down compared with it. */
 const HAIR = 0.075;
 const DOWN = 0.62;
@@ -427,6 +430,9 @@ export function createCreatureModel(speciesId: string): CreatureModelHandle {
         sway: skin.sway,
         wind: skin.wind,
         gone: skin.gone,
+        tail: skin.tail,
+        tailWave: skin.tailWave,
+        trailing: TRAILING.test(look.asset),
       })
     : null;
   if (!motion) {

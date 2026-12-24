@@ -39,6 +39,10 @@ interface MotionParts {
   sway: Float32Array;
   wind: Float32Array;
   gone: Float32Array;
+  tail: Float32Array;
+  tailWave: Float32Array;
+  /** It wears a tail, cape or scarf without bones. */
+  trailing: boolean;
 }
 
 export interface MotionFrame {
@@ -190,7 +194,7 @@ type Act = 'none' | 'look' | 'sniff' | 'shake' | 'stretch';
 const ACT_TIME: Record<Act, number> = { none: 0, look: 2.6, sniff: 2.4, shake: 1.15, stretch: 1.9 };
 
 export function createCreatureMotion(parts: MotionParts): CreatureMotion {
-  const { kind, group, rigRoot, model, body, mixer, clips, size, sway, wind, gone } = parts;
+  const { kind, group, rigRoot, model, body, mixer, clips, size, sway, wind, gone, tail, tailWave, trailing } = parts;
   const { idle, walk, run, celebrate } = clips;
 
   // ---- bones ----
@@ -274,6 +278,16 @@ export function createCreatureMotion(parts: MotionParts): CreatureMotion {
   const headYaw = new Spring(8.5 * heavy, 0.8);
   const headPitch = new Spring(8.5 * heavy, 0.8);
   const hair = [new Spring(13, 0.26), new Spring(13, 0.26), new Spring(13, 0.26)];
+  const tailSide = new Spring(6.5 * heavy, 0.28);
+  const tailUp = new Spring(8 * heavy, 0.3);
+  let tailBeat = Math.random() * 6;
+  if (trailing && body) {
+    // begins a quarter of a body length behind the middle, in the units the mesh was modelled in
+    const skinned = body as THREE.SkinnedMesh;
+    const { skeleton } = skinned;
+    const metre = skeleton ? v0.setFromMatrixColumn(m0.multiplyMatrices(skeleton.bones[0].matrixWorld, skeleton.boneInverses[0]), 0).length() : 1;
+    tail[3] = (0.27 * size) / Math.max(1e-4, metre);
+  }
   const hubWas = new THREE.Vector3();
   const hubSpeed = new THREE.Vector3();
   let looseFresh = true;
@@ -545,6 +559,23 @@ export function createCreatureMotion(parts: MotionParts): CreatureMotion {
     wind[0] = v2.x;
     wind[1] = v2.y;
     wind[2] = v2.z;
+    if (!tail[3]) return;
+    // the end of a tail comes round late in a turn and swings past; walking makes it wag
+    const lively = fallen < 0 ? 1 : 0;
+    const side = tailSide.step(clamp(turning * 0.05, -0.2, 0.2) * size * lively, dt);
+    const up = tailUp.step(clamp(-hubSpeed.y * 0.05, -0.08, 0.08) * size * lively, dt);
+    tailBeat = (tailBeat + dt * (1.5 + 3.4 * moving + 1.8 * effort)) % (Math.PI * 2);
+    v1.setFromMatrixColumn(group.matrixWorld, 0).normalize();
+    v2.copy(v1).multiplyScalar(side).applyMatrix3(back);
+    v3.set(0, up, 0).applyMatrix3(back);
+    tail[0] = v2.x + v3.x;
+    tail[1] = v2.y + v3.y;
+    tail[2] = v2.z + v3.z;
+    v2.copy(v1).multiplyScalar((0.05 + 0.035 * Math.max(moving, running)) * size * lively).applyMatrix3(back);
+    tailWave[0] = v2.x;
+    tailWave[1] = v2.y;
+    tailWave[2] = v2.z;
+    tailWave[3] = tailBeat;
   };
 
   return {
