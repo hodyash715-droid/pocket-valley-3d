@@ -541,6 +541,20 @@ export function createOverworld(
   const MOON_POOL = new THREE.Color(0xc9d8ff);
   let punchApplied = 0;
   let battleBulk = 1;
+  /** How far the present close-up was turned aside, so that the other fighter does not stand in the lens. */
+  let closeUpTurn = 0;
+  const clearCloseUp = (yaw: number, reach: number, last: number): number => {
+    const at = field.cine!.at;
+    const others = [field.target, field.lookAt].filter((o): o is THREE.Vector3 => !!o && Math.hypot(o.x - at.x, o.z - at.z) > 0.6);
+    const clear = (turn: number, room: number): boolean => others.every((o) => {
+      const dx = Math.sin(yaw + turn), dz = Math.cos(yaw + turn);
+      const along = THREE.MathUtils.clamp((o.x - at.x) * dx + (o.z - at.z) * dz, 0, reach + 1);
+      return Math.hypot(o.x - at.x - dx * along, o.z - at.z - dz * along) > room;
+    });
+    if (last !== 0 && clear(last, 1.5)) return last;
+    for (const turn of [0, 0.45, -0.45, 0.9, -0.9, 1.35, -1.35, 1.8, -1.8]) if (clear(turn, 1.9)) return turn;
+    return 0;
+  };
   let shakeClock = 0;
   const battleAnchor = new THREE.Vector3();
   let tpAutoPitch = 0;
@@ -2148,7 +2162,9 @@ export function createOverworld(
           centerZ = cine.at.z;
         }
         const centerY = getGroundHeight(centerX, centerZ);
-        const yaw = cine?.face ?? battleYaw + battleYawOffset + (cine ? cine.yaw : big * 0.3);
+        let yaw = cine?.face ?? battleYaw + battleYawOffset + (cine ? cine.yaw : big * 0.3);
+        if (REALISTIC && cine && cine.face === undefined) yaw += closeUpTurn = clearCloseUp(yaw, cine.dist * Math.cos(cine.pitch), closeUpTurn);
+        else closeUpTurn = 0;
         const dist = cine ? cine.dist : Math.max(4.8, Math.min(17, 5.4 + separation * 0.5 + big * 3.2 + battleZoom));
         const pitch = cine ? cine.pitch : battlePitch;
         const horiz = Math.cos(pitch) * dist;

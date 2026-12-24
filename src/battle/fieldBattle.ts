@@ -301,6 +301,12 @@ export function createFieldBattle(
 
   function pickAllyLandingPos(others: Fighter[]): THREE.Vector3 {
     const enemyPos = foe ? foe.pos : field.player.clone().add(new V(0, 0, -4));
+    const opponent = field.npcEmote && ctx.trainerId ? field.getNpcPos(ctx.trainerId) : null;
+    if (!foe && opponent) {
+      // the foe is still in the air: it will land a few steps in front of its trainer
+      const way = Math.max(0.1, Math.hypot(opponent.x - field.player.x, opponent.z - field.player.z));
+      enemyPos.copy(field.player).lerp(opponent, Math.max(0.2, 1 - 2.8 / way));
+    }
     const dx = enemyPos.x - field.player.x;
     const dz = enemyPos.z - field.player.z;
     const dist = Math.hypot(dx, dz) || 1;
@@ -308,6 +314,15 @@ export function createFieldBattle(
     // Spread up to 6 partners naturally in a heroic arc between Hero and enemy
     const fanOffsets = [0, -0.58, 0.58, -1.12, 1.12, -1.55, 1.55];
     const slotIdx = Math.min(allies.length + pendingThrows.length, fanOffsets.length - 1);
+    // Duels on computers stand close together: the first two partners take their places beside the hero,
+    // so the low camera behind them sees hero, foe and opponent side by side (it swings to the left,
+    // hence the hero's left first)
+    if (opponent && slotIdx < 2 && dist < 5.4) {
+      const fx = dx / dist, fz = dz / dist;
+      const clear = [-1, 1].map((side) => ground(field.player.x + fx * 0.5 + fz * 2.3 * side, field.player.z + fz * 0.5 - fx * 2.3 * side))
+        .filter((p) => field.free(p.x, p.z) && field.free(p.x - fx * 1.5, p.z - fz * 1.5) && others.every((f) => f.pos.distanceTo(p) > 1.45));
+      if (clear.length) return clear[0];
+    }
     const angle = baseAngle + fanOffsets[slotIdx];
     const landDist = Math.min(Math.max(3.1, dist * 0.55), 5.0);
     const preferred = ground(
