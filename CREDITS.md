@@ -136,3 +136,12 @@ recordists all the same. Cut, cleaned of background noise, some laid over one an
   (https://freesound.org/s/569510/), deleted_user_1887925 (https://freesound.org/s/132929/), xkeril
   (https://freesound.org/s/703247/) and "Vintage Debris Smash", recorded by ElevatorFan2020 (https://freesound.org/s/848472/);
   the crunch of teeth is made of steps in snow and gravel by mshahen and Vrymaa (see above).
+
+## Music by an orchestra (computers only)
+
+The pieces in `src/assets/music/` are this game's own tunes. They are played, note by note, by recordings of real instruments
+released under CC0 1.0. No credit is demanded; it is given gladly:
+
+- **VSCO 2 Community Edition** (https://github.com/sgossner/VSCO-2-CE) by Versilian Studios and Sam Gossner, with recordings by
+  Ivy Audio and Simon Dalzell: strings, woodwinds, brass, harp and percussion.
+- **Versilian Community Sample Library** (https://github.com/sgossner/VCSL) by Versilian Studios and Sam Gossner: further instruments.

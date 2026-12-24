@@ -115,10 +115,9 @@ export function createOrchestra(): Orchestra {
     if (!want) return;
     const { ctx, out: door } = want.into, name = nameOf(want.track), mine = ++turn;
     if (now?.name === name) return;
-    if (now && !ready.has(name)) {
-      // the piece before goes on until the new one is there, but not for long
-      window.setTimeout(() => mine === turn && leave(ctx, out), 350);
-    }
+    // the piece before goes on until the new one is there, but not for long
+    const before = now;
+    const tired = window.setTimeout(() => mine === turn && now === before && leave(ctx, out), 350);
     const late = window.setTimeout(() => {
       if (mine !== turn) return;
       turn += 1;
@@ -127,6 +126,7 @@ export function createOrchestra(): Orchestra {
     }, PATIENCE * 1000);
     const buffer = await unpack(ctx, name);
     window.clearTimeout(late);
+    window.clearTimeout(tired);
     if (mine !== turn) return;
     leave(ctx, out);
     if (!buffer) {
