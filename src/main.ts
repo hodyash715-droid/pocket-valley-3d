@@ -36,7 +36,7 @@ import { installWeatherSurfaces, onHeights, setSurfaceWeather } from './renderin
 import { createPostFxPipeline } from './rendering/postfx';
 import { withoutTiny } from './rendering/tooSmall';
 import { withPlacesSet } from './rendering/worldPlaces';
-import { warmUpWorld } from './rendering/warmUp';
+import { prepareAhead, warmUpWorld } from './rendering/warmUp';
 import { gameStore } from './state/gameStore';
 import {
   buyItem,
@@ -768,18 +768,20 @@ async function initGame(): Promise<void> {
       ]);
       return;
     }
-    const scenery = toIsle ? overworld.prepareIsle() : null; // built while they talk
+    // built while they talk, and then its surfaces are made ready for the graphics card
+    const scenery = toIsle ? overworld.prepareIsle() : null;
+    const surfaces = scenery?.then((isle) => prepareAhead(renderer, overworld.scene, overworld.camera, isle, 60000)) ?? null;
     await runDialogue(
       npc.name,
       toIsle
         ? [...npc.dialogueBefore, 'Champions sail free. Hold on tight, the crossing is rough!']
         : ['Back to Tidewater it is. Hold on!']
     );
-    await sailTo(toIsle ? FROSTVEIL_ARRIVAL : TIDEWATER_DOCK, scenery);
+    await sailTo(toIsle ? FROSTVEIL_ARRIVAL : TIDEWATER_DOCK, scenery, surfaces);
   }
 
   /** A short fade to black while the ship crosses, then the player stands on the other shore. */
-  async function sailTo(spot: { x: number; z: number; facing: number }, scenery: Promise<void> | null): Promise<void> {
+  async function sailTo(spot: { x: number; z: number; facing: number }, scenery: Promise<unknown> | null, surfaces: Promise<void> | null): Promise<void> {
     sequenceBusy = true;
     overworld.setInputEnabled(false);
     gameStore.setMode('dialogue');
@@ -793,7 +795,8 @@ async function initGame(): Promise<void> {
       veil.style.opacity = '1';
       audio.playSfx('run-away');
       await sleep(1300);
-      if (scenery) await Promise.race([scenery, sleep(8000)]); // a slow line lands on the plain island, which is swapped later
+      const built = scenery ? await Promise.race([scenery, sleep(8000)]) : null; // a slow line lands on the plain island, which is swapped later
+      if (built && surfaces) await Promise.race([surfaces, sleep(45000)]); // long only on the first crossing
       overworld.teleportPlayer(spot.x, spot.z, spot.facing);
       gameStore.save();
       await sleep(900);

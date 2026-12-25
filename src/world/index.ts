@@ -1447,8 +1447,8 @@ export function createOverworld(
       }
     },
 
-    prepareIsle(): Promise<void> | null {
-      return realIsle ? realIsle.prepare() : null;
+    prepareIsle(): Promise<THREE.Object3D> | null {
+      return realIsle ? realIsle.prepare().then(() => realIsle.group) : null;
     },
 
     teleportPlayer(x: number, z: number, facing?: number): void {

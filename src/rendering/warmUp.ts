@@ -211,6 +211,18 @@ export function warmUpWorld(
   });
 }
 
+/** A place the player is on the way to: orders all that stands there, and resolves when it is ready, or after `cap` ms. */
+export async function prepareAhead(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, place: THREE.Object3D, cap: number): Promise<void> {
+  const there: Drawn[] = [];
+  place.updateMatrixWorld();
+  place.traverse((o) => void ((o as Drawn).material && there.push(o as Drawn)));
+  const before = new Set(renderer.info.programs as unknown as Program[]);
+  order(renderer, scene, camera, there);
+  const fresh = (renderer.info.programs as unknown as Program[]).filter((p) => !before.has(p));
+  const until = performance.now() + cap;
+  while (!fresh.every((p) => p.isReady()) && performance.now() < until) await new Promise((next) => window.setTimeout(next, 50));
+}
+
 function hideUntilReady(renderer: THREE.WebGLRenderer, m: THREE.Material, until: number): void {
   if (!m.visible || kept(renderer, m).currentProgram?.isReady() !== false) return;
   m.visible = false;

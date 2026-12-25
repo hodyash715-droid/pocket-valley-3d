@@ -122,8 +122,8 @@ export interface OverworldController {
   /** Real-time sun and moon shadows on or off (phones turn them off when the frame rate sags). */
   setShadows(on: boolean): void;
   teleportPlayer(x: number, z: number, facing?: number): void;
-  /** Computers: fetches and builds the detailed Frostveil Isle ahead of the crossing. Null where there is none. */
-  prepareIsle(): Promise<void> | null;
+  /** Computers: fetches and builds the detailed Frostveil Isle ahead of the crossing, and gives it. Null where there is none. */
+  prepareIsle(): Promise<THREE.Object3D> | null;
   getPlayerPosition(): { x: number; z: number; facing: number };
   setStarterOrbTaken(speciesId: string | null): void;
   playHealingTrayAnimation(orbCount: number): Promise<void>;
