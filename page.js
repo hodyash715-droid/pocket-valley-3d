@@ -66,17 +66,19 @@
         let cur = null;
         const stop = () => { if (cur && ext) { gl.endQuery(ext.TIME_ELAPSED_EXT); } cur = null; };
         const start = (key, sub) => { const id = key + '\n' + sub; if (cur === id) return; stop(); cur = id; if (!ext) return; const q = gl.createQuery(); gl.beginQuery(ext.TIME_ELAPSED_EXT, q); const at = k; qs.push([q, (v) => { for (const e of sub ? [pass[key], thing[sub]] : [pass[key]]) e.r[at] = (e.r[at] || 0) + v; }]); };
+        // joining the extra edge samples and emptying a picture are work of their own, between the draws
+        const undo = ['blitFramebuffer', 'clear', 'clearBufferfv', 'clearBufferfi'].map((n) => { const own = Object.prototype.hasOwnProperty.call(gl, n), was = gl[n]; gl[n] = function (...a) { const t = R.getRenderTarget(), key = (n === 'blitFramebuffer' ? 'join samples ' + (a[8] & gl.DEPTH_BUFFER_BIT ? 'with depth ' : '') + a[2] + 'x' + a[3] : 'empty ' + (t ? t.width + 'x' + t.height : 'screen')); const p = pass[key] || (pass[key] = { ms: 0, r: [], calls: 0, tri: 0 }); p.calls += 1 / rounds; start(key, ''); return was.apply(gl, a); }; return () => { if (own) gl[n] = was; else delete gl[n]; }; });
         R.renderBufferDirect = function (cam, s, geo, mat, obj, g) {
-          const tgt = R.getRenderTarget(), size = tgt ? tgt.width + 'x' + tgt.height : 'screen';
+          const tgt = R.getRenderTarget(), size = tgt ? Math.floor(tgt.width) + 'x' + Math.floor(tgt.height) : 'screen';
           const depth = mat.isMeshDepthMaterial || mat.isMeshDistanceMaterial || (cam.isOrthographicCamera && cam.near !== 0 && mat.type !== 'ShaderMaterial' && mat.type !== 'RawShaderMaterial');
           const quad = !cam.isPerspectiveCamera && !depth;
-          const key = (depth ? 'shadow ' : quad ? 'effect ' + (mat.name || mat.type) + ' ' : 'world ') + size, sub = !depth && !quad ? nameOf(obj) + ' ' + size : depth ? 'SH ' + nameOf(obj) : '';
+          const key = (depth ? 'shadow ' : quad ? 'effect ' + Object.keys(mat.uniforms || {}).slice(0, 3).join(',') + ' ' : 'world ') + size, sub = !depth && !quad ? nameOf(obj) + ' ' + size : depth ? 'SH ' + nameOf(obj) : '';
           const p = pass[key] || (pass[key] = { ms: 0, r: [], calls: 0, tri: 0 }); if (sub && !thing[sub]) thing[sub] = { ms: 0, r: [], calls: 0, tri: 0 };
           start(key, sub); const b = R.info.render.triangles; const r = o.call(this, cam, s, geo, mat, obj, g); const d = Math.max(0, R.info.render.triangles - b) / rounds;
           p.calls += 1 / rounds; p.tri += d; if (sub) { thing[sub].calls += 1 / rounds; thing[sub].tri += d; }
           return r;
         };
-        try { f(t); } catch (e) { k = rounds; P.err = String(e.stack || e).slice(0, 300); } finally { stop(); R.renderBufferDirect = o; }
+        try { f(t); } catch (e) { k = rounds; P.err = String(e.stack || e).slice(0, 300); } finally { stop(); R.renderBufferDirect = o; undo.forEach((u) => u()); }
         if (++k >= rounds) { hook = null; done(); }
       };
     });
@@ -97,6 +99,7 @@
   P.ready = () => { const b = [...document.querySelectorAll('button')].find((x) => /CONTINUE ADVENTURE/.test(x.textContent) && x.offsetParent); return !!b; };
   P.enter = () => [...document.querySelectorAll('button')].find((x) => /CONTINUE ADVENTURE/.test(x.textContent)).click();
   P.card = () => { init(); const d = gl.getExtension('WEBGL_debug_renderer_info'); return { card: gl.getParameter(d ? d.UNMASKED_RENDERER_WEBGL : gl.RENDERER), timer: !!ext, window: innerWidth + 'x' + innerHeight, dpr: realDpr, ratio: P.R.getPixelRatio(), cores: navigator.hardwareConcurrency, mem: navigator.deviceMemory, attrs: JSON.stringify(gl.getContextAttributes()) }; };
+  P.compare = async (say) => { say('card', P.card()); for (const [l, r] of [['Medium', 0], ['Medium', 0.75], ['Medium', 0.6], ['Low', 0], ['High', 0]]) { await P.level(l, r); await wait(1500); say(l + ' ' + P.R.getPixelRatio(), await P.frames(60)); if (!r) say(l + ' parts', await P.parts()); } };
   P.trial = async (say) => { P.card(); await P.level('Medium', 0); await wait(3000); say('TRY ' + (TRY || 'nothing') + ' ' + JSON.stringify(P.changed), await P.frames(60)); };
   P.all = async (say) => {
     say('card', P.card());
