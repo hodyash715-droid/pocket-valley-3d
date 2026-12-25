@@ -19,7 +19,7 @@ const LOADING_CAP = 150000;
 const WAITING_CAP = 900;
 const FAR_CAP = 240000;
 /** Everything nearer to the player than this (metres) is ready before the game begins. */
-const AROUND = 95;
+const AROUND = 60;
 /** So many programs draw for the first time between two looks at the loading note. */
 const AT_ONCE = 3;
 
@@ -107,9 +107,9 @@ const late: THREE.Object3D[] = [];
 
 /**
  * A picture played through without drawing it: nothing reaches the card, but every program it would ask for is
- * ordered: shadows, the mirror in the water, every trip over the whole screen.
+ * ordered: shadows, the mirror in the water, every trip over the whole screen. `mayCome` can leave surfaces out.
  */
-export function rehearse(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, picture: () => void): void {
+export function rehearse(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, picture: () => void, mayCome = (_m: THREE.Material): boolean => true): void {
   const asked: { o: THREE.Object3D; m: THREE.Material; eye: THREE.Camera; place: THREE.Scene; screen: boolean; shadow: Record<string, unknown> | null }[] = [];
   const seen = new Set<string>();
   const draw = renderer.renderBufferDirect;
@@ -120,7 +120,7 @@ export function rehearse(renderer: THREE.WebGLRenderer, scene: THREE.Scene, came
     const place = inShadow ? scene : (from as THREE.Scene).isScene ? (from as THREE.Scene) : empty;
     const screen = renderer.getRenderTarget() === null;
     const key = `${m.uuid} ${flavour(o as Drawn)} ${place.id} ${eye.layers.mask} ${screen} ${shadow ? `${!!shadow.map} ${!!shadow.alphaMap} ${(shadow.alphaTest as number) > 0} ${shadow.side}` : ''}`;
-    if (seen.has(key)) return;
+    if (seen.has(key) || !mayCome(m)) return;
     seen.add(key);
     asked.push({ o, m, eye: inShadow ? camera : eye, place, screen, shadow });
   };
@@ -271,14 +271,22 @@ export function warmUpWorld(
   const near = border < 0 ? things.length : border;
   const programs = (renderer.info.programs ?? []) as unknown as Program[];
   order(renderer, scene, camera, [...joining, ...things.slice(0, near).map((t) => t.o)]);
-  for (const picture of pictures) rehearse(renderer, scene, camera, picture);
+  // (the floor of an arena behind its walls is in the picture too, and takes the longest of all: it comes with the far things)
+  for (const picture of pictures) rehearse(renderer, scene, camera, picture, (m) => !(away.get(m)! > AROUND));
   const needed = [...programs];
   const started = performance.now();
   order(renderer, scene, camera, things.slice(near).map((t) => t.o));
   return new Promise((done) => {
     const untried = new Set(needed);
+    // on the workbench without a graphics card this would take minutes
+    if (import.meta.env.DEV && (window as unknown as { __pvQuick?: boolean }).__pvQuick) untried.clear();
     let sync: WebGLSync | null = null;
     let trying = 0;
+    // the card first has to read all those programs; a photo given to it now would make the page stand still until then
+    const gl = renderer.getContext() as WebGL2RenderingContext;
+    let reading = true;
+    const read = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
     const look = (): void => {
       const ready = needed.filter((p) => p.isReady());
       if (trying && isDone(renderer, sync)) trying = 0;
@@ -292,9 +300,9 @@ export function warmUpWorld(
       const now = performance.now();
       // the photos of the surfaces are unpacked meanwhile
       const some = now + 30;
-      do unpackPhoto(renderer);
-      while (photos.length && performance.now() < some);
-      if ((untried.size || trying || photos.length) && now - started < LOADING_CAP) return void window.setTimeout(look, 5);
+      if (reading && isDone(renderer, read)) reading = false;
+      while (!reading && photos.length && performance.now() < some) unpackPhoto(renderer);
+      if ((ready.length < needed.length || untried.size || trying || reading || photos.length) && now - started < LOADING_CAP) return void window.setTimeout(look, 5);
       for (const { o } of things.slice(near)) for (const m of materialsOf(o)) if (away.get(m)! > AROUND) hideUntilReady(renderer, m, now + FAR_CAP);
       done();
     };

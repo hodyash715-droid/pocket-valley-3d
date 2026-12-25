@@ -1361,7 +1361,6 @@ async function initGame(): Promise<void> {
   // computers: every surface around the player is ready before the first picture (the loading note stays until then)
   if (REALISTIC) {
     const { x, z } = overworld.getPlayerPosition();
-    const from = performance.now();
     // the browser keeps what the card has built, until a new version of the game comes
     let been = false;
     try {
@@ -1370,9 +1369,13 @@ async function initGame(): Promise<void> {
     } catch {
       // no storage: the note speaks of a first visit
     }
-    await warmUpWorld(renderer, overworld.scene, overworld.camera, new THREE.Vector3(x, 0, z), creatureSamples(), [() => moment(performance.now()), () => overworld.rehearseFrame?.(renderer), () => postFx.asInFight(drawPicture), drawPicture], (ready, of) => {
-      if (performance.now() - from < 2500) return;
-      bootNote.innerHTML = `<div>Preparing the valley for your graphics card<small>${Math.round((ready / of) * 100)}%${been ? '' : ' · only the first visit takes this long'}</small></div>`;
+    const pictures = [() => moment(performance.now()), () => overworld.rehearseFrame?.(renderer), () => postFx.asInFight(drawPicture), drawPicture];
+    let told = -1;
+    await warmUpWorld(renderer, overworld.scene, overworld.camera, new THREE.Vector3(x, 0, z), creatureSamples(), pictures, (ready, of) => {
+      const percent = Math.floor((ready / of) * 100);
+      if (percent === told) return;
+      told = percent;
+      bootNote.innerHTML = `<div>Preparing the valley for your graphics card<small>${percent}%${been ? '' : ' · only the first visit takes this long'}</small></div>`;
     });
     // the first picture is drawn behind the note as well: it is the longest of all
     lastTime = performance.now();
