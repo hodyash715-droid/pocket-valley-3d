@@ -78,16 +78,18 @@
   // three programs, each with one part taken out, in turn with the untouched ones, twice over; how long each step takes:
   // translating, building, and the first drawing (the driver's own part)
   const night = (f) => f.replace(/if \( uNight\.x > 0\.0 \) \{/g, 'if ( false ) {');
-  const bodies = (f) => f.replace(/if \( uNight\.w > 0\.0 \) fightPast[^;]*;/g, '').replace(/uNight\.z > 0\.0 \? lampShade\([^;]*?uNight\.z \) : 1\.0/g, '1.0');
+  const bodies = (f) => f.replace(/vec2 past = pastBodies\([^;]*;/g, 'vec2 past = vec2( 1.0 );').replace(/if \( uNight\.w > 0\.0 \) fightPast[^;]*;/g, '').replace(/uNight\.z > 0\.0 \? lampShade\([^;]*?uNight\.z \) : 1\.0/g, '1.0');
   const PIECES = {
     'no shade of bodies': bodies,
     'no light of lamps, no shade of bodies': (f) => bodies(night(f)),
     'maps of the lamps without slopes': (f) => f.replace(/texture2D\( uNightMaps\[ (\d) \], nightCell \)/g, 'textureLod( uNightMaps[ $1 ], nightCell, 0.0 )'),
     'no point lights': (f) => f.replace(/pointLight = pointLights\[ \d \];[\s\S]*?RE_Direct\( directLight, geometryPosition[^;]*;/g, ''),
     'point lights in a loop': (f) => { const all = [...f.matchAll(/pointLight = pointLights\[ \d \];[\s\S]*?RE_Direct\( directLight, geometryPosition[^;]*;/g)]; if (all.length < 2) return f; const from = all[0].index, to = all.at(-1).index + all.at(-1)[0].length; return f.slice(0, from) + 'for ( int lampNo = 0; lampNo < ' + all.length + '; lampNo ++ ) { ' + all[0][0].replace('pointLights[ 0 ]', 'pointLights[ lampNo ]') + ' }' + f.slice(to); },
-    'no sun shadow': (f) => f.replace(/directLight\.color \*= \( directLight\.visible && receiveShadow \) \? getShadow\([^;]*;/g, ''),
+    'light meets nothing': (f) => f.replace(/if \( directLight\.color\.r[^;]*?RE_Direct\( directLight, geometryPosition[^;]*;/g, ''),
+    'no sun shadow': (f) => f.replace(/if \( receiveShadow \) sunPast = getShadow\([^;]*;/g, '').replace(/directLight\.color \*= \( directLight\.visible && receiveShadow \) \? getShadow\([^;]*;/g, ''),
     'no sun at all': (f) => f.replace(/directionalLight = directionalLights\[ \d \];[\s\S]*?RE_Direct\( directLight, geometryPosition[^;]*;/g, ''),
     'no mirror of the sky': PARTS['no mirror of the sky'],
+    'no wet mirror': (f) => f.replace(/vec4 seen = wetMirror\([^;]*;/g, 'vec4 seen = vec4( 0.0 );'),
     'no weather': PARTS['no weather'],
     'no sieve before a fight': (f) => f.replace(/#define CLEAR_VIEW/g, ''),
     'one plain colour': PARTS['one plain colour'],
