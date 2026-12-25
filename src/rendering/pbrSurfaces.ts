@@ -1,3 +1,4 @@
+import { LIES_BELOW } from './drawOrder';
 import * as THREE from 'three';
 import { REALISTIC } from './quality';
 import { GROUND_NOISE, groundCover, MOSS_LIGHT } from './groundCover';
@@ -415,6 +416,7 @@ function upgradeSurface(mat: THREE.MeshStandardMaterial, kind: SurfaceKind, canv
   const trail = kind === 'dirt' && mat.transparent && mat.vertexColors;
   // earth on a slope: wrap the photo round it instead of dropping it from above
   const steep = !!mat.userData.steep;
+  if (PLANAR[kind] && !steep) mat.userData[LIES_BELOW] = true;
   chainCompile(mat, `pbr-surf-${kind}${trail ? '-trail' : ''}${steep ? '-steep' : ''}`, (shader) => {
     shader.uniforms.uPbrCol = surfCol;
     shader.uniforms.uPbrDat = surfDat;

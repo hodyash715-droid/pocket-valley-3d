@@ -10,6 +10,7 @@ import { createBattleLens, type BattleLens } from './battleLens';
 import { forgetView, keepMirror, rememberView, wetMirrorWanted } from './weatherSurfaces';
 import { createHazePass, type HazePass, type VolumetricState } from './volumetricFog';
 import { markSeeThrough } from './seeThrough';
+import { drawNearFirst, spareClears } from './drawOrder';
 import { joinInstead, LastPass } from './joinedPicture';
 
 /**
@@ -165,6 +166,7 @@ export function createPostFxPipeline(
         // the realistic picture smooths its edges where the world is drawn; the passes after it only paint
         // whole screens, which have no edges to smooth and cost four times the memory traffic for nothing
         samples: isWebGL2 && !lite && !realistic ? 4 : 0,
+        depthBuffer: !realistic, // nor does paint on a whole screen need a depth
       }
     );
 
@@ -183,6 +185,7 @@ export function createPostFxPipeline(
       0.52, // radius
       0.94  // threshold
     );
+    if (realistic) for (const t of [bloomPass.renderTargetBright, ...bloomPass.renderTargetsHorizontal, ...bloomPass.renderTargetsVertical]) t.depthBuffer = false;
     // the realistic picture adds its glow, grades its colours and goes to the screen in one step
     const lastPass = realistic ? new LastPass(bloomPass, FILM_GRADE, FILM_GRADE_UNIFORMS) : null;
     const gradePass = lastPass ?? new ShaderPass(SunlitGradeShader);
@@ -200,6 +203,8 @@ export function createPostFxPipeline(
     if (realistic) {
       aoPass = new N8AOPass(initialScene, initialCamera, Math.max(1, width), Math.max(1, height));
       if (isWebGL2) aoPass.beautyRenderTarget.samples = getQualitySettings().msaa;
+      drawNearFirst(renderer);
+      spareClears(renderer);
       markSeeThrough(renderer, aoPass);
       joinInstead(aoPass, () => (hazePass && volState && volSteps > 0 ? hazePass : null));
       Object.assign(aoPass.configuration, {
