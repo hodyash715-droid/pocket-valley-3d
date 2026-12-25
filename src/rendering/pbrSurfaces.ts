@@ -416,7 +416,10 @@ function upgradeSurface(mat: THREE.MeshStandardMaterial, kind: SurfaceKind, canv
   const trail = kind === 'dirt' && mat.transparent && mat.vertexColors;
   // earth on a slope: wrap the photo round it instead of dropping it from above
   const steep = !!mat.userData.steep;
-  if (PLANAR[kind] && !steep) mat.userData[LIES_BELOW] = true;
+  if (PLANAR[kind] && !steep) {
+    mat.userData[LIES_BELOW] = true;
+    mat.defines = { ...mat.defines, ALWAYS_SEEN: '' }; // the ground never stands in front of a fight (sightline.ts)
+  }
   chainCompile(mat, `pbr-surf-${kind}${trail ? '-trail' : ''}${steep ? '-steep' : ''}`, (shader) => {
     shader.uniforms.uPbrCol = surfCol;
     shader.uniforms.uPbrDat = surfDat;
