@@ -25,18 +25,19 @@ try {
   const enter = async (letters) => {
     const t0 = Date.now(); await send('Page.navigate', { url: 'about:blank' }); await wait(500); await send('Page.navigate', { url: url + (letters ? '#try=' + letters : '') });
     let note = ''; for (let i = 0; ; i++) { await wait(500); const n = await ev("(document.getElementById('boot-note')||{innerText:''}).innerText.replace(/\\s+/g,' ')").catch(() => note); if (n !== note && (i % 10 === 0 || !n)) { note = n; say(`  ${((Date.now() - t0) / 1000).toFixed(0)} s: ${n || 'no note any more'}`); } if (!n && await ev('!!(window.__probe&&__probe.ready())').catch(() => false)) break; if (i > 700) throw new Error('the start page did not open'); }
-    say(`${LOCAL ? swapped + ' files of the new version; ' : ''}start page after ${Math.round((Date.now() - t0) / 1000)} s`); await ev(process.env.FIGHT ? '__probe.fight()' : '__probe.enter()'); await wait(+process.env.SETTLE || (process.env.REAL ? 300 : 9000));
+    say(`${LOCAL ? swapped + ' files of the new version; ' : ''}start page after ${Math.round((Date.now() - t0) / 1000)} s`); if (process.env.START) say('start ' + await ev('JSON.stringify(__probe.start())')); await ev(process.env.FIGHT ? '__probe.fight()' : '__probe.enter()'); await wait(+process.env.SETTLE || (process.env.REAL ? 300 : 9000));
   };
   // TRIALS="-,LS,LSG" = one start of the game for each; without it, one long look at the game as it is
   const print = "(k,v)=>__say(k+': '+(v&&v.pass?v.total+' lost '+v.lost+'\\n  '+v.pass.join('\\n  ')+'\\n  --\\n  '+v.thing.join('\\n  '):JSON.stringify(v)))";
   if (process.env.TRIALS) for (const t of process.env.TRIALS.split(',')) { await enter(t === '-' ? '' : t); await ev(process.env.ONLY || `__probe.trial(${print})`); }
   else if (process.env.REAL) { await enter(''); await ev(`__probe.real(${print}, ${+process.env.REAL > 1 ? +process.env.REAL : 7})`); if (process.env.COMPILE) await ev(`__probe.compile(${print})`); }
   else if (process.env.COMPILE) for (const t of process.env.COMPILE.split(',')) { await enter(/^[A-Za-z]+$/.test(t) ? t : ''); say('COMPILE ' + t); await ev(`__probe.compile(${print})`); }
+  else if (process.env.PIECES) { await enter(''); await ev(`__probe.pieces(${print})`); }
   else if (process.env.ANATOMY) { await enter(''); await ev(`__probe.anatomy(${print})`); }
   else if (process.env.LOOK) { await enter(''); await ev(`__probe.look(${print})`); }
   else if (process.env.COMPARE) { await enter(''); await ev(`__probe.compare(${print})`); }
   else { await enter(''); await ev(process.env.ONLY || `__probe.all(${print})`); }
   const pic = await send('Page.captureScreenshot', { format: 'jpeg', quality: 80 }); fs.writeFileSync(path.join(out, 'picture.jpg'), Buffer.from(pic.data, 'base64'));
   await quit(0);
-} catch (e) { say('failed: ' + e.message); await quit(1); }
+} catch (e) { say((process.env.FIGHT && /navigated|closed|destroyed/.test(e.message) ? 'the battle ended and the page went back to its start: ' : 'failed: ') + e.message); await quit(1); }
 

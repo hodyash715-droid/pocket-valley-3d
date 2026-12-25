@@ -28,6 +28,13 @@
   if (TRY) { const g = WebGL2RenderingContext.prototype, o = g.shaderSource; g.shaderSource = function (sh, src) { return o.call(this, sh, /RE_Direct/.test(src) ? edit(src) : src); }; }
   // A = photos on slanted ground looked up at most 4 times, a = at most 2 (the game asks for 8)
   if (/[Aa]/.test(TRY)) { const g = WebGL2RenderingContext.prototype, o = g.texParameterf, most = TRY.includes('a') ? 2 : 4; g.texParameterf = function (t, n, v) { if (n === 0x84fe && v > most) { mark('A photos looked up at most ' + most); v = most; } return o.call(this, t, n, v); }; }
+  // the start of the game over time: calls to the card that make the page wait, long pieces of work, the loading note
+  P.slow = []; P.long = []; P.notes = [];
+  { const g = WebGL2RenderingContext.prototype; for (const n of Object.getOwnPropertyNames(g)) { const d = Object.getOwnPropertyDescriptor(g, n); if (typeof d.value !== 'function') continue; const f = d.value; g[n] = function (...a) { const t = performance.now(), r = f.apply(this, a), e = performance.now() - t; if (e > 30 && !P.quiet && P.slow.length < 4000) P.slow.push([t, n, e]); return r; }; }
+    try { new PerformanceObserver((l) => { for (const e of l.getEntries()) if (e.duration > 300) P.long.push([+(e.startTime / 1000).toFixed(1), +(e.duration / 1000).toFixed(1)]); }).observe({ type: 'longtask', buffered: true }); } catch {}
+    let was = ''; const look = setInterval(() => { const n = document.getElementById('boot-note')?.innerText.replace(/\s+/g, ' ') ?? '-', short = (n.match(/\d+%/) || [n.slice(0, 8)])[0]; if (short !== was) { was = short; P.notes.push([+(performance.now() / 1000).toFixed(1), short]); } }, 100); setTimeout(() => clearInterval(look), 400000); }
+  P.start = () => { const by = {}; for (const [t, n, e] of P.slow) { const k = Math.floor(t / 5000) * 5 + ' s'; (by[k] ||= {})[n] = Math.round((by[k][n] || 0) + e); }
+    const ls = P.built.map((b) => b.t / 1000); return { note: P.notes.map((x) => x.join(' ')).join(' | '), long: P.long.map((x) => x.join('+')).join(' '), waits: by, linked: ls.length + ' from ' + ls[0]?.toFixed(1) + ' to ' + ls.at(-1)?.toFixed(1), marks: performance.getEntriesByType('mark').map((m) => m.name + ' ' + (m.startTime / 1000).toFixed(1)).join(' | ') }; };
   // every picture program the game builds: when, and what it is made of
   P.built = []; { const g = WebGL2RenderingContext.prototype, src = new Map(), on = new Map(), so = g.shaderSource, at = g.attachShader, li = g.linkProgram;
     g.shaderSource = function (sh, text) { src.set(sh, [this.getShaderParameter(sh, this.SHADER_TYPE), text]); return so.call(this, sh, text); };
@@ -66,6 +73,38 @@
       for (const b of pick) { if (performance.now() > end) break; const p = g.createProgram(), mark = '\nfloat only' + Math.floor(Math.random() * 1e9) + '() { return ' + Math.random().toFixed(7) + '; }\n'; const t = performance.now();
         for (const [type, text] of b.parts) { const s = g.createShader(type), n = type === 0x8b30 ? change(text) : text; if (type === 0x8b30 && n === text) same++; g.shaderSource(s, n + mark); g.compileShader(s); g.attachShader(p, s); } g.linkProgram(p); const ok = g.getProgramParameter(p, g.LINK_STATUS); ms.push(Math.round(performance.now() - t) * (ok ? 1 : -1)); g.deleteProgram(p); await wait(0); }
       say(name, { seconds: +(ms.reduce((x, y) => x + Math.abs(y), 0) / 1000).toFixed(2), each: ms, unchanged: same }); }
+    P.quiet = false;
+  };
+  // three programs, each with one part taken out, in turn with the untouched ones, twice over; how long each step takes:
+  // translating, building, and the first drawing (the driver's own part)
+  const night = (f) => f.replace(/if \( uNight\.x > 0\.0 \) \{/g, 'if ( false ) {');
+  const bodies = (f) => f.replace(/if \( uNight\.w > 0\.0 \) fightPast[^;]*;/g, '').replace(/uNight\.z > 0\.0 \? lampShade\([^;]*?uNight\.z \) : 1\.0/g, '1.0');
+  const PIECES = {
+    'no shade of bodies': bodies,
+    'no light of lamps, no shade of bodies': (f) => bodies(night(f)),
+    'maps of the lamps without slopes': (f) => f.replace(/texture2D\( uNightMaps\[ (\d) \], nightCell \)/g, 'textureLod( uNightMaps[ $1 ], nightCell, 0.0 )'),
+    'no point lights': (f) => f.replace(/pointLight = pointLights\[ \d \];[\s\S]*?RE_Direct\( directLight, geometryPosition[^;]*;/g, ''),
+    'point lights in a loop': (f) => { const all = [...f.matchAll(/pointLight = pointLights\[ \d \];[\s\S]*?RE_Direct\( directLight, geometryPosition[^;]*;/g)]; if (all.length < 2) return f; const from = all[0].index, to = all.at(-1).index + all.at(-1)[0].length; return f.slice(0, from) + 'for ( int lampNo = 0; lampNo < ' + all.length + '; lampNo ++ ) { ' + all[0][0].replace('pointLights[ 0 ]', 'pointLights[ lampNo ]') + ' }' + f.slice(to); },
+    'no sun shadow': (f) => f.replace(/directLight\.color \*= \( directLight\.visible && receiveShadow \) \? getShadow\([^;]*;/g, ''),
+    'no sun at all': (f) => f.replace(/directionalLight = directionalLights\[ \d \];[\s\S]*?RE_Direct\( directLight, geometryPosition[^;]*;/g, ''),
+    'no mirror of the sky': PARTS['no mirror of the sky'],
+    'no weather': PARTS['no weather'],
+    'no sieve before a fight': (f) => f.replace(/#define CLEAR_VIEW/g, ''),
+    'one plain colour': PARTS['one plain colour'],
+  };
+  P.pieces = async (say) => {
+    P.quiet = true; hook = () => {}; await wait(300); const c = document.createElement('canvas'); c.width = c.height = 16; const g = c.getContext('webgl2'); for (const x of P.R.getContext().getSupportedExtensions()) g.getExtension(x);
+    const frag = (b) => b.parts.find((x) => x[0] === 0x8b30)?.[1] || '', big = P.built.filter((b) => b.parts.length === 2 && frag(b).length > 80000);
+    const pick = [big.find((b) => /uPbrCol/.test(frag(b))), big.find((b) => !/uPbr|uLeaf|USE_MAP|USE_CLEARCOAT|uLs/.test(frag(b).slice(0, 60000).replace(/^#if.*$/gm, ''))) || big[Math.floor(big.length / 2)], big.find((b) => /uLsHide/.test(frag(b)))].filter(Boolean);
+    const buf = g.createBuffer(); g.bindBuffer(g.ARRAY_BUFFER, buf); g.bufferData(g.ARRAY_BUFFER, new Float32Array(64), g.STATIC_DRAW); const px = new Uint8Array(4), end = performance.now() + (+window.__cap || 900000);
+    const one = async (b, change) => { const p = g.createProgram(), mark = '\nfloat only' + Math.floor(Math.random() * 1e9) + '() { return ' + Math.random().toFixed(7) + '; }\n', sh = []; let same = false; const t0 = performance.now();
+      for (const [type, text] of b.parts) { const s = g.createShader(type), n = type === 0x8b30 ? change(text) : text; if (type === 0x8b30) same = n === text; g.shaderSource(s, n.replace(/void main\(\) \{(?![\s\S]*void main\(\) \{)/, 'void main() { ' + (type === 0x8b30 ? 'if ( gl_FragCoord.x < - ' + (1 + Math.random() * 9e5).toFixed(1) + ' ) discard;' : '')) + mark); g.compileShader(s); g.attachShader(p, s); sh.push(s); }
+      for (const s of sh) g.getShaderParameter(s, g.COMPILE_STATUS); const t1 = performance.now(); g.linkProgram(p); const ok = g.getProgramParameter(p, g.LINK_STATUS), t2 = performance.now(); if (ok) { g.useProgram(p); const kinds = []; for (let i = g.getProgramParameter(p, g.ACTIVE_UNIFORMS) - 1; i >= 0; i--) { const u = g.getActiveUniform(p, i); if (u.type < 0x8b5e && u.type !== 0x8b5f || u.type > 0x8dd7 || (u.type > 0x8b62 && u.type < 0x8dc1)) continue; if (!kinds.includes(u.type)) kinds.push(u.type); const at = kinds.indexOf(u.type); g.uniform1iv(g.getUniformLocation(p, u.name), new Int32Array(u.size).fill(at)); } g.drawArrays(g.TRIANGLES, 0, 3); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px); } const t3 = performance.now(), wrong = g.getError(); g.deleteProgram(p); await wait(0);
+      return { wrong, ms: [t1 - t0, t2 - t1, t3 - t2].map(Math.round), ok, same }; };
+    say('programs taken', pick.map((b) => frag(b).length));
+    const sum = {}; const put = (n, r) => (sum[n] ||= []).push(r);
+    for (let round = 0; round < 2; round++) for (const [name, change] of Object.entries(PIECES)) { if (performance.now() > end) break; const a = [], z = []; for (const b of pick) { z.push(await one(b, (f) => f)); a.push(await one(b, change)); } put(name, [z, a]);
+      say(name + ' (' + (round + 1) + ')', 'untouched ' + z.map((r) => r.ms.join('/') + (r.ok ? '' : ' FAILED') + (r.wrong ? ' ERR' + r.wrong : '')).join('  ') + '   changed ' + a.map((r) => r.ms.join('/') + (r.ok ? '' : ' FAILED') + (r.wrong ? ' ERR' + r.wrong : '') + (r.same ? ' SAME' : '')).join('  ')); }
     P.quiet = false;
   };
   const raf = window.requestAnimationFrame.bind(window);
