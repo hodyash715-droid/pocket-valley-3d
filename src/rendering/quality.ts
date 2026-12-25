@@ -17,7 +17,7 @@ function pickRealistic(): boolean {
 
 export const REALISTIC: boolean = typeof window !== 'undefined' && pickRealistic();
 
-/** Computer picture presets, best first. High is the default: smooth on an ordinary computer. */
+/** Computer picture presets, best first. High is the default, Medium on graphics built into the processor. */
 export type QualityLevel = 'ultra' | 'high' | 'medium' | 'low';
 export const QUALITY_ORDER: readonly QualityLevel[] = ['ultra', 'high', 'medium', 'low'];
 
@@ -59,12 +59,29 @@ export const QUALITY_SETTINGS: Record<QualityLevel, QualitySettings> = {
   low: { label: 'Low', shadowMap: 1024, shadowExtent: 24, aoHalfRes: true, aoSamples: 4, aoDenoise: 2, msaa: 0, maxPixelRatio: 0.85, volSteps: 0, dofBlur: 0, waterReflect: 0, lampShadows: 0, coatLayers: 0, drops: 1800, splashes: 220, flakes: 1600, wetMirror: false },
 };
 
+/** True for graphics that are part of the processor and share its memory (most laptops without a card of their own). */
+function builtInGraphics(): boolean {
+  try {
+    const gl = document.createElement('canvas').getContext('webgl2', { powerPreference: 'high-performance' });
+    if (!gl) return false;
+    const info = gl.getExtension('WEBGL_debug_renderer_info');
+    const name = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    return /Intel(?!.*\bArc\b)|Radeon(\(TM\))? (Vega )?(\d+ )?(\d{3}M )?Graphics|Microsoft Basic/i.test(name);
+  } catch {
+    return false;
+  }
+}
+
+/** Where Auto begins: High, or Medium when the graphics would only stutter there before the game steps down. */
+const autoStart = (): QualityLevel => (REALISTIC && builtInGraphics() ? 'medium' : 'high');
+
 function readLevel(): QualityLevel {
   try {
     const v = globalThis.localStorage?.getItem('pv-quality') as QualityLevel | null;
-    return v && v in QUALITY_SETTINGS ? v : 'high';
+    return v && v in QUALITY_SETTINGS ? v : autoStart();
   } catch {
-    return 'high';
+    return autoStart();
   }
 }
 
@@ -98,7 +115,7 @@ export function lowerQualityLevel(l: QualityLevel = level): QualityLevel | null 
   return i < QUALITY_ORDER.length - 1 ? QUALITY_ORDER[i + 1] : null;
 }
 
-/** Hand the level back to the game: starts at High and steps down by itself on a slow computer. */
+/** Hand the level back to the game: it starts high and steps down by itself on a slow computer. */
 export function setQualityAuto(): void {
   manual = false;
   try {
@@ -106,7 +123,7 @@ export function setQualityAuto(): void {
   } catch {
     // private mode
   }
-  setQualityLevel('high', false);
+  setQualityLevel(autoStart(), false);
 }
 
 export function isQualityManual(): boolean {
