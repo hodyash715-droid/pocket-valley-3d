@@ -43,6 +43,31 @@
       for (const [type, text] of b.parts) { const s = g.createShader(type); g.shaderSource(s, text + mark); g.compileShader(s); g.attachShader(p, s); } g.linkProgram(p); const ok = g.getProgramParameter(p, g.LINK_STATUS), ms = performance.now() - t; sum += ms; out.push([ms, title(b) + (ok ? '' : ' FAILED')]); g.deleteProgram(p); await wait(0); }
     out.sort((x, y) => y[0] - x[0]); say('programs built', { inGame: P.built.length, different: list.length, compiled: out.length, seconds: +(sum / 1000).toFixed(1), middle: +(out[out.length >> 1]?.[0] || 0).toFixed(0), slowest: out.slice(0, 14).map(([m, n]) => Math.round(m) + ' ms ' + n) }); P.quiet = false;
   };
+  // which part of the big programs costs the compiler its time: a few of them, each with one part taken out
+  const PARTS = {
+    'as it is': (f) => f,
+    'no shade of bodies in the fight light': (f) => f.replace(/if \( uNight\.w > 0\.0 && directLight\.visible \)/g, 'if ( false )'),
+    'no light of lamps': (f) => f.replace(/if \( uNight\.x > 0\.0 \) \{/g, 'if ( false ) {'),
+    'no shade of bodies at all': (f) => f.replace(/if \( uNight\.w > 0\.0 && directLight\.visible \)/g, 'if ( false )').replace(/uNight\.z > 0\.0 \? lampShade\([^;]*?uNight\.z \) : 1\.0/g, '1.0'),
+    'sun shadow with one look': (f) => f.replace(/(#elif defined\( SHADOWMAP_TYPE_PCF_SOFT \)[\s\S]*?)(float c00 = [\s\S]*?else )?shadow = \([\s\S]*?\) \* \( 1\.0 \/ 9\.0 \);/, '$1shadow = texture2DCompare( shadowMap, uv, shadowCoord.z );'),
+    'no mirror of the sky': (f) => f.replace(/vec4 textureCubeUV\( sampler2D envMap, vec3 sampleDir, float roughness \) \{/, '$& return vec4( 0.1 );'),
+    'no weather': (f) => f.replace(/#define WEATHER\b/g, ''),
+    'no direct light': (f) => f.replace(/(if \( [^\n]*? > 0\.0 \) )?RE_Direct\( directLight, geometryPosition[^;]*;/g, ';'),
+    'one plain colour': (f) => f.replace(/void main\(\) \{(?![\s\S]*void main\(\) \{)/, 'void main() { gl_FragColor = vec4( 0.1 ); return;'),
+    'as it is, again': (f) => f,
+  };
+  P.anatomy = async (say, sample = 7) => {
+    P.quiet = true; hook = () => {}; await wait(300); const g = document.createElement('canvas').getContext('webgl2'); for (const x of P.R.getContext().getSupportedExtensions()) g.getExtension(x);
+    const seen = new Set(), big = P.built.filter((b) => b.parts.length === 2 && b.parts.find((x) => x[0] === 0x8b30)[1].length > 80000 && !seen.has(b.parts[0][1] + b.parts[1][1]) && seen.add(b.parts[0][1] + b.parts[1][1]));
+    const pick = Array.from({ length: sample }, (_, i) => big[Math.floor((i + 0.5) * big.length / sample)]), end = performance.now() + (+window.__cap || 330000);
+    const told = (f) => [...new Set([...f.matchAll(/^uniform \w+(?: \w+)? (u[A-Z]\w*)/gm)].map((m) => m[1]))].slice(0, 60).filter((n) => !/^uNight|^uLamp|^uWet|^uRain/.test(n)).slice(0, 7).join(',') + ' ' + [...new Set([...f.matchAll(/^#define (USE_\w+|GROUND\w*|WEATHER)/gm)].map((m) => m[1]))].join(',');
+    say('big programs', big.length); pick.forEach((b, i) => say('program ' + i, told(b.parts.find((x) => x[0] === 0x8b30)[1])));
+    for (const [name, change] of Object.entries(PARTS)) { const ms = []; let same = 0;
+      for (const b of pick) { if (performance.now() > end) break; const p = g.createProgram(), mark = '\nfloat only' + Math.floor(Math.random() * 1e9) + '() { return ' + Math.random().toFixed(7) + '; }\n'; const t = performance.now();
+        for (const [type, text] of b.parts) { const s = g.createShader(type), n = type === 0x8b30 ? change(text) : text; if (type === 0x8b30 && n === text) same++; g.shaderSource(s, n + mark); g.compileShader(s); g.attachShader(p, s); } g.linkProgram(p); const ok = g.getProgramParameter(p, g.LINK_STATUS); ms.push(Math.round(performance.now() - t) * (ok ? 1 : -1)); g.deleteProgram(p); await wait(0); }
+      say(name, { seconds: +(ms.reduce((x, y) => x + Math.abs(y), 0) / 1000).toFixed(2), each: ms, unchanged: same }); }
+    P.quiet = false;
+  };
   const raf = window.requestAnimationFrame.bind(window);
   let hook = null;
   window.requestAnimationFrame = (f) => raf((t) => { if (hook) hook(f, t); else f(t); });

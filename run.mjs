@@ -32,6 +32,7 @@ try {
   if (process.env.TRIALS) for (const t of process.env.TRIALS.split(',')) { await enter(t === '-' ? '' : t); await ev(process.env.ONLY || `__probe.trial(${print})`); }
   else if (process.env.REAL) { await enter(''); await ev(`__probe.real(${print}, ${+process.env.REAL > 1 ? +process.env.REAL : 7})`); if (process.env.COMPILE) await ev(`__probe.compile(${print})`); }
   else if (process.env.COMPILE) for (const t of process.env.COMPILE.split(',')) { await enter(/^[A-Za-z]+$/.test(t) ? t : ''); say('COMPILE ' + t); await ev(`__probe.compile(${print})`); }
+  else if (process.env.ANATOMY) { await enter(''); await ev(`__probe.anatomy(${print})`); }
   else if (process.env.LOOK) { await enter(''); await ev(`__probe.look(${print})`); }
   else if (process.env.COMPARE) { await enter(''); await ev(`__probe.compare(${print})`); }
   else { await enter(''); await ev(process.env.ONLY || `__probe.all(${print})`); }
