@@ -5,6 +5,26 @@
   const hub = new EventTarget();
   hub.addEventListener('observe', (e) => { const o = e.detail; if (o.isScene) P.scenes.push(o); else if (o.renderBufferDirect && !P.R) P.R = o; });
   window.__THREE_DEVTOOLS__ = hub;
+  // trials: the same game with parts of its picture programs written differently (letters in ?try=...)
+  const TRY = new URLSearchParams(location.hash.slice(1)).get('try') || '';
+  P.changed = {};
+  const mark = (k) => { P.changed[k] = (P.changed[k] || 0) + 1; };
+  const edit = (src) => {
+    const has = (c) => TRY.includes(c);
+    const rep = (k, a, b) => { const n = src.replace(a, b); if (n !== src) mark(k); src = n; };
+    if (has('L')) rep('L lights that bring nothing are skipped', /\n(\s*)RE_Direct\( directLight, geometryPosition/g, '\n$1if ( directLight.color.r + directLight.color.g + directLight.color.b > 0.0 ) RE_Direct( directLight, geometryPosition');
+    if (has('S')) rep('S shadow: rim first', /(#elif defined\( SHADOWMAP_TYPE_PCF_SOFT \)[\s\S]*?)shadow = \(/, `$1float rim = texture2DCompare( shadowMap, uv + vec2( -dx, -dy ), shadowCoord.z ) + texture2DCompare( shadowMap, uv + vec2( 2.0 * dx, -dy ), shadowCoord.z ) + texture2DCompare( shadowMap, uv + vec2( -dx, 2.0 * dy ), shadowCoord.z ) + texture2DCompare( shadowMap, uv + 2.0 * texelSize, shadowCoord.z );
+			if ( rim == 0.0 || rim == 4.0 ) shadow = rim * 0.25; else shadow = (`);
+    if (has('s')) rep('s shadow: four looks', /(#elif defined\( SHADOWMAP_TYPE_PCF_SOFT \)[\s\S]*?)shadow = \([\s\S]*?\) \* \( 1\.0 \/ 9\.0 \);/, `$1shadow = mix( mix( texture2DCompare( shadowMap, uv, shadowCoord.z ), texture2DCompare( shadowMap, uv + vec2( dx, 0.0 ), shadowCoord.z ), f.x ), mix( texture2DCompare( shadowMap, uv + vec2( 0.0, dy ), shadowCoord.z ), texture2DCompare( shadowMap, uv + texelSize, shadowCoord.z ), f.x ), f.y );`);
+    if (has('G')) { rep('G ground: one photo', 'vec4 c2 = texture(uPbrCol, vec3(uv2, uPbrLayer));', 'vec4 c2 = c1;'); rep('G2', 'vec4 d2 = texture(uPbrDat, vec3(uv2, uPbrLayer));', 'vec4 d2 = d1;'); }
+    if (has('E')) rep('E no sky mirror look-ups', /vec4 textureCubeUV\( sampler2D envMap, vec3 sampleDir, float roughness \) \{/, '$& return vec4( 0.1 );');
+    if (has('N')) rep('N no lamp light', 'if ( uNight.x > 0.0 ) {', 'if ( false ) {');
+    if (has('W')) rep('W no weather code', /#define WEATHER\b/g, '');
+    if (has('F')) rep('F flat colour, no light at all', /void main\(\) \{([\s\S]*)\n\s*PhysicalMaterial material;/, 'void main() {$1\n gl_FragColor = vec4( diffuseColor.rgb * 0.2, diffuseColor.a ); return; PhysicalMaterial material;');
+    if (has('Z')) rep('Z one plain colour', /(RE_Direct[\s\S]*void main\(\) \{)/, '$1 gl_FragColor = vec4( 0.1, 0.12, 0.08, 1.0 ); return;');
+    return src;
+  };
+  if (TRY) { const g = WebGL2RenderingContext.prototype, o = g.shaderSource; g.shaderSource = function (sh, src) { return o.call(this, sh, /RE_Direct/.test(src) ? edit(src) : src); }; }
   const raf = window.requestAnimationFrame.bind(window);
   let hook = null;
   window.requestAnimationFrame = (f) => raf((t) => { if (hook) hook(f, t); else f(t); });
@@ -77,6 +97,7 @@
   P.ready = () => { const b = [...document.querySelectorAll('button')].find((x) => /CONTINUE ADVENTURE/.test(x.textContent) && x.offsetParent); return !!b; };
   P.enter = () => [...document.querySelectorAll('button')].find((x) => /CONTINUE ADVENTURE/.test(x.textContent)).click();
   P.card = () => { init(); const d = gl.getExtension('WEBGL_debug_renderer_info'); return { card: gl.getParameter(d ? d.UNMASKED_RENDERER_WEBGL : gl.RENDERER), timer: !!ext, window: innerWidth + 'x' + innerHeight, dpr: realDpr, ratio: P.R.getPixelRatio(), cores: navigator.hardwareConcurrency, mem: navigator.deviceMemory, attrs: JSON.stringify(gl.getContextAttributes()) }; };
+  P.trial = async (say) => { P.card(); await P.level('Medium', 0); await wait(3000); say('TRY ' + (TRY || 'nothing') + ' ' + JSON.stringify(P.changed), await P.frames(60)); };
   P.all = async (say) => {
     say('card', P.card());
     say('start', await P.level('Medium', 0)); await wait(3000);
