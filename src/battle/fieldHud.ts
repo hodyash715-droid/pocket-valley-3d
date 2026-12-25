@@ -6,6 +6,7 @@ import { creaturePortrait } from '../assets/portraits';
 import { el } from '../ui/helpers';
 import '../styles/field.css';
 import { bindKeyButton } from '../input/touch';
+import { REALISTIC } from '../rendering/quality';
 
 export interface FieldTagView {
   id: string;
@@ -224,8 +225,15 @@ export function createCommandBar(root: HTMLElement, command: (key: string) => vo
       }
 
       entry.wrap.style.display = 'block';
-      entry.wrap.style.left = `${(proj.x * 0.5 + 0.5) * 100}%`;
-      entry.wrap.style.top = `${(-proj.y * 0.5 + 0.5) * 100}%`;
+      if (REALISTIC) {
+        // moved as a finished picture: a new `left` and `top` would lay out and paint the panels again on every frame
+        const x = Math.round((proj.x * 0.5 + 0.5) * window.innerWidth);
+        const y = Math.round((-proj.y * 0.5 + 0.5) * window.innerHeight);
+        entry.wrap.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
+      } else {
+        entry.wrap.style.left = `${(proj.x * 0.5 + 0.5) * 100}%`;
+        entry.wrap.style.top = `${(-proj.y * 0.5 + 0.5) * 100}%`;
+      }
       entry.wrap.dataset.role = t.role;
       label(entry.name, t.role === 'you' ? `▼ ${t.label}` : t.role === 'auto' ? t.label : `${t.label} · Lv ${t.level}`);
       setBar(entry.fill, t.hp, t.maxHp);

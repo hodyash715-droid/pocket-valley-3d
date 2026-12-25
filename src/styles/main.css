@@ -2867,3 +2867,29 @@ button.family-stage:hover {
   background: linear-gradient(180deg, #ffdb70 0%, #f2b02c 100%);
   color: #3a2600;
 }
+
+/* The realistic look on a computer: blurring the picture behind a panel makes the browser copy that piece of it and
+   blur it again on every frame, once for each panel (a battle shows about twenty). A slightly denser tint looks the
+   same over a moving world. The classic look and phones are not touched by this. */
+body.is-realistic *,
+body.is-realistic *::before,
+body.is-realistic *::after {
+  backdrop-filter: none !important;
+}
+body.is-realistic .overworld-hud,
+body.is-realistic .interact-hint,
+body.is-realistic .zone-banner {
+  --glass: rgba(16, 24, 38, 0.78);
+}
+body.is-realistic .field-hud {
+  --night: rgba(16, 24, 38, 0.85);
+}
+body.is-realistic .field-unit-tag {
+  left: 0;
+  top: 0;
+  will-change: transform;
+}
+/* what cannot be pressed is half see-through: without the blur its words need a little more behind them */
+body.is-realistic .field-tools button:disabled {
+  opacity: 0.55;
+}

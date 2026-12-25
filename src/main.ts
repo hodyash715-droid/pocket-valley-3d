@@ -94,6 +94,7 @@ async function initGame(): Promise<void> {
   // Phones and tablets run a lighter picture (see the quality governor below); desktops are untouched.
   const phone = isTouchDevice();
   if (REALISTIC) {
+    document.body.classList.add('is-realistic');
     installSightline();
     installNightLight();
     installLeanLight();
