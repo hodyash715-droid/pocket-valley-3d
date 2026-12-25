@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { REALISTIC } from '../rendering/quality';
+import { batchRigidModel } from '../world/staticBatch';
 import { createClearcoatMat, createHdrGlowMat, createStdMat, enableShadows } from './materials';
 
 /**
@@ -85,6 +87,11 @@ export function createCaptureOrbModel(kind: 'capture-orb' | 'super-orb' = 'captu
     if (part === pod || part === cap) continue;
     part.castShadow = false;
     part.userData.noCast = true;
+  }
+  if (REALISTIC) {
+    // sixteen little parts that never move against each other: one piece for each of their materials is enough
+    batchRigidModel(group, () => undefined);
+    for (const part of group.children) if (!part.castShadow) part.userData.noCast = true;
   }
   return group;
 }

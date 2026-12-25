@@ -6,6 +6,7 @@ import { playCharge, playEvolutionBurst, playEvolutionCharge, playSignature, pla
 import type { BattleVfxController } from '../types/modules';
 import { getGroundHeight } from '../world/terrain';
 import { EffectCards, type EffectCard } from './effectCards';
+import { EffectSolids, type EffectSolid } from './effectSolids';
 import { dressEnergy, Energy, energyCard, energyFor, energyMaterial, isFire, isGreen, isWater, setEnergyClock } from './realEnergy';
 import { brokenStones, dressLeaf, dressRock, dustCard, rootThorn } from './realMatter';
 
@@ -30,6 +31,8 @@ export interface ActiveParticle {
   along?: THREE.Vector3;
   /** Drawn together with all others of its kind instead of by itself (computers only). */
   card?: EffectCard;
+  /** A leaf or a splinter, drawn together with those of its shape (computers only). */
+  solid?: EffectSolid;
 }
 
 interface ActiveEffect {
@@ -41,6 +44,8 @@ interface ActiveEffect {
   lights: THREE.Light[];
   ownedGeometries: THREE.BufferGeometry[];
   ownedMaterials: THREE.Material[];
+  /** Pieces that are drawn together with all others of their shape (computers only). */
+  solids?: EffectSolid[];
   onUpdate: (t: number, dt: number, elapsed: number) => void;
 }
 
@@ -188,6 +193,7 @@ export class BattleVfxManager implements BattleVfxController {
   private readonly stones: THREE.BufferGeometry[] = REALISTIC ? brokenStones() : [];
   private readonly dust: THREE.BufferGeometry | null = REALISTIC ? dustCard(DUST_HALF / 2.2) : null;
   private readonly cards = REALISTIC ? new EffectCards() : null;
+  private readonly solids = REALISTIC ? new EffectSolids() : null;
   private readonly shard: THREE.BufferGeometry = REALISTIC ? this.stones[1].clone().scale(0.5, 0.56, 0.5) : this.stones[0];
   private readonly thorn: THREE.BufferGeometry | null = REALISTIC ? rootThorn() : null;
 
@@ -196,7 +202,7 @@ export class BattleVfxManager implements BattleVfxController {
     this.root = new THREE.Group();
     this.root.name = 'battle-vfx-root';
     this.scene.add(this.root);
-    if (this.cards) this.root.add(this.cards.mesh);
+    if (this.cards && this.solids) this.root.add(this.solids.group, this.cards.mesh);
 
     this.sphereGeo = new THREE.SphereGeometry(0.18, 12, 10);
     this.octaGeo = new THREE.OctahedronGeometry(0.14, 0);
@@ -217,6 +223,10 @@ export class BattleVfxManager implements BattleVfxController {
 
   /** One speck of every material goes through the first picture, so that no blow has to wait for its shaders. */
   private prepare(): void {
+    if (this.solids) {
+      this.solids.add('leaf', this.leafGeo);
+      for (const shape of [...this.stones, this.shard, this.thorn]) if (shape) this.solids.add('rock', shape);
+    }
     const speck = { pos: new THREE.Vector3(0, -40, 0), lifetime: 0.4, scaleStart: 0.001, scaleEnd: 0.001 };
     this.spawnParticle({ ...speck, geo: this.sphereGeo, color: 0xff8a2a, additive: true });
     this.spawnParticle({ ...speck, geo: this.sphereGeo, color: 0xa89878 });
@@ -227,6 +237,10 @@ export class BattleVfxManager implements BattleVfxController {
     // the boulders of the great rock attacks are solid: another program than the splinters
     const boulder = this.spawnParticle({ ...speck, geo: this.boulderGeo, color: 0x8c8376, standard: true });
     Object.assign(boulder.mat, { transparent: false, side: THREE.FrontSide });
+    if (boulder.solid) {
+      boulder.solid = undefined;
+      this.root.add(boulder.mesh);
+    }
     // what keeps the shape of its mesh is still drawn by itself (columns, blades, halos, the marks of the fighters)
     this.spawnParticle({ ...speck, geo: this.pillarGeo, color: 0xff8a2a, additive: true });
     for (const p of this.particles) p.mesh.frustumCulled = false;
@@ -358,7 +372,9 @@ export class BattleVfxManager implements BattleVfxController {
     // cards are not things of the scene: all of them go into one draw
     const card: EffectCard | undefined =
       this.cards && (onCard || (this.dust && geo === this.dust)) ? { mesh, mat: mat as THREE.MeshBasicMaterial, look: energy, seed: Math.random(), size: DUST_HALF } : undefined;
-    if (!card) this.root.add(mesh);
+    const solid: EffectSolid | undefined =
+      mat instanceof THREE.MeshStandardMaterial && this.solids?.has(geo) && (geo === this.leafGeo || !opts.additive) ? { mesh, mat } : undefined;
+    if (!card && !solid) this.root.add(mesh);
 
     const p: ActiveParticle = {
       mesh,
@@ -379,6 +395,7 @@ export class BattleVfxManager implements BattleVfxController {
       customUpdate: opts.customUpdate,
       along,
       card,
+      solid,
     };
     if (opts.noDepthWrite) mat.depthWrite = false;
     if (p.stretch) mesh.scale.multiply(p.stretch);
@@ -1070,7 +1087,7 @@ export class BattleVfxManager implements BattleVfxController {
         const mesh = new THREE.Mesh(this.leafGeo, mat);
         const s = REALISTIC ? 0.35 + Math.random() * 0.6 : 0.88 + Math.random() * 0.68;
         mesh.scale.setScalar(s);
-        group.add(mesh);
+        if (!this.solids) group.add(mesh);
         leafMeshes.push({
           mesh,
           offset: (i / leafCount) * 0.42,
@@ -1090,6 +1107,7 @@ export class BattleVfxManager implements BattleVfxController {
         lights: [],
         ownedGeometries: [],
         ownedMaterials,
+        solids: this.solids ? leafMeshes.map(({ mesh }) => ({ mesh, mat: mesh.material as THREE.MeshStandardMaterial })) : undefined,
         onUpdate: (t, _dt, elapsed) => {
           for (const item of leafMeshes) {
             const localT = Math.max(0, Math.min(1, (t - item.offset * 0.58) / 0.68));
@@ -2105,6 +2123,10 @@ export class BattleVfxManager implements BattleVfxController {
     const list: EffectCard[] = [];
     for (const p of this.particles) if (p.card) list.push(p.card);
     this.cards.lay(list);
+    const pieces: EffectSolid[] = [];
+    for (const p of this.particles) if (p.solid) pieces.push(p.solid);
+    for (const e of this.effects) if (e.solids) pieces.push(...e.solids);
+    this.solids?.lay(pieces);
   }
 
   private disposeEffect(eff: ActiveEffect): void {
