@@ -24,9 +24,10 @@ export const enum Energy {
   Mark = 11,
 }
 
-const clock = { value: 0 };
+/** Seconds of effect time, for the shaders. */
+export const energyTime = { value: 0 };
 /** Moves flames, smoke and light on; seconds of effect time. */
-export const setEnergyClock = (t: number): void => void (clock.value = t);
+export const setEnergyClock = (t: number): void => void (energyTime.value = t);
 
 /** One card for everything that faces the camera or lies on the ground. */
 export const energyCard = ((): THREE.BufferGeometry => {
@@ -53,7 +54,8 @@ export interface EnergyLook {
   shape?: { value: number };
 }
 
-const VERTEX = /* glsl */ `
+/** Where the corners of a card go. Also used, for many cards at once, by effectCards.ts. */
+export const CARD_VERTEX = /* glsl */ `
 vCard = uv * 2.0 - 1.0;
 vSide = 1.0;
 vec4 mvPosition;
@@ -94,7 +96,8 @@ gl_Position = projectionMatrix * mvPosition;
   gl_Position.z = pulled.z / pulled.w * gl_Position.w;
 }`;
 
-const FRAGMENT = /* glsl */ `
+/** What is painted on it. */
+export const CARD_FRAGMENT = /* glsl */ `
 {
   vec3 tint = diffuseColor.rgb;
   float a = 0.0;
@@ -212,7 +215,7 @@ export function dressEnergy(mat: THREE.MeshBasicMaterial, look: EnergyLook): THR
     uLift: { value: look.lift ?? 0 },
     uShape: look.shape ?? { value: 0 },
     uSeed: { value: Math.random() },
-    uTime: clock,
+    uTime: energyTime,
     uMatter: matterLight,
   };
   mat.onBeforeCompile = (shader) => {
@@ -222,13 +225,13 @@ export function dressEnergy(mat: THREE.MeshBasicMaterial, look: EnergyLook): THR
         '#include <common>',
         '#include <common>\nuniform int uKind;\nuniform float uSize, uLift, uShape, uSeed;\nuniform vec3 uAlong;\nvarying vec2 vCard;\nvarying float vSide;'
       )
-      .replace('#include <project_vertex>', VERTEX);
+      .replace('#include <project_vertex>', CARD_VERTEX);
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
         `#include <common>\nuniform int uKind;\nuniform float uPower, uSeed, uTime, uShape;\nuniform vec3 uMatter;\nvarying vec2 vCard;\nvarying float vSide;\n${GROUND_NOISE}`
       )
-      .replace('#include <color_fragment>', FRAGMENT);
+      .replace('#include <color_fragment>', CARD_FRAGMENT);
   };
   mat.customProgramCacheKey = () => 'pv-energy-1';
   return mat;

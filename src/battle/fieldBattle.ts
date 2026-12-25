@@ -1899,6 +1899,7 @@ export function createFieldBattle(
 
     bounds.getCenter(field.focus!);
     field.spread = bounds.getSize(new V()).length();
+    fx.seenBy(world.camera);
     fx.update(dt, clock);
     paint();
   }

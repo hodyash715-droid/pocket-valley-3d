@@ -78,6 +78,17 @@ export function dustCard(radius: number): THREE.PlaneGeometry {
   return geo;
 }
 
+/** A cloud of dust: lit from above, torn at the rim. Needs vDust, vGrown, uSpin and uMatter. */
+export const DUST_FRAGMENT = /* glsl */ `{
+  float c = cos(uSpin), s = sin(uSpin); vec2 p = mat2(c, -s, s, c) * vDust + uSpin * 7.0;
+  vec2 roll = vec2(groundNoise(p * 1.6 + vGrown * 0.35), groundNoise(p * 1.6 + 9.0 - vGrown * 0.3)) - 0.5;
+  float n = groundNoise(p * 2.1 + roll * 1.3) * 0.55 + groundNoise(p * 4.6 + roll * 2.0) * 0.29 + groundNoise(p * 10.0) * 0.16;
+  float r = length(vDust), body = smoothstep(1.0, 0.12, r + (n - 0.5) * 0.85) * smoothstep(1.0, 0.78, r);
+  float lit = 0.66 + 0.30 * vDust.y + 0.34 * (n - 0.5);
+  diffuseColor.rgb *= uMatter * lit;
+  diffuseColor.a *= body * 1.25;
+}`;
+
 /** Turns a plain see-through material into rolling dust: lit from above, torn at the rim. */
 export function dressDust(mat: THREE.MeshBasicMaterial): void {
   mat.depthWrite = false;
@@ -99,15 +110,7 @@ export function dressDust(mat: THREE.MeshBasicMaterial): void {
         varying vec2 vDust; varying float vGrown; uniform float uSpin; uniform vec3 uMatter;
         ${GROUND_NOISE}`)
       .replace('#include <color_fragment>', `
-        {
-          float c = cos(uSpin), s = sin(uSpin); vec2 p = mat2(c, -s, s, c) * vDust + uSpin * 7.0;
-          vec2 roll = vec2(groundNoise(p * 1.6 + vGrown * 0.35), groundNoise(p * 1.6 + 9.0 - vGrown * 0.3)) - 0.5;
-          float n = groundNoise(p * 2.1 + roll * 1.3) * 0.55 + groundNoise(p * 4.6 + roll * 2.0) * 0.29 + groundNoise(p * 10.0) * 0.16;
-          float r = length(vDust), body = smoothstep(1.0, 0.12, r + (n - 0.5) * 0.85) * smoothstep(1.0, 0.78, r);
-          float lit = 0.66 + 0.30 * vDust.y + 0.34 * (n - 0.5);
-          diffuseColor.rgb *= uMatter * lit;
-          diffuseColor.a *= body * 1.25;
-        }`);
+        ${DUST_FRAGMENT}`);
   };
   mat.customProgramCacheKey = () => 'pv-dust-1';
 }

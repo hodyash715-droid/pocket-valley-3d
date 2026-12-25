@@ -5,8 +5,9 @@ import type { ElementType, VfxType } from '../types/game';
 import { playCharge, playEvolutionBurst, playEvolutionCharge, playSignature, playTypeImpact } from './signature';
 import type { BattleVfxController } from '../types/modules';
 import { getGroundHeight } from '../world/terrain';
+import { EffectCards, type EffectCard } from './effectCards';
 import { dressEnergy, Energy, energyCard, energyFor, energyMaterial, isFire, isGreen, isWater, setEnergyClock } from './realEnergy';
-import { brokenStones, dressDust, dressLeaf, dressRock, dustCard, rootThorn } from './realMatter';
+import { brokenStones, dressLeaf, dressRock, dustCard, rootThorn } from './realMatter';
 
 export interface ActiveParticle {
   mesh: THREE.Mesh;
@@ -27,6 +28,8 @@ export interface ActiveParticle {
   customUpdate?: (p: ActiveParticle, t: number, dt: number, elapsed: number) => void;
   /** Real flight in metres per second, for streaks and flames (computers only). */
   along?: THREE.Vector3;
+  /** Drawn together with all others of its kind instead of by itself (computers only). */
+  card?: EffectCard;
 }
 
 interface ActiveEffect {
@@ -152,6 +155,9 @@ function inOneGo<M extends THREE.Material>(mat: M): M {
   return mat;
 }
 
+/** Half the width of a cloud of dust at scale 1. */
+const DUST_HALF = 0.396;
+
 export class BattleVfxManager implements BattleVfxController {
   private readonly scene: THREE.Scene;
   private readonly root: THREE.Group;
@@ -180,7 +186,8 @@ export class BattleVfxManager implements BattleVfxController {
 
   /** Computers with the realistic picture: broken stones and rolling dust (realMatter.ts). */
   private readonly stones: THREE.BufferGeometry[] = REALISTIC ? brokenStones() : [];
-  private readonly dust: THREE.BufferGeometry | null = REALISTIC ? dustCard(0.18) : null;
+  private readonly dust: THREE.BufferGeometry | null = REALISTIC ? dustCard(DUST_HALF / 2.2) : null;
+  private readonly cards = REALISTIC ? new EffectCards() : null;
   private readonly shard: THREE.BufferGeometry = REALISTIC ? this.stones[1].clone().scale(0.5, 0.56, 0.5) : this.stones[0];
   private readonly thorn: THREE.BufferGeometry | null = REALISTIC ? rootThorn() : null;
 
@@ -189,6 +196,7 @@ export class BattleVfxManager implements BattleVfxController {
     this.root = new THREE.Group();
     this.root.name = 'battle-vfx-root';
     this.scene.add(this.root);
+    if (this.cards) this.root.add(this.cards.mesh);
 
     this.sphereGeo = new THREE.SphereGeometry(0.18, 12, 10);
     this.octaGeo = new THREE.OctahedronGeometry(0.14, 0);
@@ -219,7 +227,10 @@ export class BattleVfxManager implements BattleVfxController {
     // the boulders of the great rock attacks are solid: another program than the splinters
     const boulder = this.spawnParticle({ ...speck, geo: this.boulderGeo, color: 0x8c8376, standard: true });
     Object.assign(boulder.mat, { transparent: false, side: THREE.FrontSide });
+    // what keeps the shape of its mesh is still drawn by itself (columns, blades, halos, the marks of the fighters)
+    this.spawnParticle({ ...speck, geo: this.pillarGeo, color: 0xff8a2a, additive: true });
     for (const p of this.particles) p.mesh.frustumCulled = false;
+    this.layCards();
   }
 
   /** Runs fn after `delay` seconds of effect time. */
@@ -271,7 +282,10 @@ export class BattleVfxManager implements BattleVfxController {
     const along = energy ? (energy.along = (opts.vel ?? new THREE.Vector3()).clone()) : undefined;
 
     let mat: THREE.MeshBasicMaterial | THREE.MeshStandardMaterial;
-    if (energy) {
+    const onCard = energy !== null && opts.geo !== this.pillarGeo && opts.geo !== this.crescentGeo;
+    if (energy && onCard) {
+      mat = new THREE.MeshBasicMaterial({ color: energy.tint ?? opts.color, opacity: baseOpacity }); // only carries colour and cover
+    } else if (energy) {
       mat = dressEnergy(new THREE.MeshBasicMaterial({ color: energy.tint ?? opts.color, opacity: baseOpacity }), energy);
     } else if (opts.clearcoat !== undefined) {
       mat = new THREE.MeshPhysicalMaterial({
@@ -320,7 +334,7 @@ export class BattleVfxManager implements BattleVfxController {
 
     let geo = opts.geo;
     if (energy) {
-      if (geo !== this.pillarGeo && geo !== this.crescentGeo) geo = energyCard;
+      if (onCard) geo = energyCard;
     } else if (this.stones.length && geo === this.boulderGeo && mat instanceof THREE.MeshStandardMaterial && !opts.additive) {
       geo = this.stones[Math.floor(Math.random() * this.stones.length)];
       dressRock(mat);
@@ -333,7 +347,6 @@ export class BattleVfxManager implements BattleVfxController {
       mat.emissive.setHex(0x000000);
     } else if (this.dust && geo === this.sphereGeo && mat instanceof THREE.MeshBasicMaterial && !opts.additive) {
       geo = this.dust;
-      dressDust(mat);
     } else if (REALISTIC && geo === this.leafGeo && mat instanceof THREE.MeshStandardMaterial) dressLeaf(mat);
     const mesh = new THREE.Mesh(geo, mat);
     mesh.position.copy(opts.pos);
@@ -342,7 +355,10 @@ export class BattleVfxManager implements BattleVfxController {
     if (opts.rot) mesh.rotation.copy(opts.rot);
     const scaleStart = opts.scaleStart ?? 1;
     mesh.scale.setScalar(scaleStart);
-    this.root.add(mesh);
+    // cards are not things of the scene: all of them go into one draw
+    const card: EffectCard | undefined =
+      this.cards && (onCard || (this.dust && geo === this.dust)) ? { mesh, mat: mat as THREE.MeshBasicMaterial, look: energy, seed: Math.random(), size: DUST_HALF } : undefined;
+    if (!card) this.root.add(mesh);
 
     const p: ActiveParticle = {
       mesh,
@@ -362,6 +378,7 @@ export class BattleVfxManager implements BattleVfxController {
       stretch: energy && geo === energyCard ? undefined : opts.stretch,
       customUpdate: opts.customUpdate,
       along,
+      card,
     };
     if (opts.noDepthWrite) mat.depthWrite = false;
     if (p.stretch) mesh.scale.multiply(p.stretch);
@@ -2075,6 +2092,19 @@ export class BattleVfxManager implements BattleVfxController {
         p.mat.emissiveIntensity = p.baseEmissiveIntensity * safeAlpha;
       }
     }
+    this.layCards();
+  }
+
+  /** From whose eyes the effects are seen: what is far is drawn before what is near. */
+  public seenBy(camera: THREE.Camera): void {
+    if (this.cards) this.cards.lens = camera;
+  }
+
+  private layCards(): void {
+    if (!this.cards) return;
+    const list: EffectCard[] = [];
+    for (const p of this.particles) if (p.card) list.push(p.card);
+    this.cards.lay(list);
   }
 
   private disposeEffect(eff: ActiveEffect): void {
@@ -2102,5 +2132,6 @@ export class BattleVfxManager implements BattleVfxController {
       // (material left to the garbage collector, see disposeEffect)
     }
     this.particles.length = 0;
+    this.layCards();
   }
 }
