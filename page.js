@@ -1,0 +1,91 @@
+// Runs inside the game page before anything else: finds three.js from outside and measures the graphics card.
+(() => {
+  Object.defineProperty(navigator, 'webdriver', { get: () => true }); // the game keeps its resolution fixed
+  const P = (window.__probe = { R: null, scenes: [] });
+  const hub = new EventTarget();
+  hub.addEventListener('observe', (e) => { const o = e.detail; if (o.isScene) P.scenes.push(o); else if (o.renderBufferDirect && !P.R) P.R = o; });
+  window.__THREE_DEVTOOLS__ = hub;
+  const raf = window.requestAnimationFrame.bind(window);
+  let hook = null;
+  window.requestAnimationFrame = (f) => raf((t) => { if (hook) hook(f, t); else f(t); });
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  let dpr = 0;
+  const realDpr = window.devicePixelRatio;
+  Object.defineProperty(window, 'devicePixelRatio', { configurable: true, get: () => dpr || realDpr });
+  const med = (a) => { const b = [...a].sort((x, y) => x - y); return b.length ? +b[b.length >> 1].toFixed(2) : null; };
+  let gl, ext;
+  const init = () => { gl = P.R.getContext(); ext = gl.getExtension('EXT_disjoint_timer_query_webgl2'); };
+  const read = async (list) => { // [query, sink]
+    for (let i = 0; i < 400 && list.length; i++) { await wait(10);
+      while (list.length && gl.getQueryParameter(list[0][0], gl.QUERY_RESULT_AVAILABLE)) { const [q, put] = list.shift(); put(gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6); gl.deleteQuery(q); } }
+    return list.length;
+  };
+  // whole pictures: time between them, processor time of the game, graphics card time
+  P.frames = async (n = 40, settle = 500) => {
+    await wait(settle);
+    const gap = [], cpu = [], gpu = [], qs = []; let last = 0, tris = 0, calls = 0;
+    await new Promise((done) => {
+      const end = performance.now() + 9000;
+      hook = (f, t) => {
+        const now = performance.now(); if (last) gap.push(now - last); last = now;
+        let q = null; if (ext) { q = gl.createQuery(); gl.beginQuery(ext.TIME_ELAPSED_EXT, q); }
+        try { f(t); } finally { if (q) { gl.endQuery(ext.TIME_ELAPSED_EXT); qs.push([q, (v) => gpu.push(v)]); } }
+        cpu.push(performance.now() - now); if (gap.length >= n || now > end) { hook = null; done(); }
+      };
+    });
+    if (ext) await read(qs);
+    const g = med(gap), low = (a) => { const b = [...a].sort((x, y) => x - y); return b.length ? +b[Math.floor(b.length * 0.1)].toFixed(2) : null; };
+    return { ms: g, fps: +(1000 / g).toFixed(1), cpu: med(cpu), gpu: med(gpu), best: { ms: low(gap), cpu: low(cpu), gpu: low(gpu) }, n: gap.length };
+  };
+  const nameOf = (o) => { const ch = []; for (let q = o; q; q = q.parent) if (q.name) ch.unshift(q.name); return ch.slice(0, 2).join('>').replace(/\d+/g, '#') || '?' + (o.geometry?.type || ''); };
+  // one picture taken apart: by pass, and the main pass by thing
+  P.parts = async (rounds = 5) => {
+    const R = P.R, o = R.renderBufferDirect, pass = {}, thing = {}, qs = []; let k = 0;
+    await new Promise((done) => {
+      hook = (f, t) => {
+        let cur = null;
+        const stop = () => { if (cur && ext) { gl.endQuery(ext.TIME_ELAPSED_EXT); } cur = null; };
+        const start = (key, sub) => { const id = key + '\n' + sub; if (cur === id) return; stop(); cur = id; if (!ext) return; const q = gl.createQuery(); gl.beginQuery(ext.TIME_ELAPSED_EXT, q); const at = k; qs.push([q, (v) => { for (const e of sub ? [pass[key], thing[sub]] : [pass[key]]) e.r[at] = (e.r[at] || 0) + v; }]); };
+        R.renderBufferDirect = function (cam, s, geo, mat, obj, g) {
+          const tgt = R.getRenderTarget(), size = tgt ? tgt.width + 'x' + tgt.height : 'screen';
+          const depth = mat.isMeshDepthMaterial || mat.isMeshDistanceMaterial || (cam.isOrthographicCamera && cam.near !== 0 && mat.type !== 'ShaderMaterial' && mat.type !== 'RawShaderMaterial');
+          const quad = !cam.isPerspectiveCamera && !depth;
+          const key = (depth ? 'shadow ' : quad ? 'effect ' + (mat.name || mat.type) + ' ' : 'world ') + size, sub = !depth && !quad ? nameOf(obj) + ' ' + size : depth ? 'SH ' + nameOf(obj) : '';
+          const p = pass[key] || (pass[key] = { ms: 0, r: [], calls: 0, tri: 0 }); if (sub && !thing[sub]) thing[sub] = { ms: 0, r: [], calls: 0, tri: 0 };
+          start(key, sub); const b = R.info.render.triangles; const r = o.call(this, cam, s, geo, mat, obj, g); const d = Math.max(0, R.info.render.triangles - b) / rounds;
+          p.calls += 1 / rounds; p.tri += d; if (sub) { thing[sub].calls += 1 / rounds; thing[sub].tri += d; }
+          return r;
+        };
+        try { f(t); } catch (e) { k = rounds; P.err = String(e.stack || e).slice(0, 300); } finally { stop(); R.renderBufferDirect = o; }
+        if (++k >= rounds) { hook = null; done(); }
+      };
+    });
+    const lost = ext ? await read(qs) : -1;
+    for (const e of [...Object.values(pass), ...Object.values(thing)]) e.ms = e.r.length ? Math.min(...e.r.filter((v) => v > 0)) : 0;
+    const show = (m, n) => Object.entries(m).sort((a, b) => b[1].ms - a[1].ms).slice(0, n).map(([a, e]) => `${e.ms.toFixed(2)} ms ${Math.round(e.calls)}x ${(e.tri / 1000).toFixed(0)}k ${a}`);
+    const sum = Object.values(pass).reduce((a, e) => [a[0] + e.ms, a[1] + e.calls, a[2] + e.tri], [0, 0, 0]);
+    return { total: `${sum[0].toFixed(1)} ms ${Math.round(sum[1])} draws ${(sum[2] / 1000).toFixed(0)}k corners/3`, lost, pass: show(pass, 30), thing: show(thing, 34) };
+  };
+  const press = () => [...document.querySelectorAll('button')].find((b) => /Graphics:/.test(b.textContent));
+  P.level = async (label, ratio) => { // the game's own Graphics button
+    dpr = ratio || 0;
+    for (let i = 0; i < 12; i++) { press().click(); await wait(120); if (new RegExp('Graphics: ' + label + '$').test(press().textContent.trim())) break; }
+    await wait(2500); return press().textContent.trim() + ' ratio ' + P.R.getPixelRatio();
+  };
+  P.where = () => { let best = null, n = 0; for (const s of P.scenes) { let c = 0; s.traverse(() => c++); if (c > n) { n = c; best = s; } } return best; };
+  P.hide = (re) => { const off = []; P.where().traverse((o) => { if ((o.isMesh || o.isPoints) && o.visible && re.test(nameOf(o))) { off.push([o, o.layers.mask]); o.layers.mask = 0; } }); return () => off.forEach(([o, m]) => (o.layers.mask = m)); };
+  P.ready = () => { const b = [...document.querySelectorAll('button')].find((x) => /CONTINUE ADVENTURE/.test(x.textContent) && x.offsetParent); return !!b; };
+  P.enter = () => [...document.querySelectorAll('button')].find((x) => /CONTINUE ADVENTURE/.test(x.textContent)).click();
+  P.card = () => { init(); const d = gl.getExtension('WEBGL_debug_renderer_info'); return { card: gl.getParameter(d ? d.UNMASKED_RENDERER_WEBGL : gl.RENDERER), timer: !!ext, window: innerWidth + 'x' + innerHeight, dpr: realDpr, ratio: P.R.getPixelRatio(), cores: navigator.hardwareConcurrency, mem: navigator.deviceMemory, attrs: JSON.stringify(gl.getContextAttributes()) }; };
+  P.all = async (say) => {
+    say('card', P.card());
+    say('start', await P.level('Medium', 0)); await wait(3000);
+    say('Medium', await P.frames(60)); say('Medium parts', await P.parts());
+    for (const r of [0.75, 0.5, 0.25]) { await P.level('Medium', r); say('Medium at ' + r, await P.frames()); }
+    await P.level('Medium', 0);
+    for (const [n, re] of [['no grass', /Grass|Meadow/i], ['no trees', /Tree/i], ['no far land', /Backdrop/i]]) { const back = P.hide(re); say(n, await P.frames()); back(); }
+    P.R.shadowMap.autoUpdate = false; say('shadow map not redrawn', await P.frames()); P.R.shadowMap.autoUpdate = true;
+    for (const l of ['Low', 'High']) { say(l + ' set', await P.level(l, 0)); await wait(2000); say(l, await P.frames()); say(l + ' parts', await P.parts()); }
+    say('done', true);
+  };
+})();

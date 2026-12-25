@@ -1,0 +1,26 @@
+// node run.mjs CHROME_PATH OUT_FOLDER [URL] [extra chrome flags...]   Opens the game in its own window with its own temporary profile, measures, closes it.
+import { spawn } from 'node:child_process'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
+const here = path.dirname(fileURLToPath(import.meta.url)), [chrome, out, url = 'https://hodyash715-droid.github.io/pocket-valley-3d/', ...more] = process.argv.slice(2);
+const profile = path.join(out, 'profile'); fs.mkdirSync(profile, { recursive: true });
+const PORT = 9377, wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const app = spawn(chrome, [`--user-data-dir=${profile}`, `--remote-debugging-port=${PORT}`, '--no-first-run', '--no-default-browser-check', '--mute-audio', '--disable-frame-rate-limit', '--disable-gpu-vsync', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--window-size=1920,1160', '--window-position=0,0', ...more, 'about:blank'], { stdio: 'ignore' });
+const log = fs.createWriteStream(path.join(out, 'result.txt'), { flags: 'a' }), say = (s) => { console.log(s); log.write(s + '\n'); };
+let ws, id = 0, bad = 0; const open = new Map();
+const send = (method, params = {}) => new Promise((ok, no) => { const n = ++id; open.set(n, [ok, no]); ws.send(JSON.stringify({ id: n, method, params })); });
+const ev = async (expression) => { const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text); return r.result.value; };
+const quit = async (c) => { try { await send('Browser.close'); } catch {} await wait(1500); try { app.kill(); } catch {} process.exit(c); };
+const cap = setTimeout(() => { say('stopped after 9 minutes'); quit(2); }, 9 * 60000); cap.unref?.();
+try {
+  let tab; for (let i = 0; i < 60 && !tab; i++) { await wait(500); try { tab = (await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json()).find((t) => t.type === 'page'); } catch {} }
+  ws = new WebSocket(tab.webSocketDebuggerUrl); await new Promise((r, n) => { ws.onopen = r; ws.onerror = n; });
+  ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id) { const [ok, no] = open.get(d.id); open.delete(d.id); d.error ? no(new Error(d.error.message)) : ok(d.result); } else if (d.method === 'Runtime.bindingCalled') say(d.params.payload); else if (d.method === 'Runtime.exceptionThrown' && bad++ < 4) say('page error: ' + (d.params.exceptionDetails.exception?.description || '').slice(0, 200)); };
+  await send('Page.enable'); await send('Runtime.enable'); await send('Runtime.addBinding', { name: '__say' });
+  const save = fs.readFileSync(path.join(here, 'save.json'), 'utf8');
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: `try{localStorage.setItem('pocket-valley-3d-save-v1',${JSON.stringify(save)});localStorage.setItem('pv-quality','medium');localStorage.setItem('pv-quality-manual','1');}catch{}\n` + fs.readFileSync(path.join(here, 'page.js'), 'utf8') });
+  const t0 = Date.now(); await send('Page.navigate', { url });
+  for (let i = 0; ; i++) { await wait(1000); if (await ev('!!(window.__probe&&__probe.ready())').catch(() => false)) break; if (i > 150) throw new Error('the start page did not open'); }
+  say(`start page after ${Math.round((Date.now() - t0) / 1000)} s`); await ev('__probe.enter()'); await wait(12000);
+  await ev(process.env.ONLY || "__probe.all((k,v)=>__say(k+': '+(v&&v.pass?v.total+' lost '+v.lost+'\\n  '+v.pass.join('\\n  ')+'\\n  --\\n  '+v.thing.join('\\n  '):JSON.stringify(v))))");
+  const pic = await send('Page.captureScreenshot', { format: 'jpeg', quality: 80 }); fs.writeFileSync(path.join(out, 'picture.jpg'), Buffer.from(pic.data, 'base64'));
+  await quit(0);
+} catch (e) { say('failed: ' + e.message); await quit(1); }
