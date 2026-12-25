@@ -30,8 +30,8 @@
   if (/[Aa]/.test(TRY)) { const g = WebGL2RenderingContext.prototype, o = g.texParameterf, most = TRY.includes('a') ? 2 : 4; g.texParameterf = function (t, n, v) { if (n === 0x84fe && v > most) { mark('A photos looked up at most ' + most); v = most; } return o.call(this, t, n, v); }; }
   // the start of the game over time: calls to the card that make the page wait, long pieces of work, the loading note
   P.slow = []; P.long = []; P.notes = [];
-  { const g = WebGL2RenderingContext.prototype; for (const n of Object.getOwnPropertyNames(g)) { const d = Object.getOwnPropertyDescriptor(g, n); if (typeof d.value !== 'function') continue; const f = d.value; g[n] = function (...a) { const t = performance.now(), r = f.apply(this, a), e = performance.now() - t; if (e > 30 && !P.quiet && P.slow.length < 4000) P.slow.push([t, n, e]); return r; }; }
-    try { new PerformanceObserver((l) => { for (const e of l.getEntries()) if (e.duration > 300) P.long.push([+(e.startTime / 1000).toFixed(1), +(e.duration / 1000).toFixed(1)]); }).observe({ type: 'longtask', buffered: true }); } catch {}
+  { const g = WebGL2RenderingContext.prototype; for (const n of Object.getOwnPropertyNames(g)) { const d = Object.getOwnPropertyDescriptor(g, n); if (typeof d.value !== 'function') continue; const f = d.value; g[n] = function (...a) { const t = performance.now(), r = f.apply(this, a), e = performance.now() - t; if (P.count) { const c = (P.count[n] ||= [0, 0]); c[0] += e; c[1]++; } if (e > 30 && !P.quiet && P.slow.length < 4000) P.slow.push([t, n, e]); return r; }; }
+    try { new PerformanceObserver((l) => { for (const e of l.getEntries()) { if (P.tasks) P.tasks.push(Math.round(e.duration)); if (e.duration > 300) P.long.push([+(e.startTime / 1000).toFixed(1), +(e.duration / 1000).toFixed(1)]); } }).observe({ type: 'longtask', buffered: true }); } catch {}
     let was = ''; const look = setInterval(() => { const n = document.getElementById('boot-note')?.innerText.replace(/\s+/g, ' ') ?? '-', short = (n.match(/\d+%/) || [n.slice(0, 8)])[0]; if (short !== was) { was = short; P.notes.push([+(performance.now() / 1000).toFixed(1), short]); } }, 100); setTimeout(() => clearInterval(look), 400000); }
   P.readyAt = new Map(); { const g = WebGL2RenderingContext.prototype, f = g.getProgramParameter; g.getProgramParameter = function (p, k) { const r = f.call(this, p, k); if (k === 0x91b1 && r && !P.readyAt.has(p)) P.readyAt.set(p, performance.now()); return r; }; }
   P.start = () => { const by = {}; for (const [t, n, e] of P.slow) { const k = Math.floor(t / 5000) * 5 + ' s'; (by[k] ||= {})[n] = Math.round((by[k][n] || 0) + e); }
@@ -207,15 +207,16 @@
   P.battle = async (say) => {
     say('card', P.card());
     const watch = async (label, n) => {
-      const row = [], qs = []; let last = 0;
+      const row = [], qs = []; let last = 0; P.count = {}; P.tasks = [];
       await new Promise((done) => { const end = performance.now() + 9000; hook = (f, t) => {
         const now = performance.now(), from = P.long.length; const r = { gap: last ? now - last : 0, cpu: 0, gpu: 0, draws: 0 }; last = now;
         let q = null; if (ext) { q = gl.createQuery(); gl.beginQuery(ext.TIME_ELAPSED_EXT, q); }
         try { f(t); } finally { if (q) { gl.endQuery(ext.TIME_ELAPSED_EXT); qs.push([q, (v) => (r.gpu = v)]); } }
         r.cpu = performance.now() - now; r.draws = P.R.info.render.calls; row.push(r); if (row.length >= n || now > end) { hook = null; done(); }
       }; });
+      const calls = Object.entries(P.count).sort((x, y) => y[1][0] - x[1][0]).slice(0, 9).map(([k, c]) => `${k} ${(c[0] / row.length).toFixed(1)} ms ${Math.round(c[1] / row.length)}x`).join(', '), tasks = P.tasks; P.count = P.tasks = null;
       if (ext) await read(qs); const g = med(row.map((r) => r.gap)), f = (v) => +v.toFixed(0);
-      say(label, { fps: +(1000 / g).toFixed(1), gap: g, cpu: med(row.map((r) => r.cpu)), gpu: med(row.map((r) => r.gpu)), draw: localStorage.getItem('pv-draw'), ratio: P.R.getPixelRatio(), pictures: row.length, slow: row.map((r, i) => [i, f(r.gap), f(r.cpu), f(r.gpu)]).filter((r) => r[1] > 1.7 * g).map((r) => r.join('/')).join(' ') });
+      say(label, { fps: +(1000 / g).toFixed(1), gap: g, cpu: med(row.map((r) => r.cpu)), gpu: med(row.map((r) => r.gpu)), draw: localStorage.getItem('pv-draw'), ratio: P.R.getPixelRatio(), pictures: row.length, calls, tasks: tasks.length + ' long, ' + tasks.reduce((s, x) => s + x, 0) + ' ms of ' + Math.round(row.reduce((s, r) => s + r.gap, 0)) + ', longest ' + Math.max(0, ...tasks), slow: row.map((r, i) => [i, f(r.gap), f(r.cpu), f(r.gpu)]).filter((r) => r[1] > 1.7 * g).map((r) => r.join('/')).join(' ') });
     };
     await watch('battle, picture/gap/processor/card', 90); say('parts', await P.parts(6)); await watch('again', 60);
     const back = P.hide(/battle-vfx/); await watch('without effects', 40); back(); say('parts later', await P.parts(6));
