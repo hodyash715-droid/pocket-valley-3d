@@ -42,7 +42,7 @@
     g.shaderSource = function (sh, text) { src.set(sh, [kind.get(sh), text]); return so.call(this, sh, text); };
     g.attachShader = function (p, sh) { if (!on.has(p)) on.set(p, []); on.get(p).push(sh); return at.call(this, p, sh); };
     g.linkProgram = function (p) { if (!P.quiet) P.built.push({ p, t: performance.now(), parts: (on.get(p) || []).map((sh) => src.get(sh)) }); return li.call(this, p); }; }
-  const title = (b) => { const f = b.parts.find((x) => x[0] === 0x8b30)?.[1] || '', n = f.match(/#define SHADER_NAME (\S+)/)?.[1] || '', y = f.match(/#define SHADER_TYPE (\S+)/)?.[1] || ''; return (n || y) + ' ' + (f.length / 1000).toFixed(0) + 'k' + (/#define GLOW/.test(f) ? ' glow' : '') + (/#define SMOOTH/.test(f) ? ' smooth' : ''); };
+  const title = (b) => { const f = b.parts.find((x) => x[0] === 0x8b30)?.[1] || '', n = f.match(/#define SHADER_NAME (\S+)/)?.[1] || '', y = f.match(/#define SHADER_TYPE (\S+)/)?.[1] || ''; return (n || y) + ' ' + f.length + (/#define GLOW/.test(f) ? ' glow' : '') + (/#define SMOOTH/.test(f) ? ' smooth' : ''); };
   // how long the card's own compiler needs for each of them, one after the other, in a fresh context and with a twist that no cache knows
   P.compile = async (say) => {
     P.quiet = true; hook = () => {}; await wait(300); /* the game stands still meanwhile */ const g = document.createElement('canvas').getContext('webgl2'); for (const x of P.R.getContext().getSupportedExtensions()) g.getExtension(x);
@@ -84,28 +84,28 @@
   const PIECES = {
     'no shade of bodies': bodies,
     'no light of lamps, no shade of bodies': (f) => bodies(night(f)),
-    'maps of the lamps without slopes': (f) => f.replace(/texture2D\( uNightMaps\[ (\d) \], nightCell \)/g, 'textureLod( uNightMaps[ $1 ], nightCell, 0.0 )'),
-    'no point lights': (f) => f.replace(/pointLight = pointLights\[ \d \];[\s\S]*?RE_Direct\( directLight, geometryPosition[^;]*;/g, ''),
-    'point lights in a loop': (f) => { const all = [...f.matchAll(/pointLight = pointLights\[ \d \];[\s\S]*?RE_Direct\( directLight, geometryPosition[^;]*;/g)]; if (all.length < 2) return f; const from = all[0].index, to = all.at(-1).index + all.at(-1)[0].length; return f.slice(0, from) + 'for ( int lampNo = 0; lampNo < ' + all.length + '; lampNo ++ ) { ' + all[0][0].replace('pointLights[ 0 ]', 'pointLights[ lampNo ]') + ' }' + f.slice(to); },
     'light meets nothing': (f) => f.replace(/if \( directLight\.color\.r[^;]*?RE_Direct\( directLight, geometryPosition[^;]*;/g, ''),
-    'no sun shadow': (f) => f.replace(/if \( receiveShadow \) sunPast = getShadow\([^;]*;/g, '').replace(/directLight\.color \*= \( directLight\.visible && receiveShadow \) \? getShadow\([^;]*;/g, ''),
-    'no sun at all': (f) => f.replace(/directionalLight = directionalLights\[ \d \];[\s\S]*?RE_Direct\( directLight, geometryPosition[^;]*;/g, ''),
+    'no sun shadow': (f) => f.replace(/if \( receiveShadow \) sunPast = getShadow\([^;]*;/g, ''),
+    'sun shadow without slopes': (f) => f.replace(/unpackRGBAToDepth\( texture2D\( depths, uv \) \)/g, 'unpackRGBAToDepth( textureLod( depths, uv, 0.0 ) )'),
     'no mirror of the sky': PARTS['no mirror of the sky'],
     'no wet mirror': (f) => f.replace(/vec4 seen = wetMirror\([^;]*;/g, 'vec4 seen = vec4( 0.0 );'),
     'no weather': PARTS['no weather'],
-    'no sieve before a fight': (f) => f.replace(/#define CLEAR_VIEW/g, ''),
+    'plain noise': (f) => f.replace(/(float \w*[nN]oise\s*\(\s*(?:const in |in |highp )?vec[23] \w+\s*\)\s*\{)/g, '$1 return 0.5;'),
+    'photos without slopes': (f) => f.replace(/texture\((u\w+), (vec3\((?:[^()]|\([^()]*\))*\))\)/g, 'textureLod($1, $2, 0.0)'),
+    'no patterns of its own': (f) => f.replace(/for \(int (\w) = -1; \1 <= 1; \1\+\+\)/g, 'for (int $1 = 0; $1 < 1; $1++)').replace(/for \(int (\w) = 0; \1 < \d; \1\+\+\)/g, 'for (int $1 = 0; $1 < 1; $1++)'),
     'one plain colour': PARTS['one plain colour'],
   };
   P.pieces = async (say) => {
     P.quiet = true; hook = () => {}; await wait(300); const c = document.createElement('canvas'); c.width = c.height = 16; const g = c.getContext('webgl2'); for (const x of P.R.getContext().getSupportedExtensions()) g.getExtension(x);
     const frag = (b) => b.parts.find((x) => x[0] === 0x8b30)?.[1] || '', big = P.built.filter((b) => b.parts.length === 2 && frag(b).length > 80000);
-    const pick = [big.find((b) => /uPbrCol/.test(frag(b))), big.find((b) => !/uPbr|uLeaf|USE_MAP|USE_CLEARCOAT|uLs/.test(frag(b).slice(0, 60000).replace(/^#if.*$/gm, ''))) || big[Math.floor(big.length / 2)], big.find((b) => /uLsHide/.test(frag(b)))].filter(Boolean);
     const buf = g.createBuffer(); g.bindBuffer(g.ARRAY_BUFFER, buf); g.bufferData(g.ARRAY_BUFFER, new Float32Array(64), g.STATIC_DRAW); const px = new Uint8Array(4), end = performance.now() + (+window.__cap || 900000);
     const one = async (b, change) => { const p = g.createProgram(), mark = '\nfloat only' + Math.floor(Math.random() * 1e9) + '() { return ' + Math.random().toFixed(7) + '; }\n', sh = []; let same = false; const t0 = performance.now();
       for (const [type, text] of b.parts) { const s = g.createShader(type), n = type === 0x8b30 ? change(text) : text; if (type === 0x8b30) same = n === text; g.shaderSource(s, n.replace(/void main\(\) \{(?![\s\S]*void main\(\) \{)/, 'void main() { ' + (type === 0x8b30 ? 'if ( gl_FragCoord.x < - ' + (1 + Math.random() * 9e5).toFixed(1) + ' ) discard;' : '')) + mark); g.compileShader(s); g.attachShader(p, s); sh.push(s); }
       for (const s of sh) g.getShaderParameter(s, g.COMPILE_STATUS); const t1 = performance.now(); g.linkProgram(p); const ok = g.getProgramParameter(p, g.LINK_STATUS), t2 = performance.now(); if (ok) { g.useProgram(p); const kinds = []; for (let i = g.getProgramParameter(p, g.ACTIVE_UNIFORMS) - 1; i >= 0; i--) { const u = g.getActiveUniform(p, i); if (u.type < 0x8b5e && u.type !== 0x8b5f || u.type > 0x8dd7 || (u.type > 0x8b62 && u.type < 0x8dc1)) continue; if (!kinds.includes(u.type)) kinds.push(u.type); const at = kinds.indexOf(u.type); g.uniform1iv(g.getUniformLocation(p, u.name), new Int32Array(u.size).fill(at)); } g.drawArrays(g.TRIANGLES, 0, 3); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px); } const t3 = performance.now(), wrong = g.getError(); g.deleteProgram(p); await wait(0);
       return { wrong, ms: [t1 - t0, t2 - t1, t3 - t2].map(Math.round), ok, same }; };
-    say('programs taken', pick.map((b) => frag(b).length));
+    const seen = new Set(), first = []; for (const b of big) { const f = frag(b); if (seen.has(f)) continue; seen.add(f); if (performance.now() > end - 300000) break; const r = await one(b, (f) => f); first.push([r.ms[0] + r.ms[1] + r.ms[2], r.ms, b]); }
+    first.sort((x, y) => y[0] - x[0]); say('all big ones once (translate/build/first drawing)', first.map(([, m, b]) => frag(b).length + ' ' + m.join('/')).join(' | ')); const pick = first.slice(0, 3).map((x) => x[2]);
+    say('the three slowest', pick.map((b) => frag(b).length));
     const sum = {}; const put = (n, r) => (sum[n] ||= []).push(r);
     for (let round = 0; round < 2; round++) for (const [name, change] of Object.entries(PIECES)) { if (performance.now() > end) break; const a = [], z = []; for (const b of pick) { z.push(await one(b, (f) => f)); a.push(await one(b, change)); } put(name, [z, a]);
       say(name + ' (' + (round + 1) + ')', 'untouched ' + z.map((r) => r.ms.join('/') + (r.ok ? '' : ' FAILED') + (r.wrong ? ' ERR' + r.wrong : '')).join('  ') + '   changed ' + a.map((r) => r.ms.join('/') + (r.ok ? '' : ' FAILED') + (r.wrong ? ' ERR' + r.wrong : '') + (r.same ? ' SAME' : '')).join('  ')); }
