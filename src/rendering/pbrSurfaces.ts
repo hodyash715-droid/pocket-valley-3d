@@ -416,11 +416,15 @@ function upgradeSurface(mat: THREE.MeshStandardMaterial, kind: SurfaceKind, canv
   const trail = kind === 'dirt' && mat.transparent && mat.vertexColors;
   // earth on a slope: wrap the photo round it instead of dropping it from above
   const steep = !!mat.userData.steep;
-  if (PLANAR[kind] && !steep) {
+  const flat = PLANAR[kind] && !steep;
+  if (flat) {
     mat.userData[LIES_BELOW] = true;
     mat.defines = { ...mat.defines, ALWAYS_SEEN: '' }; // the ground never stands in front of a fight (sightline.ts)
   }
-  chainCompile(mat, `pbr-surf-${kind}${trail ? '-trail' : ''}${steep ? '-steep' : ''}`, (shader) => {
+  const mossLit = kind === 'forest' || trail;
+  const planted = kind === 'meadow' || kind === 'forest';
+  // named after what changes the program, not after the photo: bark and planks share one
+  chainCompile(mat, `pbr-surf-${flat ? 'flat' : 'round'}${planted ? '-planted' : ''}${mossLit ? '-moss' : ''}${trail ? '-trail' : ''}`, (shader) => {
     shader.uniforms.uPbrCol = surfCol;
     shader.uniforms.uPbrDat = surfDat;
     shader.uniforms.uPbrLayer = { value: layer };
@@ -438,13 +442,12 @@ function upgradeSurface(mat: THREE.MeshStandardMaterial, kind: SurfaceKind, canv
     shader.uniforms.uRainTime = rainTimeUniform;
     shader.uniforms.uPbrDetail = surfaceDetail;
     Object.assign(shader.uniforms, { uPlantMap: groundCover.map, uPlantBounds: groundCover.bounds, uPlantEye: groundCover.eye, uPlantReach: groundCover.reach, uMossGlow: groundCover.mossGlow });
-    const mossLit = kind === 'forest' || trail;
-    const plants = kind === 'meadow' || kind === 'forest' ? PLANT_PARS : '';
+    const plants = planted ? PLANT_PARS : '';
     if (trail) shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', TRAIL_COLOUR);
     patchVertex(shader);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${FRAG_COMMON}\n${SURF_COMMON}\n${plants}\n${trail ? GROUND_NOISE : ''}\n${mossLit ? MOSS_LIGHT : ''}`)
-      .replace('#include <map_fragment>', `${PLANAR[kind] && !steep ? SURF_PLANAR : SURF_TRIPLANAR}\n${SURF_APPLY_MAP}`)
+      .replace('#include <map_fragment>', `${flat ? SURF_PLANAR : SURF_TRIPLANAR}\n${SURF_APPLY_MAP}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${APPLY_ROUGH_SURF}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${APPLY_NORMAL}`)
       // still water reflects far more than its grazing Fresnel gives a single env sample credit for
