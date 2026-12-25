@@ -34,6 +34,7 @@ import { installWeatherSurfaces, onHeights, setSurfaceWeather } from './renderin
 import { createPostFxPipeline } from './rendering/postfx';
 import { withoutTiny } from './rendering/tooSmall';
 import { withPlacesSet } from './rendering/worldPlaces';
+import { warmUpWorld } from './rendering/warmUp';
 import { gameStore } from './state/gameStore';
 import {
   buyItem,
@@ -80,7 +81,7 @@ function sleep(ms: number): Promise<void> {
 /** AgX sits darker than ACES at the same exposure. */
 const REALISTIC_EXPOSURE = 1.12;
 
-function initGame(): void {
+async function initGame(): Promise<void> {
   const canvas = document.getElementById('game-canvas') as HTMLCanvasElement | null;
   const uiRoot = document.getElementById('ui-root');
   if (!canvas || !uiRoot) {
@@ -1294,7 +1295,7 @@ function initGame(): void {
       }
     }
     overworld.prepareFrame?.(renderer, elapsed);
-    withPlacesSet(overworld.scene, () => {
+    withPlacesSet(renderer, overworld.scene, overworld.camera, () => {
       if (waterMirror) {
         const mirrorScale = (window as unknown as { __pvNoMirror?: boolean }).__pvNoMirror ? 0 : getQualitySettings().waterReflect;
         withoutSightline(() => waterMirror.render(overworld.scene, overworld.camera, mirrorScale, st.mode === 'battle', getQualityLevel() !== 'ultra'));
@@ -1336,6 +1337,11 @@ function initGame(): void {
       }
     }
   };
+  // computers: every surface is ready before the first picture (the loading note stays until then)
+  if (REALISTIC) {
+    await warmUpWorld(renderer, overworld.scene, overworld.camera);
+    lastTime = performance.now();
+  }
   requestAnimationFrame(tick);
 }
 
@@ -1347,9 +1353,10 @@ bootNote.id = 'boot-note';
 bootNote.textContent = 'Loading Pocket Valley...';
 document.body.appendChild(bootNote);
 Promise.all([loadModelLibrary(), loadPbrSurfaces(), loadBackdrop(), loadTrees(), loadTownPhotos(), loadCloudPhotos(), loadCreatureHides(), loadHero()])
-  .then(() => {
+  .then(async () => {
+    if (!REALISTIC) bootNote.remove();
+    await initGame();
     bootNote.remove();
-    initGame();
   })
   .catch((error: unknown) => {
     bootNote.textContent = 'Pocket Valley could not load its 3D models. Please reload the page.';

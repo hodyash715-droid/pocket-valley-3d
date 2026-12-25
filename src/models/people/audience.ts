@@ -263,6 +263,7 @@ export async function gatherAudience(seats: AudienceSeat[], rnd: () => number): 
         m.castShadow = shadow;
         m.receiveShadow = true;
         m.userData.dynamic = true;
+        m.userData.mayWait = true;
         if (depth) m.customDepthMaterial = depth;
         m.onBeforeRender = (_renderer, _scene, camera) => {
           seen = 4;

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { REALISTIC } from './quality';
+import { prepareNewcomers } from './warmUp';
 
 /**
  * Computers: where everything stands is worked out once a picture. three.js does it anew every time the world is
@@ -29,6 +30,8 @@ const plainUpdate = THREE.Object3D.prototype.updateMatrix;
 let turns = 0;
 const lights: THREE.Light[] = [];
 let lightsOf: THREE.Scene | null = null;
+/** What is drawn for the first time in this picture. */
+const newcomers: THREE.Object3D[] = [];
 
 if (REALISTIC) {
   THREE.Object3D.prototype.updateMatrix = function (this: Thing) {
@@ -40,6 +43,12 @@ if (REALISTIC) {
 function place(o: Thing, carrier: THREE.Object3D, carrierTurn: number): void {
   if (!o.visible) return;
   if ((o as unknown as THREE.Light).isLight) lights.push(o as unknown as THREE.Light);
+  let k = o.pvKnown;
+  if (!k) {
+    k = { px: 0, py: 0, pz: 0, qx: 0, qy: 0, qz: 0, qw: 0, sx: 0, sy: 0, sz: 0, carrier: null, carrierTurn: -1, turn: 0, touched: true };
+    o.pvKnown = k;
+    if ((o as THREE.Mesh).material) newcomers.push(o);
+  }
   // skinned bodies and the like have their own way of doing it
   if (o.updateMatrixWorld !== plainWalk || !o.matrixWorldAutoUpdate) {
     o.updateMatrixWorld(true);
@@ -48,11 +57,6 @@ function place(o: Thing, carrier: THREE.Object3D, carrierTurn: number): void {
   const p = o.position;
   const q = o.quaternion;
   const s = o.scale;
-  let k = o.pvKnown;
-  if (!k) {
-    k = { px: 0, py: 0, pz: 0, qx: 0, qy: 0, qz: 0, qw: 0, sx: 0, sy: 0, sz: 0, carrier: null, carrierTurn: -1, turn: 0, touched: true };
-    o.pvKnown = k;
-  }
   let moved = k.touched || o.matrixWorldNeedsUpdate;
   if (
     o.matrixAutoUpdate &&
@@ -77,7 +81,7 @@ function place(o: Thing, carrier: THREE.Object3D, carrierTurn: number): void {
 }
 
 /** Works out where everything stands, and holds it so while `draw` draws the world as often as it needs. */
-export function withPlacesSet(scene: THREE.Scene, draw: () => void): void {
+export function withPlacesSet(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, draw: () => void): void {
   if (!REALISTIC) return draw();
   lights.length = 0;
   lightsOf = scene;
@@ -85,6 +89,8 @@ export function withPlacesSet(scene: THREE.Scene, draw: () => void): void {
   scene.matrixWorld.copy(scene.matrix);
   scene.matrixWorldNeedsUpdate = false;
   for (const child of scene.children) place(child, scene, 0);
+  prepareNewcomers(renderer, scene, camera, newcomers);
+  newcomers.length = 0;
   const before = scene.matrixWorldAutoUpdate;
   scene.matrixWorldAutoUpdate = false;
   try {

@@ -205,6 +205,8 @@ export class BattleVfxManager implements BattleVfxController {
     this.spawnParticle({ ...speck, geo: this.sphereGeo, color: 0xa89878 });
     this.spawnParticle({ ...speck, geo: this.boulderGeo, color: 0x7a6e5c, standard: true });
     this.spawnParticle({ ...speck, geo: this.leafGeo, color: 0x4d8a3a, standard: true });
+    this.spawnParticle({ ...speck, geo: this.leafGeo, color: 0x4d8a3a, standard: true, flatShading: true });
+    this.spawnParticle({ ...speck, geo: this.starGeo, color: 0xffe066, standard: true });
     for (const p of this.particles) p.mesh.frustumCulled = false;
   }
 
