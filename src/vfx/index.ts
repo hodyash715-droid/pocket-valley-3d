@@ -129,7 +129,7 @@ function createHdrVfxMat(
   } = {}
 ): THREE.MeshStandardMaterial {
   const additive = opts.additive ?? false;
-  return new THREE.MeshStandardMaterial({
+  return inOneGo(new THREE.MeshStandardMaterial({
     color: opts.color ?? emissiveColor,
     roughness: 0.35,
     metalness: 0.02,
@@ -140,7 +140,16 @@ function createHdrVfxMat(
     side: opts.side ?? THREE.DoubleSide,
     blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
     depthWrite: opts.depthWrite ?? !additive,
-  });
+  }));
+}
+
+/**
+ * Computers: three.js draws a see-through surface with two sides twice, back and front, and works its program out anew
+ * for each of the two, in every picture. For a splinter that flies for half a second one time is enough.
+ */
+function inOneGo<M extends THREE.Material>(mat: M): M {
+  if (REALISTIC) mat.forceSinglePass = true;
+  return mat;
 }
 
 export class BattleVfxManager implements BattleVfxController {
@@ -303,6 +312,8 @@ export class BattleVfxManager implements BattleVfxController {
         depthWrite: !opts.additive,
       });
     }
+
+    inOneGo(mat);
 
     let geo = opts.geo;
     if (energy) {
@@ -1025,7 +1036,7 @@ export class BattleVfxManager implements BattleVfxController {
       const leafPalette = [0x38b000, 0x52c41a, 0x70e000, 0x2b9348, 0xb5e48c];
       for (let i = 0; i < leafCount; i++) {
         const isLit = i % 4 === 0;
-        const mat = new THREE.MeshStandardMaterial({
+        const mat = inOneGo(new THREE.MeshStandardMaterial({
           color: leafPalette[i % leafPalette.length],
           roughness: 0.34,
           emissive: new THREE.Color(isLit ? 0x9ef01a : 0x2b9348),
@@ -1033,7 +1044,7 @@ export class BattleVfxManager implements BattleVfxController {
           side: THREE.DoubleSide,
           transparent: true,
           opacity: 0.96,
-        });
+        }));
         ownedMaterials.push(mat);
         if (REALISTIC) dressLeaf(mat);
         const mesh = new THREE.Mesh(this.leafGeo, mat);

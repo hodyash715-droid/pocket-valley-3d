@@ -117,6 +117,36 @@ export interface DynamicSkyEnvironment {
   dispose(): void;
 }
 
+/** The parts of three's reflection maker that soften the finished map, sharp to blurred. */
+interface Softener {
+  _applyPMREM(map: THREE.WebGLRenderTarget): void;
+  _blur(map: THREE.WebGLRenderTarget, from: number, to: number, sigma: number, axis: THREE.Vector3): void;
+  _halfBlur(from: THREE.WebGLRenderTarget, into: THREE.WebGLRenderTarget, lodIn: number, lodOut: number, sigma: number, way: string, axis: THREE.Vector3): void;
+}
+
+/** What `_applyPMREM` does in one go, cut into its single drawings. */
+function softening(renderer: THREE.WebGLRenderer, maker: Softener, map: THREE.WebGLRenderTarget): (() => void)[] {
+  const drawings: (() => void)[] = [];
+  const now = maker._applyPMREM;
+  const half = maker._halfBlur;
+  maker._halfBlur = (...all) => {
+    all[6] = all[6].clone();
+    drawings.push(() => {
+      const before = renderer.getRenderTarget();
+      const clearing = renderer.autoClear;
+      renderer.autoClear = false;
+      half.apply(maker, all);
+      renderer.autoClear = clearing;
+      renderer.setRenderTarget(before);
+    });
+  };
+  delete (maker as Partial<Softener>)._applyPMREM;
+  maker._applyPMREM(map);
+  maker._applyPMREM = now;
+  delete (maker as Partial<Softener>)._halfBlur;
+  return drawings;
+}
+
 /**
  * Realistic picture: the light that bounces off every surface comes from the sky as it is right
  * now (blue noon, orange dusk, dark night, grey rain) instead of one fixed sunny studio. The map is
@@ -179,19 +209,30 @@ export function createDynamicSkyEnvironment(renderer: THREE.WebGLRenderer): Dyna
   let lastHour = -99;
   let lastOvercast = -1;
   let cooldown = 0;
-  const bake = (): void => {
+  /** What is left to do for the next map: it is softened step by step, one a picture, so that no picture has to wait. */
+  let steps: (() => void)[] = [];
+  const softener = pmrem as unknown as Softener;
+  const softenAtOnce = softener._applyPMREM.bind(pmrem);
+  const bake = (atOnce: boolean): void => {
+    softener._applyPMREM = atOnce ? softenAtOnce : (map) => void (steps = softening(renderer, softener, map));
     const next = pmrem.fromScene(envScene, 0, 0.1, 100);
-    target?.dispose();
-    target = next;
-    api.texture = next.texture;
+    const show = (): void => {
+      target?.dispose();
+      target = next;
+      api.texture = next.texture;
+    };
+    if (atOnce) show();
+    else steps.push(show);
   };
 
   api.update = (sky: SkyLightState, dt: number): void => {
     cooldown -= dt;
+    if (steps.length) return steps.shift()!();
     const hourMove = Math.abs(sky.hour - lastHour);
     const moved = Math.min(hourMove, 24 - hourMove) > 0.2 || Math.abs(sky.overcast - lastOvercast) > 0.08;
     if (!moved || cooldown > 0) return;
     cooldown = 1.2;
+    const jump = lastHour < 0 || Math.min(hourMove, 24 - hourMove) > 0.6; // the first one, and after a night's sleep
     lastHour = sky.hour;
     lastOvercast = sky.overcast;
     uniforms.uZenith.value.copy(sky.zenith);
@@ -200,7 +241,7 @@ export function createDynamicSkyEnvironment(renderer: THREE.WebGLRenderer): Dyna
     uniforms.uSunDir.value.copy(sky.sunDir);
     uniforms.uSunColor.value.copy(sky.sunColor);
     uniforms.uSun.value = sky.sunGlow * (1 - sky.overcast * 0.85) * Math.max(0, Math.min(1, sky.sunDir.y * 4));
-    bake();
+    bake(jump);
   };
   api.dispose = (): void => {
     target?.dispose();

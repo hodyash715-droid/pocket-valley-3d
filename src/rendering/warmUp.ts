@@ -11,7 +11,7 @@ import { REALISTIC } from './quality';
  * need a minute or two; the browser then keeps them for the next visits), and says how far it is. What stands far
  * off is finished during play, and stays out of sight until it is. What joins the world later is ordered as soon as
  * it is there, and a creature or a person waits out of sight for the blink it takes instead of stopping the game.
- * Photos that lie packed until their first use are unpacked one at a time in the background.
+ * Photos that lie packed until their first use are unpacked meanwhile, and later ones one at a time in the background.
  */
 
 /** Longest wait behind the loading note, longest time a newcomer stays out of sight, and something far off (ms). */
@@ -52,11 +52,22 @@ function flavour(o: Drawn): number {
 
 const kept = (renderer: THREE.WebGLRenderer, of: object): Kept => renderer.properties.get(of) as Kept;
 
+/**
+ * three.js draws a see-through surface with two sides twice, back and front, and works its program out anew for each of
+ * the two in every picture. Light that is only added, and flat cards, look the same drawn once.
+ */
+function onceIsEnough(o: Drawn, m: THREE.Material): void {
+  if (!m.transparent || m.side !== THREE.DoubleSide || m.forceSinglePass) return;
+  const { geometry } = o as unknown as { geometry?: THREE.BufferGeometry };
+  if (m.blending === THREE.AdditiveBlending || /^(Plane|Circle|Ring)Geometry$/.test(geometry?.type ?? '')) m.forceSinglePass = true;
+}
+
 /** Orders the programs of these things; comes back at once, the card builds them meanwhile. */
 function order(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, things: Drawn[]): void {
   const fresh = things.filter((o) => {
     let asked = false;
     for (const m of materialsOf(o)) {
+      onceIsEnough(o, m);
       const done = prepared.get(m) ?? 0;
       const f = flavour(o);
       if (done & f) continue;
@@ -184,7 +195,11 @@ export function warmUpWorld(
       const ready = needed.reduce((n, p) => n + (p.isReady() ? 1 : 0), 0);
       tell(ready, needed.length);
       const now = performance.now();
-      if (ready < needed.length && now - started < LOADING_CAP) return void window.setTimeout(look, 50);
+      // the photos of the surfaces are unpacked meanwhile
+      const some = now + 30;
+      do unpackPhoto(renderer);
+      while (photos.length && performance.now() < some);
+      if ((ready < needed.length || photos.length) && now - started < LOADING_CAP) return void window.setTimeout(look, 20);
       for (const { o } of things.slice(near)) for (const m of materialsOf(o)) if (away.get(m)! > AROUND) hideUntilReady(renderer, m, now + FAR_CAP);
       done();
     };
@@ -216,8 +231,10 @@ export function prepareNewcomers(renderer: THREE.WebGLRenderer, scene: THREE.Sce
     m.visible = true;
     waiting.delete(m);
   }
+  unpackPhoto(renderer);
+}
+
+function unpackPhoto(renderer: THREE.WebGLRenderer): void {
   const photo = photos.shift();
-  if (!photo) return;
-  const state = kept(renderer, photo);
-  if (photo.version > 0 && state.__version !== photo.version) renderer.initTexture(photo);
+  if (photo && photo.version > 0 && kept(renderer, photo).__version !== photo.version) renderer.initTexture(photo);
 }
