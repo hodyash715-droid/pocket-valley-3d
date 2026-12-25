@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 
 /**
  * Realistic picture (computers only): light travelling through the air.
@@ -8,6 +8,10 @@ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
  * map says whether that bit of air is lit, so sunlight breaking past trees, roofs and cliffs draws
  * visible shafts, while shaded air stays dim. The haze thickens at dawn, in the rain and in low
  * hollows, and drifts slowly with the wind.
+ *
+ * Haze is soft, so it is worked out at half size: a picture of its own says for each spot how much light the
+ * air adds (colour) and how much of what stands behind still comes through (alpha). joinedPicture.ts lays it
+ * over the world.
  */
 
 export interface VolumetricState {
@@ -25,7 +29,6 @@ export interface VolumetricState {
 
 const FogShader = {
   uniforms: {
-    tDiffuse: { value: null as THREE.Texture | null },
     tDepth: { value: null as THREE.Texture | null },
     tShadow: { value: null as THREE.Texture | null },
     uShadowMatrix: { value: new THREE.Matrix4() },
@@ -44,13 +47,12 @@ const FogShader = {
   },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
-    void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
+    void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }
   `,
   fragmentShader: /* glsl */ `
     #include <common>
     #include <packing>
-    uniform sampler2D tDiffuse;
-    uniform sampler2D tDepth;
+    uniform highp sampler2D tDepth;
     uniform sampler2D tShadow;
     uniform mat4 uShadowMatrix;
     uniform float uHasShadow;
@@ -93,8 +95,7 @@ const FogShader = {
     float hgPhase(float c, float g) { float g2 = g * g; return (1.0 - g2) / (4.0 * PI * pow(1.0 + g2 - 2.0 * g * c, 1.5)); }
 
     void main() {
-      vec4 scene = texture2D(tDiffuse, vUv);
-      float d = texture2D(tDepth, vUv).x;
+      float d = texelFetch(tDepth, ivec2(gl_FragCoord.xy), 0).x;
       vec4 ndc = vec4(vUv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0);
       vec4 vp = uProjInv * ndc; vp /= vp.w;
       vec3 wp = (uCamWorld * vec4(vp.xyz, 1.0)).xyz;
@@ -110,7 +111,7 @@ const FogShader = {
       float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + uTime * 7.123);
       float cosT = dot(rd, normalize(uLightDir));
       float phase = mix(hgPhase(cosT, 0.45), 1.0 / (4.0 * PI), 0.4) * 4.0 * PI;
-      vec3 trans = vec3(1.0);
+      float trans = 1.0;
       vec3 inscat = vec3(0.0);
       for (int i = 0; i < 32; i++) {
         if (float(i) >= steps) break;
@@ -124,31 +125,41 @@ const FogShader = {
         trans *= exp(-ext);
       }
       // the sky already carries its own haze: only the light shafts reach it
-      vec3 col = sky ? scene.rgb * mix(1.0, trans.g, 0.5) + inscat * 0.35 : scene.rgb * trans + inscat;
-      gl_FragColor = vec4(col, scene.a);
+      gl_FragColor = sky ? vec4(inscat * 0.35, mix(1.0, trans, 0.5)) : vec4(inscat, trans);
     }
   `,
 };
 
-export interface VolumetricPass {
-  pass: ShaderPass;
-  setDepth(tex: THREE.Texture | null): void;
+export interface HazePass {
   setSteps(n: number): void;
   update(camera: THREE.Camera, scene: THREE.Scene, state: VolumetricState, time: number): void;
+  /** Works out the haze in front of what `depth` shows, one spot for each of its pixels. */
+  render(renderer: THREE.WebGLRenderer, depth: THREE.Texture | null, width: number, height: number): THREE.Texture;
+  dispose(): void;
 }
 
-export function createVolumetricPass(): VolumetricPass {
-  const pass = new ShaderPass(FogShader);
-  const u = pass.uniforms as typeof FogShader.uniforms;
+export function createHazePass(): HazePass {
+  const material = new THREE.ShaderMaterial({ ...FogShader, uniforms: THREE.UniformsUtils.clone(FogShader.uniforms), depthTest: false, depthWrite: false, blending: THREE.NoBlending });
+  const u = material.uniforms as typeof FogShader.uniforms;
+  const quad = new FullScreenQuad(material);
+  const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
   let sun: THREE.DirectionalLight | null = null;
   let sunScene: THREE.Scene | null = null;
   return {
-    pass,
-    setDepth(tex) {
-      u.tDepth.value = tex;
-    },
     setSteps(n) {
       u.uSteps.value = n;
+    },
+    render(renderer, depth, width, height) {
+      if (target.width !== width || target.height !== height) target.setSize(Math.max(1, width), Math.max(1, height));
+      u.tDepth.value = depth;
+      renderer.setRenderTarget(target);
+      quad.render(renderer);
+      return target.texture;
+    },
+    dispose() {
+      target.dispose();
+      material.dispose();
+      quad.dispose();
     },
     update(camera, scene, state, time) {
       if (sunScene !== scene) {

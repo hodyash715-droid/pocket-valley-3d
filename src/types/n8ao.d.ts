@@ -7,10 +7,7 @@ declare module 'n8ao' {
     camera: THREE.Camera;
     beautyRenderTarget: THREE.WebGLRenderTarget;
     configuration: Record<string, unknown>;
-    transparencyRenderTargetDWFalse: THREE.WebGLRenderTarget;
-    transparencyRenderTargetDWTrue: THREE.WebGLRenderTarget;
-    depthCopyPass: { material: THREE.ShaderMaterial; render(renderer: THREE.WebGLRenderer): void };
-    renderTransparency(renderer: THREE.WebGLRenderer): void;
+    autoDetectTransparency: boolean;
     setDisplayMode(mode: string): void;
     setQualityMode(mode: string): void;
     dispose(): void;

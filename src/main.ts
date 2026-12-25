@@ -20,6 +20,7 @@ import { modelsAndVfx } from './models';
 import { createDynamicSkyEnvironment, createSunlitEnvironmentMap } from './rendering/environment';
 import { REALISTIC, getQualityLevel, getQualitySettings, isQualityManual, lowerQualityLevel, onQualityChange, setQualityLevel } from './rendering/quality';
 import { lensEvents } from './rendering/battleLens';
+import { installLeanLight } from './rendering/leanLight';
 import { installNightLight } from './rendering/nightLight';
 import { installSightline, withoutSightline } from './rendering/sightline';
 import { skyLight } from './world/realWeather';
@@ -94,6 +95,7 @@ async function initGame(): Promise<void> {
   if (REALISTIC) {
     installSightline();
     installNightLight();
+    installLeanLight();
     installWeatherSurfaces();
   }
   const renderer = new THREE.WebGLRenderer({

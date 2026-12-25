@@ -8,8 +8,9 @@ import { N8AOPass } from 'n8ao';
 import { getQualitySettings, onQualityChange, type QualitySettings } from './quality';
 import { createBattleLens, type BattleLens } from './battleLens';
 import { forgetView, keepMirror, rememberView, wetMirrorWanted } from './weatherSurfaces';
-import { createVolumetricPass, type VolumetricPass, type VolumetricState } from './volumetricFog';
-import { lightenSeeThrough } from './seeThrough';
+import { createHazePass, type HazePass, type VolumetricState } from './volumetricFog';
+import { markSeeThrough } from './seeThrough';
+import { joinInstead, LastPass } from './joinedPicture';
 
 /**
  * Subtle Nintendo-Switch / Ghibli-inspired sunlit vibrancy & soft vignette grade.
@@ -68,26 +69,21 @@ const SunlitGradeShader = {
  * around middle grey, cool shadows and warm highlights, a soft vignette and a fine moving grain.
  * Runs in linear light before tone mapping, like the painted grade it replaces.
  */
-const FilmGradeShader = {
-  uniforms: {
-    tDiffuse: { value: null as THREE.Texture | null },
-    uSaturation: { value: 1.06 },
-    uContrast: { value: 1.24 },
-    uVignette: { value: 0.34 },
-    uGrain: { value: 0.018 },
-    uTime: { value: 0 },
-    uTint: { value: new THREE.Color(1, 1, 1) },
-  },
-  vertexShader: SunlitGradeShader.vertexShader,
-  fragmentShader: /* glsl */ `
-    uniform sampler2D tDiffuse;
+const FILM_GRADE_UNIFORMS = {
+  uSaturation: { value: 1.06 },
+  uContrast: { value: 1.24 },
+  uVignette: { value: 0.34 },
+  uGrain: { value: 0.018 },
+  uTime: { value: 0 },
+  uTint: { value: new THREE.Color(1, 1, 1) },
+};
+const FILM_GRADE = /* glsl */ `
     uniform float uSaturation;
     uniform float uContrast;
     uniform float uVignette;
     uniform float uGrain;
     uniform float uTime;
     uniform vec3 uTint;
-    varying vec2 vUv;
 
     float hash12(vec2 p) {
       vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -95,9 +91,8 @@ const FilmGradeShader = {
       return fract((p3.x + p3.y) * p3.z);
     }
 
-    void main() {
-      vec4 tex = texture2D(tDiffuse, vUv);
-      vec3 col = max(tex.rgb, vec3(0.0));
+    vec3 graded(vec3 col) {
+      col = max(col, vec3(0.0));
 
       float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
       // calmer, more natural colour: strong primaries lose a little more than soft ones
@@ -124,10 +119,9 @@ const FilmGradeShader = {
       float n = hash12(gl_FragCoord.xy + fract(uTime * 13.7) * 431.0) - 0.5;
       col += n * uGrain * (0.35 + 0.65 * (1.0 - smoothstep(0.0, 0.6, l2))) * (l2 + 0.03);
 
-      gl_FragColor = vec4(max(col, vec3(0.0)), 1.0); // grass and snow used the alpha for a message to the contact shadows
+      return max(col, vec3(0.0));
     }
-  `,
-};
+`;
 
 export interface PostFxPipeline {
   render(scene: THREE.Scene, camera: THREE.Camera): void;
@@ -148,52 +142,6 @@ export interface PostFxPipeline {
   /** Realistic picture: a heavy blow bends the lens at this screen point (0..1 uv). */
   lensHit(uv: THREE.Vector2, power: number, color: number): void;
   dispose(): void;
-}
-
-/**
- * Contact shadows are worked out from the depth picture, which turns blades of grass a pixel wide into
- * black scratches. Grass shades its own foot instead and marks its pixels with a low alpha (GRASS_ALPHA);
- * the pass that mixes the contact shadows in goes easy on those.
- */
-function spareGrass(pass: N8AOPass): void {
-  const ao = pass as unknown as { configureEffectCompositer(...a: unknown[]): void; standardCompositerMaterial?: THREE.ShaderMaterial };
-  const patch = (): void => {
-    const mat = ao.standardCompositerMaterial;
-    if (!mat || mat.fragmentShader.includes('grassPixel')) return;
-    // several flashes on top of each other pass the largest number a pixel can hold; what follows would
-    // turn that into black holes in the middle of the light. And one lone pixel now and then comes out broken
-    // or blinding, and would hang in the air as a glowing dot: it may be no brighter than those around it
-    mat.fragmentShader = mat.fragmentShader.replace(
-      'void main() {',
-      `vec3 whole(vec3 c) {
-        for (int i = 0; i < 3; i++) c[i] = isnan(c[i]) || isinf(c[i]) ? 100.0 : clamp(c[i], 0.0, 100.0);
-        return c;
-      }
-      void main() {`
-    ).replace(
-      'vec4 sceneTexel = texture2D(sceneDiffuse, vUv);',
-      `vec4 sceneTexel = texture2D(sceneDiffuse, vUv);
-        sceneTexel.rgb = whole(sceneTexel.rgb);
-        if (max(sceneTexel.r, max(sceneTexel.g, sceneTexel.b)) > 20.0) {
-          vec2 px = 2.0 / vec2(textureSize(sceneDiffuse, 0));
-          vec3 around = max(max(whole(texture2D(sceneDiffuse, vUv + vec2(px.x, 0.0)).rgb), whole(texture2D(sceneDiffuse, vUv - vec2(px.x, 0.0)).rgb)),
-            max(whole(texture2D(sceneDiffuse, vUv + vec2(0.0, px.y)).rgb), whole(texture2D(sceneDiffuse, vUv - vec2(0.0, px.y)).rgb)));
-          sceneTexel.rgb = min(sceneTexel.rgb, around);
-        }`
-    ).replace(
-      'finalAo = mix(finalAo, 1.0, fogFactor);',
-      `finalAo = mix(finalAo, 1.0, fogFactor);
-        float grassPixel = 1.0 - smoothstep(0.2, 0.42, sceneTexel.a);
-        finalAo = mix(finalAo, 1.0, grassPixel * mix(1.0, 0.7, smoothstep(0.10, 0.19, sceneTexel.a)));`
-    );
-    mat.needsUpdate = true;
-  };
-  const configure = ao.configureEffectCompositer.bind(pass);
-  ao.configureEffectCompositer = (...a) => {
-    configure(...a);
-    patch();
-  };
-  patch();
 }
 
 export function createPostFxPipeline(
@@ -221,7 +169,9 @@ export function createPostFxPipeline(
     );
 
     const composer = new EffectComposer(renderer, renderTarget);
-    composer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    // the level's own limit from the first picture on, not only after the first change of level
+    const firstRatio = Math.min(window.devicePixelRatio || 1, realistic ? getQualitySettings().maxPixelRatio : 2);
+    composer.setPixelRatio(firstRatio);
     composer.setSize(width, height);
 
     const renderPass = new RenderPass(initialScene, initialCamera);
@@ -233,24 +183,25 @@ export function createPostFxPipeline(
       0.52, // radius
       0.94  // threshold
     );
-    const gradePass = new ShaderPass(realistic ? FilmGradeShader : SunlitGradeShader);
+    // the realistic picture adds its glow, grades its colours and goes to the screen in one step
+    const lastPass = realistic ? new LastPass(bloomPass, FILM_GRADE, FILM_GRADE_UNIFORMS) : null;
+    const gradePass = lastPass ?? new ShaderPass(SunlitGradeShader);
     if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__pvGrade = gradePass;
-    const outputPass = new OutputPass();
 
     // Realistic picture: the contact-shadow pass draws the scene itself (multisampled, with a depth
     // texture it reads back), so it takes the place of the plain render pass.
     let aoPass: N8AOPass | null = null;
-    let volPass: VolumetricPass | null = null;
+    let hazePass: HazePass | null = null;
     let volState: VolumetricState | null = null;
     let lens: BattleLens | null = null;
     let volSteps = 12;
-    let pixelW = Math.max(1, width) * Math.min(window.devicePixelRatio || 1, 2);
-    let pixelH = Math.max(1, height) * Math.min(window.devicePixelRatio || 1, 2);
+    let pixelW = Math.max(1, width) * firstRatio;
+    let pixelH = Math.max(1, height) * firstRatio;
     if (realistic) {
       aoPass = new N8AOPass(initialScene, initialCamera, Math.max(1, width), Math.max(1, height));
       if (isWebGL2) aoPass.beautyRenderTarget.samples = getQualitySettings().msaa;
-      spareGrass(aoPass);
-      lightenSeeThrough(aoPass);
+      markSeeThrough(renderer, aoPass);
+      joinInstead(aoPass, () => (hazePass && volState && volSteps > 0 ? hazePass : null));
       Object.assign(aoPass.configuration, {
         aoRadius: 2.4,
         distanceFalloff: 1.0,
@@ -275,15 +226,13 @@ export function createPostFxPipeline(
       applyAoQuality(getQualitySettings());
       onQualityChange(applyAoQuality);
       composer.addPass(aoPass);
-      volPass = createVolumetricPass();
-      volPass.setDepth(aoPass.beautyRenderTarget.depthTexture);
+      hazePass = createHazePass();
       const applyVolQuality = (q: QualitySettings): void => {
         volSteps = q.volSteps;
-        if (q.volSteps > 0) volPass?.setSteps(q.volSteps);
+        if (q.volSteps > 0) hazePass?.setSteps(q.volSteps);
       };
       applyVolQuality(getQualitySettings());
       onQualityChange(applyVolQuality);
-      composer.addPass(volPass.pass);
       lens = createBattleLens();
       lens.setDepth(aoPass.beautyRenderTarget.depthTexture);
       const applyLensQuality = (q: QualitySettings): void =>
@@ -291,14 +240,14 @@ export function createPostFxPipeline(
       applyLensQuality(getQualitySettings());
       onQualityChange(applyLensQuality);
       composer.addPass(lens.dof);
-      if (import.meta.env.DEV) Object.assign(window as unknown as Record<string, unknown>, { __pvAo: aoPass, __pvVol: volPass.pass, __pvDof: lens.dof });
+      if (import.meta.env.DEV) Object.assign(window as unknown as Record<string, unknown>, { __pvAo: aoPass, __pvDof: lens.dof });
     } else {
       composer.addPass(renderPass);
     }
     composer.addPass(bloomPass);
     if (lens) composer.addPass(lens.impact);
     composer.addPass(gradePass);
-    composer.addPass(outputPass);
+    if (!lastPass) composer.addPass(new OutputPass());
 
     return {
       render(scene: THREE.Scene, camera: THREE.Camera): void {
@@ -309,13 +258,8 @@ export function createPostFxPipeline(
           aoPass.camera = camera;
         }
         if (realistic) gradePass.uniforms.uTime.value = performance.now() / 1000;
-        if (volPass) {
-          volPass.pass.enabled = !!volState && volSteps > 0;
-          if (volPass.pass.enabled && volState) {
-            volPass.setDepth(aoPass?.beautyRenderTarget.depthTexture ?? null);
-            volPass.update(camera, scene, volState, performance.now() / 1000);
-          }
-        }
+        if (hazePass && volState && volSteps > 0) hazePass.update(camera, scene, volState, performance.now() / 1000);
+        lastPass?.addGlow(!lens?.impact.enabled);
         lens?.setDepth(aoPass?.beautyRenderTarget.depthTexture ?? null);
         const eye = camera as THREE.PerspectiveCamera;
         if (aoPass?.enabled) keepMirror(renderer, aoPass.beautyRenderTarget, eye, wetMirrorWanted());
@@ -360,6 +304,8 @@ export function createPostFxPipeline(
       },
       dispose(): void {
         aoPass?.dispose();
+        hazePass?.dispose();
+        lastPass?.dispose();
         bloomPass.dispose();
         composer.dispose();
         renderTarget.dispose();
