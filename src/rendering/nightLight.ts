@@ -49,17 +49,20 @@ export function installNightLight(): void {
   uniform sampler2D uNightMaps[ 3 ];
 ${LAMP_SHADE_GLSL}#endif
 `;
-  // the light over a fight is one of three's own; `fightLit` = how much of it gets past the bodies
+  // the light over a fight is one of three's own; `fightLit` = how much of it gets past the bodies. Worked out once
+  // and handed to that light, not once for every light three knows: Windows builds each copy into each program.
   THREE.ShaderChunk.lights_fragment_begin = `
 #ifdef NIGHT_LIGHT
-  float fightLit = 1.0;
+  float fightLit = 1.0, fightPast = 1.0;
 #endif
-${THREE.ShaderChunk.lights_fragment_begin.replace('getPointLightInfo( pointLight, geometryPosition, directLight );', `$&
+${THREE.ShaderChunk.lights_fragment_begin.replace('PointLight pointLight;', `$&
+	#ifdef NIGHT_LIGHT
+	if ( uNight.w > 0.0 ) fightPast = fightShade( uNightMaps[ 2 ], cameraPosition + geometryPosition * mat3( viewMatrix ), uNight.w );
+	#endif`).replace('getPointLightInfo( pointLight, geometryPosition, directLight );', `$&
 		#ifdef NIGHT_LIGHT
-		if ( uNight.w > 0.0 && directLight.visible ) {
-			float past = fightShade( uNightMaps[ 2 ], cameraPosition + geometryPosition * mat3( viewMatrix ), cameraPosition + pointLight.position * mat3( viewMatrix ), uNight.w );
-			directLight.color *= past;
-			fightLit = min( fightLit, past );
+		if ( uNight.w > 0.0 && directLight.visible && isFightLight( cameraPosition + pointLight.position * mat3( viewMatrix ) ) ) {
+			directLight.color *= fightPast;
+			fightLit = fightPast;
 		}
 		#endif`)}`;
   THREE.ShaderChunk.lights_fragment_begin += /* glsl */ `

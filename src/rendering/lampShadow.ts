@@ -129,10 +129,13 @@ export const LAMP_SHADE_GLSL = /* glsl */ `
     return max( lit, 0.0 );
   }
   // the same for the light over a fight
-  float fightShade( sampler2D bodies, vec3 at, vec3 light, float used ) {
+  bool isFightLight( vec3 light ) {
     vec3 d = light - uLampShade[ ${LAMP_SLOTS * 5} ].xyz;
-    if ( dot( d, d ) > 0.04 ) return 1.0;
+    return dot( d, d ) <= 0.04;
+  }
+  float fightShade( sampler2D bodies, vec3 at, float used ) {
     float lit = 1.0, z;
+    vec3 d;
     for ( int i = ${LAMP_SLOTS * 5}; i < ${LAMP_SLOTS * 5} + int( used ) * 5; i += 5 )
       if ( bodyBetween( i, at, d, z ) ) lit *= 1.0 - 0.88 * uLampShade[ i + 2 ].w * bodyShade( bodies, i, d, z );
     return lit;
