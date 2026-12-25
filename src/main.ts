@@ -36,6 +36,7 @@ import { installWeatherSurfaces, onHeights, setSurfaceWeather } from './renderin
 import { createPostFxPipeline } from './rendering/postfx';
 import { withoutTiny } from './rendering/tooSmall';
 import { withPlacesSet } from './rendering/worldPlaces';
+import { openAgainAfterLoss } from './rendering/letGo';
 import { cardAtRest, prepareAhead, warmUpWorld } from './rendering/warmUp';
 import { gameStore } from './state/gameStore';
 import {
@@ -107,6 +108,7 @@ async function initGame(): Promise<void> {
   });
   // asking each program for its faults makes the page wait for the card; worth it only while building the game
   if (REALISTIC) renderer.debug.checkShaderErrors = import.meta.env.DEV;
+  if (REALISTIC) openAgainAfterLoss(renderer.domElement);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, phone ? 1.5 : REALISTIC ? getQualitySettings().maxPixelRatio : 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.shadowMap.enabled = true;

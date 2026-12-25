@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { REALISTIC } from '../rendering/quality';
 import { GROUND_NOISE } from '../rendering/groundCover';
+import { letGoOnceSent } from '../rendering/letGo';
 import type { AtmosphereState } from './atmosphere';
 
 /**
@@ -27,7 +28,7 @@ async function photo(name: string): Promise<THREE.Texture> {
   tex.minFilter = THREE.LinearMipmapLinearFilter;
   tex.anisotropy = 4;
   tex.needsUpdate = true;
-  return tex;
+  return letGoOnceSent(tex);
 }
 
 /** Never rejects: without the photos the round clouds stay. */

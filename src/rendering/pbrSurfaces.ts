@@ -2,6 +2,7 @@ import { LIES_BELOW } from './drawOrder';
 import * as THREE from 'three';
 import { REALISTIC } from './quality';
 import { GROUND_NOISE, groundCover, MOSS_LIGHT } from './groundCover';
+import { letGoOnceSent } from './letGo';
 
 /**
  * Realistic picture (computers only): photo-scanned surfaces (CC0, ambientCG) for the ground,
@@ -90,7 +91,7 @@ function makeArray(layers: Uint8ClampedArray[], size: number, srgb: boolean): TH
   tex.anisotropy = 8;
   tex.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
   tex.needsUpdate = true;
-  return tex;
+  return letGoOnceSent(tex);
 }
 
 /** The loaded photo layers (null until loaded): surfaces with their normals and roughness, kit tone, kit normals. */

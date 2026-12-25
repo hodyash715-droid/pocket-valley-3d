@@ -1,8 +1,9 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { REALISTIC } from '../rendering/quality';
+import { keepAsFile } from '../rendering/letGo';
 
 /**
  * Real, rigged and animated 3D models (glTF binaries in ./models).
@@ -46,6 +47,26 @@ function makeLoader(): GLTFLoader {
   return loader;
 }
 
+/** Computers: pictures stay the small files they are until something wears them. Most creatures are never met in one visit. */
+function unpackWhenWorn(loader: GLTFLoader): GLTFLoader {
+  return loader.register((parser) => {
+    (parser as unknown as { textureLoader: THREE.TextureLoader }).textureLoader = new THREE.TextureLoader();
+    return { name: 'unpack-when-worn' };
+  });
+}
+
+/** Computers: a detailed model's pictures are unpacked ahead, off the main thread, and stay in memory as small files once sent. */
+async function keepPicturesSmall({ parser }: GLTF): Promise<void> {
+  const { textures = [], images = [] } = parser.json as { textures?: { source?: number; extensions?: Record<string, { source?: number } | undefined> }[]; images?: { bufferView?: number; mimeType?: string }[] };
+  for (const [thing, { textures: index }] of parser.associations) {
+    if (!(thing as THREE.Texture).isTexture || index === undefined) continue;
+    const def = textures[index], image = images[def?.extensions?.EXT_texture_webp?.source ?? def?.source ?? -1];
+    if (image?.bufferView === undefined) continue;
+    const bytes = (await parser.getDependency('bufferView', image.bufferView)) as ArrayBuffer;
+    keepAsFile(thing as THREE.Texture, new Blob([bytes], { type: image.mimeType }));
+  }
+}
+
 function store(name: string, gltf: { scene: THREE.Object3D; animations: THREE.AnimationClip[] }): void {
   gltf.scene.traverse((o) => {
     const mesh = o as THREE.Mesh;
@@ -61,7 +82,7 @@ const modelName = (path: string): string => path.slice(path.lastIndexOf('/') + 1
 
 export function loadModelLibrary(onProgress?: (done: number, total: number) => void): Promise<void> {
   loading ??= (async () => {
-    const loader = makeLoader();
+    const loader = REALISTIC ? unpackWhenWorn(makeLoader()) : makeLoader();
     const entries = Object.entries(urls);
     let done = 0;
     await Promise.all(
@@ -95,7 +116,9 @@ export function requestHighDetail(name: string): Promise<void> {
     job = hdQueue = hdQueue.then(async () => {
       try {
         hdLoader ??= makeLoader();
-        store(name, await hdLoader.parseAsync(await fetchBuffer(url), ''));
+        const gltf = await hdLoader.parseAsync(await fetchBuffer(url), '');
+        await keepPicturesSmall(gltf);
+        store(name, gltf);
       } catch {
         hdFailed.add(name);
       } finally {

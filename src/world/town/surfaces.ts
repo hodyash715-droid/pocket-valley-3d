@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { getQualityLevel, REALISTIC } from '../../rendering/quality';
 import { getSurfaceTextures, rainUniform, wetUniform } from '../../rendering/pbrSurfaces';
 import { GROUND_NOISE } from '../../rendering/groundCover';
+import { letGoOnceSent } from '../../rendering/letGo';
 
 /**
  * What the valley's buildings and cliffs are made of (computers only). Eight photographed surfaces
@@ -55,7 +56,7 @@ function stack(layers: Uint8ClampedArray[], size: number, srgb: boolean): THREE.
   tex.anisotropy = 8;
   tex.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
   tex.needsUpdate = true;
-  return tex;
+  return letGoOnceSent(tex);
 }
 
 /** Loads the photos (computers only). Never rejects: without them the simple buildings stay. */

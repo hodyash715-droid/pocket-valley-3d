@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { getQualityLevel, onQualityChange, REALISTIC, type QualityLevel } from '../rendering/quality';
+import { letGoOnceSent } from '../rendering/letGo';
 import { getSurfaceTextures } from '../rendering/pbrSurfaces';
 import type { AtmosphereState } from './atmosphere';
 
@@ -101,7 +102,7 @@ function dataTexture(data: Uint8Array<ArrayBuffer>, mipmaps: boolean): THREE.Dat
   tex.generateMipmaps = mipmaps;
   tex.anisotropy = 8;
   tex.needsUpdate = true;
-  return tex;
+  return letGoOnceSent(tex);
 }
 
 function treeTexture(bmp: ImageBitmap, srgb: boolean): THREE.Texture {
@@ -114,7 +115,7 @@ function treeTexture(bmp: ImageBitmap, srgb: boolean): THREE.Texture {
   tex.generateMipmaps = true;
   tex.anisotropy = 4;
   tex.needsUpdate = true;
-  return tex;
+  return letGoOnceSent(tex);
 }
 
 /** Loads a landscape (computers with the realistic picture only). Never rejects. */

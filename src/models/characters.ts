@@ -224,6 +224,9 @@ export function createCharacterModel(options: CharacterModelOptions): CharacterM
 
   // One private material per person (shared geometry, optional repainted outfit).
   let material: THREE.MeshStandardMaterial | null = null;
+  const dress = (): void => {
+    if (!look.original && material?.map) material.map = getVariantTexture(material.map, look.body, options);
+  };
   body.updateMatrixWorld(true);
   const meshScale = new THREE.Vector3();
   body.traverse((o) => {
@@ -247,7 +250,7 @@ export function createCharacterModel(options: CharacterModelOptions): CharacterM
         material.metalness = 0;
         applyToonShading(material, 0.25);
       }
-      if (!look.original && material.map) material.map = getVariantTexture(material.map, look.body, options);
+      if (!REALISTIC) dress();
     }
     mesh.material = material;
     mesh.castShadow = true;
@@ -335,10 +338,12 @@ export function createCharacterModel(options: CharacterModelOptions): CharacterM
       alertHeight = 2.45;
       shadowDisc.visible = true;
     }, () => {
+      dress();
       body.visible = shadowDisc.visible = true;
     });
-    // nobody is seen changing from one figure into the other
+    // nobody is seen changing from one figure into the other, and this one's clothes are only painted when it stays
     if (awaitPerson) body.visible = shadowDisc.visible = false;
+    else if (!person) dress();
   }
 
   const setMoving = (moving: boolean, running = false): void => {

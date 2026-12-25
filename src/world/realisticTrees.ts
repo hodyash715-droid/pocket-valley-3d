@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { getQualityLevel, onQualityChange, REALISTIC, type QualityLevel } from '../rendering/quality';
+import { letGoOnceSent } from '../rendering/letGo';
 import { windClock, windForce } from './wind';
 
 /**
@@ -54,7 +55,7 @@ async function picture(name: string, srgb: boolean, repeat: boolean): Promise<TH
   tex.anisotropy = repeat ? 8 : 1; // leaf cards face every way: sharper filtering costs a lot and shows nothing
   if (repeat) tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.needsUpdate = true;
-  return tex;
+  return letGoOnceSent(tex);
 }
 
 function readShape(buf: ArrayBuffer, base: number, p: PartInfo): THREE.BufferGeometry {
