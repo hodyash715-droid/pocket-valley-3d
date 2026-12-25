@@ -1186,8 +1186,22 @@ async function initGame(): Promise<void> {
   const frameMsText = (sec: number): string => `${(sec * 1000).toFixed(1)} ms`;
   const lensMid = new THREE.Vector3();
   const lensNdc = new THREE.Vector3();
+  const drawPicture = (): void => {
+    withPlacesSet(renderer, overworld.scene, overworld.camera, () => {
+      if (waterMirror) {
+        const mirrorScale = (window as unknown as { __pvNoMirror?: boolean }).__pvNoMirror ? 0 : getQualitySettings().waterReflect;
+        withoutSightline(() => waterMirror.render(overworld.scene, overworld.camera, mirrorScale, gameStore.getState().mode === 'battle', getQualityLevel() !== 'ultra'));
+      }
+      withoutTiny(overworld.camera, false, () => postFx.render(overworld.scene, overworld.camera));
+    });
+  };
+
   const tick = (now: number): void => {
     requestAnimationFrame(tick);
+    moment(now);
+  };
+
+  const moment = (now: number): void => {
     // The first frame can carry a time from before the world was built. Counting that as time running
     // backwards threw the camera's field of view far off for the first seconds.
     const rawDt = REALISTIC ? Math.max(0, now - lastTime) / 1000 : (now - lastTime) / 1000;
@@ -1302,13 +1316,7 @@ async function initGame(): Promise<void> {
       }
     }
     overworld.prepareFrame?.(renderer, elapsed);
-    withPlacesSet(renderer, overworld.scene, overworld.camera, () => {
-      if (waterMirror) {
-        const mirrorScale = (window as unknown as { __pvNoMirror?: boolean }).__pvNoMirror ? 0 : getQualitySettings().waterReflect;
-        withoutSightline(() => waterMirror.render(overworld.scene, overworld.camera, mirrorScale, st.mode === 'battle', getQualityLevel() !== 'ultra'));
-      }
-      withoutTiny(overworld.camera, false, () => postFx.render(overworld.scene, overworld.camera));
-    });
+    drawPicture();
     if (fpsMeter && fpsMeter.style.display !== 'none') {
       fpsFrames++;
       fpsTime += rawDt;
@@ -1344,10 +1352,16 @@ async function initGame(): Promise<void> {
       }
     }
   };
-  // computers: every surface is ready before the first picture (the loading note stays until then)
+  // computers: every surface around the player is ready before the first picture (the loading note stays until then)
   if (REALISTIC) {
-    await warmUpWorld(renderer, overworld.scene, overworld.camera);
+    const { x, z } = overworld.getPlayerPosition();
+    const from = performance.now();
+    await warmUpWorld(renderer, overworld.scene, overworld.camera, new THREE.Vector3(x, 0, z), [() => moment(performance.now()), () => postFx.asInFight(drawPicture), drawPicture], (ready, of) => {
+      if (performance.now() - from < 2500) return;
+      bootNote.innerHTML = `<div>Preparing the valley for your graphics card<small>${Math.round((ready / of) * 100)}% · only the first visit takes this long</small></div>`;
+    });
     lastTime = performance.now();
+    if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__pvWarmed = new Set(renderer.info.programs); // what a first picture still had to build
   }
   requestAnimationFrame(tick);
 }

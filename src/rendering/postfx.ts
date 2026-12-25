@@ -126,6 +126,8 @@ const FILM_GRADE = /* glsl */ `
 
 export interface PostFxPipeline {
   render(scene: THREE.Scene, camera: THREE.Camera): void;
+  /** Plays a picture with everything switched on that only a fight switches on. */
+  asInFight(picture: () => void): void;
   resize(width: number, height: number, pixelRatio?: number): void;
   setBloomStrength(strength: number): void;
   /** Colour grade multiplier for the time of day. */
@@ -271,6 +273,13 @@ export function createPostFxPipeline(
         composer.render();
         if (aoPass?.enabled) rememberView(eye, aoPass.beautyRenderTarget);
       },
+      asInFight(picture: () => void): void {
+        const passes = lens ? [lens.dof, lens.impact] : [];
+        const before = passes.map((p) => p.enabled);
+        for (const p of passes) p.enabled = true;
+        picture();
+        passes.forEach((p, i) => (p.enabled = before[i]));
+      },
       resize(w: number, h: number, pixelRatio?: number): void {
         const safeW = Math.max(1, w);
         const safeH = Math.max(1, h);
@@ -323,6 +332,9 @@ export function createPostFxPipeline(
     return {
       render(scene: THREE.Scene, camera: THREE.Camera): void {
         renderer.render(scene, camera);
+      },
+      asInFight(picture: () => void): void {
+        picture();
       },
       resize(): void {
         // renderer already resized by caller

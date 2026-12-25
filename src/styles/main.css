@@ -2717,7 +2717,15 @@ body.retro-gb #retro-filter-overlay {
   color: #e9f4ee;
   font: 600 18px/1.4 system-ui, sans-serif;
   letter-spacing: 0.04em;
+  text-align: center;
   z-index: 9999;
+}
+#boot-note small {
+  display: block;
+  margin-top: 8px;
+  font-weight: 500;
+  font-size: 14px;
+  opacity: 0.75;
 }
 
 /* ---------------------------------------------------------------- Evolution families */
