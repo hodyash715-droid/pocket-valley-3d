@@ -9,6 +9,7 @@ import { getQualitySettings, onQualityChange, type QualitySettings } from './qua
 import { createBattleLens, type BattleLens } from './battleLens';
 import { forgetView, keepMirror, rememberView, wetMirrorWanted } from './weatherSurfaces';
 import { createVolumetricPass, type VolumetricPass, type VolumetricState } from './volumetricFog';
+import { lightenSeeThrough } from './seeThrough';
 
 /**
  * Subtle Nintendo-Switch / Ghibli-inspired sunlit vibrancy & soft vignette grade.
@@ -213,7 +214,9 @@ export function createPostFxPipeline(
       Math.max(1, height),
       {
         type: THREE.HalfFloatType,
-        samples: isWebGL2 && !lite ? 4 : 0,
+        // the realistic picture smooths its edges where the world is drawn; the passes after it only paint
+        // whole screens, which have no edges to smooth and cost four times the memory traffic for nothing
+        samples: isWebGL2 && !lite && !realistic ? 4 : 0,
       }
     );
 
@@ -247,6 +250,7 @@ export function createPostFxPipeline(
       aoPass = new N8AOPass(initialScene, initialCamera, Math.max(1, width), Math.max(1, height));
       if (isWebGL2) aoPass.beautyRenderTarget.samples = getQualitySettings().msaa;
       spareGrass(aoPass);
+      lightenSeeThrough(aoPass);
       Object.assign(aoPass.configuration, {
         aoRadius: 2.4,
         distanceFalloff: 1.0,

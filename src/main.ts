@@ -33,6 +33,7 @@ import { footfalls } from './models/people/person';
 import { installWeatherSurfaces, onHeights, setSurfaceWeather } from './rendering/weatherSurfaces';
 import { createPostFxPipeline } from './rendering/postfx';
 import { withoutTiny } from './rendering/tooSmall';
+import { withPlacesSet } from './rendering/worldPlaces';
 import { gameStore } from './state/gameStore';
 import {
   buyItem,
@@ -96,7 +97,7 @@ function initGame(): void {
   }
   const renderer = new THREE.WebGLRenderer({
     canvas,
-    antialias: !phone, // the picture goes through the post-processing target either way
+    antialias: !phone && !REALISTIC, // the picture goes through the post-processing target either way
     powerPreference: 'high-performance',
   });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, phone ? 1.5 : REALISTIC ? getQualitySettings().maxPixelRatio : 2));
@@ -1293,11 +1294,13 @@ function initGame(): void {
       }
     }
     overworld.prepareFrame?.(renderer, elapsed);
-    if (waterMirror) {
-      const mirrorScale = (window as unknown as { __pvNoMirror?: boolean }).__pvNoMirror ? 0 : getQualitySettings().waterReflect;
-      withoutSightline(() => waterMirror.render(overworld.scene, overworld.camera, mirrorScale, st.mode === 'battle', getQualityLevel() !== 'ultra'));
-    }
-    withoutTiny(overworld.camera, false, () => postFx.render(overworld.scene, overworld.camera));
+    withPlacesSet(overworld.scene, () => {
+      if (waterMirror) {
+        const mirrorScale = (window as unknown as { __pvNoMirror?: boolean }).__pvNoMirror ? 0 : getQualitySettings().waterReflect;
+        withoutSightline(() => waterMirror.render(overworld.scene, overworld.camera, mirrorScale, st.mode === 'battle', getQualityLevel() !== 'ultra'));
+      }
+      withoutTiny(overworld.camera, false, () => postFx.render(overworld.scene, overworld.camera));
+    });
     if (fpsMeter && fpsMeter.style.display !== 'none') {
       fpsFrames++;
       fpsTime += rawDt;
