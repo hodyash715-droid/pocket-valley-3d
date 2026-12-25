@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { getDrawScale } from './quality';
 import { withoutTiny } from './tooSmall';
 import { AIR_FOG_GLSL } from '../world/realisticBackdrop';
 
@@ -403,8 +404,8 @@ export function createWaterMirror(renderer: THREE.WebGLRenderer): WaterMirror {
       }
 
       renderer.getDrawingBufferSize(size);
-      const w = Math.max(64, Math.round(size.x * scale));
-      const h = Math.max(64, Math.round(size.y * scale));
+      const w = Math.max(64, Math.round(size.x * scale * getDrawScale()));
+      const h = Math.max(64, Math.round(size.y * scale * getDrawScale()));
       const resized = target.width !== w || target.height !== h;
       if (resized) target.setSize(w, h);
 

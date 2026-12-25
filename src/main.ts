@@ -18,7 +18,7 @@ import { createWaterMirror, setWaterEnvironment, setWaterRain } from './renderin
 import { startApp } from './app/install';
 import { modelsAndVfx } from './models';
 import { createDynamicSkyEnvironment, createSunlitEnvironmentMap } from './rendering/environment';
-import { REALISTIC, getQualityLevel, getQualitySettings, isQualityManual, lowerQualityLevel, onQualityChange, setQualityLevel } from './rendering/quality';
+import { REALISTIC, getQualityLevel, getQualitySettings, isQualityManual, lowerQualityLevel, onQualityChange, rememberRatio, setDrawScale, setQualityLevel, settledRatio } from './rendering/quality';
 import { lensEvents } from './rendering/battleLens';
 import { installLeanLight } from './rendering/leanLight';
 import { installNightLight } from './rendering/nightLight';
@@ -1027,13 +1027,15 @@ async function initGame(): Promise<void> {
   // phones pack far more pixels than their graphics chips enjoy filling: cap them lower
   const pixelCap = (): number => (phone ? 1.5 : REALISTIC ? getQualitySettings().maxPixelRatio : 2);
   let maxPixelRatio = Math.min(window.devicePixelRatio || 1, pixelCap());
-  let pixelRatio = maxPixelRatio;
+  let pixelRatio = REALISTIC ? Math.min(maxPixelRatio, settledRatio(getQualityLevel())) : maxPixelRatio;
   let frameEma = 1 / 60;
   let slowFor = 0;
   let fastFor = 0;
   let drops = 0;
   const applyPixelRatio = (): void => {
-    renderer.setPixelRatio(pixelRatio);
+    // computers: only the world is drawn smaller; the last step carries it up to the full canvas and keeps its edges clean
+    renderer.setPixelRatio(REALISTIC ? maxPixelRatio : pixelRatio);
+    setDrawScale(pixelRatio / maxPixelRatio);
     postFx.resize(window.innerWidth, window.innerHeight, pixelRatio);
   };
   // Phones: when the frame rate sags the picture is lightened one step at a time, cheapest loss
@@ -1102,20 +1104,23 @@ async function initGame(): Promise<void> {
       slowFor = 0;
       drops++;
       applyPixelRatio();
+      if (REALISTIC) rememberRatio(getQualityLevel(), pixelRatio);
     } else if (fastFor > 8 * (1 + drops * 2) && pixelRatio < maxPixelRatio) {
       pixelRatio = Math.min(maxPixelRatio, pixelRatio * 1.1);
       fastFor = 0;
       applyPixelRatio();
+      if (REALISTIC) rememberRatio(getQualityLevel(), pixelRatio);
     }
   };
 
   if (REALISTIC) {
     onQualityChange(() => {
       maxPixelRatio = Math.min(window.devicePixelRatio || 1, pixelCap());
-      pixelRatio = maxPixelRatio;
+      pixelRatio = Math.min(maxPixelRatio, settledRatio(getQualityLevel()));
       drops = 0;
       applyPixelRatio();
     });
+    applyPixelRatio();
   }
 
   const handleResize = (): void => {
@@ -1309,7 +1314,7 @@ async function initGame(): Promise<void> {
       fpsTime += rawDt;
       if (fpsTime >= 0.5) {
         const fps = Math.round(fpsFrames / fpsTime);
-        fpsMeter.textContent = `${fps} fps · ${frameMsText(fpsTime / fpsFrames)}${REALISTIC ? ` · ${getQualitySettings().label}` : ''}`;
+        fpsMeter.textContent = `${fps} fps · ${frameMsText(fpsTime / fpsFrames)}${REALISTIC ? ` · ${getQualitySettings().label}${pixelRatio < maxPixelRatio - 0.01 ? ` ${Math.round((pixelRatio / maxPixelRatio) * 100)}%` : ''}` : ''}`;
         fpsFrames = 0;
         fpsTime = 0;
       }

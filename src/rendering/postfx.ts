@@ -270,6 +270,8 @@ export function createPostFxPipeline(
         const safeW = Math.max(1, w);
         const safeH = Math.max(1, h);
         const ratio = pixelRatio ?? Math.min(window.devicePixelRatio || 1, 2);
+        const grown = ratio < renderer.getPixelRatio() - 0.01;
+        lastPass?.smoothEdges(grown || (aoPass?.beautyRenderTarget.samples ?? 0) === 0, grown);
         composer.setPixelRatio(ratio);
         composer.setSize(safeW, safeH);
         forgetView();

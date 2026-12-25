@@ -124,6 +124,10 @@ export interface DynamicSkyEnvironment {
  */
 export function createDynamicSkyEnvironment(renderer: THREE.WebGLRenderer): DynamicSkyEnvironment {
   const pmrem = new THREE.PMREMGenerator(renderer);
+  // a soft sky needs no more than half of three's usual size, and working it out anew takes a quarter of the time:
+  // it happens in the middle of play, whenever the hour has moved on
+  const inside = pmrem as unknown as { _setSize(side: number): void }, setSize = inside._setSize.bind(pmrem);
+  inside._setSize = () => setSize(128);
   const envScene = new THREE.Scene();
   const uniforms = {
     uZenith: { value: new THREE.Color() },
