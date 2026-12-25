@@ -36,6 +36,9 @@ export function markSeeThrough(renderer: THREE.WebGLRenderer, pass: N8AOPass): v
 
   const draw = renderer.renderBufferDirect;
   renderer.renderBufferDirect = function (this: THREE.WebGLRenderer, camera, scene, geometry, material, object, group) {
+    // a heap of copies with none in view: three would still choose the program and hand over every value, and then draw nothing
+    if ((object as THREE.InstancedMesh).isInstancedMesh && (object as THREE.InstancedMesh).count === 0) return;
+    if ((geometry as THREE.InstancedBufferGeometry).isInstancedBufferGeometry && (geometry as THREE.InstancedBufferGeometry).instanceCount === 0) return;
     // things that also hide what is behind them count as solid
     const want = material.transparent && !material.depthWrite && !object.userData.treatAsOpaque && renderer.getRenderTarget() === pass.beautyRenderTarget;
     if (want !== marking) {

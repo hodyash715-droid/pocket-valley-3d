@@ -55,7 +55,7 @@ export interface BattleVfxController {
   spawnEvolutionCharge(type: ElementType, pos: THREE.Vector3, duration: number): void;
   spawnEvolutionBurst(type: ElementType, pos: THREE.Vector3): void;
   /** From whose eyes the effects are seen. */
-  seenBy(camera: THREE.Camera): void;
+  seenBy?(camera: THREE.Camera): void;
   update(dt: number, elapsed: number): void;
   clear(): void;
 }
