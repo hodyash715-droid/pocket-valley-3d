@@ -27,6 +27,23 @@ try {
     let note = ''; for (let i = 0; ; i++) { await wait(500); const n = await ev("(document.getElementById('boot-note')||{innerText:''}).innerText.replace(/\\s+/g,' ')").catch(() => note); if (n !== note && (i % 10 === 0 || !n)) { note = n; say(`  ${((Date.now() - t0) / 1000).toFixed(0)} s: ${n || 'no note any more'}`); } if (!n && await ev('!!(window.__probe&&__probe.ready())').catch(() => false)) break; if (i > 700) throw new Error('the start page did not open'); }
     say(`${LOCAL ? swapped + ' files of the new version; ' : ''}start page after ${Math.round((Date.now() - t0) / 1000)} s`); if (process.env.START) say('start ' + await ev('JSON.stringify(__probe.start())')); await ev(process.env.FIGHT ? '__probe.fight()' : '__probe.enter()'); await wait(+process.env.SETTLE || (process.env.REAL ? 300 : 9000));
   };
+  // MEMORY=1: Chrome's own account of what each of its processes keeps, in MB, after everything else that was asked for
+  const memory = async () => {
+    const bws = new WebSocket((await (await fetch(`http://127.0.0.1:${PORT}/json/version`)).json()).webSocketDebuggerUrl); await new Promise((r, n) => { bws.onopen = r; bws.onerror = n; });
+    let n = 0, done; const wait4 = new Map(), ask = (method, params = {}) => new Promise((ok) => { wait4.set(++n, ok); bws.send(JSON.stringify({ id: n, method, params })); }), events = [], ended = new Promise((r) => { done = r; });
+    bws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id) wait4.get(d.id)?.(d.result || d.error); else if (d.method === 'Tracing.dataCollected') events.push(...d.params.value); else if (d.method === 'Tracing.tracingComplete') done(); };
+    await ask('Tracing.start', { transferMode: 'ReportEvents', traceConfig: { includedCategories: ['disabled-by-default-memory-infra'], excludedCategories: ['*'], memoryDumpConfig: { triggers: [] } } });
+    const r = await ask('Tracing.requestMemoryDump', { levelOfDetail: 'detailed' }); await ask('Tracing.end'); await ended; if (!r.success) say('memory: no dump ' + JSON.stringify(r).slice(0, 200));
+    const names = {}; for (const e of events) if (e.name === 'process_name') names[e.pid] = e.args.name;
+    const mb = (h) => parseInt(h, 16) / 1048576, by = {};
+    for (const e of events) { const d = e.args?.dumps; if (!d) continue; const p = by[e.pid] ||= { all: {}, os: null }; if (d.process_totals) p.os = d.process_totals; Object.assign(p.all, d.allocators || {}); }
+    for (const [pid, p] of Object.entries(by)) {
+      const size = (a) => { const v = a.attrs?.effective_size || a.attrs?.size; return v ? mb(v.value) : 0; }, roots = {}; for (const [k, a] of Object.entries(p.all)) { const d = k.split('/').length; if (d <= 3) roots[k] = size(a); }
+      const rows = Object.entries(roots).filter(([, v]) => v > 4).sort((a, b) => b[1] - a[1]).slice(0, 34), o = p.os || {};
+      say(`memory of ${names[pid] || pid}: ` + Object.entries(o).filter(([, v]) => typeof v === 'string').map(([k, v]) => k + ' ' + mb(v).toFixed(0)).join(', ') + (rows.length ? '\n  ' + rows.map(([k, v]) => v.toFixed(0) + ' ' + k).join('\n  ') : ''));
+    }
+    bws.close();
+  };
   // TRIALS="-,LS,LSG" = one start of the game for each; without it, one long look at the game as it is
   const print = "(k,v)=>__say(k+': '+(v&&v.pass?v.total+' lost '+v.lost+'\\n  '+v.pass.join('\\n  ')+'\\n  --\\n  '+v.thing.join('\\n  '):JSON.stringify(v)))";
   if (process.env.TRIALS) for (const t of process.env.TRIALS.split(',')) { await enter(t === '-' ? '' : t); await ev(process.env.ONLY || `__probe.trial(${print})`); }
@@ -37,6 +54,7 @@ try {
   else if (process.env.LOOK) { await enter(''); await ev(`__probe.look(${print})`); }
   else if (process.env.COMPARE) { await enter(''); await ev(`__probe.compare(${print})`); }
   else { await enter(''); await ev(process.env.ONLY || `__probe.all(${print})`); }
+  if (process.env.MEMORY) await memory();
   const pic = await send('Page.captureScreenshot', { format: 'jpeg', quality: 80 }); fs.writeFileSync(path.join(out, 'picture.jpg'), Buffer.from(pic.data, 'base64'));
   await quit(0);
 } catch (e) { say((process.env.FIGHT && /navigated|closed|destroyed/.test(e.message) ? 'the battle ended and the page went back to its start: ' : 'failed: ') + e.message); await quit(1); }
