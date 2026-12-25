@@ -1360,9 +1360,17 @@ async function initGame(): Promise<void> {
   if (REALISTIC) {
     const { x, z } = overworld.getPlayerPosition();
     const from = performance.now();
+    // the browser keeps what the card has built, until a new version of the game comes
+    let been = false;
+    try {
+      been = localStorage.getItem('pv-prepared') === import.meta.url;
+      localStorage.setItem('pv-prepared', import.meta.url);
+    } catch {
+      // no storage: the note speaks of a first visit
+    }
     await warmUpWorld(renderer, overworld.scene, overworld.camera, new THREE.Vector3(x, 0, z), creatureSamples(), [() => moment(performance.now()), () => overworld.rehearseFrame?.(renderer), () => postFx.asInFight(drawPicture), drawPicture], (ready, of) => {
       if (performance.now() - from < 2500) return;
-      bootNote.innerHTML = `<div>Preparing the valley for your graphics card<small>${Math.round((ready / of) * 100)}% · only the first visit takes this long</small></div>`;
+      bootNote.innerHTML = `<div>Preparing the valley for your graphics card<small>${Math.round((ready / of) * 100)}%${been ? '' : ' · only the first visit takes this long'}</small></div>`;
     });
     lastTime = performance.now();
     if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__pvWarmed = new Set(renderer.info.programs); // what a first picture still had to build

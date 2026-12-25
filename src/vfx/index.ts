@@ -216,6 +216,9 @@ export class BattleVfxManager implements BattleVfxController {
     this.spawnParticle({ ...speck, geo: this.leafGeo, color: 0x4d8a3a, standard: true });
     this.spawnParticle({ ...speck, geo: this.leafGeo, color: 0x4d8a3a, standard: true, flatShading: true });
     this.spawnParticle({ ...speck, geo: this.starGeo, color: 0xffe066, standard: true });
+    // the boulders of the great rock attacks are solid: another program than the splinters
+    const boulder = this.spawnParticle({ ...speck, geo: this.boulderGeo, color: 0x8c8376, standard: true });
+    Object.assign(boulder.mat, { transparent: false, side: THREE.FrontSide });
     for (const p of this.particles) p.mesh.frustumCulled = false;
   }
 
