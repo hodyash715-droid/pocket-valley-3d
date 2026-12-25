@@ -24,8 +24,8 @@ try {
   await send('Page.addScriptToEvaluateOnNewDocument', { source: `${process.env.REAL ? 'window.__real=1;' : ''}try{localStorage.setItem('pocket-valley-3d-save-v1',${JSON.stringify(save)});localStorage.setItem('pv-quality','medium');localStorage.setItem('pv-quality-manual','1');}catch{}\n` + fs.readFileSync(path.join(here, 'page.js'), 'utf8') });
   const enter = async (letters) => {
     const t0 = Date.now(); await send('Page.navigate', { url: 'about:blank' }); await wait(500); await send('Page.navigate', { url: url + (letters ? '#try=' + letters : '') });
-    for (let i = 0; ; i++) { await wait(1000); if (await ev('!!(window.__probe&&__probe.ready())').catch(() => false)) break; if (i > 150) throw new Error('the start page did not open'); }
-    say(`${LOCAL ? swapped + ' files of the new version; ' : ''}start page after ${Math.round((Date.now() - t0) / 1000)} s`); await ev(process.env.FIGHT ? '__probe.fight()' : '__probe.enter()'); await wait(+process.env.SETTLE || 9000);
+    let note = ''; for (let i = 0; ; i++) { await wait(500); const n = await ev("(document.getElementById('boot-note')||{innerText:''}).innerText.replace(/\\s+/g,' ')").catch(() => note); if (n !== note && (i % 10 === 0 || !n)) { note = n; say(`  ${((Date.now() - t0) / 1000).toFixed(0)} s: ${n || 'no note any more'}`); } if (!n && await ev('!!(window.__probe&&__probe.ready())').catch(() => false)) break; if (i > 700) throw new Error('the start page did not open'); }
+    say(`${LOCAL ? swapped + ' files of the new version; ' : ''}start page after ${Math.round((Date.now() - t0) / 1000)} s`); await ev(process.env.FIGHT ? '__probe.fight()' : '__probe.enter()'); await wait(+process.env.SETTLE || (process.env.REAL ? 300 : 9000));
   };
   // TRIALS="-,LS,LSG" = one start of the game for each; without it, one long look at the game as it is
   const print = "(k,v)=>__say(k+': '+(v&&v.pass?v.total+' lost '+v.lost+'\\n  '+v.pass.join('\\n  ')+'\\n  --\\n  '+v.thing.join('\\n  '):JSON.stringify(v)))";
