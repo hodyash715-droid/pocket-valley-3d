@@ -244,6 +244,23 @@ function grant(from: number, to: number, most: number, list: Wish[]): void {
 export interface FightLight { position: THREE.Vector3; intensity: number }
 const overFight: StandingLamp = { lamp: { x: 0, y: 0, z: 0, light: [1, 1, 1], reach: 100 }, bright: 1, walls: [] };
 
+/** Goes through the drawing of every body, near and far, without lamps and without keeping anything (see warmUp.ts). */
+export function rehearseLampShadows(renderer: THREE.WebGLRenderer): void {
+  const before = renderer.getRenderTarget();
+  renderer.setRenderTarget(target);
+  for (const caster of casters.values()) {
+    room.children = [caster.root];
+    for (const close of [false, true]) {
+      caster.simple?.(true, close);
+      renderer.render(room, lens);
+      caster.simple?.(false);
+    }
+  }
+  room.children = [];
+  renderer.render(room, lens);
+  renderer.setRenderTarget(before);
+}
+
 /** Every frame before the picture is drawn. */
 export function castLampShadows(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, lamps: readonly StandingLamp[], focus: { x: number; z: number }, fight: FightLight | null, elapsed: number): void {
   const most = getQualitySettings().lampShadows;

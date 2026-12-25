@@ -286,6 +286,28 @@ export function whenCreatureDetail(speciesId: string, capMs: number): Promise<vo
   return Promise.race([requestHighDetail(highDetailName(speciesId)), new Promise<void>((done) => setTimeout(done, capMs))]);
 }
 
+/** The creature `creatureSamples` needs in detail. */
+export const DETAIL_SAMPLE = 'pebblor';
+
+/**
+ * Computers: one thing in every kind of surface that creatures wear. The detailed ones are fetched one by one during
+ * play, so their picture programs are made ready with these before the first of them walks in.
+ */
+export function creatureSamples(): THREE.Object3D[] {
+  const shining = (name: string, baked: boolean): THREE.Object3D => {
+    const model = instantiateModel(name);
+    model.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (mesh.isMesh) mesh.material = makeLivingMaterial(mesh.material as THREE.MeshStandardMaterial, { family: 'crystal', skin: { ...creatureSkin(asset, 'water', 1), unit: 1 }, baked });
+    });
+    return model;
+  };
+  const asset = LOOKS[DETAIL_SAMPLE].asset;
+  const samples = [createCreatureModel(DETAIL_SAMPLE).group, shining(asset, false)];
+  if (hasModelAsset(`hd-${asset}`)) samples.push(shining(`hd-${asset}`, true));
+  return samples;
+}
+
 /** True when a creature built with its plain model could now be rebuilt in high detail. */
 export function creatureUpgradeReady(handle: CreatureModelHandle): boolean {
   return REALISTIC && !handle.group.userData.highDetail && hasModelAsset(highDetailName(handle.speciesId));

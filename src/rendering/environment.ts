@@ -119,9 +119,35 @@ export interface DynamicSkyEnvironment {
 
 /** The parts of three's reflection maker that soften the finished map, sharp to blurred. */
 interface Softener {
+  _cubeSize: number;
+  _sceneToCubeUV(scene: THREE.Scene, near: number, far: number, map: THREE.WebGLRenderTarget): void;
   _applyPMREM(map: THREE.WebGLRenderTarget): void;
   _blur(map: THREE.WebGLRenderTarget, from: number, to: number, sigma: number, axis: THREE.Vector3): void;
   _halfBlur(from: THREE.WebGLRenderTarget, into: THREE.WebGLRenderTarget, lodIn: number, lodOut: number, sigma: number, way: string, axis: THREE.Vector3): void;
+}
+
+/**
+ * The six sides of the sky, as three paints them, but without the plain box it lays behind them: the box is hidden
+ * completely, and three builds its program anew for every map and throws it away again.
+ */
+function paintSides(renderer: THREE.WebGLRenderer, side: number, sky: THREE.Scene, near: number, far: number, map: THREE.WebGLRenderTarget): void {
+  const eye = new THREE.PerspectiveCamera(90, 1, near, far);
+  const { autoClear, toneMapping } = renderer;
+  renderer.autoClear = false;
+  renderer.toneMapping = THREE.NoToneMapping;
+  for (let i = 0; i < 6; i++) {
+    const axis = i % 3;
+    const up = i === 1 ? -1 : 1;
+    const ahead = i < 3 ? 1 : -1;
+    eye.up.set(0, axis === 1 ? 0 : up, axis === 1 ? up : 0);
+    eye.lookAt(axis === 0 ? ahead : 0, axis === 1 ? ahead : 0, axis === 2 ? ahead : 0);
+    map.viewport.set(axis * side, i > 2 ? side : 0, side, side);
+    map.scissor.copy(map.viewport);
+    renderer.setRenderTarget(map);
+    renderer.render(sky, eye);
+  }
+  renderer.toneMapping = toneMapping;
+  renderer.autoClear = autoClear;
 }
 
 /** What `_applyPMREM` does in one go, cut into its single drawings. */
@@ -170,6 +196,7 @@ export function createDynamicSkyEnvironment(renderer: THREE.WebGLRenderer): Dyna
   const skyMat = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
+    depthTest: false,
     uniforms,
     vertexShader: /* glsl */ `
       varying vec3 vDir;
@@ -212,6 +239,7 @@ export function createDynamicSkyEnvironment(renderer: THREE.WebGLRenderer): Dyna
   /** What is left to do for the next map: it is softened step by step, one a picture, so that no picture has to wait. */
   let steps: (() => void)[] = [];
   const softener = pmrem as unknown as Softener;
+  softener._sceneToCubeUV = (scene, near, far, map) => paintSides(renderer, softener._cubeSize, scene, near, far, map);
   const softenAtOnce = softener._applyPMREM.bind(pmrem);
   const bake = (atOnce: boolean): void => {
     softener._applyPMREM = atOnce ? softenAtOnce : (map) => void (steps = softening(renderer, softener, map));

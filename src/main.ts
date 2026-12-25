@@ -17,6 +17,7 @@ import { loadCreatureHides } from './rendering/creatureSkin';
 import { createWaterMirror, setWaterEnvironment, setWaterRain } from './rendering/realisticWater';
 import { startApp } from './app/install';
 import { modelsAndVfx } from './models';
+import { creatureSamples, DETAIL_SAMPLE, whenCreatureDetail } from './models/creatures';
 import { createDynamicSkyEnvironment, createSunlitEnvironmentMap } from './rendering/environment';
 import { REALISTIC, getQualityLevel, getQualitySettings, isQualityManual, lowerQualityLevel, onQualityChange, rememberRatio, setDrawScale, setQualityLevel, settledRatio } from './rendering/quality';
 import { lensEvents } from './rendering/battleLens';
@@ -1356,7 +1357,7 @@ async function initGame(): Promise<void> {
   if (REALISTIC) {
     const { x, z } = overworld.getPlayerPosition();
     const from = performance.now();
-    await warmUpWorld(renderer, overworld.scene, overworld.camera, new THREE.Vector3(x, 0, z), [() => moment(performance.now()), () => postFx.asInFight(drawPicture), drawPicture], (ready, of) => {
+    await warmUpWorld(renderer, overworld.scene, overworld.camera, new THREE.Vector3(x, 0, z), creatureSamples(), [() => moment(performance.now()), () => overworld.rehearseFrame?.(renderer), () => postFx.asInFight(drawPicture), drawPicture], (ready, of) => {
       if (performance.now() - from < 2500) return;
       bootNote.innerHTML = `<div>Preparing the valley for your graphics card<small>${Math.round((ready / of) * 100)}% · only the first visit takes this long</small></div>`;
     });
@@ -1373,7 +1374,7 @@ const bootNote = document.createElement('div');
 bootNote.id = 'boot-note';
 bootNote.textContent = 'Loading Pocket Valley...';
 document.body.appendChild(bootNote);
-Promise.all([loadModelLibrary(), loadPbrSurfaces(), loadBackdrop(), loadTrees(), loadTownPhotos(), loadCloudPhotos(), loadCreatureHides(), loadHero()])
+Promise.all([loadModelLibrary(), loadPbrSurfaces(), loadBackdrop(), loadTrees(), loadTownPhotos(), loadCloudPhotos(), loadCreatureHides(), loadHero(), whenCreatureDetail(DETAIL_SAMPLE, 9000)])
   .then(async () => {
     if (!REALISTIC) bootNote.remove();
     await initGame();

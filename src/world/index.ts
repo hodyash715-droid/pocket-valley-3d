@@ -47,6 +47,7 @@ import { lampHalos } from './town/halos';
 import { townLight } from './town/surfaces';
 import { createDuel } from './duel';
 import { stage } from '../models/people/person';
+import { rehearseLampShadows } from '../rendering/lampShadow';
 import { bakeNightLight, setNightLight, shadeNightLight, showNightLight, type NightLamp } from '../rendering/nightLight';
 import { aimSightline } from '../rendering/sightline';
 import { isTouchDevice, STICK_RUN, touchStick } from '../input/touch';
@@ -2404,6 +2405,11 @@ export function createOverworld(
       soundsAround.rightX = eye[0] / flat;
       soundsAround.rightZ = eye[2] / flat;
       return soundsAround;
+    },
+
+    rehearseFrame(renderer: THREE.WebGLRenderer): void {
+      shelter?.rehearse(renderer, scene);
+      rehearseLampShadows(renderer);
     },
 
     prepareFrame(renderer: THREE.WebGLRenderer, elapsed: number): void {

@@ -142,6 +142,8 @@ export interface OverworldController {
   /** Computers: what there is to hear where the player stands, and which way is right in the picture. */
   readonly soundsAround: { scene: Soundscape; x: number; z: number; rightX: number; rightZ: number } | null;
   prepareFrame?(renderer: THREE.WebGLRenderer, elapsed: number): void;
+  /** Computers: goes through what is only drawn in the rain and by lamplight. */
+  rehearseFrame?(renderer: THREE.WebGLRenderer): void;
   resize(width: number, height: number): void;
   dispose(): void;
 }

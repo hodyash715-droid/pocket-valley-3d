@@ -242,6 +242,16 @@ interface LivingOptions {
   coat?: number;
 }
 
+let flat: THREE.DataTexture | null = null;
+/** A normal map that changes nothing. */
+function flatMap(): THREE.DataTexture {
+  if (!flat) {
+    flat = new THREE.DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1);
+    flat.needsUpdate = true;
+  }
+  return flat;
+}
+
 /** Turn a model's standard material into its realistic living version (computers only). */
 export function makeLivingMaterial(src: THREE.MeshStandardMaterial, opts: LivingOptions): THREE.MeshPhysicalMaterial {
   const f = FAMILIES[opts.family];
@@ -253,7 +263,10 @@ export function makeLivingMaterial(src: THREE.MeshStandardMaterial, opts: Living
   mat.metalness = 0;
   // a baked roughness map already holds the surface's own shine
   mat.roughness = baked ? 1 : hair ? FAMILIES.fur.rough : f.rough;
-  mat.sheen = hair ? 0 : f.sheen; // hair is drawn many times over: only what shows
+  // a trace of sheen on everything and a flat map where a rebuilt model has none: that way all of them share one picture
+  // program, and the graphics card need not build another in the middle of play when a new kind walks in
+  mat.sheen = hair ? 0 : Math.max(0.001, f.sheen); // hair is drawn many times over: only what shows
+  if (baked && !mat.normalMap) mat.normalMap = flatMap();
   mat.sheenRoughness = f.sheenRough;
   mat.sheenColor.setRGB(1, 1, 1);
   // a hair of clear coat keeps the coat path compiled so eyes can be glossy on any creature

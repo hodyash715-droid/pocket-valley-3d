@@ -96,19 +96,19 @@ const late: THREE.Object3D[] = [];
  * ordered: shadows, the mirror in the water, every trip over the whole screen.
  */
 export function rehearse(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, picture: () => void): void {
-  const asked: { o: THREE.Object3D; m: THREE.Material; world: boolean; screen: boolean; shadow: Record<string, unknown> | null }[] = [];
+  const asked: { o: THREE.Object3D; m: THREE.Material; eye: THREE.Camera; place: THREE.Scene; screen: boolean; shadow: Record<string, unknown> | null }[] = [];
   const seen = new Set<string>();
   const draw = renderer.renderBufferDirect;
   rehearsing = true;
-  renderer.renderBufferDirect = (_camera, from, _geometry, m, o) => {
+  renderer.renderBufferDirect = (eye, from, _geometry, m, o) => {
     const inShadow = (from as THREE.Scene | null) === null;
     const shadow = inShadow ? Object.fromEntries(SHADOW_KEYS.map((k) => [k, (m as unknown as Record<string, unknown>)[k]])) : null;
-    const world = inShadow || (from as THREE.Scene).isScene === true;
+    const place = inShadow ? scene : (from as THREE.Scene).isScene ? (from as THREE.Scene) : empty;
     const screen = renderer.getRenderTarget() === null;
-    const key = `${m.uuid} ${flavour(o as Drawn)} ${world} ${screen} ${shadow ? `${!!shadow.map} ${!!shadow.alphaMap} ${(shadow.alphaTest as number) > 0} ${shadow.side}` : ''}`;
+    const key = `${m.uuid} ${flavour(o as Drawn)} ${place.id} ${eye.layers.mask} ${screen} ${shadow ? `${!!shadow.map} ${!!shadow.alphaMap} ${(shadow.alphaTest as number) > 0} ${shadow.side}` : ''}`;
     if (seen.has(key)) return;
     seen.add(key);
-    asked.push({ o, m, world, screen, shadow });
+    asked.push({ o, m, eye: inShadow ? camera : eye, place, screen, shadow });
   };
   try {
     picture();
@@ -118,13 +118,13 @@ export function rehearse(renderer: THREE.WebGLRenderer, scene: THREE.Scene, came
   }
   const before = renderer.getRenderTarget();
   const { fog } = scene;
-  for (const { o, m, world, screen, shadow } of asked) {
+  for (const { o, m, eye, place, screen, shadow } of asked) {
     if (shadow) Object.assign(m, shadow);
     scene.fog = shadow ? null : fog; // shadows know nothing of the haze
     const one = Object.create(o, { material: { value: m } }) as THREE.Object3D;
     const list = { traverse: (visit: (o: THREE.Object3D) => void) => visit(one), traverseVisible: () => {} } as unknown as THREE.Object3D;
     renderer.setRenderTarget(screen ? null : nowhere);
-    renderer.compile(list, camera, world ? scene : empty);
+    renderer.compile(list, eye, place);
   }
   scene.fog = fog;
   renderer.setRenderTarget(before);
@@ -160,17 +160,21 @@ function distanceFrom(place: THREE.Vector3, o: Drawn): number {
 
 /**
  * Behind the loading note: every surface in the world, seen or not. Resolves when the card has all that stand around
- * the player, and what the given pictures need besides; `tell` hears how many of those are ready.
+ * the player, and what the samples (things that will join later) and the given pictures need besides; `tell` hears how
+ * many of those are ready.
  */
 export function warmUpWorld(
   renderer: THREE.WebGLRenderer,
   scene: THREE.Scene,
   camera: THREE.Camera,
   player: THREE.Vector3,
+  samples: THREE.Object3D[],
   pictures: (() => void)[],
   tell: (ready: number, of: number) => void,
 ): Promise<void> {
   const drawn: Drawn[] = [];
+  const joining: Drawn[] = [];
+  for (const s of samples) s.traverse((o) => void ((o as Drawn).material && joining.push(o as Drawn)));
   /** A surface shared by near and far things counts as near for all of them. */
   const away = new Map<THREE.Material, number>();
   scene.updateMatrixWorld();
@@ -185,7 +189,7 @@ export function warmUpWorld(
   const border = things.findIndex((t) => t.away > AROUND);
   const near = border < 0 ? things.length : border;
   const programs = (renderer.info.programs ?? []) as unknown as Program[];
-  order(renderer, scene, camera, things.slice(0, near).map((t) => t.o));
+  order(renderer, scene, camera, [...joining, ...things.slice(0, near).map((t) => t.o)]);
   for (const picture of pictures) rehearse(renderer, scene, camera, picture);
   const needed = [...programs];
   const started = performance.now();

@@ -18,6 +18,8 @@ export interface Shelter {
   /** x, z of its middle, 1 / metres across, height its zero stands for. A plain object, shared by the shaders. */
   place: { x: number; y: number; z: number; w: number };
   update(renderer: THREE.WebGLRenderer, scene: THREE.Scene, at: { x: number; y: number; z: number }): void;
+  /** Goes through the drawing without keeping anything of it (see rendering/warmUp.ts). */
+  rehearse(renderer: THREE.WebGLRenderer, scene: THREE.Scene): void;
   /** How much of a roof is over somebody who stands here: 0 = open sky, 1 = a low roof all round. */
   over(x: number, y: number, z: number): number;
   dispose(): void;
@@ -81,6 +83,26 @@ export function createShelter(): Shelter {
       for (const c of o.children) visit(c);
     };
     visit(scene);
+    // they light nothing here, but three.js counts the lamps of the last drawing when it makes the next shadows, and
+    // would build the programs for those anew if there had been none
+    scene.traverse((o) => void ((o as THREE.Light).isLight && o.layers.enable(LAYER)));
+  };
+
+  const draw = (renderer: THREE.WebGLRenderer, scene: THREE.Scene): void => {
+    const before = { target: renderer.getRenderTarget(), auto: renderer.shadowMap.autoUpdate, over: scene.overrideMaterial, back: scene.background, alpha: renderer.getClearAlpha() };
+    renderer.getClearColor(clear);
+    renderer.shadowMap.autoUpdate = false;
+    scene.overrideMaterial = height;
+    scene.background = null;
+    renderer.setRenderTarget(target);
+    renderer.setClearColor(0x000000, 1);
+    renderer.clear();
+    renderer.render(scene, eye);
+    renderer.setRenderTarget(before.target);
+    renderer.setClearColor(clear, before.alpha);
+    renderer.shadowMap.autoUpdate = before.auto;
+    scene.overrideMaterial = before.over;
+    scene.background = before.back;
   };
 
   return {
@@ -100,21 +122,12 @@ export function createShelter(): Shelter {
       eye.position.set(place.x, at.y + ABOVE, place.y);
       eye.lookAt(place.x, at.y, place.y);
       eye.updateMatrixWorld(true);
-      const before = { target: renderer.getRenderTarget(), auto: renderer.shadowMap.autoUpdate, over: scene.overrideMaterial, back: scene.background, alpha: renderer.getClearAlpha() };
-      renderer.getClearColor(clear);
-      renderer.shadowMap.autoUpdate = false;
-      scene.overrideMaterial = height;
-      scene.background = null;
-      renderer.setRenderTarget(target);
-      renderer.setClearColor(0x000000, 1);
-      renderer.clear();
-      renderer.render(scene, eye);
-      renderer.setRenderTarget(before.target);
-      renderer.setClearColor(clear, before.alpha);
-      renderer.shadowMap.autoUpdate = before.auto;
-      scene.overrideMaterial = before.over;
-      scene.background = before.back;
+      draw(renderer, scene);
       read(renderer);
+    },
+    rehearse(renderer, scene) {
+      mark(scene);
+      draw(renderer, scene);
     },
     over(x, y, z) {
       if (!known) return 0;
