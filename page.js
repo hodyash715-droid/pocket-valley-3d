@@ -28,6 +28,21 @@
   if (TRY) { const g = WebGL2RenderingContext.prototype, o = g.shaderSource; g.shaderSource = function (sh, src) { return o.call(this, sh, /RE_Direct/.test(src) ? edit(src) : src); }; }
   // A = photos on slanted ground looked up at most 4 times, a = at most 2 (the game asks for 8)
   if (/[Aa]/.test(TRY)) { const g = WebGL2RenderingContext.prototype, o = g.texParameterf, most = TRY.includes('a') ? 2 : 4; g.texParameterf = function (t, n, v) { if (n === 0x84fe && v > most) { mark('A photos looked up at most ' + most); v = most; } return o.call(this, t, n, v); }; }
+  // every picture program the game builds: when, and what it is made of
+  P.built = []; { const g = WebGL2RenderingContext.prototype, src = new Map(), on = new Map(), so = g.shaderSource, at = g.attachShader, li = g.linkProgram;
+    g.shaderSource = function (sh, text) { src.set(sh, [this.getShaderParameter(sh, this.SHADER_TYPE), text]); return so.call(this, sh, text); };
+    g.attachShader = function (p, sh) { if (!on.has(p)) on.set(p, []); on.get(p).push(sh); return at.call(this, p, sh); };
+    g.linkProgram = function (p) { if (!P.quiet) P.built.push({ t: performance.now(), parts: (on.get(p) || []).map((sh) => src.get(sh)) }); return li.call(this, p); }; }
+  const title = (b) => { const f = b.parts.find((x) => x[0] === 0x8b30)?.[1] || '', n = f.match(/#define SHADER_NAME (\S+)/)?.[1] || '', y = f.match(/#define SHADER_TYPE (\S+)/)?.[1] || ''; return (n || y) + ' ' + (f.length / 1000).toFixed(0) + 'k' + (/#define GLOW/.test(f) ? ' glow' : '') + (/#define SMOOTH/.test(f) ? ' smooth' : ''); };
+  // how long the card's own compiler needs for each of them, one after the other, in a fresh context and with a twist that no cache knows
+  P.compile = async (say) => {
+    P.quiet = true; hook = () => {}; await wait(300); /* the game stands still meanwhile */ const g = document.createElement('canvas').getContext('webgl2'); for (const x of P.R.getContext().getSupportedExtensions()) g.getExtension(x);
+    const list = [], seen = new Set(); for (const b of P.built) { const k = b.parts.map((x) => x[1]).join('|'); if (b.parts.length === 2 && !seen.has(k)) { seen.add(k); list.push(b); } }
+    const end = performance.now() + 150000, out = [], mark = '\nfloat only' + Math.floor(Math.random() * 1e9) + '() { return ' + Math.random().toFixed(7) + '; }\n'; let sum = 0;
+    for (const b of list) { if (performance.now() > end) break; const p = g.createProgram(), t = performance.now();
+      for (const [type, text] of b.parts) { const s = g.createShader(type); g.shaderSource(s, text + mark); g.compileShader(s); g.attachShader(p, s); } g.linkProgram(p); const ok = g.getProgramParameter(p, g.LINK_STATUS), ms = performance.now() - t; sum += ms; out.push([ms, title(b) + (ok ? '' : ' FAILED')]); g.deleteProgram(p); await wait(0); }
+    out.sort((x, y) => y[0] - x[0]); say('programs built', { inGame: P.built.length, different: list.length, compiled: out.length, seconds: +(sum / 1000).toFixed(1), middle: +(out[out.length >> 1]?.[0] || 0).toFixed(0), slowest: out.slice(0, 14).map(([m, n]) => Math.round(m) + ' ms ' + n) }); P.quiet = false;
+  };
   const raf = window.requestAnimationFrame.bind(window);
   let hook = null;
   window.requestAnimationFrame = (f) => raf((t) => { if (hook) hook(f, t); else f(t); });
@@ -104,12 +119,12 @@
   P.fight = () => [...document.querySelectorAll('button')].find((x) => /PRACTICE/.test(x.textContent)).click();
   // as a player sees it: ten seconds at a time, with the game's own meter (F8) read at the end of each
   P.real = async (say, rounds = 7) => {
-    const c = P.card(); say('card', c); window.dispatchEvent(new KeyboardEvent('keydown', { code: 'F8', key: 'F8', bubbles: true })); dpr = 0;
+    const c = P.card(); say('card', c); say('programs before this', P.built.length); window.dispatchEvent(new KeyboardEvent('keydown', { code: 'F8', key: 'F8', bubbles: true })); dpr = 0;
     for (let k = 0; k < rounds; k++) {
-      const gap = []; let last = 0, stop = false; const see = (t) => { if (last) gap.push(t - last); last = t; if (!stop) raf(see); }; raf(see);
+      const from = performance.now(); const gap = []; let last = 0, stop = false; const see = (t) => { if (last) gap.push(t - last); last = t; if (!stop) raf(see); }; raf(see);
       await wait(10000); stop = true; const b = [...gap].sort((x, y) => x - y), sum = b.reduce((a, x) => a + x, 0);
       const meter = [...document.querySelectorAll('div,span')].map((x) => (x.children.length ? '' : x.textContent)).find((x) => /\d fps/.test(x)) || '';
-      say('seconds ' + k * 10 + ' to ' + (k + 1) * 10, { fps: +((1000 * b.length) / sum).toFixed(1), middle: +b[b.length >> 1].toFixed(1), slowest5: +b[Math.floor(b.length * 0.95)].toFixed(1), worst: +b[b.length - 1].toFixed(0), meter, ratio: P.R.getPixelRatio(), draw: localStorage.getItem('pv-draw') });
+      say('seconds ' + k * 10 + ' to ' + (k + 1) * 10, { fps: +((1000 * b.length) / sum).toFixed(1), middle: +b[b.length >> 1].toFixed(1), slowest5: +b[Math.floor(b.length * 0.95)].toFixed(1), worst: +b[b.length - 1].toFixed(0), meter, ratio: P.R.getPixelRatio(), draw: localStorage.getItem('pv-draw'), built: P.built.filter((b) => b.t >= from).map(title) });
     }
   };
   P.card = () => { init(); const d = gl.getExtension('WEBGL_debug_renderer_info'); return { card: gl.getParameter(d ? d.UNMASKED_RENDERER_WEBGL : gl.RENDERER), timer: !!ext, window: innerWidth + 'x' + innerHeight, dpr: realDpr, ratio: P.R.getPixelRatio(), cores: navigator.hardwareConcurrency, mem: navigator.deviceMemory, attrs: JSON.stringify(gl.getContextAttributes()) }; };

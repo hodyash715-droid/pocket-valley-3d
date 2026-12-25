@@ -2,7 +2,7 @@
 import { spawn } from 'node:child_process'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url)), [chrome, out, url = 'https://hodyash715-droid.github.io/pocket-valley-3d/', ...more] = process.argv.slice(2);
 const profile = path.join(out, 'profile'); fs.mkdirSync(profile, { recursive: true });
-const PORT = 9377, wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const PORT = +process.env.PORT || 9377, wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const app = spawn(chrome, [`--user-data-dir=${profile}`, `--remote-debugging-port=${PORT}`, '--no-first-run', '--no-default-browser-check', '--mute-audio', ...(process.env.REAL ? [] : ['--disable-frame-rate-limit', '--disable-gpu-vsync']), '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--window-size=1920,1160', '--window-position=0,0', ...more, 'about:blank'], { stdio: 'ignore' });
 const log = fs.createWriteStream(path.join(out, 'result.txt'), { flags: 'a' }), say = (s) => { console.log(s); log.write(s + '\n'); };
 let ws, id = 0, bad = 0, swapped = 0; const open = new Map();
@@ -30,7 +30,8 @@ try {
   // TRIALS="-,LS,LSG" = one start of the game for each; without it, one long look at the game as it is
   const print = "(k,v)=>__say(k+': '+(v&&v.pass?v.total+' lost '+v.lost+'\\n  '+v.pass.join('\\n  ')+'\\n  --\\n  '+v.thing.join('\\n  '):JSON.stringify(v)))";
   if (process.env.TRIALS) for (const t of process.env.TRIALS.split(',')) { await enter(t === '-' ? '' : t); await ev(process.env.ONLY || `__probe.trial(${print})`); }
-  else if (process.env.REAL) { await enter(''); await ev(`__probe.real(${print})`); }
+  else if (process.env.REAL) { await enter(''); await ev(`__probe.real(${print}, ${+process.env.REAL > 1 ? +process.env.REAL : 7})`); if (process.env.COMPILE) await ev(`__probe.compile(${print})`); }
+  else if (process.env.COMPILE) for (const t of process.env.COMPILE.split(',')) { await enter(/^[A-Za-z]+$/.test(t) ? t : ''); say('COMPILE ' + t); await ev(`__probe.compile(${print})`); }
   else if (process.env.COMPARE) { await enter(''); await ev(`__probe.compare(${print})`); }
   else { await enter(''); await ev(process.env.ONLY || `__probe.all(${print})`); }
   const pic = await send('Page.captureScreenshot', { format: 'jpeg', quality: 80 }); fs.writeFileSync(path.join(out, 'picture.jpg'), Buffer.from(pic.data, 'base64'));
