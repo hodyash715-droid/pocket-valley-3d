@@ -69,49 +69,49 @@ const DECLARE = /* glsl */ `
     }
     return sum / all;
   }
-  // the ray from a wet spot through the last picture; a = how sure it is
+  // the ray from a wet spot through the last picture; a = how sure it is. One loop after the other and one look at the
+  // streaks in the end: loops inside loops take Windows seconds to build
   vec4 wetMirror( vec3 from, vec3 dir, float rough ) {
     float jitter = wxHash( gl_FragCoord.xy + uWeather.w );
-    float t = 0.12 + 0.18 * jitter, back = 0.0;
-    vec4 found = vec4( 0.0 );
+    float t = 0.12 + 0.18 * jitter, back = 0.0, sure = 0.0, lod = 0.0;
+    vec2 at = vec2( 0.0 );
+    bool hit = false;
     // stones blur what they mirror: longer strides will do
     bool stones = rough > 0.02;
-    for ( int i = 0; i < 18; i ++ ) {
-      if ( stones && i > 10 ) break;
+    int strides = stones ? 11 : 18, closer = stones ? 2 : 4;
+    for ( int i = 0; i < strides; i ++ ) {
       vec4 c = uWeatherView * vec4( from + dir * t, 1.0 );
       vec2 uv = c.xy / c.w * 0.5 + 0.5;
       if ( c.w < 0.05 || uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0 ) break;
       float gap = c.w - texture2DLodEXT( uWeatherMirror[ 0 ], uv, 0.0 ).a;
-      if ( gap > 0.02 && gap < 0.35 + t * 0.32 ) {
-        // closer in, between the last free step and this one
-        float a = back, b = t;
-        for ( int k = 0; k < 4; k ++ ) {
-          if ( stones && k > 1 ) break;
-          float m = ( a + b ) * 0.5;
-          vec4 q = uWeatherView * vec4( from + dir * m, 1.0 );
-          if ( q.w > texture2DLodEXT( uWeatherMirror[ 0 ], q.xy / q.w * 0.5 + 0.5, 0.0 ).a + 0.02 ) b = m; else a = m;
-        }
-        c = uWeatherView * vec4( from + dir * b, 1.0 );
-        uv = c.xy / c.w * 0.5 + 0.5;
-        vec2 rim = smoothstep( vec2( 0.0 ), vec2( 0.07 ), uv ) * smoothstep( vec2( 0.0 ), vec2( 0.07 ), 1.0 - uv );
-        // rough stones smear what they mirror, the more the farther away it is
-        float lod = clamp( log2( 1.0 + rough * b * uWeatherSize.y / max( c.w, 0.5 ) * 0.55 ), 0.0, 5.0 );
-        found = vec4( wetStreak( uv, max( lod, rough * 9.0 ), rough > 0.02 ? 0.02 + rough * 0.17 : 0.0 ), rim.x * rim.y );
-        break;
-      }
+      hit = gap > 0.02 && gap < 0.35 + t * 0.32;
+      if ( hit ) break;
       back = t;
       t *= stones ? 1.66 : 1.42;
     }
-    if ( found.a == 0.0 ) {
+    if ( hit ) {
+      // closer in, between the last free step and this one
+      for ( int k = 0; k < closer; k ++ ) {
+        float m = ( back + t ) * 0.5;
+        vec4 q = uWeatherView * vec4( from + dir * m, 1.0 );
+        if ( q.w > texture2DLodEXT( uWeatherMirror[ 0 ], q.xy / q.w * 0.5 + 0.5, 0.0 ).a + 0.02 ) t = m; else back = m;
+      }
+      vec4 c = uWeatherView * vec4( from + dir * t, 1.0 );
+      at = c.xy / c.w * 0.5 + 0.5;
+      vec2 rim = smoothstep( vec2( 0.0 ), vec2( 0.07 ), at ) * smoothstep( vec2( 0.0 ), vec2( 0.07 ), 1.0 - at );
+      // rough stones smear what they mirror, the more the farther away it is
+      lod = max( clamp( log2( 1.0 + rough * t * uWeatherSize.y / max( c.w, 0.5 ) * 0.55 ), 0.0, 5.0 ), rough * 9.0 );
+      sure = rim.x * rim.y;
+    }
+    if ( sure == 0.0 ) {
       // nothing in the way: the clouds themselves, where the last picture shows them
       vec4 c = uWeatherView * vec4( from + dir * 420.0, 1.0 );
-      vec2 uv = c.xy / max( c.w, 0.01 ) * 0.5 + 0.5, rim = smoothstep( vec2( 0.0 ), vec2( 0.12 ), uv ) * smoothstep( vec2( 0.0 ), vec2( 0.12 ), 1.0 - uv );
-      if ( c.w > 1.0 && rim.x * rim.y > 0.0 ) {
-        vec4 there = texture2DLodEXT( uWeatherMirror[ 0 ], uv, 1.0 + rough * 8.0 );
-        found = vec4( wetStreak( uv, 1.0 + rough * 8.0, rough > 0.02 ? 0.02 + rough * 0.17 : 0.0 ), rim.x * rim.y * smoothstep( 40.0, 90.0, there.a ) );
-      }
+      at = c.xy / max( c.w, 0.01 ) * 0.5 + 0.5;
+      lod = 1.0 + rough * 8.0;
+      vec2 rim = smoothstep( vec2( 0.0 ), vec2( 0.12 ), at ) * smoothstep( vec2( 0.0 ), vec2( 0.12 ), 1.0 - at );
+      if ( c.w > 1.0 && rim.x * rim.y > 0.0 ) sure = rim.x * rim.y * smoothstep( 40.0, 90.0, texture2DLodEXT( uWeatherMirror[ 0 ], at, lod ).a );
     }
-    return found;
+    return sure > 0.0 ? vec4( wetStreak( at, lod, stones ? 0.02 + rough * 0.17 : 0.0 ), sure ) : vec4( 0.0 );
   }
 #endif
 `;

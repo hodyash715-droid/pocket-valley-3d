@@ -49,52 +49,97 @@ export function installNightLight(): void {
   uniform sampler2D uNightMaps[ 3 ];
 ${LAMP_SHADE_GLSL}#endif
 `;
-  // the light over a fight is one of three's own; `fightLit` = how much of it gets past the bodies. Worked out once
-  // and handed to that light, not once for every light three knows: Windows builds each copy into each program.
-  THREE.ShaderChunk.lights_fragment_begin = `
-#ifdef NIGHT_LIGHT
-  float fightLit = 1.0, fightPast = 1.0;
-#endif
-${THREE.ShaderChunk.lights_fragment_begin.replace('PointLight pointLight;', `$&
-	#ifdef NIGHT_LIGHT
-	if ( uNight.w > 0.0 ) fightPast = fightShade( uNightMaps[ 2 ], cameraPosition + geometryPosition * mat3( viewMatrix ), uNight.w );
-	#endif`).replace('getPointLightInfo( pointLight, geometryPosition, directLight );', `$&
-		#ifdef NIGHT_LIGHT
-		if ( uNight.w > 0.0 && directLight.visible && isFightLight( cameraPosition + pointLight.position * mat3( viewMatrix ) ) ) {
-			directLight.color *= fightPast;
-			fightLit = fightPast;
-		}
-		#endif`)}`;
-  THREE.ShaderChunk.lights_fragment_begin += /* glsl */ `
-#if defined( NIGHT_LIGHT ) && defined( RE_Direct )
+  THREE.ShaderChunk.lights_fragment_begin = oneLightLoop(THREE.ShaderChunk.lights_fragment_begin);
+}
+
+/**
+ * three writes the whole rule of how light meets a surface into the program once for every lamp, and the night light
+ * would be one more: seven times in all, in every one of the game's programs, and Windows needs seconds for each.
+ * Here it stands there once, in one loop over lamps, sun, sky and night light. Everything that has to look at a
+ * picture with soft edges (the sun's shadow) is worked out before the loop.
+ */
+function oneLightLoop(rules: string): string {
+  const cut = (from: string, to: string): [string, string, string] => {
+    const a = rules.indexOf(from), b = rules.indexOf(to, a);
+    if (a < 0 || b < 0) throw new Error('three.js changed: the light rules have to be looked at again');
+    return [rules.slice(0, a), rules.slice(a, b), rules.slice(b)];
+  };
+  const [head, , middle] = cut('#if ( NUM_POINT_LIGHTS > 0 )', '#if ( NUM_SPOT_LIGHTS > 0 )');
+  rules = middle;
+  const [spots, , rest] = cut('#if ( NUM_DIR_LIGHTS > 0 )', '#if ( NUM_RECT_AREA_LIGHTS > 0 )');
+  return head + spots + LIGHT_LOOP + rest;
+}
+
+const LIGHT_LOOP = /* glsl */ `
+#if defined( RE_Direct )
+  float sunPast = 1.0;
+  #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+    if ( receiveShadow ) sunPast = getShadow( directionalShadowMap[ 0 ], directionalLightShadows[ 0 ].shadowMapSize, directionalLightShadows[ 0 ].shadowIntensity, directionalLightShadows[ 0 ].shadowBias, directionalLightShadows[ 0 ].shadowRadius, vDirectionalShadowCoord[ 0 ] );
+  #endif
+  // before the lights
+  int lightCount = NUM_POINT_LIGHTS + NUM_DIR_LIGHTS;
+  #ifdef NIGHT_LIGHT
+  mat3 nightTurn = mat3( viewMatrix );
+  vec3 nightAt = cameraPosition + geometryPosition * nightTurn, nightOut = geometryNormal * nightTurn, nightFalls = vec3( 0.0 ), nightTo = vec3( 0.0, 1.0, 0.0 );
+  float nightTotal = 0.0, nightOpen = 1.0, nightSided = 0.0, fightLit = 1.0;
   if ( uNight.x > 0.0 ) {
-    mat3 nightTurn = mat3( viewMatrix );
-    vec3 nightAt = cameraPosition + geometryPosition * nightTurn;
-    vec3 nightOut = geometryNormal * nightTurn;
     vec2 nightCell = ( nightAt.xz + nightOut.xz * 0.35 - uNightArea.xy ) * uNightArea.zw;
-    vec4 nightSum = texture2D( uNightMaps[ 0 ], nightCell );
+    vec4 nightSum = textureLod( uNightMaps[ 0 ], nightCell, 0.0 );
     if ( nightSum.r + nightSum.b > 0.002 && nightCell.x > 0.0 && nightCell.x < 1.0 ) {
-      vec4 nightWay = texture2D( uNightMaps[ 1 ], nightCell );
+      vec4 nightWay = textureLod( uNightMaps[ 1 ], nightCell, 0.0 );
       float rise = nightWay.z - nightAt.y;
       vec2 lampAt = nightAt.xz + nightWay.xy;
       float fire = sin( uNight.y * 9.0 + lampAt.x * 1.7 ) * sin( uNight.y * 5.3 + lampAt.y * 1.3 ) + 0.5 * sin( uNight.y * 23.0 + lampAt.x + lampAt.y );
-      vec3 falls = nightSum.rgb * uNight.x * ( 1.0 + 0.16 * nightSum.a * fire ) * ( nightWay.w + ${NEAR.toFixed(1)} ) / ( nightWay.w + rise * rise + ${NEAR.toFixed(1)} );
+      nightFalls = nightSum.rgb * uNight.x * ( 1.0 + 0.16 * nightSum.a * fire ) * ( nightWay.w + ${NEAR.toFixed(1)} ) / ( nightWay.w + rise * rise + ${NEAR.toFixed(1)} );
       // 1 = all from one side, 0 = from all round
-      float oneSided = clamp( length( nightWay.xy ) / sqrt( nightWay.w + 0.01 ), 0.0, 1.0 );
-      directLight.direction = normalize( ( viewMatrix * vec4( nightWay.x, rise + 0.05, nightWay.y, 0.0 ) ).xyz );
-      float open = uNight.z > 0.0 ? lampShade( uNightMaps[ 2 ], nightAt, dot( nightSum.rgb, vec3( 0.3, 0.6, 0.1 ) ), uNight.z ) : 1.0;
-      // many lamps round an arena would wash the shadows of the fighters off the ground
-      open *= mix( 1.0, fightLit, 0.6 * max( nightOut.y, 0.0 ) );
-      directLight.color = falls * mix( 0.6, 1.0, oneSided ) * open;
-      directLight.visible = true;
-      RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
-      // what the lit surroundings throw back
-      reflectedLight.indirectDiffuse += falls * ( 0.45 + 0.55 * open ) * ( 0.16 + 0.24 * ( 1.0 - oneSided ) ) * BRDF_Lambert( material.diffuseColor );
+      nightSided = clamp( length( nightWay.xy ) / sqrt( nightWay.w + 0.01 ), 0.0, 1.0 );
+      nightTo = normalize( ( viewMatrix * vec4( nightWay.x, rise + 0.05, nightWay.y, 0.0 ) ).xyz );
+      nightTotal = dot( nightSum.rgb, vec3( 0.3, 0.6, 0.1 ) );
+      lightCount ++;
     }
   }
+  // the light over a fight is one of three's own; fightLit = how much of it gets past the bodies
+  vec2 past = pastBodies( uNightMaps[ 2 ], nightAt, nightTotal, nightTotal > 0.0 ? int( uNight.z ) : 0, int( uNight.w ) );
+  #endif
+  for ( int lightNo = 0; lightNo < lightCount; lightNo ++ ) {
+    #if NUM_POINT_LIGHTS > 0
+    if ( lightNo < NUM_POINT_LIGHTS ) {
+      PointLight pointLight = pointLights[ lightNo ];
+      getPointLightInfo( pointLight, geometryPosition, directLight );
+      #ifdef NIGHT_LIGHT
+      if ( uNight.w > 0.0 && directLight.visible && isFightLight( cameraPosition + pointLight.position * nightTurn ) ) {
+        directLight.color *= past.y;
+        fightLit = past.y;
+      }
+      #endif
+    } else
+    #endif
+    #if NUM_DIR_LIGHTS > 0
+    if ( lightNo < NUM_POINT_LIGHTS + NUM_DIR_LIGHTS ) {
+      DirectionalLight directionalLight = directionalLights[ lightNo - NUM_POINT_LIGHTS ];
+      getDirectionalLightInfo( directionalLight, directLight );
+      if ( lightNo == NUM_POINT_LIGHTS ) directLight.color *= sunPast;
+    } else
+    #endif
+    {
+      #ifdef NIGHT_LIGHT
+      // many lamps round an arena would wash the shadows of the fighters off the ground
+      nightOpen = past.x * mix( 1.0, fightLit, 0.6 * max( nightOut.y, 0.0 ) );
+      directLight.direction = nightTo;
+      directLight.color = nightFalls * mix( 0.6, 1.0, nightSided ) * nightOpen;
+      directLight.visible = true;
+      #endif
+    }
+    // a light that brings nothing to this point (too far, switched off, in full shadow) is not worked out
+    if ( directLight.color.r + directLight.color.g + directLight.color.b > 0.0 ) RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+  }
+  #ifdef NIGHT_LIGHT
+  // what the lit surroundings throw back
+  reflectedLight.indirectDiffuse += nightFalls * ( 0.45 + 0.55 * nightOpen ) * ( 0.16 + 0.24 * ( 1.0 - nightSided ) ) * BRDF_Lambert( material.diffuseColor );
+  #endif
 #endif
+
 `;
-}
 
 /** For drops and flakes in the air: `lampGlow( place )` = the light of the lamps that arrives there. */
 export const LAMP_GLOW_GLSL = /* glsl */ `

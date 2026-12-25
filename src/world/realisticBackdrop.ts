@@ -270,13 +270,7 @@ vec3 landAir(vec3 col, vec3 wp, vec3 air, float far) {
 
 /** Lets the first directional light (the sun or the moon) be shadowed by the landscape. */
 const LIGHTS_WITH_LAND_SUN = (): string =>
-  THREE.ShaderChunk.lights_fragment_begin.replace(
-    'getDirectionalLightInfo( directionalLight, directLight );',
-    `getDirectionalLightInfo( directionalLight, directLight );
-		#if UNROLLED_LOOP_INDEX == 0
-		directLight.color *= landLit;
-		#endif`
-  );
+  THREE.ShaderChunk.lights_fragment_begin.replace('// before the lights', 'sunPast *= landLit;');
 
 const groundFrag = (r: Region): string => /* glsl */ `
 varying vec3 vLandPos;

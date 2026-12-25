@@ -103,42 +103,40 @@ export const LAMP_SHADE_GLSL = /* glsl */ `
     float level = log2( wide * 0.6 );
     float edge = 0.5 - 0.5 * exp2( ceil( level ) ) / ${TILE.toFixed(1)};
     vec2 middle = vec2( mod( number, ${ACROSS.toFixed(1)} ), floor( number / ${ACROSS.toFixed(1)} ) ) + 0.5;
-    vec2 seen = vec2( 0.0 );
-    for ( int k = 0; k < 4; k ++ ) {
-      vec2 o = vec2( k < 2 ? 0.26 : - 0.26, k == 0 || k == 3 ? 0.1 : - 0.1 );
-      o = ( k == 1 || k == 3 ? o.yx : o ) * wide / ${TILE.toFixed(1)};
-      seen += textureLod( bodies, ( middle + clamp( p * 0.5 + o, - edge, edge ) ) / vec2( ${ACROSS.toFixed(1)}, ${DOWN.toFixed(1)} ), level ).rg * 0.25;
-    }
+    // four looks, turned a little against the grid
+    vec2 o = vec2( 0.26, 0.1 ) * wide / ${TILE.toFixed(1)}, turned = vec2( - o.y, o.x ), all = vec2( ${ACROSS.toFixed(1)}, ${DOWN.toFixed(1)} );
+    p *= 0.5;
+    vec2 seen = 0.25 * ( textureLod( bodies, ( middle + clamp( p + o, - edge, edge ) ) / all, level ).rg + textureLod( bodies, ( middle + clamp( p + turned, - edge, edge ) ) / all, level ).rg
+      + textureLod( bodies, ( middle + clamp( p - o, - edge, edge ) ) / all, level ).rg + textureLod( bodies, ( middle + clamp( p - turned, - edge, edge ) ) / all, level ).rg );
     // a body does not darken its own lit side
     return seen.x < 0.004 ? 0.0 : seen.x * smoothstep( 0.08, 0.3, length( d ) - seen.y / seen.x );
   }
-  // what still arrives of the night light; total = brightness of all of it, used = how many bodies
-  float lampShade( sampler2D bodies, vec3 at, float total, float used ) {
-    float lit = 1.0, z;
+  // what still arrives of the lamps (x) and of the light over a fight (y); total = brightness of all lamps here.
+  // One loop for both: Windows takes its time to build it into every program
+  vec2 pastBodies( sampler2D bodies, vec3 at, float total, int lamps, int fight ) {
+    vec2 lit = vec2( 1.0 );
     vec3 d;
-    for ( int i = 0; i < int( used ) * 5; i += 5 ) {
-      if ( ! bodyBetween( i, at, d, z ) ) continue;
-      float shade = bodyShade( bodies, i, d, z );
-      vec2 side = uLampShade[ i + 3 ].xy;
-      float d2 = dot( d.xz, d.xz ), gone = d2 * uLampShade[ i + 4 ].x * uLampShade[ i + 4 ].x, own = max( 0.0, 1.0 - gone * gone );
-      own *= own / ( d2 + ${NEAR.toFixed(1)} );
-      if ( dot( side, side ) > 0.0 ) own *= max( 0.0, dot( d.xz, side ) / sqrt( d2 + 0.05 ) );
-      // a little more is taken away than the lamp gave: the eye expects it
-      lit -= min( 1.0, 1.35 * uLampShade[ i + 2 ].w * own / total ) * shade;
+    float z;
+    for ( int n = 0; n < lamps + fight; n ++ ) {
+      int i = ( n < lamps ? n : n - lamps + ${LAMP_SLOTS} ) * 5;
+      if ( bodyBetween( i, at, d, z ) ) {
+        float shade = bodyShade( bodies, i, d, z ), strength = uLampShade[ i + 2 ].w;
+        if ( n >= lamps ) lit.y *= 1.0 - 0.88 * strength * shade;
+        else {
+          vec2 side = uLampShade[ i + 3 ].xy;
+          float d2 = dot( d.xz, d.xz ), gone = d2 * uLampShade[ i + 4 ].x * uLampShade[ i + 4 ].x, own = max( 0.0, 1.0 - gone * gone );
+          own *= own / ( d2 + ${NEAR.toFixed(1)} );
+          if ( dot( side, side ) > 0.0 ) own *= max( 0.0, dot( d.xz, side ) / sqrt( d2 + 0.05 ) );
+          // a little more is taken away than the lamp gave: the eye expects it
+          lit.x -= min( 1.0, 1.35 * strength * own / total ) * shade;
+        }
+      }
     }
     return max( lit, 0.0 );
   }
-  // the same for the light over a fight
   bool isFightLight( vec3 light ) {
     vec3 d = light - uLampShade[ ${LAMP_SLOTS * 5} ].xyz;
     return dot( d, d ) <= 0.04;
-  }
-  float fightShade( sampler2D bodies, vec3 at, float used ) {
-    float lit = 1.0, z;
-    vec3 d;
-    for ( int i = ${LAMP_SLOTS * 5}; i < ${LAMP_SLOTS * 5} + int( used ) * 5; i += 5 )
-      if ( bodyBetween( i, at, d, z ) ) lit *= 1.0 - 0.88 * uLampShade[ i + 2 ].w * bodyShade( bodies, i, d, z );
-    return lit;
   }
 `;
 

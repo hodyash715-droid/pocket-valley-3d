@@ -4,15 +4,12 @@ import * as THREE from 'three';
  * Computers: the same light for less work. Every lit point of the picture asks each lamp and the sun for their
  * share; most answers are nothing at all, and three works them out in full regardless.
  *
- * - A light that brings nothing to a point (too far, switched off, in full shadow) is not worked out.
  * - The soft edge of the sun's shadow takes sixteen looks at the shadow map. Four at the rim of that patch come
  *   first: when they agree, as they do nearly everywhere, the point is wholly lit or wholly shaded.
  * - The light of the sky is read from a picture of a cube laid flat. three finds the side of the cube and the spot on
  *   it anew for each of the two sizes it mixes, by a tree of questions; here once, by arithmetic. Windows takes its
  *   time to build every question into every program (over two minutes for all of the game's on a laptop).
  */
-const LIT = 'if ( directLight.color.r + directLight.color.g + directLight.color.b > 0.0 )';
-
 const swap = (text: string, from: string, to: string): string => {
   if (!text.includes(from)) throw new Error('three.js changed: the light rules have to be looked at again');
   return text.replace(from, to);
@@ -21,9 +18,6 @@ const swap = (text: string, from: string, to: string): string => {
 /** After every other change to three's light rules, and before the first material is built. */
 export function installLeanLight(): void {
   const chunk = THREE.ShaderChunk;
-  // the loops over the lamps and over the sun and sky; the light of the night map adds itself after them
-  chunk.lights_fragment_begin = chunk.lights_fragment_begin.replace(/\n\t\tRE_Direct\( directLight,/g, `\n\t\t${LIT} RE_Direct( directLight,`);
-
   let shadow = chunk.shadowmap_pars_fragment;
   const from = shadow.indexOf('#elif defined( SHADOWMAP_TYPE_PCF_SOFT )'), to = shadow.indexOf('#elif defined( SHADOWMAP_TYPE_VSM )', from);
   if (from < 0 || to < 0) throw new Error('three.js changed: the shadow rule has to be looked at again');
