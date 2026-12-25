@@ -1,6 +1,7 @@
 // Runs inside the game page before anything else: finds three.js from outside and measures the graphics card.
 (() => {
-  Object.defineProperty(navigator, 'webdriver', { get: () => true }); // the game keeps its resolution fixed
+  // the game keeps its resolution fixed while measuring; with __real it is left to help itself as it does for a player
+  if (!window.__real) Object.defineProperty(navigator, 'webdriver', { get: () => true });
   const P = (window.__probe = { R: null, scenes: [] });
   const hub = new EventTarget();
   hub.addEventListener('observe', (e) => { const o = e.detail; if (o.isScene) P.scenes.push(o); else if (o.renderBufferDirect && !P.R) P.R = o; });
@@ -98,6 +99,17 @@
   P.hide = (re) => { const off = []; P.where().traverse((o) => { if ((o.isMesh || o.isPoints) && o.visible && re.test(nameOf(o))) { off.push([o, o.layers.mask]); o.layers.mask = 0; } }); return () => off.forEach(([o, m]) => (o.layers.mask = m)); };
   P.ready = () => { const b = [...document.querySelectorAll('button')].find((x) => /CONTINUE ADVENTURE/.test(x.textContent) && x.offsetParent); return !!b; };
   P.enter = () => [...document.querySelectorAll('button')].find((x) => /CONTINUE ADVENTURE/.test(x.textContent)).click();
+  P.fight = () => [...document.querySelectorAll('button')].find((x) => /PRACTICE/.test(x.textContent)).click();
+  // as a player sees it: ten seconds at a time, with the game's own meter (F8) read at the end of each
+  P.real = async (say, rounds = 7) => {
+    const c = P.card(); say('card', c); window.dispatchEvent(new KeyboardEvent('keydown', { code: 'F8', key: 'F8', bubbles: true })); dpr = 0;
+    for (let k = 0; k < rounds; k++) {
+      const gap = []; let last = 0, stop = false; const see = (t) => { if (last) gap.push(t - last); last = t; if (!stop) raf(see); }; raf(see);
+      await wait(10000); stop = true; const b = [...gap].sort((x, y) => x - y), sum = b.reduce((a, x) => a + x, 0);
+      const meter = [...document.querySelectorAll('div,span')].map((x) => (x.children.length ? '' : x.textContent)).find((x) => /\d fps/.test(x)) || '';
+      say('seconds ' + k * 10 + ' to ' + (k + 1) * 10, { fps: +((1000 * b.length) / sum).toFixed(1), middle: +b[b.length >> 1].toFixed(1), slowest5: +b[Math.floor(b.length * 0.95)].toFixed(1), worst: +b[b.length - 1].toFixed(0), meter, ratio: P.R.getPixelRatio(), draw: localStorage.getItem('pv-draw') });
+    }
+  };
   P.card = () => { init(); const d = gl.getExtension('WEBGL_debug_renderer_info'); return { card: gl.getParameter(d ? d.UNMASKED_RENDERER_WEBGL : gl.RENDERER), timer: !!ext, window: innerWidth + 'x' + innerHeight, dpr: realDpr, ratio: P.R.getPixelRatio(), cores: navigator.hardwareConcurrency, mem: navigator.deviceMemory, attrs: JSON.stringify(gl.getContextAttributes()) }; };
   P.compare = async (say) => { say('card', P.card()); for (const [l, r] of [['Medium', 0], ['Medium', 0.75], ['Medium', 0.6], ['Low', 0], ['High', 0]]) { await P.level(l, r); await wait(1500); say(l + ' ' + P.R.getPixelRatio(), await P.frames(60)); if (!r) say(l + ' parts', await P.parts()); } };
   P.trial = async (say) => { P.card(); await P.level('Medium', 0); await wait(3000); say('TRY ' + (TRY || 'nothing') + ' ' + JSON.stringify(P.changed), await P.frames(60)); };

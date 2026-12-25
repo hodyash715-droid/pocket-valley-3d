@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process'; import fs from 'node:fs'; import pat
 const here = path.dirname(fileURLToPath(import.meta.url)), [chrome, out, url = 'https://hodyash715-droid.github.io/pocket-valley-3d/', ...more] = process.argv.slice(2);
 const profile = path.join(out, 'profile'); fs.mkdirSync(profile, { recursive: true });
 const PORT = 9377, wait = (ms) => new Promise((r) => setTimeout(r, ms));
-const app = spawn(chrome, [`--user-data-dir=${profile}`, `--remote-debugging-port=${PORT}`, '--no-first-run', '--no-default-browser-check', '--mute-audio', '--disable-frame-rate-limit', '--disable-gpu-vsync', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--window-size=1920,1160', '--window-position=0,0', ...more, 'about:blank'], { stdio: 'ignore' });
+const app = spawn(chrome, [`--user-data-dir=${profile}`, `--remote-debugging-port=${PORT}`, '--no-first-run', '--no-default-browser-check', '--mute-audio', ...(process.env.REAL ? [] : ['--disable-frame-rate-limit', '--disable-gpu-vsync']), '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--window-size=1920,1160', '--window-position=0,0', ...more, 'about:blank'], { stdio: 'ignore' });
 const log = fs.createWriteStream(path.join(out, 'result.txt'), { flags: 'a' }), say = (s) => { console.log(s); log.write(s + '\n'); };
 let ws, id = 0, bad = 0, swapped = 0; const open = new Map();
 const send = (method, params = {}) => new Promise((ok, no) => { const n = ++id; open.set(n, [ok, no]); ws.send(JSON.stringify({ id: n, method, params })); });
@@ -21,15 +21,16 @@ try {
   if (LOCAL) { await send('Network.enable'); await send('Network.setBypassServiceWorker', { bypass: true }); await send('Fetch.enable', { patterns: [{ urlPattern: new URL(url).origin + '/*' }] }); }
   await send('Page.enable'); await send('Runtime.enable'); await send('Runtime.addBinding', { name: '__say' });
   const save = fs.readFileSync(path.join(here, 'save.json'), 'utf8');
-  await send('Page.addScriptToEvaluateOnNewDocument', { source: `try{localStorage.setItem('pocket-valley-3d-save-v1',${JSON.stringify(save)});localStorage.setItem('pv-quality','medium');localStorage.setItem('pv-quality-manual','1');}catch{}\n` + fs.readFileSync(path.join(here, 'page.js'), 'utf8') });
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: `${process.env.REAL ? 'window.__real=1;' : ''}try{localStorage.setItem('pocket-valley-3d-save-v1',${JSON.stringify(save)});localStorage.setItem('pv-quality','medium');localStorage.setItem('pv-quality-manual','1');}catch{}\n` + fs.readFileSync(path.join(here, 'page.js'), 'utf8') });
   const enter = async (letters) => {
     const t0 = Date.now(); await send('Page.navigate', { url: 'about:blank' }); await wait(500); await send('Page.navigate', { url: url + (letters ? '#try=' + letters : '') });
     for (let i = 0; ; i++) { await wait(1000); if (await ev('!!(window.__probe&&__probe.ready())').catch(() => false)) break; if (i > 150) throw new Error('the start page did not open'); }
-    say(`${LOCAL ? swapped + ' files of the new version; ' : ''}start page after ${Math.round((Date.now() - t0) / 1000)} s`); await ev('__probe.enter()'); await wait(+process.env.SETTLE || 9000);
+    say(`${LOCAL ? swapped + ' files of the new version; ' : ''}start page after ${Math.round((Date.now() - t0) / 1000)} s`); await ev(process.env.FIGHT ? '__probe.fight()' : '__probe.enter()'); await wait(+process.env.SETTLE || 9000);
   };
   // TRIALS="-,LS,LSG" = one start of the game for each; without it, one long look at the game as it is
   const print = "(k,v)=>__say(k+': '+(v&&v.pass?v.total+' lost '+v.lost+'\\n  '+v.pass.join('\\n  ')+'\\n  --\\n  '+v.thing.join('\\n  '):JSON.stringify(v)))";
   if (process.env.TRIALS) for (const t of process.env.TRIALS.split(',')) { await enter(t === '-' ? '' : t); await ev(process.env.ONLY || `__probe.trial(${print})`); }
+  else if (process.env.REAL) { await enter(''); await ev(`__probe.real(${print})`); }
   else if (process.env.COMPARE) { await enter(''); await ev(`__probe.compare(${print})`); }
   else { await enter(''); await ev(process.env.ONLY || `__probe.all(${print})`); }
   const pic = await send('Page.captureScreenshot', { format: 'jpeg', quality: 80 }); fs.writeFileSync(path.join(out, 'picture.jpg'), Buffer.from(pic.data, 'base64'));
