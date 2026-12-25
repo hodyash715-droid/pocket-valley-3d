@@ -26,6 +26,8 @@
     return src;
   };
   if (TRY) { const g = WebGL2RenderingContext.prototype, o = g.shaderSource; g.shaderSource = function (sh, src) { return o.call(this, sh, /RE_Direct/.test(src) ? edit(src) : src); }; }
+  // A = photos on slanted ground looked up at most 4 times, a = at most 2 (the game asks for 8)
+  if (/[Aa]/.test(TRY)) { const g = WebGL2RenderingContext.prototype, o = g.texParameterf, most = TRY.includes('a') ? 2 : 4; g.texParameterf = function (t, n, v) { if (n === 0x84fe && v > most) { mark('A photos looked up at most ' + most); v = most; } return o.call(this, t, n, v); }; }
   const raf = window.requestAnimationFrame.bind(window);
   let hook = null;
   window.requestAnimationFrame = (f) => raf((t) => { if (hook) hook(f, t); else f(t); });
