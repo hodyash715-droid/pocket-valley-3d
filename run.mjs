@@ -30,7 +30,7 @@ try {
   // TRIALS="-,LS,LSG" = one start of the game for each; without it, one long look at the game as it is
   const print = "(k,v)=>__say(k+': '+(v&&v.pass?v.total+' lost '+v.lost+'\\n  '+v.pass.join('\\n  ')+'\\n  --\\n  '+v.thing.join('\\n  '):JSON.stringify(v)))";
   if (process.env.TRIALS) for (const t of process.env.TRIALS.split(',')) { await enter(t === '-' ? '' : t); await ev(process.env.ONLY || `__probe.trial(${print})`); }
-  else if (process.env.REAL) { await enter(''); await ev(`__probe.real(${print}, ${+process.env.REAL > 1 ? +process.env.REAL : 7})`); if (process.env.COMPILE) await ev(`__probe.compile(${print})`); }
+  else if (process.env.REAL && !process.env.ONLY) { await enter(''); await ev(`__probe.real(${print}, ${+process.env.REAL > 1 ? +process.env.REAL : 7})`); if (process.env.COMPILE) await ev(`__probe.compile(${print})`); }
   else if (process.env.COMPILE) for (const t of process.env.COMPILE.split(',')) { await enter(/^[A-Za-z]+$/.test(t) ? t : ''); say('COMPILE ' + t); await ev(`__probe.compile(${print})`); }
   else if (process.env.PIECES) { await enter(''); await ev(`__probe.pieces(${print})`); }
   else if (process.env.ANATOMY) { await enter(''); await ev(`__probe.anatomy(${print})`); }

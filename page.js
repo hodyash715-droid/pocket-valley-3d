@@ -220,6 +220,18 @@
     await watch('battle, picture/gap/processor/card', 90); say('parts', await P.parts(6)); await watch('again', 60);
     const back = P.hide(/battle-vfx/); await watch('without effects', 40); back(); say('parts later', await P.parts(6));
   };
+  // what the panels over the picture cost: the same moments, a few seconds each way, in turns
+  P.panels = async (say, rounds = 4, secs = 2.5) => {
+    say('card', P.card()); const st = document.createElement('style'); document.head.append(st);
+    const ways = { 'as it is': '', 'no blur behind panels': '*,*::before,*::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}', 'no panels at all': '#ui-root,#transition-overlay,#retro-filter-overlay{display:none!important}' }, got = {};
+    const blurred = [...document.querySelectorAll('*')].filter((e) => e.offsetParent && getComputedStyle(e).backdropFilter !== 'none').map((e) => e.getBoundingClientRect()); say('blurred panels', { n: blurred.length, points: Math.round(blurred.reduce((s, r) => s + r.width * r.height, 0) / 1000) + 'k' });
+    for (let k = 0; k < rounds; k++) for (const w of Object.keys(ways)) {
+      st.textContent = ways[w]; await wait(300); const gap = [], end = performance.now() + secs * 1000; let last = 0;
+      await new Promise((done) => { const see = (t) => { if (last) gap.push(t - last); last = t; if (performance.now() < end) raf(see); else done(); }; raf(see); });
+      (got[w] ||= []).push(gap); const sum = gap.reduce((s, x) => s + x, 0); say(k + ' ' + w, { fps: +((1000 * gap.length) / sum).toFixed(1), worst: Math.round(Math.max(...gap)) });
+    }
+    st.remove(); for (const w in got) { const g = got[w].flat().sort((x, y) => x - y), sum = g.reduce((s, x) => s + x, 0); say('ALL ' + w, { fps: +((1000 * g.length) / sum).toFixed(1), middle: +med(g).toFixed(1), slowest5: +g[Math.floor(g.length * 0.95)].toFixed(1), worst: Math.round(g[g.length - 1]), pictures: g.length }); }
+  };
   P.trial = async (say) => { P.card(); await P.level('Medium', 0); await wait(3000); say('TRY ' + (TRY || 'nothing') + ' ' + JSON.stringify(P.changed), await P.frames(60)); };
   P.all = async (say) => {
     say('card', P.card());
