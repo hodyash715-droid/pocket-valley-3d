@@ -172,13 +172,13 @@ function meadowPlant(kind: number, rnd: () => number, coarse: boolean): PlantMes
         }, (r, c) => straw.clone().multiplyScalar(tone * (c === 0.5 ? 1.2 : 0.8) * (0.75 + 0.4 * r)), () => at, 0.25);
       }
     }
-    for (let i = 0; i < (coarse ? 4 : 11); i++) { // awns
+    for (let i = 0; i < (coarse ? 4 : 11); i++) { // awns, marked by a height below nothing
       const a = rnd() * Math.PI * 2, at = from + (1 - from) * rnd() * 0.95, l = 0.028 + rnd() * 0.022;
       const d = new THREE.Vector3(Math.cos(a), 0, Math.sin(a)), s = new THREE.Vector3(-d.z, 0, d.x);
       const n = d.clone().setY(0.7).normalize(), c = straw.clone().multiplyScalar(1.05 + rnd() * 0.3);
-      m.corner(s.clone().multiplyScalar(0.0022), n, c, at);
-      m.corner(s.clone().multiplyScalar(-0.0022), n, c, at);
-      m.corner(d.clone().multiplyScalar(l * 0.5).setY(l), n, c, at);
+      m.corner(s.clone().multiplyScalar(0.0022), n, c, -at);
+      m.corner(s.clone().multiplyScalar(-0.0022), n, c, -at);
+      m.corner(d.clone().multiplyScalar(l * 0.5).setY(l), n, c, -at);
     }
   } else if (kind === 1) {
     stem(m, 0.0022, 2);
@@ -243,7 +243,7 @@ export function buildMeadowPlants(tiles: THREE.InstancedBufferAttribute, what: '
 }
 
 const PLANT_PARS = /* glsl */ `
-attribute vec3 aColour; attribute float aAt;
+attribute vec3 aColour; attribute float aAt; uniform float uPixel; uniform float uThin;
 #ifdef BED
   attribute vec4 aSpot; // x, y, z, turn
   attribute vec2 aGrow; // height, seed
@@ -277,7 +277,7 @@ vec2 bend = lead * lean + fieldWind(gw, seed) * mix(0.55, 0.9, tall) + press.xy 
 float bb = dot(bend, bend);
 bend /= sqrt(1.0 + bb * 0.35);
 bb = dot(bend, bend);
-float tt = aAt;
+float tt = abs(aAt);
 mat3 spin = mat3(lead.x, 0.0, lead.y, 0.0, 1.0, 0.0, -lead.y, 0.0, lead.x);
 // the flower leans the way its stem does
 vec3 tip = normalize(vec3(bend.x * 1.6 * tt, 1.0, bend.y * 1.6 * tt));
@@ -296,6 +296,10 @@ const PLANT_PLACE = /* glsl */ `
   float swell = PLANT_SWELL * gh / 0.42;
 #else
   float swell = step(0.001, gh) * (kind < 0.5 ? 1.25 : 1.9) * max(1.0, off * 0.08);
+  // without extra samples at the edges a hair thinner than a pixel falls apart into dots: leave it out, and keep the stalk whole
+  float dot_ = off * uPixel;
+  swell *= kind < 0.5 && aAt < 0.0 ? 1.0 - uThin * smoothstep(0.0011, 0.0019, dot_) : 1.0 + uThin * clamp(dot_ / 0.0034 - 1.0, 0.0, 0.3);
+  if (aAt >= 0.0 && length(position) < 0.0026) swell = max(swell, uThin * step(0.001, gh) * dot_ * 0.62 / max(length(position), 1e-4));
 #endif
 vec3 transformed = vec3(gw.x, floorY - 0.01, gw.y)
   + vec3(bend.x * tt, 1.0 - 0.36 * bb * tt, bend.y * tt) * (gh * tt)
@@ -317,7 +321,7 @@ export function plantMaterial(uniforms: FieldUniforms, bed = false): THREE.MeshS
       .replace('#include <begin_vertex>', PLANT_PLACE);
     dressFieldFragment(shader, PLANT_COLOUR);
   };
-  mat.customProgramCacheKey = () => `pv-field-plants-${bed ? 'bed' : 'wild'}-1`;
+  mat.customProgramCacheKey = () => `pv-field-plants-${bed ? 'bed' : 'wild'}-3`;
   return mat;
 }
 

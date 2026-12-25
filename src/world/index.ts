@@ -69,7 +69,7 @@ import { getKitMaterial } from '../assets/library';
 import { toonRimUniform } from '../models/toon';
 import { livingFillUniform } from '../rendering/livingSurfaces';
 import { lensEvents } from '../rendering/battleLens';
-import { REALISTIC, getQualitySettings, onQualityChange } from '../rendering/quality';
+import { REALISTIC, getDrawScale, getQualitySettings, onQualityChange } from '../rendering/quality';
 import { creatureWind } from '../models/creatureMotion';
 import { dressEnergy, Energy, energyCard } from '../vfx/realEnergy';
 import { dressDust, dustCard, matterLight } from '../vfx/realMatter';
@@ -2129,7 +2129,7 @@ export function createOverworld(
       farCull?.update(dt, camera.position.x, camera.position.z);
       weatherFx?.update(elapsed, camera, atmosphere.state);
       if (realWeather) {
-        realWeather.update(dt, elapsed, camera, atmosphere.state, canvas.height);
+        realWeather.update(dt, elapsed, camera, atmosphere.state, canvas.height * getDrawScale());
         blowWind(dt, Math.hypot(realWeather.wind.x, realWeather.wind.z));
         const { fall, precipitation } = atmosphere.state, { from, power } = realWeather.bolt;
         stormSky.cover.value = precipitation === 'none' ? 0 : fall;

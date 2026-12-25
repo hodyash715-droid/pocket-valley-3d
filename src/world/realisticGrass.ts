@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
-import { getQualityLevel, onQualityChange, type QualityLevel } from '../rendering/quality';
+import { getDrawScale, getQualityLevel, getQualitySettings, onQualityChange, type QualityLevel } from '../rendering/quality';
 import { wetUniform } from '../rendering/pbrSurfaces';
 import { windClock, windForce } from './wind';
 import { GROUND_NOISE, groundCover, MOSS_LIGHT, GRASS_ALPHA } from '../rendering/groundCover';
@@ -450,6 +450,11 @@ vec2 facing = vec2(-toEye.y, toEye.x);
 across = normalize(mix(across, facing * (dot(across, facing) < 0.0 ? -1.0 : 1.0), 0.25 + 0.6 * smoothstep(8.0, 22.0, away)));
 float wide = (0.0046 + 0.0030 * aShape.w) * mix(1.0, 1.4, tall) * pow(max(share, 1e-3), -0.66) * (1.0 + 0.5 * gi.a);
 wide = max(wide, away * uPixel * 0.62) * smoothstep(0.0, 0.04, gh);
+if (uThin > 0.5) {
+  // a blade seen from its edge would fall apart into dots: turn it just enough to stay a line
+  float need = min(1.0, away * uPixel * 0.62 / max(wide, 1e-5)), shown = dot(across, facing);
+  if (abs(shown) < need) across = facing * (shown < 0.0 ? -need : need) + toEye * (dot(across, toEye) < 0.0 ? -1.0 : 1.0) * sqrt(1.0 - need * need);
+}
 vec3 along = normalize(vec3(bend.x * 2.0 * tt, max(0.12, 1.0 - 0.72 * bb * tt) * lay, bend.y * 2.0 * tt) + vec3(0.0, 1e-3, 0.0));
 vec3 flank = vec3(across.x, 0.0, across.y);
 vec3 face = normalize(cross(flank, along));
@@ -543,12 +548,12 @@ function bladeMaterial(uniforms: FieldUniforms): THREE.MeshStandardMaterial {
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\n${FIELD_VERT}\nuniform float uPixel;`)
+      .replace('#include <common>', `#include <common>\n${FIELD_VERT}\nuniform float uPixel; uniform float uThin;`)
       .replace('#include <beginnormal_vertex>', BLADE_BODY)
       .replace('#include <begin_vertex>', BLADE_PLACE);
     dressFieldFragment(shader, BLADE_COLOUR);
   };
-  mat.customProgramCacheKey = () => 'pv-grass-blades-1';
+  mat.customProgramCacheKey = () => 'pv-grass-blades-2';
   return mat;
 }
 
@@ -583,6 +588,8 @@ export function createRealisticGrass(renderer: THREE.WebGLRenderer, scene: THREE
     uBlow: windForce,
     /** Size of one pixel at one metre. */
     uPixel: { value: 0.001 },
+    /** 1 = the edges get no extra samples while the world is drawn (Medium, Low). */
+    uThin: { value: 0 },
     /** Metres to which the small plants are drawn. */
     uPlants: { value: 20 },
     uWet: wetUniform,
@@ -745,7 +752,9 @@ export function createRealisticGrass(renderer: THREE.WebGLRenderer, scene: THREE
       camera.updateMatrixWorld();
       camera.getWorldPosition(uniforms.uEye.value);
       uniforms.uHeroAt.value.set(heroX, heroZ);
-      uniforms.uPixel.value = (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)) / Math.max(1, renderer.domElement.height);
+      // blades never get thinner than what one drawn pixel can hold; without extra samples at the edges they need a little more
+      uniforms.uThin.value = getQualitySettings().msaa ? 0 : 1;
+      uniforms.uPixel.value = ((1 + 0.25 * uniforms.uThin.value) * 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)) / Math.max(1, renderer.domElement.height * getDrawScale());
       groundCover.eye.value.copy(uniforms.uEye.value);
       updatePress(dt, heroX, heroZ);
       pickTiles(camera);
