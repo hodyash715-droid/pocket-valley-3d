@@ -20,15 +20,19 @@ const WAITING_CAP = 900;
 const FAR_CAP = 240000;
 /** Everything nearer to the player than this (metres) is ready before the game begins. */
 const AROUND = 95;
+/** So many programs draw for the first time between two looks at the loading note. */
+const AT_ONCE = 3;
 
 interface Drawn extends THREE.Object3D {
   material?: THREE.Material | THREE.Material[];
 }
 interface Program {
   isReady(): boolean;
+  program: WebGLProgram;
 }
 interface Kept {
   currentProgram?: Program;
+  programs?: Map<string, Program>;
   uniforms?: Record<string, { value: unknown } | undefined>;
   __webglTexture?: unknown;
   __version?: number;
@@ -82,7 +86,17 @@ function order(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.
   renderer.setRenderTarget(nowhere);
   renderer.compile(list as unknown as THREE.Object3D, camera, scene);
   renderer.setRenderTarget(before);
-  for (const o of fresh) for (const m of materialsOf(o)) notePhotos(renderer, m);
+  for (const o of fresh)
+    for (const m of materialsOf(o)) {
+      notePhotos(renderer, m);
+      noteWearer(renderer, m, o);
+    }
+}
+
+/** For every program one thing that wears it. */
+const wearers = new WeakMap<Program, THREE.Object3D>();
+function noteWearer(renderer: THREE.WebGLRenderer, m: THREE.Material, o: THREE.Object3D): void {
+  for (const p of kept(renderer, m).programs?.values() ?? []) if (!wearers.has(p)) wearers.set(p, o);
 }
 
 /** What the shadow pass sets on its shared materials for each thing: it decides which program they become. */
@@ -125,6 +139,7 @@ export function rehearse(renderer: THREE.WebGLRenderer, scene: THREE.Scene, came
     const list = { traverse: (visit: (o: THREE.Object3D) => void) => visit(one), traverseVisible: () => {} } as unknown as THREE.Object3D;
     renderer.setRenderTarget(screen ? null : nowhere);
     renderer.compile(list, eye, place);
+    noteWearer(renderer, m, o);
   }
   scene.fog = fog;
   renderer.setRenderTarget(before);
@@ -147,6 +162,72 @@ function notePhotos(renderer: THREE.WebGLRenderer, m: THREE.Material): void {
   }
 }
 
+/**
+ * A program that is built is not yet ready to draw: the driver does its own part of the work when the program draws for
+ * the first time, about a tenth of a second for each and the game standing still (fifteen seconds for all of them on a
+ * laptop, right after the loading note had gone). So each draws one triangle without a size, a few at a time, while
+ * the others are still being built.
+ */
+function drawNothingWith(renderer: THREE.WebGLRenderer, programs: Program[]): WebGLSync | null {
+  const gl = renderer.getContext() as WebGL2RenderingContext;
+  const before = renderer.getRenderTarget();
+  renderer.setRenderTarget(nowhere);
+  gl.bindVertexArray(null);
+  const zeros = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, zeros);
+  gl.bufferData(gl.ARRAY_BUFFER, 256, gl.STATIC_DRAW);
+  for (const p of programs) {
+    const { program } = p;
+    gl.useProgram(program);
+    // every kind of picture needs a place of its own
+    const kinds: number[] = [];
+    for (let i = (gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS) as number) - 1; i >= 0; i--) {
+      const u = gl.getActiveUniform(program, i);
+      if (!u || !SAMPLERS.has(u.type)) continue;
+      if (!kinds.includes(u.type)) kinds.push(u.type);
+      gl.uniform1iv(gl.getUniformLocation(program, u.name), new Int32Array(u.size).fill(kinds.indexOf(u.type)));
+    }
+    // numbers that are not plain floats change the program once more: they have to come as they will later
+    const { attributes } = (wearers.get(p) as THREE.Mesh | undefined)?.geometry ?? { attributes: {} as THREE.NormalBufferAttributes };
+    const open: number[] = [];
+    for (let i = (gl.getProgramParameter(program, gl.ACTIVE_ATTRIBUTES) as number) - 1; i >= 0; i--) {
+      const name = gl.getActiveAttrib(program, i)?.name ?? '', a = attributes[name] as THREE.BufferAttribute | undefined;
+      const type = a && KINDS.find(([kind]) => a.array instanceof kind)?.[1], at = gl.getAttribLocation(program, name);
+      if (!a || !type || at < 0) continue;
+      gl.enableVertexAttribArray(at);
+      gl.vertexAttribPointer(at, a.itemSize, type, a.normalized, 0, 0);
+      open.push(at);
+    }
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    for (const at of open) gl.disableVertexAttribArray(at);
+  }
+  gl.deleteBuffer(zeros);
+  renderer.resetState();
+  renderer.setRenderTarget(before);
+  const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+  gl.flush();
+  return sync;
+}
+/** 2D, cube, 3D, shadow, array pictures of floats, whole numbers. */
+const SAMPLERS = new Set([0x8b5e, 0x8b5f, 0x8b60, 0x8b62, 0x8dc1, 0x8dc4, 0x8dc5, 0x8dca, 0x8dcb, 0x8dcc, 0x8dcf, 0x8dd2, 0x8dd3, 0x8dd4, 0x8dd7]);
+const KINDS: [new (n: number) => THREE.TypedArray, number][] = [[Uint8Array, 0x1401], [Int8Array, 0x1400], [Uint16Array, 0x1403], [Int16Array, 0x1402]];
+
+/** Whether the card has done all it was given before this mark. */
+function isDone(renderer: THREE.WebGLRenderer, sync: WebGLSync | null): boolean {
+  const gl = renderer.getContext() as WebGL2RenderingContext;
+  if (sync && !gl.isContextLost() && gl.getSyncParameter(sync, gl.SYNC_STATUS) !== gl.SIGNALED) return false;
+  if (sync) gl.deleteSync(sync);
+  return true;
+}
+
+/** Resolves when the card has done all it was given so far. */
+export async function cardAtRest(renderer: THREE.WebGLRenderer, cap: number): Promise<void> {
+  const gl = renderer.getContext() as WebGL2RenderingContext, sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), until = performance.now() + cap;
+  gl.flush();
+  do await new Promise((next) => window.setTimeout(next, 10));
+  while (!isDone(renderer, sync) && performance.now() < until);
+}
+
 const middle = new THREE.Vector3();
 
 /** How far the nearest part of a thing is from a place. */
@@ -161,7 +242,7 @@ function distanceFrom(place: THREE.Vector3, o: Drawn): number {
 /**
  * Behind the loading note: every surface in the world, seen or not. Resolves when the card has all that stand around
  * the player, and what the samples (things that will join later) and the given pictures need besides; `tell` hears how
- * many of those are ready.
+ * far that is.
  */
 export function warmUpWorld(
   renderer: THREE.WebGLRenderer,
@@ -195,15 +276,25 @@ export function warmUpWorld(
   const started = performance.now();
   order(renderer, scene, camera, things.slice(near).map((t) => t.o));
   return new Promise((done) => {
+    const untried = new Set(needed);
+    let sync: WebGLSync | null = null;
+    let trying = 0;
     const look = (): void => {
-      const ready = needed.reduce((n, p) => n + (p.isReady() ? 1 : 0), 0);
-      tell(ready, needed.length);
+      const ready = needed.filter((p) => p.isReady());
+      if (trying && isDone(renderer, sync)) trying = 0;
+      tell(ready.length + needed.length - untried.size - trying, needed.length * 2);
+      if (!trying) {
+        const next = ready.filter((p) => untried.has(p)).slice(0, AT_ONCE);
+        for (const p of next) untried.delete(p);
+        trying = next.length;
+        if (trying) sync = drawNothingWith(renderer, next);
+      }
       const now = performance.now();
       // the photos of the surfaces are unpacked meanwhile
       const some = now + 30;
       do unpackPhoto(renderer);
       while (photos.length && performance.now() < some);
-      if ((ready < needed.length || photos.length) && now - started < LOADING_CAP) return void window.setTimeout(look, 20);
+      if ((untried.size || trying || photos.length) && now - started < LOADING_CAP) return void window.setTimeout(look, 5);
       for (const { o } of things.slice(near)) for (const m of materialsOf(o)) if (away.get(m)! > AROUND) hideUntilReady(renderer, m, now + FAR_CAP);
       done();
     };

@@ -36,7 +36,7 @@ import { installWeatherSurfaces, onHeights, setSurfaceWeather } from './renderin
 import { createPostFxPipeline } from './rendering/postfx';
 import { withoutTiny } from './rendering/tooSmall';
 import { withPlacesSet } from './rendering/worldPlaces';
-import { prepareAhead, warmUpWorld } from './rendering/warmUp';
+import { cardAtRest, prepareAhead, warmUpWorld } from './rendering/warmUp';
 import { gameStore } from './state/gameStore';
 import {
   buyItem,
@@ -104,6 +104,8 @@ async function initGame(): Promise<void> {
     antialias: !phone && !REALISTIC, // the picture goes through the post-processing target either way
     powerPreference: 'high-performance',
   });
+  // asking each program for its faults makes the page wait for the card; worth it only while building the game
+  if (REALISTIC) renderer.debug.checkShaderErrors = import.meta.env.DEV;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, phone ? 1.5 : REALISTIC ? getQualitySettings().maxPixelRatio : 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.shadowMap.enabled = true;
@@ -1372,6 +1374,10 @@ async function initGame(): Promise<void> {
       if (performance.now() - from < 2500) return;
       bootNote.innerHTML = `<div>Preparing the valley for your graphics card<small>${Math.round((ready / of) * 100)}%${been ? '' : ' · only the first visit takes this long'}</small></div>`;
     });
+    // the first picture is drawn behind the note as well: it is the longest of all
+    lastTime = performance.now();
+    moment(lastTime);
+    await cardAtRest(renderer, 60000);
     lastTime = performance.now();
     if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__pvWarmed = new Set(renderer.info.programs); // what a first picture still had to build
   }
