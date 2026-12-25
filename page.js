@@ -203,6 +203,23 @@
     say('programs so far', P.built.length); await P.level('Medium', 0); await wait(1500); say('Medium', await P.frames(60)); say('Medium parts', await P.parts()); say('Medium again', await P.frames(60));
     await P.level('Medium', 0.6); await wait(1500); say('Medium 0.6', await P.frames(60)); await P.level('Low', 0); await wait(1500); say('Low', await P.frames(60)); say('Low parts', await P.parts());
   };
+  // a battle as it goes: which pictures are slow and why (processor or card), what each part of a picture costs, and the same without the effects
+  P.battle = async (say) => {
+    say('card', P.card());
+    const watch = async (label, n) => {
+      const row = [], qs = []; let last = 0;
+      await new Promise((done) => { const end = performance.now() + 9000; hook = (f, t) => {
+        const now = performance.now(), from = P.long.length; const r = { gap: last ? now - last : 0, cpu: 0, gpu: 0, draws: 0 }; last = now;
+        let q = null; if (ext) { q = gl.createQuery(); gl.beginQuery(ext.TIME_ELAPSED_EXT, q); }
+        try { f(t); } finally { if (q) { gl.endQuery(ext.TIME_ELAPSED_EXT); qs.push([q, (v) => (r.gpu = v)]); } }
+        r.cpu = performance.now() - now; r.draws = P.R.info.render.calls; row.push(r); if (row.length >= n || now > end) { hook = null; done(); }
+      }; });
+      if (ext) await read(qs); const g = med(row.map((r) => r.gap)), f = (v) => +v.toFixed(0);
+      say(label, { fps: +(1000 / g).toFixed(1), gap: g, cpu: med(row.map((r) => r.cpu)), gpu: med(row.map((r) => r.gpu)), draw: localStorage.getItem('pv-draw'), ratio: P.R.getPixelRatio(), pictures: row.length, slow: row.map((r, i) => [i, f(r.gap), f(r.cpu), f(r.gpu)]).filter((r) => r[1] > 1.7 * g).map((r) => r.join('/')).join(' ') });
+    };
+    await watch('battle, picture/gap/processor/card', 90); say('parts', await P.parts(6)); await watch('again', 60);
+    const back = P.hide(/battle-vfx/); await watch('without effects', 40); back(); say('parts later', await P.parts(6));
+  };
   P.trial = async (say) => { P.card(); await P.level('Medium', 0); await wait(3000); say('TRY ' + (TRY || 'nothing') + ' ' + JSON.stringify(P.changed), await P.frames(60)); };
   P.all = async (say) => {
     say('card', P.card());
