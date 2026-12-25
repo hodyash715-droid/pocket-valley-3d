@@ -129,6 +129,12 @@
   };
   P.card = () => { init(); const d = gl.getExtension('WEBGL_debug_renderer_info'); return { card: gl.getParameter(d ? d.UNMASKED_RENDERER_WEBGL : gl.RENDERER), timer: !!ext, window: innerWidth + 'x' + innerHeight, dpr: realDpr, ratio: P.R.getPixelRatio(), cores: navigator.hardwareConcurrency, mem: navigator.deviceMemory, attrs: JSON.stringify(gl.getContextAttributes()) }; };
   P.compare = async (say) => { say('card', P.card()); for (const [l, r] of [['Medium', 0], ['Medium', 0.75], ['Medium', 0.6], ['Low', 0], ['High', 0]]) { await P.level(l, r); await wait(1500); say(l + ' ' + P.R.getPixelRatio(), await P.frames(60)); if (!r) say(l + ' parts', await P.parts()); } };
+  // one long look at whatever is going on (a battle): the level as it is, whole size, then smaller
+  P.look = async (say) => {
+    P.card(); for (let i = 0, n = -1; i < 40 && n !== P.built.length; i++) { n = P.built.length; await wait(4000); } // until nothing new is built any more
+    say('programs so far', P.built.length); await P.level('Medium', 0); await wait(1500); say('Medium', await P.frames(60)); say('Medium parts', await P.parts()); say('Medium again', await P.frames(60));
+    await P.level('Medium', 0.6); await wait(1500); say('Medium 0.6', await P.frames(60)); await P.level('Low', 0); await wait(1500); say('Low', await P.frames(60)); say('Low parts', await P.parts());
+  };
   P.trial = async (say) => { P.card(); await P.level('Medium', 0); await wait(3000); say('TRY ' + (TRY || 'nothing') + ' ' + JSON.stringify(P.changed), await P.frames(60)); };
   P.all = async (say) => {
     say('card', P.card());
