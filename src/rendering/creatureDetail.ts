@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { atOnce, type Steps } from './inSlices';
 
 /**
  * Realistic picture (computers only): more detail on every creature, worked out from the model.
@@ -30,7 +31,10 @@ const baked = new WeakSet<THREE.BufferGeometry>();
  * Bakes the 'lsOcc' attribute (0 open .. 1 fully hidden) onto every mesh of a model, in place.
  * Pass the library's model (geometry is shared by every copy), before or after instancing.
  */
-export function bakeCreatureOcclusion(root: THREE.Object3D): void {
+export const bakeCreatureOcclusion = (root: THREE.Object3D): void => atOnce(occlusionSteps(root));
+
+/** The same a little at a time, see inSlices.ts. */
+export function* occlusionSteps(root: THREE.Object3D): Steps {
   const meshes: THREE.Mesh[] = [];
   root.updateMatrixWorld(true);
   root.traverse((o) => {
@@ -38,7 +42,6 @@ export function bakeCreatureOcclusion(root: THREE.Object3D): void {
     if (m.isMesh && m.geometry?.attributes.position && m.geometry.attributes.normal) meshes.push(m);
   });
   if (!meshes.length || meshes.every((m) => baked.has(m.geometry))) return;
-  const started = performance.now();
 
   // every mesh's rest shape in one space (the model's)
   const inv = new THREE.Matrix4().copy(root.matrixWorld).invert();
@@ -58,6 +61,7 @@ export function bakeCreatureOcclusion(root: THREE.Object3D): void {
     const P = new Float32Array(pos.count * 3);
     const N = new Float32Array(pos.count * 3);
     for (let i = 0; i < pos.count; i++) {
+      if (i % 512 === 511) yield;
       v.fromBufferAttribute(pos, i).applyMatrix4(mm);
       P[i * 3] = v.x;
       P[i * 3 + 1] = v.y;
@@ -95,6 +99,7 @@ export function bakeCreatureOcclusion(root: THREE.Object3D): void {
     const index = geo.index;
     const triCount = index ? index.count / 3 : P.length / 9;
     for (let t = 0; t < triCount; t++) {
+      if (t % 256 === 255) yield;
       const a = index ? index.getX(t * 3) : t * 3;
       const b = index ? index.getX(t * 3 + 1) : t * 3 + 1;
       const c = index ? index.getX(t * 3 + 2) : t * 3 + 2;
@@ -126,6 +131,7 @@ export function bakeCreatureOcclusion(root: THREE.Object3D): void {
     const count = P.length / 3;
     const occ = new Float32Array(count);
     for (let i = 0; i < count; i++) {
+      if (i % 64 === 63) yield;
       const px = P[i * 3], py = P[i * 3 + 1], pz = P[i * 3 + 2];
       const qx = N[i * 3], qy = N[i * 3 + 1], qz = N[i * 3 + 2];
       let hidden = 0;
@@ -156,6 +162,7 @@ export function bakeCreatureOcclusion(root: THREE.Object3D): void {
     if (index) {
       const sum = new Float32Array(count);
       const cnt = new Float32Array(count);
+      yield;
       for (let k = 0; k < index.count; k += 3) {
         const a = index.getX(k), b = index.getX(k + 1), c = index.getX(k + 2);
         const avg = (occ[a] + occ[b] + occ[c]) / 3;
@@ -167,10 +174,6 @@ export function bakeCreatureOcclusion(root: THREE.Object3D): void {
     geo.setAttribute('lsOcc', new THREE.BufferAttribute(occ, 1));
     baked.add(geo);
   }
-  // running total, readable from the console as __pvBakeMs (how long all bakes took)
-  const g = globalThis as unknown as { __pvBakeMs?: number; __pvBakes?: number };
-  g.__pvBakeMs = (g.__pvBakeMs ?? 0) + (performance.now() - started);
-  g.__pvBakes = (g.__pvBakes ?? 0) + 1;
 }
 
 const coatCache = new WeakMap<THREE.BufferGeometry, Map<number, THREE.BufferGeometry | null>>();
@@ -190,9 +193,14 @@ export function setCoatDetail(coat: THREE.BufferGeometry, detail: CoatDetail): v
  * Hair stays short round the eyes (eight numbers each, see creatureAnatomy.ts) and off the eyeballs ('lsEye'). Null when the mesh has no hair at all.
  */
 export function makeCoatGeometry(src: THREE.BufferGeometry, layers: number, lengthOf: (cell: string) => number, eyes: readonly number[] = []): THREE.BufferGeometry | null {
+  atOnce(coatSteps(src, layers, lengthOf, eyes));
+  return coatCache.get(src)?.get(layers) ?? null;
+}
+
+/** The same a little at a time, see inSlices.ts. */
+export function* coatSteps(src: THREE.BufferGeometry, layers: number, lengthOf: (cell: string) => number, eyes: readonly number[] = []): Steps {
   const known = coatCache.get(src) ?? coatCache.set(src, new Map()).get(src)!;
-  const cached = known.get(layers);
-  if (cached !== undefined) return cached;
+  if (known.has(layers)) return;
   const pos = src.attributes.position as THREE.BufferAttribute;
   const nrm = src.attributes.normal as THREE.BufferAttribute;
   const uv = src.attributes.uv as THREE.BufferAttribute;
@@ -206,6 +214,7 @@ export function makeCoatGeometry(src: THREE.BufferGeometry, layers: number, leng
   const bald: boolean[] = [];
   const v = new THREE.Vector3();
   for (let i = 0; i < count; i++) {
+    if (i % 128 === 127) yield;
     long[i] = lengthOf(`${Math.min(31, Math.floor(uv.getX(i) * 32))},${Math.min(31, Math.floor(uv.getY(i) * 32))}`);
     for (let e = 0; e < eyes.length; e += 8) {
       const d = Math.hypot(pos.getX(i) - eyes[e], pos.getY(i) - eyes[e + 1], pos.getZ(i) - eyes[e + 2]) / eyes[e + 3];
@@ -229,6 +238,7 @@ export function makeCoatGeometry(src: THREE.BufferGeometry, layers: number, leng
   const tris: number[] = [];
   const place = new Map<number, number>();
   for (let t = 0; t < n; t += 3) {
+    if (t % 1536 === 1533) yield;
     const tri = [0, 1, 2].map((k) => (idx ? idx.getX(t + k) : t + k));
     if (tri.some((i) => long[i] === 0)) continue;
     for (const i of tri) {
@@ -238,7 +248,7 @@ export function makeCoatGeometry(src: THREE.BufferGeometry, layers: number, leng
   }
   if (tris.length === 0) {
     known.set(layers, null);
-    return null;
+    return;
   }
   const from = [...place.keys()];
   const m = from.length;
@@ -246,6 +256,7 @@ export function makeCoatGeometry(src: THREE.BufferGeometry, layers: number, leng
   for (const name of ['position', 'normal', 'uv', 'skinIndex', 'skinWeight']) {
     const a = src.attributes[name] as THREE.BufferAttribute | undefined;
     if (!a) continue;
+    yield;
     const item = a.itemSize;
     const arr = name === 'skinIndex' ? new Uint16Array(m * layers * item) : new Float32Array(m * layers * item);
     for (let i = 0; i < m; i++) for (let k = 0; k < item; k++) arr[i * item + k] = a.getComponent(from[i], k);
@@ -256,6 +267,7 @@ export function makeCoatGeometry(src: THREE.BufferGeometry, layers: number, leng
   const fur = new Float32Array(m * layers);
   const height = new Float32Array(m * layers);
   for (let l = 0; l < layers; l++) {
+    yield;
     for (let i = 0; i < m; i++) {
       const s = spot[from[i]];
       v.copy(sums[s]).normalize().toArray(grow, (l * m + i) * 3);
@@ -269,6 +281,7 @@ export function makeCoatGeometry(src: THREE.BufferGeometry, layers: number, leng
   const ranges: { start: number; count: number }[] = [];
   let at = 0;
   for (const step of [1, 2, 4]) {
+    yield;
     const start = at;
     for (let l = layers - 1; l >= 0; l -= step) for (const i of tris) out[at++] = i + l * m;
     ranges.push({ start, count: at - start });
@@ -280,5 +293,4 @@ export function makeCoatGeometry(src: THREE.BufferGeometry, layers: number, leng
   geo.setIndex(new THREE.BufferAttribute(out, 1));
   geo.boundingSphere = src.boundingSphere?.clone() ?? null;
   known.set(layers, geo);
-  return geo;
 }

@@ -108,6 +108,12 @@ const HD_NOTHING = Promise.resolve();
 let hdQueue: Promise<void> = HD_NOTHING;
 let hdLoader: GLTFLoader | null = null;
 
+/** What a high-detail model needs done to it before anything may wear it. */
+let beforeWorn: (name: string, scene: THREE.Object3D) => Promise<void> = () => HD_NOTHING;
+export function prepareHighDetail(work: typeof beforeWorn): void {
+  beforeWorn = work;
+}
+
 /** Starts fetching a high-detail model unless it is here, on its way or unavailable; resolves when settled. */
 export function requestHighDetail(name: string): Promise<void> {
   const url = REALISTIC ? hdByName.get(name) : undefined;
@@ -119,6 +125,7 @@ export function requestHighDetail(name: string): Promise<void> {
         hdLoader ??= makeLoader();
         const gltf = await hdLoader.parseAsync(await fetchBuffer(url), '');
         await keepPicturesSmall(gltf);
+        await beforeWorn(name, gltf.scene);
         store(name, gltf);
       } catch {
         hdFailed.add(name);
@@ -130,6 +137,9 @@ export function requestHighDetail(name: string): Promise<void> {
   }
   return job;
 }
+
+/** Whether there is a high-detail model at all (some creatures only have their plain one). */
+export const hasHighDetail = (name: string): boolean => hdByName.has(name);
 
 /** True while a requested high-detail model is still on its way. */
 export function highDetailPending(name: string): boolean {

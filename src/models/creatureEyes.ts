@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { CreatureSkin } from '../rendering/creatureSkin';
+import { atOnce, type Steps } from '../rendering/inSlices';
 import { CREATURE_ANATOMY } from './creatureAnatomy';
 
 /**
@@ -15,15 +16,21 @@ const marked = new WeakSet<THREE.BufferGeometry>();
  * Bakes onto a model's meshes 'lsEye' (place on the eyeball in the eye's own axes, side of the head)
  * and, where the shine is not baked into a map, 'lsWear' (the shine of the paint, see creatureAnatomy.ts).
  */
-export function markBody(model: THREE.Object3D, asset: string): void {
+export const markBody = (model: THREE.Object3D, asset: string): void => atOnce(markSteps(model, asset));
+
+/** The same a little at a time, see inSlices.ts. */
+export function* markSteps(model: THREE.Object3D, asset: string): Steps {
   const { eyes = [], wear } = CREATURE_ANATOMY[asset] ?? {};
-  model.traverse((o) => {
-    const geo = (o as THREE.Mesh).geometry;
-    if (!(o as THREE.Mesh).isMesh || marked.has(geo)) return;
-    marked.add(geo);
+  const bodies: THREE.BufferGeometry[] = [];
+  model.traverse((o) => void ((o as THREE.Mesh).isMesh && bodies.push((o as THREE.Mesh).geometry)));
+  for (const geo of bodies) {
+    if (marked.has(geo)) continue;
     const out = new Float32Array(geo.attributes.position.count * 4);
     let any = false;
-    for (let e = 0; e < eyes.length; e += 8) any = markEye(geo, eyes.slice(e, e + 8), out) || any;
+    for (let e = 0; e < eyes.length; e += 8) {
+      any = markEye(geo, eyes.slice(e, e + 8), out) || any;
+      yield;
+    }
     if (any) geo.setAttribute('lsEye', new THREE.BufferAttribute(out, 4));
     if (wear) {
       const uv = geo.attributes.uv;
@@ -31,7 +38,9 @@ export function markBody(model: THREE.Object3D, asset: string): void {
       for (let i = 0; i < uv.count; i++) shine[i] = wear[`${Math.min(31, Math.floor(uv.getX(i) * 32))},${Math.min(31, Math.floor(uv.getY(i) * 32))}`] ?? 0.5;
       geo.setAttribute('lsWear', new THREE.BufferAttribute(shine, 1));
     }
-  });
+    marked.add(geo);
+    yield;
+  }
 }
 
 function markEye(geo: THREE.BufferGeometry, eye: readonly number[], out: Float32Array): boolean {

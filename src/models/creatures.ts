@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { findClip, getModelAsset, instantiateModel, hasModelAsset, requestHighDetail, highDetailPending } from '../assets/library';
+import { findClip, getModelAsset, instantiateModel, hasHighDetail, hasModelAsset, prepareHighDetail, requestHighDetail, highDetailPending } from '../assets/library';
 import { getSpecies } from '../data/creatures';
 import type { CreatureAnimState, CreatureAttackStyle, CreatureModelHandle } from '../types/game';
 import { applyGlowWhite, collectGlowMaterials, createContactShadow } from './materials';
@@ -7,10 +7,11 @@ import { addOutline, applyToonShading } from './toon';
 import { getQualitySettings, REALISTIC } from '../rendering/quality';
 import { creatureFamily, livingFillUniform, makeLivingMaterial, type LivingFamily } from '../rendering/livingSurfaces';
 import { throwsLampShadow, throwsNoLampShadow } from '../rendering/lampShadow';
-import { bakeCreatureOcclusion, makeCoatGeometry, setCoatDetail } from '../rendering/creatureDetail';
+import { bakeCreatureOcclusion, coatSteps, makeCoatGeometry, occlusionSteps, setCoatDetail } from '../rendering/creatureDetail';
+import { betweenPictures, type Steps } from '../rendering/inSlices';
 import { creatureHidesReady, type CreatureSkin } from '../rendering/creatureSkin';
 import { CREATURE_ANATOMY } from './creatureAnatomy';
-import { createEyeLife, creatureSkin, markBody } from './creatureEyes';
+import { createEyeLife, creatureSkin, markBody, markSteps } from './creatureEyes';
 import { createCreatureMotion } from './creatureMotion';
 
 /**
@@ -216,17 +217,47 @@ const DOWN = 0.62;
 const eyeSpot = new THREE.Vector3();
 const coatSpot = new THREE.Vector3();
 
+/** How long the hair is on each square of a model's paint (1 = long, 0 = none); null when it has none at all. */
+function hairOf(asset: string): ((cell: string) => number) | null {
+  const { fur, down } = CREATURE_ANATOMY[asset] ?? {};
+  return fur || down ? (cell) => (fur?.includes(cell) ? 1 : down?.includes(cell) ? DOWN : 0) : null;
+}
+
+/**
+ * What every detailed creature needs worked out once: where its body shades itself, where its eyes are, its coat. That
+ * takes a tenth to a quarter of a second, and used to stop the game when the creature walked in.
+ */
+function* bodySteps(asset: string, scene: THREE.Object3D): Steps {
+  yield* occlusionSteps(scene);
+  yield* markSteps(scene, asset);
+  const hair = hairOf(asset), layers = getQualitySettings().coatLayers;
+  if (!hair || !layers || !hasModelAsset(asset)) return;
+  const plain = getModelAsset(asset).scene, skins: THREE.BufferGeometry[] = [];
+  yield* markSteps(plain, asset);
+  plain.traverse((o) => void ((o as THREE.SkinnedMesh).isSkinnedMesh && skins.push((o as THREE.SkinnedMesh).geometry)));
+  for (const skin of skins) yield* coatSteps(skin, layers, hair, CREATURE_ANATOMY[asset]?.eyes);
+}
+/** The same for a creature that has only its plain model, one after the other. */
+const plainOnes = new Set<string>();
+let plainQueue = Promise.resolve();
+function preparePlain(asset: string): void {
+  if (plainOnes.has(asset) || !hasModelAsset(asset)) return;
+  plainOnes.add(asset);
+  plainQueue = plainQueue.then(() => betweenPictures(bodySteps(asset, getModelAsset(asset).scene)));
+}
+if (REALISTIC) prepareHighDetail((name, scene) => betweenPictures(bodySteps(name.slice('hd-'.length), scene)));
+
 /** The coat grows on the plain model's skin: the same skeleton, far fewer triangles, and its paint says where hair is. */
 function growCoat(asset: string, onto: THREE.SkinnedMesh[], family: LivingFamily, skin: CreatureSkin, layers: number): THREE.SkinnedMesh[] {
-  const { fur, down, eyes } = CREATURE_ANATOMY[asset] ?? {};
-  if (!layers || !creatureHidesReady() || !(fur || down)) return [];
+  const hair = hairOf(asset);
+  if (!layers || !creatureHidesReady() || !hair) return [];
   const plain: THREE.SkinnedMesh[] = [];
   markBody(getModelAsset(asset).scene, asset);
   getModelAsset(asset).scene.traverse((o) => void ((o as THREE.SkinnedMesh).isSkinnedMesh && plain.push(o as THREE.SkinnedMesh)));
   if (plain.length !== onto.length) return [];
   const coats: THREE.SkinnedMesh[] = [];
   plain.forEach((from, i) => {
-    const geo = makeCoatGeometry(from.geometry, layers, (cell) => (fur?.includes(cell) ? 1 : down?.includes(cell) ? DOWN : 0), eyes);
+    const geo = makeCoatGeometry(from.geometry, layers, hair, CREATURE_ANATOMY[asset]?.eyes);
     if (!geo) return;
     const body = onto[i];
     const own = { ...skin, unit: restUnit(body) };
@@ -270,6 +301,7 @@ export function warmCreatureDetail(speciesIds: readonly string[], withEvolution 
   if (!REALISTIC) return;
   for (const id of speciesIds) {
     void requestHighDetail(highDetailName(id));
+    if (!hasHighDetail(highDetailName(id))) preparePlain(highDetailName(id).slice('hd-'.length));
     const next = withEvolution ? getSpecies(id).evolvesTo : undefined;
     if (next) void requestHighDetail(highDetailName(next));
   }

@@ -31,6 +31,7 @@ export function letGoOnceSent<T extends THREE.Texture>(tex: T): T {
  * unpacked picture (four megabytes) gives its place to the file it came from (a few hundred kilobytes), which the
  * browser unpacks again by itself whenever it is asked for.
  */
+const files = new WeakMap<THREE.Source, Blob>();
 export function keepAsFile(tex: THREE.Texture, file: Blob): void {
   const { source } = tex, unpacked = source.data as unknown;
   if (!(unpacked instanceof ImageBitmap)) return;
@@ -43,6 +44,7 @@ export function keepAsFile(tex: THREE.Texture, file: Blob): void {
       URL.revokeObjectURL(url);
       if (source.data !== unpacked) return;
       source.data = packed;
+      files.set(source, file);
       unpacked.close();
     };
     packed.onerror = () => URL.revokeObjectURL(url);
@@ -51,6 +53,31 @@ export function keepAsFile(tex: THREE.Texture, file: Blob): void {
   // what a creature may turn into is fetched ahead too, and is often not needed for hours
   const unworn = window.setTimeout(pack, 20000);
   tex.onUpdate = pack;
+}
+
+/**
+ * A picture that lies there as a file is unpacked by the browser at the moment it is sent, and everything stands still
+ * meanwhile: a tenth of a second for one creature that walks in. This unpacks it off to the side first. Null when
+ * there is nothing to unpack.
+ */
+export function unpackAhead(tex: THREE.Texture): Promise<void> | null {
+  const { source } = tex, file = files.get(source), packed = source.data as unknown;
+  if (!file || !(packed instanceof HTMLImageElement)) return null;
+  return createImageBitmap(file, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }).then(
+    (unpacked) => {
+      source.data = unpacked;
+      const pack = (): void => {
+        window.clearTimeout(unworn);
+        tex.onUpdate = nothing;
+        if (source.data !== unpacked) return;
+        source.data = packed;
+        unpacked.close();
+      };
+      const unworn = window.setTimeout(pack, 20000);
+      tex.onUpdate = pack;
+    },
+    nothing // the browser unpacks it by itself then, as before
+  );
 }
 
 /**

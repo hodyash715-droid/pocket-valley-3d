@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { unpackAhead } from './letGo';
 import { REALISTIC } from './quality';
 
 /**
@@ -44,6 +45,10 @@ const prepared = new WeakMap<THREE.Material, number>();
 const waiting = new Map<THREE.Material, number>();
 const photos: THREE.Texture[] = [];
 const known = new WeakSet<THREE.Texture>();
+/** Those being unpacked from their files right now. */
+const opening = new WeakSet<THREE.Texture>();
+/** The photos a material wears that have not been sent yet. */
+const unsent = new WeakMap<THREE.Material, THREE.Texture[]>();
 /** The programs depend on whether they paint into a target or onto the screen: the world is always painted into one. */
 const nowhere = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
 
@@ -157,11 +162,18 @@ function notePhotos(renderer: THREE.WebGLRenderer, m: THREE.Material): void {
   const values = [...Object.values(m as unknown as Record<string, unknown>), ...Object.values(uniforms).map((u) => u?.value)];
   for (const v of values) {
     const t = v as THREE.Texture | null;
-    if (!t || !t.isTexture || known.has(t) || !isPhoto(t)) continue;
+    if (!t || !t.isTexture || !isPhoto(t) || isSent(renderer, t)) continue;
+    unsent.set(m, [...(unsent.get(m) ?? []), t]);
+    if (known.has(t)) continue;
     known.add(t);
     photos.push(t);
   }
 }
+const isSent = (renderer: THREE.WebGLRenderer, photo: THREE.Texture): boolean => photo.version === 0 || kept(renderer, photo).__version === photo.version;
+
+/** Whether all a material needs has reached the card: its program and its photos. */
+const isPrepared = (renderer: THREE.WebGLRenderer, m: THREE.Material): boolean =>
+  kept(renderer, m).currentProgram?.isReady() !== false && !(unsent.get(m) ?? []).some((t) => photos.includes(t) && !isSent(renderer, t));
 
 /**
  * A program that is built is not yet ready to draw: the driver does its own part of the work when the program draws for
@@ -302,7 +314,7 @@ export function warmUpWorld(
       // the photos of the surfaces are unpacked meanwhile
       const some = now + 30;
       if (reading && isDone(renderer, read)) reading = false;
-      while (!reading && photos.length && performance.now() < some) unpackPhoto(renderer);
+      while (!reading && performance.now() < some && unpackPhoto(renderer));
       if ((ready.length < needed.length || untried.size || trying || reading || photos.length) && now - started < LOADING_CAP) return void window.setTimeout(look, 5);
       for (const { o } of things.slice(near)) for (const m of materialsOf(o)) if (away.get(m)! > AROUND) hideUntilReady(renderer, m, now + FAR_CAP);
       done();
@@ -324,7 +336,7 @@ export async function prepareAhead(renderer: THREE.WebGLRenderer, scene: THREE.S
 }
 
 function hideUntilReady(renderer: THREE.WebGLRenderer, m: THREE.Material, until: number): void {
-  if (!m.visible || kept(renderer, m).currentProgram?.isReady() !== false) return;
+  if (!m.visible || isPrepared(renderer, m)) return;
   m.visible = false;
   waiting.set(m, until);
 }
@@ -343,14 +355,26 @@ export function prepareNewcomers(renderer: THREE.WebGLRenderer, scene: THREE.Sce
     }
   }
   for (const [m, until] of waiting) {
-    if (now < until && kept(renderer, m).currentProgram?.isReady() === false) continue;
+    if (now < until && !isPrepared(renderer, m)) continue;
     m.visible = true;
     waiting.delete(m);
+    unsent.delete(m);
   }
   unpackPhoto(renderer);
 }
 
-function unpackPhoto(renderer: THREE.WebGLRenderer): void {
-  const photo = photos.shift();
-  if (photo && photo.version > 0 && kept(renderer, photo).__version !== photo.version) renderer.initTexture(photo);
+/** Sends one photo to the card. False when there is none that could go now. */
+function unpackPhoto(renderer: THREE.WebGLRenderer): boolean {
+  const next = photos.findIndex((t) => !opening.has(t));
+  if (next < 0) return false;
+  const photo = photos[next];
+  const opened = isSent(renderer, photo) ? null : unpackAhead(photo);
+  if (opened) {
+    opening.add(photo);
+    void opened.then(() => opening.delete(photo));
+    return true;
+  }
+  photos.splice(next, 1);
+  if (!isSent(renderer, photo)) renderer.initTexture(photo);
+  return true;
 }
