@@ -197,14 +197,19 @@
   P.enter = () => [...document.querySelectorAll('button')].find((x) => /CONTINUE ADVENTURE/.test(x.textContent)).click();
   P.fight = () => [...document.querySelectorAll('button')].find((x) => /PRACTICE/.test(x.textContent)).click();
   // as a player sees it: ten seconds at a time, with the game's own meter (F8) read at the end of each
+  // what the game asks for by itself while it is played, each with its moment (BUSY=1)
+  const did = (P.did = []); { const wrap = (o, k, f) => { const w = o && o[k]; if (w) o[k] = function (...a) { try { did.push([performance.now(), k + ' ' + f(a, this)]); } catch {} return w.apply(this, a); }; };
+    wrap(window, 'fetch', (a) => String(a[0]?.url || a[0]).split('/').pop().slice(0, 40)); wrap(window, 'createImageBitmap', (a) => (a[0].size ? Math.round(a[0].size / 1024) + ' KB' : a[0].width + 'x' + a[0].height)); wrap(window.BaseAudioContext?.prototype, 'decodeAudioData', (a) => Math.round(a[0].byteLength / 1024) + ' KB'); wrap(Worker.prototype, 'postMessage', (a) => (typeof a[0] === 'object' ? JSON.stringify(Object.keys(a[0])) : String(a[0])).slice(0, 60)); wrap(WebGL2RenderingContext.prototype, 'linkProgram', () => '');
+    const src = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src'); Object.defineProperty(HTMLImageElement.prototype, 'src', { ...src, set(v) { did.push([performance.now(), 'image ' + String(v).slice(0, 40)]); src.set.call(this, v); } }); }
   P.real = async (say, rounds = 7) => {
     const c = P.card(); say('card', c); say('programs before this', P.built.length); window.dispatchEvent(new KeyboardEvent('keydown', { code: 'F8', key: 'F8', bubbles: true })); dpr = 0;
-    const t0 = performance.now(), steps = [], keep = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === 'pv-draw') steps.push(((performance.now() - t0) / 1000).toFixed(1) + 's ' + v); return keep.call(this, k, v); }; // every change of the size the world is drawn at
+    const t0 = (window.__t0 = performance.now()), steps = [], keep = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === 'pv-draw') steps.push(((performance.now() - t0) / 1000).toFixed(1) + 's ' + v); return keep.call(this, k, v); }; // every change of the size the world is drawn at
     for (let k = 0; k < rounds; k++) {
-      const from = performance.now(); const gap = []; let last = 0, stop = false; const see = (t) => { if (last) gap.push(t - last); last = t; if (!stop) raf(see); }; raf(see);
+      const from = performance.now(); const gap = []; let last = 0, stop = false; did.length = 0; const see = (t) => { if (last) gap.push(t - last); last = t; if (!stop) raf(see); }; raf(see);
       await wait(10000); stop = true; const b = [...gap].sort((x, y) => x - y), sum = b.reduce((a, x) => a + x, 0);
       const meter = [...document.querySelectorAll('div,span')].map((x) => (x.children.length ? '' : x.textContent)).find((x) => /\d fps/.test(x)) || '';
       say('seconds ' + k * 10 + ' to ' + (k + 1) * 10, { fps: +((1000 * b.length) / sum).toFixed(1), middle: +b[b.length >> 1].toFixed(1), slowest5: +b[Math.floor(b.length * 0.95)].toFixed(1), worst: +b[b.length - 1].toFixed(0), meter, ratio: P.R.getPixelRatio(), draw: localStorage.getItem('pv-draw'), steps: steps.splice(0).join(' | '), built: P.built.filter((b) => b.t >= from).map(title) });
+      if (window.__busy) { let g = '', n = 0; for (const [t, w] of did) { const at = ((t - t0) / 1000).toFixed(0); const one = at + 's ' + w; if (one.split(' ').slice(0, 2).join() === g) { n++; continue; } if (n) say('  and more of it', n); n = 0; g = one.split(' ').slice(0, 2).join(); say('  did', one); } if (n) say('  and more of it', n); }
     }
   };
   P.card = () => { init(); const d = gl.getExtension('WEBGL_debug_renderer_info'); return { card: gl.getParameter(d ? d.UNMASKED_RENDERER_WEBGL : gl.RENDERER), timer: !!ext, window: innerWidth + 'x' + innerHeight, dpr: realDpr, ratio: P.R.getPixelRatio(), cores: navigator.hardwareConcurrency, mem: navigator.deviceMemory, attrs: JSON.stringify(gl.getContextAttributes()) }; };

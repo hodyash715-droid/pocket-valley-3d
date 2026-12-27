@@ -21,7 +21,7 @@ try {
   if (LOCAL) { await send('Network.enable'); await send('Network.setBypassServiceWorker', { bypass: true }); await send('Fetch.enable', { patterns: [{ urlPattern: new URL(url).origin + '/*' }] }); }
   await send('Page.enable'); await send('Runtime.enable'); await send('Runtime.addBinding', { name: '__say' });
   const save = fs.readFileSync(path.join(here, 'save.json'), 'utf8').replace(/"timeOfDay":[\d.]+/, (t) => (process.env.HOUR ? '"timeOfDay":' + +process.env.HOUR : t));
-  await send('Page.addScriptToEvaluateOnNewDocument', { source: `${process.env.REAL ? 'window.__real=1;' : ''}try{localStorage.setItem('pocket-valley-3d-save-v1',${JSON.stringify(save)});localStorage.setItem('pv-quality','${process.env.QUALITY || 'medium'}');localStorage.setItem('pv-quality-manual','1');${process.env.DRAW ? `localStorage.setItem('pv-draw','{"${process.env.QUALITY || 'medium'}":${+process.env.DRAW}}');` : ''}}catch{}\n` + fs.readFileSync(path.join(here, 'page.js'), 'utf8') });
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: `${process.env.REAL ? 'window.__real=1;' : ''}${process.env.BUSY ? 'window.__busy=1;' : ''}try{localStorage.setItem('pocket-valley-3d-save-v1',${JSON.stringify(save)});localStorage.setItem('pv-quality','${process.env.QUALITY || 'medium'}');localStorage.setItem('pv-quality-manual','1');${process.env.DRAW ? `localStorage.setItem('pv-draw','{"${process.env.QUALITY || 'medium'}":${+process.env.DRAW}}');` : ''}}catch{}\n` + fs.readFileSync(path.join(here, 'page.js'), 'utf8') });
   const enter = async (letters) => {
     const t0 = Date.now(); await send('Page.navigate', { url: 'about:blank' }); await wait(500); await send('Page.navigate', { url: url + (letters ? '#try=' + letters : '') });
     let note = ''; for (let i = 0; ; i++) { await wait(500); const n = await ev("(document.getElementById('boot-note')||{innerText:''}).innerText.replace(/\\s+/g,' ')").catch(() => note); if (n !== note && (i % 10 === 0 || !n)) { note = n; say(`  ${((Date.now() - t0) / 1000).toFixed(0)} s: ${n || 'no note any more'}`); } if (!n && await ev('!!(window.__probe&&__probe.ready())').catch(() => false)) break; if (i > 700) throw new Error('the start page did not open'); }
@@ -44,6 +44,16 @@ try {
     }
     bws.close();
   };
+  // BUSY=2 (with REAL): how many cores each of Chrome's processes takes, second by second, whenever together they take more than two
+  if (process.env.BUSY) {
+    const bws = new WebSocket((await (await fetch(`http://127.0.0.1:${PORT}/json/version`)).json()).webSocketDebuggerUrl); await new Promise((r, n) => { bws.onopen = r; bws.onerror = n; });
+    let n = 0, before = null, t = Date.now(); const got = new Map(); bws.onmessage = (m) => { const d = JSON.parse(m.data); got.get(d.id)?.(d.result); got.delete(d.id); };
+    setInterval(async () => {
+      const r = await new Promise((ok) => { got.set(++n, ok); bws.send(JSON.stringify({ id: n, method: 'SystemInfo.getProcessInfo' })); }), now = Date.now(), by = new Map((r?.processInfo || []).map((p) => [p.id, p]));
+      if (before) { const rows = [...by.values()].map((p) => [p.type, (p.cpuTime - (before.get(p.id)?.cpuTime || 0)) / ((now - t) / 1000)]).filter((x) => x[1] > 0.15), sum = rows.reduce((a, x) => a + x[1], 0); if (sum > (+process.env.BUSY || 2)) { const at = await ev('window.__t0?((performance.now()-__t0)/1000).toFixed(1):0').catch(() => 0); if (+at) say(`  ${at}s cores: ` + rows.map((x) => x[0] + ' ' + x[1].toFixed(1)).join(', ')); } }
+      before = by; t = now;
+    }, 1000).unref();
+  }
   // TRIALS="-,LS,LSG" = one start of the game for each; without it, one long look at the game as it is
   const print = "(k,v)=>__say(k+': '+(v&&v.pass?v.total+' lost '+v.lost+'\\n  '+v.pass.join('\\n  ')+'\\n  --\\n  '+v.thing.join('\\n  '):typeof v==='string'?v:JSON.stringify(v)))";
   if (process.env.TRIALS) for (const t of process.env.TRIALS.split(',')) { await enter(t === '-' ? '' : t); await ev(process.env.ONLY || `__probe.trial(${print})`); }
