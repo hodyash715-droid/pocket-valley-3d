@@ -19,7 +19,8 @@ const LAMPS_IN_FIGHT = 3;
 const SLOTS = LAMP_SLOTS + FIGHT_SLOTS;
 const TILE = 256;
 const ACROSS = 4;
-const DOWN = SLOTS / ACROSS;
+/** Softer than this no shadow gets: the smaller sizes of the pictures are never looked at, and not made. */
+const SOFTEST = 5;
 /** Bodies further from the player than this throw none (metres). */
 const RANGE = 24;
 /** Bodies further than this get a rough shape, and a new picture only every third frame. */
@@ -43,7 +44,8 @@ interface Slot { caster: Caster; lamp: StandingLamp; amount: number; wanted: boo
 const casters = new Map<THREE.Object3D, Caster>();
 const slots: (Slot | null)[] = new Array<Slot | null>(SLOTS).fill(null);
 
-const target = new THREE.WebGLRenderTarget(TILE * ACROSS, TILE * DOWN, {
+/** One row of pictures for the lamps, two where more of them may throw shadows, and one for a fight while there is one. */
+const target = new THREE.WebGLRenderTarget(TILE * ACROSS, TILE, {
   type: THREE.HalfFloatType,
   format: THREE.RGFormat,
   minFilter: THREE.LinearMipmapLinearFilter,
@@ -82,7 +84,7 @@ const paint = new THREE.ShaderMaterial({
 
 export const LAMP_SHADE_GLSL = /* glsl */ `
   // for each: 0 = where the lamp hangs, cosine squared of half the opening; 1 = the way to the body, tangent of the same;
-  // 2 = sideways, strength; 3 = side the lamp shines to, its size, distance of the body; 4 = 1 / reach, number of the picture
+  // 2 = sideways, strength; 3 = side the lamp shines to, its size, distance of the body; 4 = 1 / reach, place of the picture, rows of pictures
   uniform vec4 uLampShade[ ${SLOTS * 5} ];
   // most spots lie outside: this has to be cheap
   bool bodyBetween( int i, vec3 at, out vec3 d, out float z ) {
@@ -97,14 +99,14 @@ export const LAMP_SHADE_GLSL = /* glsl */ `
     vec4 ahead = uLampShade[ i + 1 ];
     vec3 right = uLampShade[ i + 2 ].xyz;
     vec4 more = uLampShade[ i + 3 ];
-    float number = uLampShade[ i + 4 ].y;
+    float number = uLampShade[ i + 4 ].y, rows = uLampShade[ i + 4 ].z;
     vec2 p = vec2( dot( d, right ), dot( d, cross( right, ahead.xyz ) ) ) / ( z * ahead.w );
     float wide = clamp( more.z * ( z - more.w ) / ( more.w * z * ahead.w ) * ${(TILE / 2).toFixed(1)}, 1.6, 44.0 );
     float level = log2( wide * 0.6 );
     float edge = 0.5 - 0.5 * exp2( ceil( level ) ) / ${TILE.toFixed(1)};
     vec2 middle = vec2( mod( number, ${ACROSS.toFixed(1)} ), floor( number / ${ACROSS.toFixed(1)} ) ) + 0.5;
     // four looks, turned a little against the grid
-    vec2 o = vec2( 0.26, 0.1 ) * wide / ${TILE.toFixed(1)}, turned = vec2( - o.y, o.x ), all = vec2( ${ACROSS.toFixed(1)}, ${DOWN.toFixed(1)} );
+    vec2 o = vec2( 0.26, 0.1 ) * wide / ${TILE.toFixed(1)}, turned = vec2( - o.y, o.x ), all = vec2( ${ACROSS.toFixed(1)}, rows );
     p *= 0.5;
     vec2 seen = 0.25 * ( textureLod( bodies, ( middle + clamp( p + o, - edge, edge ) ) / all, level ).rg + textureLod( bodies, ( middle + clamp( p + turned, - edge, edge ) ) / all, level ).rg
       + textureLod( bodies, ( middle + clamp( p - o, - edge, edge ) ) / all, level ).rg + textureLod( bodies, ( middle + clamp( p - turned, - edge, edge ) ) / all, level ).rg );
@@ -196,6 +198,9 @@ const black = new THREE.Color(0, 0, 0);
 const wasColour = new THREE.Color();
 let last = 0;
 let frame = 0;
+/** By picture: its body is close to the player; it is drawn anew this time. */
+const isClose = new Array<boolean>(SLOTS).fill(false);
+const again = new Array<boolean>(SLOTS).fill(false);
 
 interface Wish { caster: Caster; lamp: StandingLamp; score: number }
 
@@ -268,7 +273,9 @@ export function castLampShadows(renderer: THREE.WebGLRenderer, scene: THREE.Scen
   const flash = fight && fight.intensity > 1.5 ? fight : null;
   if (!most || (!lamps.length && !flash) || !casters.size) { slots.fill(null); return; }
   view.setFromProjectionMatrix(viewMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-  grant(0, LAMP_SLOTS, flash ? Math.min(most, LAMPS_IN_FIGHT) : most, lamps.length ? wishes(scene, lamps, focus) : []);
+  const forLamps = Math.min(LAMP_SLOTS, Math.ceil((most + 1) / ACROSS) * ACROSS); // one spare, for the change from one lamp to another
+  slots.fill(null, forLamps, LAMP_SLOTS); // left over from a higher level
+  grant(0, forLamps, flash ? Math.min(most, LAMPS_IN_FIGHT) : most, lamps.length ? wishes(scene, lamps, focus) : []);
   const near: Wish[] = [];
   if (flash) {
     Object.assign(overFight.lamp, { x: flash.position.x, y: flash.position.y, z: flash.position.z });
@@ -296,15 +303,34 @@ export function castLampShadows(renderer: THREE.WebGLRenderer, scene: THREE.Scen
   renderer.getClearColor(wasColour);
   renderer.autoClear = false;
   renderer.setClearColor(black, 0);
+  const lampRows = forLamps / ACROSS, rows = lampRows + (final >= LAMP_SLOTS ? 1 : 0);
+  if (target.height !== rows * TILE) {
+    target.setSize(TILE * ACROSS, rows * TILE);
+    for (const s of slots) if (s) s.drawn = false;
+  }
   frame++;
-  let fresh = false;
+  let fresh = false, keeps = false;
   for (let i = 0; i <= final; i++) {
     const s = slots[i];
     if (!s) continue;
-    const { lamp, bright } = s.lamp, { caster } = s, f = lamp.flicker ?? 0;
-    whereStands(caster);
-    const close = s.lamp === overFight || Math.hypot(stand.x - focus.x, stand.z - focus.z) < CLOSE;
-    if (!close && s.drawn && (frame + i) % 3) {
+    whereStands(s.caster);
+    isClose[i] = s.lamp === overFight || Math.hypot(stand.x - focus.x, stand.z - focus.z) < CLOSE;
+    again[i] = isClose[i] || !s.drawn || (frame + i) % 3 === 0;
+    if (!again[i]) keeps = true;
+  }
+  // nothing to keep, as nearly always: emptied in one go, which costs a card next to nothing
+  target.scissorTest = keeps;
+  if (!keeps) {
+    target.viewport.set(0, 0, target.width, target.height);
+    renderer.setRenderTarget(target);
+    renderer.clear(true, true, false);
+  }
+  for (let i = 0; i <= final; i++) {
+    const s = slots[i];
+    if (!s) continue;
+    const { lamp, bright } = s.lamp, { caster } = s, f = lamp.flicker ?? 0, close = isClose[i];
+    const place = i < LAMP_SLOTS ? i : lampRows * ACROSS + i - LAMP_SLOTS;
+    if (!again[i]) {
       data[i * NUMBERS + 11] = s.amount * bright;
       continue;
     }
@@ -326,14 +352,14 @@ export function castLampShadows(renderer: THREE.WebGLRenderer, scene: THREE.Scen
     lens.updateProjectionMatrix();
     lens.updateMatrixWorld(true);
     const e = lens.matrixWorld.elements;
-    data.set([lens.position.x, lens.position.y, lens.position.z, Math.cos(half) ** 2, -e[8], -e[9], -e[10], Math.tan(half), e[0], e[1], e[2], s.amount * bright, lamp.facing?.[0] ?? 0, lamp.facing?.[1] ?? 0, lamp.facing ? 0.4 : 0.1 + 0.16 * f, far, 1 / lamp.reach, i], i * NUMBERS);
+    data.set([lens.position.x, lens.position.y, lens.position.z, Math.cos(half) ** 2, -e[8], -e[9], -e[10], Math.tan(half), e[0], e[1], e[2], s.amount * bright, lamp.facing?.[0] ?? 0, lamp.facing?.[1] ?? 0, lamp.facing ? 0.4 : 0.1 + 0.16 * f, far, 1 / lamp.reach, place, rows], i * NUMBERS);
     const hidden = caster.parts.filter((m) => m.visible && !m.castShadow);
     for (const m of hidden) m.visible = false;
     room.children = [caster.root];
-    target.scissor.set((i % ACROSS) * TILE, Math.floor(i / ACROSS) * TILE, TILE, TILE);
+    target.scissor.set((place % ACROSS) * TILE, Math.floor(place / ACROSS) * TILE, TILE, TILE);
     target.viewport.copy(target.scissor);
     renderer.setRenderTarget(target);
-    renderer.clear(true, true, false);
+    if (keeps) renderer.clear(true, true, false);
     caster.simple?.(true, close);
     renderer.render(room, lens);
     caster.simple?.(false);
@@ -345,6 +371,9 @@ export function castLampShadows(renderer: THREE.WebGLRenderer, scene: THREE.Scen
     // only once, after the last body
     target.texture.generateMipmaps = true;
     renderer.setRenderTarget(target);
+    const gl = renderer.getContext() as WebGL2RenderingContext;
+    renderer.state.bindTexture(gl.TEXTURE_2D, (renderer.properties.get(target.texture) as { __webglTexture: WebGLTexture }).__webglTexture);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, SOFTEST);
     renderer.render(room, lens);
     target.texture.generateMipmaps = false;
   }
