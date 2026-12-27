@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { getQualityLevel, onQualityChange, REALISTIC, type QualityLevel } from '../rendering/quality';
+import { getQualityLevel, onQualityChange, QUALITY_SETTINGS, REALISTIC, type QualityLevel } from '../rendering/quality';
 import { letGoOnceSent } from '../rendering/letGo';
 import { windClock, windForce } from './wind';
 
@@ -267,15 +267,28 @@ function patchVertex(shader: THREE.WebGLProgramParametersWithUniforms, shared: S
     .replace('#include <begin_vertex>', VERT_BODY);
 }
 
-function leafMaterial(a: TreeAssets, shared: Shared, span: THREE.IUniform<THREE.Vector3>, far = false, snow = false): THREE.MeshStandardMaterial {
+/**
+ * A crown is many see-through cards one behind the other, and each used to be lit in full where it is holes or hidden
+ * by the next. So the cards are drawn twice: first only their outlines (`outline` = this material), then the light,
+ * where the depth is exactly that of the outline. Both by one and the same drawing program, or the depths would differ.
+ */
+const OUTLINE_ONLY = /* glsl */ `
+#include <alphatest_fragment>
+if ( uOutline > 0.5 ) { gl_FragColor = vec4( 0.0, 0.0, 0.0, diffuseColor.a ); return; }
+`;
+
+function leafMaterial(a: TreeAssets, shared: Shared, span: THREE.IUniform<THREE.Vector3>, far = false, snow = false, outline = false): THREE.MeshStandardMaterial {
   const mat = new THREE.MeshStandardMaterial({ map: a.leafCol, roughness: 0.66, side: THREE.DoubleSide, alphaTest: 0.42, alphaToCoverage: true });
   mat.defines = { ...mat.defines, WET_BODY: '' };
   mat.shadowSide = THREE.DoubleSide;
+  if (outline) mat.colorWrite = false;
   mat.onBeforeCompile = (shader) => {
     patchVertex(shader, shared, span);
+    shader.uniforms.uOutline = { value: outline ? 1 : 0 };
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\n${FRAG_PARS}`)
+      .replace('#include <common>', `#include <common>\n${FRAG_PARS}uniform float uOutline;\n`)
       .replace('#include <map_fragment>', LEAF_MAP)
+      .replace('#include <alphatest_fragment>', OUTLINE_ONLY)
       .replace('#include <normal_fragment_begin>', LEAF_NORMAL)
       .replace('#include <normal_fragment_maps>', '')
       .replace('#include <lights_physical_pars_fragment>', LEAF_LIGHT)
@@ -370,6 +383,8 @@ export function createRealisticTrees(spots: TreeSpot[], snow = false): Realistic
   const leafFull = leafMaterial(a, shared, spans.full, false, snow);
   const leafLight = leafMaterial(a, shared, spans.light, false, snow);
   const leafFar = leafMaterial(a, shared, spans.far, true, snow);
+  const leaves = [leafFull, leafLight, leafFar];
+  const outlines = [spans.full, spans.light, spans.far].map((span, k) => leafMaterial(a, shared, span, k === 2, snow, true));
   const woods: Record<Bark, THREE.MeshStandardMaterial> = {
     oak: woodMaterial(a, 'oak', shared, spans.full),
     birch: woodMaterial(a, 'birch', shared, spans.full),
@@ -377,7 +392,7 @@ export function createRealisticTrees(spots: TreeSpot[], snow = false): Realistic
   };
   const depthFine = shadowMaterial(shared, spans.light, '0.7');
   const depthFar = shadowMaterial(shared, spans.light, '0.5');
-  const materials: THREE.Material[] = [leafFull, leafLight, leafFar, ...Object.values(woods), depthFine, depthFar];
+  const materials: THREE.Material[] = [...leaves, ...outlines, ...Object.values(woods), depthFine, depthFar];
 
   // one record per tree
   const matrices = new Float32Array(spots.length * 16);
@@ -403,7 +418,7 @@ export function createRealisticTrees(spots: TreeSpot[], snow = false): Realistic
     colours[i * 3 + 2] = v * (1 - warm * 0.6);
   });
 
-  interface Batch { mesh: THREE.InstancedMesh; extra: THREE.InstancedMesh | null; level: 0 | 1 | 2; shape: number }
+  interface Batch { mesh: THREE.InstancedMesh; outline: THREE.InstancedMesh; extra: THREE.InstancedMesh | null; level: 0 | 1 | 2; shape: number }
   const batches: Batch[] = [];
   const casters: { mesh: THREE.InstancedMesh; shape: number; fine: boolean; ready: number }[] = [];
   const instanced = (geo: THREE.BufferGeometry, mat: THREE.Material, count: number, name: string, order: number): THREE.InstancedMesh => {
@@ -423,16 +438,20 @@ export function createRealisticTrees(spots: TreeSpot[], snow = false): Realistic
     const n = byShape[k].length;
     if (n === 0) return;
     for (const level of [0, 1, 2] as const) {
-      const mesh = instanced([shape.leaf, shape.mid, shape.far][level], [leafFull, leafLight, leafFar][level], n, `Tree-${k}-${level}`, level - 4);
+      const mesh = instanced([shape.leaf, shape.mid, shape.far][level], leaves[level], n, `Tree-${k}-${level}`, level - 4);
       const colour = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
       colour.setUsage(THREE.DynamicDrawUsage);
       mesh.instanceColor = colour;
+      const outline = instanced(mesh.geometry, outlines[level], n, `Tree-${k}-${level}-outline`, level - 8);
+      outline.instanceMatrix = mesh.instanceMatrix; // same trees, same places
+      outline.instanceColor = colour;
+      outline.receiveShadow = false;
       let extra: THREE.InstancedMesh | null = null;
       if (level === 0) {
         extra = instanced(shape.wood, woods[shape.bark], n, `Tree-${k}-wood`, -5);
         extra.instanceMatrix = mesh.instanceMatrix; // same trees, same places
       }
-      batches.push({ mesh, extra, level, shape: k });
+      batches.push({ mesh, outline, extra, level, shape: k });
     }
     // Shadows come from the lighter versions of every tree near the hero, seen or not. The meshes have no
     // trees in them except while the shadow map is drawn, so they cost nothing in the picture itself.
@@ -456,6 +475,16 @@ export function createRealisticTrees(spots: TreeSpot[], snow = false): Realistic
     spans.full.value.set(-1e3, range.full, b0);
     spans.light.value.set(range.full > 0 ? range.full : -1e3, range.light, 3);
     spans.far.value.set(range.light, 1e5, 3);
+    // with extra samples at the edges one point can lie half on a card: there the crowns are drawn as before
+    const twice = QUALITY_SETTINGS[level].msaa === 0;
+    for (const m of leaves) {
+      m.depthFunc = twice ? THREE.EqualDepth : THREE.LessEqualDepth;
+      m.depthWrite = !twice;
+    }
+    for (const b of batches) {
+      b.outline.visible = twice;
+      b.mesh.renderOrder = twice ? 0.5 : b.level - 4; // after all that may stand in front
+    }
     stale = true;
   };
   applyLevel(getQualityLevel());
@@ -538,7 +567,7 @@ export function createRealisticTrees(spots: TreeSpot[], snow = false): Realistic
           out.set(matrices.subarray(i * 16, i * 16 + 16), k * 16);
           tint.set(colours.subarray(i * 3, i * 3 + 3), k * 3);
         });
-        b.mesh.count = n;
+        b.mesh.count = b.outline.count = n;
         if (b.extra) b.extra.count = n;
         if (n > 0) {
           upload(b.mesh.instanceMatrix, n * 16);
