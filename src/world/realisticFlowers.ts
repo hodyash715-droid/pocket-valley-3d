@@ -201,22 +201,37 @@ function meadowPlant(kind: number, rnd: () => number, coarse: boolean): PlantMes
   return m;
 }
 
+/** Corners that neighbouring triangles share are kept once: the card bends every corner in the wind only once, too. */
 function toGeometry(parts: { mesh: PlantMesh; place: number[]; shape: number[] }[]): THREE.InstancedBufferGeometry {
-  const n = parts.reduce((s, p) => s + p.mesh.count, 0);
-  const pos = new Float32Array(n * 3), nrm = new Float32Array(n * 3), col = new Float32Array(n * 3), at = new Float32Array(n), place = new Float32Array(n * 4), shape = new Float32Array(n * 4);
+  const most = parts.reduce((s, p) => s + p.mesh.count, 0), index = new Uint32Array(most), from: [part: number, corner: number][] = [];
   let o = 0;
-  for (const { mesh, place: pl, shape: sh } of parts) {
-    pos.set(mesh.pos, o * 3);
-    nrm.set(mesh.nrm, o * 3);
-    col.set(mesh.col, o * 3);
-    at.set(mesh.at, o);
-    for (let i = 0; i < mesh.count; i++) {
-      place.set(pl, (o + i) * 4);
-      shape.set(sh, (o + i) * 4);
+  parts.forEach(({ mesh: { pos, nrm, col, at } }, k) => {
+    const known = new Map<string, number>();
+    for (let i = 0; i < at.length; i++) {
+      const key = [pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2], nrm[i * 3], nrm[i * 3 + 1], nrm[i * 3 + 2], col[i * 3], col[i * 3 + 1], col[i * 3 + 2], at[i]].map((v) => Math.round(v * 1e6)).join();
+      let n = known.get(key);
+      if (n === undefined) {
+        known.set(key, (n = from.length));
+        from.push([k, i]);
+      }
+      index[o++] = n;
     }
-    o += mesh.count;
-  }
+  });
+  const n = from.length;
+  const pos = new Float32Array(n * 3), nrm = new Float32Array(n * 3), col = new Float32Array(n * 3), at = new Float32Array(n), place = new Float32Array(n * 4), shape = new Float32Array(n * 4);
+  from.forEach(([k, i], to) => {
+    const { mesh, place: pl, shape: sh } = parts[k];
+    for (let c = 0; c < 3; c++) {
+      pos[to * 3 + c] = mesh.pos[i * 3 + c];
+      nrm[to * 3 + c] = mesh.nrm[i * 3 + c];
+      col[to * 3 + c] = mesh.col[i * 3 + c];
+    }
+    at[to] = mesh.at[i];
+    place.set(pl, to * 4);
+    shape.set(sh, to * 4);
+  });
   const geo = new THREE.InstancedBufferGeometry();
+  geo.setIndex(new THREE.BufferAttribute(n > 65535 ? index : new Uint16Array(index), 1));
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
   geo.setAttribute('aColour', new THREE.BufferAttribute(col, 3));
