@@ -26,12 +26,16 @@
     if (has('H')) rep('H patches worked out instead of looked up', /return textureLod\( uChance\[ 0 \], \( i \+ f \* f \* \( 3\.0 - 2\.0 \* f \) \+ 0\.5 \) \/ 512\.0, 0\.0 \)\.r;/g, 'f = f * f * ( 3.0 - 2.0 * f ); vec4 h = fract( sin( vec4( dot( i, vec2( 127.1, 311.7 ) ), dot( i + vec2( 1.0, 0.0 ), vec2( 127.1, 311.7 ) ), dot( i + vec2( 0.0, 1.0 ), vec2( 127.1, 311.7 ) ), dot( i + 1.0, vec2( 127.1, 311.7 ) ) ) ) * 43758.5453 ); return mix( mix( h.x, h.y, f.x ), mix( h.z, h.w, f.x ), f.y );');
     if (has('N')) rep('N no lamp light', 'if ( uNight.x > 0.0 ) {', 'if ( false ) {');
     if (has('W')) rep('W no weather code', /#define WEATHER\b/g, '');
+    if (has('M')) rep('M no mirror in wet stone', /if \( uWeather\.y > 0\.01 && material\.roughness < 0\.52 \)/g, 'if ( false )');
+    if (has('K')) rep('K no snow', /#ifndef NO_SNOW/g, '#if 0');
     if (has('F')) rep('F flat colour, no light at all', /void main\(\) \{([\s\S]*)\n\s*PhysicalMaterial material;/, 'void main() {$1\n gl_FragColor = vec4( diffuseColor.rgb * 0.2, diffuseColor.a ); return; PhysicalMaterial material;');
     if (has('Z')) rep('Z one plain colour', /(RE_Direct[\s\S]*void main\(\) \{)/, '$1 gl_FragColor = vec4( 0.1, 0.12, 0.08, 1.0 ); return;');
     return src;
   };
   // how the picture reaches the screen: o = the canvas hides what lies behind it, d = it has no depth of its own, y = it goes to the screen past the page
   if (/[ody]/.test(TRY)) { const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (k, a) { if (k === 'webgl2' && this.id === 'game-canvas') { a = { ...a }; if (TRY.includes('o')) a.alpha = false; if (TRY.includes('d')) a.depth = a.stencil = false; if (TRY.includes('y')) a.desynchronized = true; mark('canvas ' + JSON.stringify(a)); } return g.call(this, k, a); }; }
+  // x = the card is told to begin every 40 draws, v = every 100, instead of once at the end of a picture
+  if (/[xv]/.test(TRY)) { const g = WebGL2RenderingContext.prototype, every = TRY.includes('x') ? 40 : 100; let k = 0; for (const n of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) { const f = g[n]; g[n] = function (...a) { f.apply(this, a); if (++k % every === 0) this.flush(); }; } mark('the card begins every ' + every + ' draws'); }
   if (TRY) { const g = WebGL2RenderingContext.prototype, o = g.shaderSource; g.shaderSource = function (sh, src) { return o.call(this, sh, /RE_Direct/.test(src) ? edit(src) : src); }; }
   // A = photos on slanted ground looked up at most 4 times, a = at most 2 (the game asks for 8)
   if (/[Aa]/.test(TRY)) { const g = WebGL2RenderingContext.prototype, o = g.texParameterf, most = TRY.includes('a') ? 2 : 4; g.texParameterf = function (t, n, v) { if (n === 0x84fe && v > most) { mark('A photos looked up at most ' + most); v = most; } return o.call(this, t, n, v); }; }
@@ -259,6 +263,28 @@
     const ways = { 'as it is': '', 'no panels': '#ui-root,#transition-overlay,#retro-filter-overlay{display:none!important}', 'the picture drawn but not shown': '#game-canvas{visibility:hidden!important}', 'neither shown': '#ui-root,#transition-overlay,#retro-filter-overlay{display:none!important}#game-canvas{visibility:hidden!important}' }, got = {};
     for (let k = 0; k < rounds; k++) for (const w of Object.keys(ways)) { st.textContent = ways[w]; const f = await P.frames(40, 400); (got[w] ||= []).push(f); }
     st.remove(); for (const w in got) say(w, { between: med(got[w].map((f) => f.mean)), card: med(got[w].map((f) => f.gpu)), processor: med(got[w].map((f) => f.cpu)), rounds: got[w].map((f) => f.mean + '/' + f.gpu).join(' ') });
+  };
+  // what the next picture really waits for: the card, the game's own thinking, the calls to the card, or the page around it
+  P.bound = async (say, rounds = 5) => {
+    say('card', P.card()); const R = P.R, st = document.createElement('style'); document.head.append(st);
+    const css = (t) => () => { st.textContent = t; return () => { st.textContent = ''; }; };
+    const without = (o, names) => () => { for (const n of names) o[n] = () => {}; return () => { for (const n of names) delete o[n]; }; };
+    const own = (o, n, f) => () => { const had = Object.prototype.hasOwnProperty.call(o, n), was = o[n]; o[n] = f; return () => { if (had) o[n] = was; else delete o[n]; }; };
+    const draws = ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced'];
+    const calls = []; for (const n in gl) if (typeof gl[n] === 'function' && /^(uniform|bind|active|vertex|enable|disable|use|blend|depth|color|cull|front|stencil|viewport|scissor|polygon)/.test(n)) calls.push(n);
+    const ways = {
+      'as it is': () => () => {},
+      'shapes only, no points coloured': () => { const o = gl.scissor, d = gl.disable; gl.enable(gl.SCISSOR_TEST); o.call(gl, 0, 0, 1, 1); gl.scissor = () => {}; gl.disable = (c) => (c === gl.SCISSOR_TEST ? undefined : d.call(gl, c)); return () => { delete gl.scissor; delete gl.disable; d.call(gl, gl.SCISSOR_TEST); }; },
+      'nothing drawn, all the rest done': without(gl, draws),
+      'nothing drawn and no settings either': without(gl, [...draws, ...calls]),
+      'no picture at all, only the thinking': own(R, 'render', () => {}),
+      'the picture drawn but not shown': css('#game-canvas{visibility:hidden!important}'),
+      'no panels': css('#ui-root,#transition-overlay,#retro-filter-overlay{display:none!important}'),
+    }, got = {};
+    for (let k = 0; k < rounds; k++) for (const w of Object.keys(ways)) { const back = ways[w](); let f; try { f = await P.frames(40, 250); } finally { back(); R.resetState(); } (got[w] ||= []).push(f); }
+    st.remove(); for (const w in got) say(w, { between: med(got[w].map((f) => f.mean)), card: med(got[w].map((f) => f.gpu)), processor: med(got[w].map((f) => f.cpu)), rounds: got[w].map((f) => f.mean).join(' ') });
+    P.count = {}; const n0 = 30; await P.frames(n0, 100); const c = Object.entries(P.count).sort((x, y) => y[1][0] - x[1][0]); P.count = null;
+    say('calls to the card in a picture', Math.round(c.reduce((q, [, v]) => q + v[1], 0) / n0) + ' in ' + (c.reduce((q, [, v]) => q + v[0], 0) / n0).toFixed(1) + ' ms: ' + c.slice(0, 16).map(([k, v]) => `${k} ${(v[0] / n0).toFixed(2)} ms ${Math.round(v[1] / n0)}x`).join(', '));
   };
   P.world = async (say, most = 16, n = 26) => {
     say('card', P.card()); const R = P.R, fr = async () => { const f = await P.frames(n, 160); return f.gpu ?? f.cpu; };
