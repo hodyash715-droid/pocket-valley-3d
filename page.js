@@ -154,7 +154,7 @@
     const g = med(gap), low = (a) => { const b = [...a].sort((x, y) => x - y); return b.length ? +b[Math.floor(b.length * 0.1)].toFixed(2) : null; };
     return { ms: g, mean: +(gap.reduce((a, b) => a + b, 0) / gap.length).toFixed(2), fps: +(1000 / g).toFixed(1), cpu: med(cpu), gpu: med(gpu), best: { ms: low(gap), cpu: low(cpu), gpu: low(gpu) }, n: gap.length };
   };
-  const nameOf = (o) => { const ch = []; for (let q = o; q; q = q.parent) if (q.name) ch.unshift(q.name); return ch.slice(0, 2).join('>').replace(/\d+/g, '#') || '?' + (o.geometry?.type || ''); };
+  const nameOf = (o) => { const ch = []; for (let q = o; q; q = q.parent) if (q.name) ch.unshift(q.name); const n = ch.slice(0, 2).join('>').replace(/\d+/g, '#'); return (n === 'WorldEnvironment' ? n + ' no. ' + o.parent.children.indexOf(o) : n) || '?' + (o.geometry?.type || ''); }; // the ground, its paths, the water and the sky have no names of their own
   // one picture taken apart: by pass, and the main pass by thing
   P.parts = async (rounds = 5) => {
     const R = P.R, o = R.renderBufferDirect, pass = {}, thing = {}, qs = []; let k = 0;

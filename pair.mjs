@@ -47,7 +47,7 @@ try {
   // part by part: the middle of the turns of one, of the other, and of the differences
   const table = {}; [A, B].forEach((t, j) => t.parts.forEach((p, i) => { for (const [kind, list] of [['', p.pass], ['  ', p.thing]]) for (const l of list) { const m = l.match(/^([\d.]+) ms (\d+)x (\d+)k (.*)$/); if (!m) continue; const e = (table[kind + m[4]] ||= [[], [], ['', '']]); e[j][i] = +m[1]; e[2][j] = m[2] + 'x ' + m[3] + 'k'; } }));
   const rows = Object.entries(table).map(([n, [a, b, c]]) => { const w = (x) => Array.from({ length: +turns }, (_, i) => x[i] ?? 0); return [n, mid(w(a)), mid(w(b)), mid(w(a).map((v, i) => w(b)[i] - v)), c]; });
-  if (!process.env.REAL) for (const kind of [false, true]) say((kind ? 'things' : 'steps') + `, ms: ${one} / ${two} / difference\n` + rows.filter((r) => r[0].startsWith('  ') === kind).sort((x, y) => Math.max(y[1], y[2]) - Math.max(x[1], x[2])).slice(0, 24).map(([n, a, b, e, c]) => `  ${f(a)} / ${f(b)} / ${e > 0 ? '+' : ''}${f(e)}  ${c[0]} / ${c[1]}  ${n.trim()}`).join('\n'));
+  if (!process.env.REAL) for (const kind of [false, true]) say((kind ? 'things' : 'steps') + `, ms: ${one} / ${two} / difference\n` + rows.filter((r) => r[0].startsWith('  ') === kind).sort((x, y) => Math.max(y[1], y[2]) - Math.max(x[1], x[2])).slice(0, 60).map(([n, a, b, e, c]) => `  ${f(a)} / ${f(b)} / ${e > 0 ? '+' : ''}${f(e)}  ${c[0]} / ${c[1]}  ${n.trim()}`).join('\n'));
   for (const t of tabs) { await t.send('Page.bringToFront'); await wait(600); const pic = await t.send('Page.captureScreenshot', { format: 'jpeg', quality: 85 }); fs.writeFileSync(path.join(dir, t.folder.replace(':', '-') + '.jpg'), Buffer.from(pic.data, 'base64')); }
   await quit(0);
 } catch (e) { say('failed: ' + e.message); await quit(1); }
