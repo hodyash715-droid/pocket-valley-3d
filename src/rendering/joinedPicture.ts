@@ -62,28 +62,35 @@ const JOIN = /* glsl */ `
     float contact = 1.0;
     vec4 haze = vec4(0.0, 0.0, 0.0, 1.0);
     #ifdef HALF
-      ivec2 last = textureSize(tHalfDepth, 0) - 1;
+      ivec2 size = textureSize(tHalfDepth, 0), last = size - 1;
       vec2 at = gl_FragCoord.xy * 0.5 - 0.5;
       ivec2 base = ivec2(floor(at));
-      vec2 f = at - vec2(base);
-      float slack = 0.01 + 0.004 * z, sum = 0.0;
-      contact = 0.0;
-      haze = vec4(0.0);
-      for (int k = 0; k < 4; k++) {
-        ivec2 step1 = ivec2(k & 1, k >> 1), q = clamp(base + step1, ivec2(0), last);
-        vec2 side = mix(1.0 - f, f, vec2(step1));
-        float w = (side.x * side.y + 0.01) / (slack + abs(away(texelFetch(tHalfDepth, q, 0).x) - z));
-        contact += w * texelFetch(tContact, q, 0).r;
+      vec4 off;
+      for (int k = 0; k < 4; k++) off[k] = abs(away(texelFetch(tHalfDepth, clamp(base + ivec2(k & 1, k >> 1), ivec2(0), last), 0).x) - z);
+      float slack = 0.01 + 0.004 * z;
+      if (max(max(off.x, off.y), max(off.z, off.w)) < slack) {
+        // one surface, as nearly everywhere: the card mixes the four by itself, in one look instead of four
+        vec2 half1 = gl_FragCoord.xy * 0.5 / vec2(size);
+        contact = textureLod(tContact, half1, 0.0).r;
         #ifdef HAZE
-        haze += w * texelFetch(tHaze, q, 0);
+        haze = textureLod(tHaze, half1, 0.0);
         #endif
-        sum += w;
+      } else {
+        vec2 f = at - vec2(base);
+        vec4 w = (vec4((1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y) + 0.01) / (slack + off);
+        w /= w.x + w.y + w.z + w.w;
+        contact = 0.0;
+        #ifdef HAZE
+        haze = vec4(0.0);
+        #endif
+        for (int k = 0; k < 4; k++) {
+          ivec2 q = clamp(base + ivec2(k & 1, k >> 1), ivec2(0), last);
+          contact += w[k] * texelFetch(tContact, q, 0).r;
+          #ifdef HAZE
+          haze += w[k] * texelFetch(tHaze, q, 0);
+          #endif
+        }
       }
-      contact /= sum;
-      haze = haze / sum;
-      #ifndef HAZE
-      haze = vec4(0.0, 0.0, 0.0, 1.0);
-      #endif
     #else
       contact = texelFetch(tContact, px, 0).r;
       #ifdef HAZE

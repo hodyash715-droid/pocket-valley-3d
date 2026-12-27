@@ -161,7 +161,7 @@ export function createHazePass(): HazePass {
   const u = material.uniforms as typeof FogShader.uniforms;
   u.tBillows.value = billows();
   const quad = new FullScreenQuad(material);
-  const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+  const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
   let sun: THREE.DirectionalLight | null = null;
   let sunScene: THREE.Scene | null = null;
   return {
