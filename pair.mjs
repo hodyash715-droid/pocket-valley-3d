@@ -29,13 +29,20 @@ async function open(folder, info) {
   for (let i = 0; ; i++) { await wait(500); if (await ev("!(document.getElementById('boot-note')||{innerText:''}).innerText.trim()&&!!(window.__probe&&__probe.ready())").catch(() => false)) break; if (i > 700) throw new Error('the start page did not open'); }
   say(`${folder}: ${swapped} files of its own, start page after ${Math.round((Date.now() - t0) / 1000)} s`); await ev(process.env.FIGHT ? `__probe.still(${+process.env.STILL || 420})` : '__probe.enter()'); // battles: the same moment in both
   await wait(9000);
-  if (letters) { await ev('__probe.tweak()'); await wait(500); }
   if (letters) say(folder + ' changed ' + JSON.stringify(await ev('__probe.changed'))); if (tabs.length === 1) say('card ' + JSON.stringify(await ev('__probe.card()')).slice(0, 300)); else await ev('void __probe.card()');
   return tab;
 }
 const mid = (a) => { const b = [...a].sort((x, y) => x - y); return b.length ? (b.length % 2 ? b[b.length >> 1] : (b[b.length / 2 - 1] + b[b.length / 2]) / 2) : NaN; }, f = (v) => (Number.isFinite(v) ? v.toFixed(2) : '-');
 try {
   let first; for (let i = 0; i < 60 && !first; i++) { await wait(500); try { first = (await http('list')).find((t) => t.type === 'page'); } catch {} }
+  // FLIP=A,T,U with one version only: the same standing picture with a trial off and on in turn (see P.flip in page.js)
+  if (process.env.FLIP) {
+    const A = await open(one, first), list = process.env.FLIP.split(','), got = new Map(list.map((l) => [l, [[], []]])); let n = {};
+    for (let t = 0; t < +turns; t++) for (const l of list) for (const on of t % 2 ? [true, false] : [false, true]) { const c = await A.ev(`__probe.flip(${JSON.stringify(l)}, ${on})`); if (on) n[l] = c; await wait(250); got.get(l)[+on].push(await A.ev(`__probe.frames(${process.env.REAL ? 90 : 24}, 0)`)); if (on) await A.ev(`__probe.flip(${JSON.stringify(l)}, false)`); }
+    for (const [l, [off, on]] of got) { const d = off.map((x, i) => on[i].gpu - x.gpu); say(`${l} (${n[l]} changed): the card ${f(mid(off.map((x) => x.gpu)))} without, ${f(mid(on.map((x) => x.gpu)))} with it; turn by turn: middle ${f(mid(d))} (${d.map(f).join(' ')}); processor ${f(mid(off.map((x) => x.cpu)))} and ${f(mid(on.map((x) => x.cpu)))}`); }
+    for (const l of ['', ...list]) { if (l) await A.ev(`__probe.flip(${JSON.stringify(l)}, true)`); await wait(400); const pic = await A.send('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync(path.join(dir, `flip-${l || 'none'}.png`), Buffer.from(pic.data, 'base64')); if (l) await A.ev(`__probe.flip(${JSON.stringify(l)}, false)`); }
+    say(JSON.stringify(await A.ev('__probe.parts(8)'), null, 1)); await quit(0);
+  }
   const A = await open(one, first), B = await open(two, await http('new?about:blank', 'PUT'));
   for (let t = 0; t < +turns; t++) for (const tab of t % 2 ? [B, A] : [A, B]) {
     await tab.send('Page.bringToFront'); await wait(+process.env.HOLD || 700); const a = busy();
