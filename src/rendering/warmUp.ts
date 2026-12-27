@@ -102,6 +102,7 @@ function noteWearer(renderer: THREE.WebGLRenderer, m: THREE.Material, o: THREE.O
 /** What the shadow pass sets on its shared materials for each thing: it decides which program they become. */
 const SHADOW_KEYS = ['map', 'alphaMap', 'alphaTest', 'side', 'displacementMap', 'visible', 'wireframe'] as const;
 let rehearsing = false;
+export const isRehearsing = (): boolean => rehearsing;
 /** Things first seen in a rehearsal: they are looked after in the next real picture. */
 const late: THREE.Object3D[] = [];
 

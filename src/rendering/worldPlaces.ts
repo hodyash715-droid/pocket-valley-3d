@@ -111,3 +111,31 @@ export function lightsIn(scene: THREE.Scene): THREE.Light[] {
   }
   return lights;
 }
+
+const view = new THREE.Frustum();
+const viewMatrix = new THREE.Matrix4();
+const reach = new THREE.Sphere();
+
+/**
+ * Draws something with those lamps put out whose light ends before anything in view: every point of the picture asks
+ * each burning lamp for its share.
+ */
+export function withoutLampsOutOfView(scene: THREE.Scene, camera: THREE.Camera, draw: () => void): void {
+  if (!REALISTIC) return draw();
+  camera.updateMatrixWorld();
+  view.setFromProjectionMatrix(viewMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+  const out: [THREE.PointLight, number][] = [];
+  for (const light of lightsIn(scene) as THREE.PointLight[]) {
+    if (!light.isPointLight || !(light.distance > 0) || !(light.intensity > 0)) continue;
+    reach.center.setFromMatrixPosition(light.matrixWorld);
+    reach.radius = light.distance;
+    if (view.intersectsSphere(reach)) continue;
+    out.push([light, light.intensity]);
+    light.intensity = 0;
+  }
+  try {
+    draw();
+  } finally {
+    for (const [light, intensity] of out) light.intensity = intensity;
+  }
+}

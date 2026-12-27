@@ -51,9 +51,8 @@ const FogShader = {
   `,
   fragmentShader: /* glsl */ `
     #include <common>
-    #include <packing>
     uniform highp sampler2D tDepth;
-    uniform sampler2D tShadow;
+    uniform highp sampler2DShadow tShadow;
     uniform mat4 uShadowMatrix;
     uniform float uHasShadow;
     uniform mat4 uProjInv;
@@ -89,7 +88,7 @@ const FogShader = {
       // so the map's edge never draws a hard wedge of light across the sky
       float edge = min(min(sc.x, 1.0 - sc.x), min(sc.y, 1.0 - sc.y));
       if (edge <= 0.0 || sc.z > 1.0) return 0.5;
-      float s = step(sc.z - 0.002, unpackRGBAToDepth(texture2D(tShadow, sc.xy)));
+      float s = textureLod(tShadow, vec3(sc.xy, sc.z - 0.002), 0.0);
       return mix(0.5, s, smoothstep(0.0, 0.12, edge));
     }
     float hgPhase(float c, float g) { float g2 = g * g; return (1.0 - g2) / (4.0 * PI * pow(1.0 + g2 - 2.0 * g * c, 1.5)); }

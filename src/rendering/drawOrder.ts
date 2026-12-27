@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { Pass } from 'three/examples/jsm/postprocessing/Pass.js';
 
 /** Set by the surfaces that lie flat under everything else (meadow, forest floor, plazas). */
 export const LIES_BELOW = 'liesBelow';
@@ -48,6 +49,19 @@ export function spareClears(renderer: THREE.WebGLRenderer): void {
       render.call(renderer, scene, camera);
     } finally {
       renderer.autoClear = auto;
+    }
+  };
+}
+
+/** The same for a pass that empties its pictures by hand, each right before it writes the whole of it. */
+export function withoutClears(renderer: THREE.WebGLRenderer, pass: Pass): void {
+  const { clear } = renderer, render = pass.render;
+  pass.render = (...all) => {
+    renderer.clear = () => {};
+    try {
+      render.apply(pass, all);
+    } finally {
+      renderer.clear = clear;
     }
   };
 }

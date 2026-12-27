@@ -22,6 +22,7 @@ import { createDynamicSkyEnvironment, createSunlitEnvironmentMap } from './rende
 import { REALISTIC, getQualityLevel, getQualitySettings, isQualityManual, lowerQualityLevel, onQualityChange, rememberRatio, setDrawScale, setQualityLevel, settledRatio } from './rendering/quality';
 import { lensEvents } from './rendering/battleLens';
 import { installLeanLight } from './rendering/leanLight';
+import { installSunShadowRules, leanSunShadow } from './rendering/sunShadow';
 import { installNightLight } from './rendering/nightLight';
 import { installSightline, withoutSightline } from './rendering/sightline';
 import { skyLight } from './world/realWeather';
@@ -35,7 +36,7 @@ import { footfalls } from './models/people/person';
 import { installWeatherSurfaces, onHeights, setSurfaceWeather } from './rendering/weatherSurfaces';
 import { createPostFxPipeline } from './rendering/postfx';
 import { withoutTiny } from './rendering/tooSmall';
-import { withPlacesSet } from './rendering/worldPlaces';
+import { withoutLampsOutOfView, withPlacesSet } from './rendering/worldPlaces';
 import { openAgainAfterLoss } from './rendering/letGo';
 import { cardAtRest, prepareAhead, warmUpWorld } from './rendering/warmUp';
 import { gameStore } from './state/gameStore';
@@ -99,6 +100,7 @@ async function initGame(): Promise<void> {
     installSightline();
     installNightLight();
     installLeanLight();
+    installSunShadowRules();
     installWeatherSurfaces();
   }
   const renderer = new THREE.WebGLRenderer({
@@ -109,6 +111,7 @@ async function initGame(): Promise<void> {
   // asking each program for its faults makes the page wait for the card; worth it only while building the game
   if (REALISTIC) renderer.debug.checkShaderErrors = import.meta.env.DEV;
   if (REALISTIC) openAgainAfterLoss(renderer.domElement);
+  if (REALISTIC) leanSunShadow(renderer);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, phone ? 1.5 : REALISTIC ? getQualitySettings().maxPixelRatio : 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.shadowMap.enabled = true;
@@ -1201,7 +1204,7 @@ async function initGame(): Promise<void> {
         const mirrorScale = (window as unknown as { __pvNoMirror?: boolean }).__pvNoMirror ? 0 : getQualitySettings().waterReflect;
         withoutSightline(() => waterMirror.render(overworld.scene, overworld.camera, mirrorScale, gameStore.getState().mode === 'battle', getQualityLevel() !== 'ultra'));
       }
-      withoutTiny(overworld.camera, false, () => postFx.render(overworld.scene, overworld.camera));
+      withoutLampsOutOfView(overworld.scene, overworld.camera, () => withoutTiny(overworld.camera, false, () => postFx.render(overworld.scene, overworld.camera)));
     });
   };
 

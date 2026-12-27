@@ -101,7 +101,14 @@ const LIGHT_LOOP = /* glsl */ `
   // the light over a fight is one of three's own; fightLit = how much of it gets past the bodies
   vec2 past = pastBodies( uNightMaps[ 2 ], nightAt, nightTotal, nightTotal > 0.0 ? int( uNight.z ) : 0, int( uNight.w ) );
   #endif
-  for ( int lightNo = 0; lightNo < lightCount; lightNo ++ ) {
+  int firstLight = 0;
+  #if NUM_POINT_LIGHTS > 0
+  // three's own lamps burn in a fight only
+  vec3 burning = vec3( 0.0 );
+  for ( int i = 0; i < NUM_POINT_LIGHTS; i ++ ) burning += pointLights[ i ].color;
+  if ( burning == vec3( 0.0 ) ) firstLight = NUM_POINT_LIGHTS;
+  #endif
+  for ( int lightNo = firstLight; lightNo < lightCount; lightNo ++ ) {
     #if NUM_POINT_LIGHTS > 0
     if ( lightNo < NUM_POINT_LIGHTS ) {
       PointLight pointLight = pointLights[ lightNo ];

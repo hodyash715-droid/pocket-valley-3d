@@ -10,7 +10,7 @@ import { createBattleLens, type BattleLens } from './battleLens';
 import { forgetView, keepMirror, rememberView, wetMirrorWanted } from './weatherSurfaces';
 import { createHazePass, type HazePass, type VolumetricState } from './volumetricFog';
 import { markSeeThrough } from './seeThrough';
-import { drawNearFirst, spareClears } from './drawOrder';
+import { drawNearFirst, spareClears, withoutClears } from './drawOrder';
 import { joinInstead, LastPass } from './joinedPicture';
 
 /**
@@ -188,6 +188,7 @@ export function createPostFxPipeline(
       0.94  // threshold
     );
     if (realistic) for (const t of [bloomPass.renderTargetBright, ...bloomPass.renderTargetsHorizontal, ...bloomPass.renderTargetsVertical]) t.depthBuffer = false;
+    if (realistic) withoutClears(renderer, bloomPass);
     // the realistic picture adds its glow, grades its colours and goes to the screen in one step
     const lastPass = realistic ? new LastPass(bloomPass, FILM_GRADE, FILM_GRADE_UNIFORMS) : null;
     const gradePass = lastPass ?? new ShaderPass(SunlitGradeShader);
