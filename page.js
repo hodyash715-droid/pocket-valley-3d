@@ -30,6 +30,8 @@
     if (has('Z')) rep('Z one plain colour', /(RE_Direct[\s\S]*void main\(\) \{)/, '$1 gl_FragColor = vec4( 0.1, 0.12, 0.08, 1.0 ); return;');
     return src;
   };
+  // how the picture reaches the screen: o = the canvas hides what lies behind it, d = it has no depth of its own, y = it goes to the screen past the page
+  if (/[ody]/.test(TRY)) { const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (k, a) { if (k === 'webgl2' && this.id === 'game-canvas') { a = { ...a }; if (TRY.includes('o')) a.alpha = false; if (TRY.includes('d')) a.depth = a.stencil = false; if (TRY.includes('y')) a.desynchronized = true; mark('canvas ' + JSON.stringify(a)); } return g.call(this, k, a); }; }
   if (TRY) { const g = WebGL2RenderingContext.prototype, o = g.shaderSource; g.shaderSource = function (sh, src) { return o.call(this, sh, /RE_Direct/.test(src) ? edit(src) : src); }; }
   // A = photos on slanted ground looked up at most 4 times, a = at most 2 (the game asks for 8)
   if (/[Aa]/.test(TRY)) { const g = WebGL2RenderingContext.prototype, o = g.texParameterf, most = TRY.includes('a') ? 2 : 4; g.texParameterf = function (t, n, v) { if (n === 0x84fe && v > most) { mark('A photos looked up at most ' + most); v = most; } return o.call(this, t, n, v); }; }
@@ -146,7 +148,7 @@
     });
     if (ext) await read(qs);
     const g = med(gap), low = (a) => { const b = [...a].sort((x, y) => x - y); return b.length ? +b[Math.floor(b.length * 0.1)].toFixed(2) : null; };
-    return { ms: g, fps: +(1000 / g).toFixed(1), cpu: med(cpu), gpu: med(gpu), best: { ms: low(gap), cpu: low(cpu), gpu: low(gpu) }, n: gap.length };
+    return { ms: g, mean: +(gap.reduce((a, b) => a + b, 0) / gap.length).toFixed(2), fps: +(1000 / g).toFixed(1), cpu: med(cpu), gpu: med(gpu), best: { ms: low(gap), cpu: low(cpu), gpu: low(gpu) }, n: gap.length };
   };
   const nameOf = (o) => { const ch = []; for (let q = o; q; q = q.parent) if (q.name) ch.unshift(q.name); return ch.slice(0, 2).join('>').replace(/\d+/g, '#') || '?' + (o.geometry?.type || ''); };
   // one picture taken apart: by pass, and the main pass by thing
@@ -250,6 +252,13 @@
     const low = (a) => (a.length ? Math.min(...a).toFixed(2) : '-');
     const f = await P.frames(60); say('whole picture', { card: f.gpu, best: f.best.gpu, processor: f.cpu, gap: f.ms, sum: tot });
     say('whole / shapes alone', '\n  ' + Object.entries(both).sort((a, b) => low(b[1].whole) - low(a[1].whole)).slice(0, short ? 16 : 46).map(([n, b]) => low(b.whole) + ' / ' + low(b.shapes) + ' ms ' + b.d + 'x ' + b.t + 'k ' + n).join('\n  '));
+  };
+  // what lies between the game's own work and the next picture: the page and the browser that lay everything on top of each other
+  P.around = async (say, rounds = 6) => {
+    say('card', P.card()); const st = document.createElement('style'); document.head.append(st);
+    const ways = { 'as it is': '', 'no panels': '#ui-root,#transition-overlay,#retro-filter-overlay{display:none!important}', 'the picture drawn but not shown': '#game-canvas{visibility:hidden!important}', 'neither shown': '#ui-root,#transition-overlay,#retro-filter-overlay{display:none!important}#game-canvas{visibility:hidden!important}' }, got = {};
+    for (let k = 0; k < rounds; k++) for (const w of Object.keys(ways)) { st.textContent = ways[w]; const f = await P.frames(40, 400); (got[w] ||= []).push(f); }
+    st.remove(); for (const w in got) say(w, { between: med(got[w].map((f) => f.mean)), card: med(got[w].map((f) => f.gpu)), processor: med(got[w].map((f) => f.cpu)), rounds: got[w].map((f) => f.mean + '/' + f.gpu).join(' ') });
   };
   P.world = async (say, most = 16, n = 26) => {
     say('card', P.card()); const R = P.R, fr = async () => { const f = await P.frames(n, 160); return f.gpu ?? f.cpu; };

@@ -1,14 +1,14 @@
 // node pair.mjs CHROME_PATH OUT_FOLDER new7 new9 [turns] [URL] [chrome flags...]
 // Two versions side by side: one window, one tab for each; only the tab in front draws. They take turns every two or three seconds, so whatever else
-// loads the computer falls on both alike. FIGHT=1 = in a battle, new10:H = new10 with trial H of page.js. DRAW = how large the world is drawn (0.6), QUALITY, HOLD=ms a tab rests before it is measured.
+// loads the computer falls on both alike. FIGHT=1 = in a battle, new10:H = new10 with trial H of page.js. DRAW = how large the world is drawn (0.6), REAL=1 = at the pace of the screen, as a player sees it (no parts), QUALITY, HOUR=11 = by day (the saved game stands at 22.8), HOLD=ms a tab rests before it is measured.
 import { spawn } from 'node:child_process'; import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os'; import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url)), [chrome, out, one, two, turns = '14', url = 'https://hodyash715-droid.github.io/pocket-valley-3d/', ...more] = process.argv.slice(2);
-const dir = path.join(out, `pair-${one.replace(':', '-')}-${two.replace(':', '-')}${process.env.FIGHT ? '-fight' : ''}`), profile = path.join(dir, 'profile'); fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(profile, { recursive: true });
+const dir = path.join(out, `pair-${one.replace(':', '-')}-${two.replace(':', '-')}${process.env.FIGHT ? '-fight' : ''}${process.env.HOUR ? '-h' + process.env.HOUR : ''}${process.env.REAL ? '-real' : ''}`), profile = path.join(dir, 'profile'); fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(profile, { recursive: true });
 const PORT = +process.env.PORT || 9378, wait = (ms) => new Promise((r) => setTimeout(r, ms)), log = fs.createWriteStream(path.join(dir, 'result.txt')), say = (s) => { console.log(s); log.write(s + '\n'); };
-const app = spawn(chrome, [`--user-data-dir=${profile}`, `--remote-debugging-port=${PORT}`, '--no-first-run', '--no-default-browser-check', '--mute-audio', '--disable-frame-rate-limit', '--disable-gpu-vsync', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--window-size=1920,1160', '--window-position=0,0', ...more, 'about:blank'], { stdio: 'ignore' });
+const app = spawn(chrome, [`--user-data-dir=${profile}`, `--remote-debugging-port=${PORT}`, '--no-first-run', '--no-default-browser-check', '--mute-audio', ...(process.env.REAL ? [] : ['--disable-frame-rate-limit', '--disable-gpu-vsync']), '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--window-size=1920,1160', '--window-position=0,0', ...more, 'about:blank'], { stdio: 'ignore' });
 const quit = async (c) => { try { await tabs[0]?.send('Browser.close'); } catch {} await wait(1500); try { app.kill(); } catch {} process.exit(c); };
 const cap = setTimeout(() => { say('stopped: too long'); quit(2); }, (+process.env.MINUTES || 8) * 60000); cap.unref?.();
-const save = fs.readFileSync(path.join(here, 'save.json'), 'utf8'), probe = fs.readFileSync(path.join(here, 'page.js'), 'utf8'), kinds = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }, tabs = [];
+const save = fs.readFileSync(path.join(here, 'save.json'), 'utf8').replace(/"timeOfDay":[\d.]+/, (t) => (process.env.HOUR ? '"timeOfDay":' + +process.env.HOUR : t)), probe = fs.readFileSync(path.join(here, 'page.js'), 'utf8'), kinds = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }, tabs = [];
 const http = async (p, method = 'GET') => (await fetch(`http://127.0.0.1:${PORT}/json/${p}`, { method })).json();
 const busy = () => os.cpus().reduce((s, c) => { const t = Object.values(c.times).reduce((a, b) => a + b, 0); return [s[0] + t - c.times.idle, s[1] + t]; }, [0, 0]);
 async function open(folder, info) {
@@ -37,15 +37,16 @@ try {
   const A = await open(one, first), B = await open(two, await http('new?about:blank', 'PUT'));
   for (let t = 0; t < +turns; t++) for (const tab of t % 2 ? [B, A] : [A, B]) {
     await tab.send('Page.bringToFront'); await wait(+process.env.HOLD || 700); const a = busy();
-    tab.frames.push(await tab.ev('__probe.frames(30, 0)')); tab.parts.push(await tab.ev('__probe.parts(6)')); const b = busy(); tab.load.push(Math.round((100 * (b[0] - a[0])) / (b[1] - a[1])));
+    tab.frames.push(await tab.ev(`__probe.frames(${process.env.REAL ? 150 : 30}, 0)`)); if (!process.env.REAL) tab.parts.push(await tab.ev('__probe.parts(6)')); const b = busy(); tab.load.push(Math.round((100 * (b[0] - a[0])) / (b[1] - a[1])));
   }
   const g = [A, B].map((t) => t.frames.map((x) => x.gpu)), d = g[0].map((v, i) => g[1][i] - v);
   say(`the card, ms a picture: ${one} ${f(mid(g[0]))}, ${two} ${f(mid(g[1]))}; ${two} minus ${one}, turn by turn: middle ${f(mid(d))} (${d.map(f).join(' ')})`);
   say(`the processor, ms a picture: ${one} ${f(mid(A.frames.map((x) => x.cpu)))}, ${two} ${f(mid(B.frames.map((x) => x.cpu)))}; between pictures: ${f(mid(A.frames.map((x) => x.ms)))}, ${f(mid(B.frames.map((x) => x.ms)))}; whole processor busy ${A.load.join(' ')} % and ${B.load.join(' ')} %`);
+  const h = [A, B].map((t) => t.frames.map((x) => x.mean)), e2 = h[0].map((v, i) => h[1][i] - v); say(`from one picture to the next, all in all, ms: ${one} ${f(mid(h[0]))}, ${two} ${f(mid(h[1]))}; turn by turn: middle ${f(mid(e2))} (${e2.map(f).join(' ')})` + (process.env.REAL ? `; pictures a second: ${h.map((x) => (1000 / mid(x)).toFixed(1)).join(' and ')}` : ''));
   // part by part: the middle of the turns of one, of the other, and of the differences
   const table = {}; [A, B].forEach((t, j) => t.parts.forEach((p, i) => { for (const [kind, list] of [['', p.pass], ['  ', p.thing]]) for (const l of list) { const m = l.match(/^([\d.]+) ms (\d+)x (\d+)k (.*)$/); if (!m) continue; const e = (table[kind + m[4]] ||= [[], [], ['', '']]); e[j][i] = +m[1]; e[2][j] = m[2] + 'x ' + m[3] + 'k'; } }));
   const rows = Object.entries(table).map(([n, [a, b, c]]) => { const w = (x) => Array.from({ length: +turns }, (_, i) => x[i] ?? 0); return [n, mid(w(a)), mid(w(b)), mid(w(a).map((v, i) => w(b)[i] - v)), c]; });
-  for (const kind of [false, true]) say((kind ? 'things' : 'steps') + `, ms: ${one} / ${two} / difference\n` + rows.filter((r) => r[0].startsWith('  ') === kind).sort((x, y) => Math.max(y[1], y[2]) - Math.max(x[1], x[2])).slice(0, 24).map(([n, a, b, e, c]) => `  ${f(a)} / ${f(b)} / ${e > 0 ? '+' : ''}${f(e)}  ${c[0]} / ${c[1]}  ${n.trim()}`).join('\n'));
+  if (!process.env.REAL) for (const kind of [false, true]) say((kind ? 'things' : 'steps') + `, ms: ${one} / ${two} / difference\n` + rows.filter((r) => r[0].startsWith('  ') === kind).sort((x, y) => Math.max(y[1], y[2]) - Math.max(x[1], x[2])).slice(0, 24).map(([n, a, b, e, c]) => `  ${f(a)} / ${f(b)} / ${e > 0 ? '+' : ''}${f(e)}  ${c[0]} / ${c[1]}  ${n.trim()}`).join('\n'));
   for (const t of tabs) { await t.send('Page.bringToFront'); await wait(600); const pic = await t.send('Page.captureScreenshot', { format: 'jpeg', quality: 85 }); fs.writeFileSync(path.join(dir, t.folder.replace(':', '-') + '.jpg'), Buffer.from(pic.data, 'base64')); }
   await quit(0);
 } catch (e) { say('failed: ' + e.message); await quit(1); }

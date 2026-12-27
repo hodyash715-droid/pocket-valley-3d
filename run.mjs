@@ -20,7 +20,7 @@ try {
     else if (d.method === 'Runtime.bindingCalled') say(d.params.payload); else if (d.method === 'Runtime.consoleAPICalled' && d.params.type === 'error' && bad++ < 4) say('page says: ' + JSON.stringify(d.params.args.map((a) => a.value || a.description)).slice(0, 500)); else if (d.method === 'Runtime.exceptionThrown' && bad++ < 4) say('page error: ' + (d.params.exceptionDetails.exception?.description || '').slice(0, 200)); };
   if (LOCAL) { await send('Network.enable'); await send('Network.setBypassServiceWorker', { bypass: true }); await send('Fetch.enable', { patterns: [{ urlPattern: new URL(url).origin + '/*' }] }); }
   await send('Page.enable'); await send('Runtime.enable'); await send('Runtime.addBinding', { name: '__say' });
-  const save = fs.readFileSync(path.join(here, 'save.json'), 'utf8');
+  const save = fs.readFileSync(path.join(here, 'save.json'), 'utf8').replace(/"timeOfDay":[\d.]+/, (t) => (process.env.HOUR ? '"timeOfDay":' + +process.env.HOUR : t));
   await send('Page.addScriptToEvaluateOnNewDocument', { source: `${process.env.REAL ? 'window.__real=1;' : ''}try{localStorage.setItem('pocket-valley-3d-save-v1',${JSON.stringify(save)});localStorage.setItem('pv-quality','${process.env.QUALITY || 'medium'}');localStorage.setItem('pv-quality-manual','1');${process.env.DRAW ? `localStorage.setItem('pv-draw','{"${process.env.QUALITY || 'medium'}":${+process.env.DRAW}}');` : ''}}catch{}\n` + fs.readFileSync(path.join(here, 'page.js'), 'utf8') });
   const enter = async (letters) => {
     const t0 = Date.now(); await send('Page.navigate', { url: 'about:blank' }); await wait(500); await send('Page.navigate', { url: url + (letters ? '#try=' + letters : '') });
@@ -47,9 +47,10 @@ try {
   // TRIALS="-,LS,LSG" = one start of the game for each; without it, one long look at the game as it is
   const print = "(k,v)=>__say(k+': '+(v&&v.pass?v.total+' lost '+v.lost+'\\n  '+v.pass.join('\\n  ')+'\\n  --\\n  '+v.thing.join('\\n  '):typeof v==='string'?v:JSON.stringify(v)))";
   if (process.env.TRIALS) for (const t of process.env.TRIALS.split(',')) { await enter(t === '-' ? '' : t); await ev(process.env.ONLY || `__probe.trial(${print})`); }
-  else if (process.env.REAL && !process.env.ONLY && !process.env.WORLD && !process.env.DETAIL) { await enter(''); await ev(`__probe.real(${print}, ${+process.env.REAL > 1 ? +process.env.REAL : 7})`); if (process.env.COMPILE) await ev(`__probe.compile(${print})`); }
+  else if (process.env.REAL && !process.env.ONLY && !process.env.WORLD && !process.env.DETAIL && !process.env.AROUND) { await enter(''); await ev(`__probe.real(${print}, ${+process.env.REAL > 1 ? +process.env.REAL : 7})`); if (process.env.COMPILE) await ev(`__probe.compile(${print})`); }
   else if (process.env.COMPILE) for (const t of process.env.COMPILE.split(',')) { await enter(/^[A-Za-z]+$/.test(t) ? t : ''); say('COMPILE ' + t); await ev(`__probe.compile(${print})`); }
   else if (process.env.DETAIL) for (const t of process.env.DETAIL.split(',')) { await enter(t === '-' ? '' : t); await ev(`__probe.detail(${print}, ${t !== '-' || !!process.env.SHORT})`); }
+  else if (process.env.AROUND) { await enter(process.env.AROUND === '1' ? '' : process.env.AROUND); await ev(`__probe.around(${print})`); }
   else if (process.env.WORLD) { await enter(''); await ev(`__probe.world(${print})`); }
   else if (process.env.PIECES) { await enter(''); await ev(`__probe.pieces(${print})`); }
   else if (process.env.ANATOMY) { await enter(''); await ev(`__probe.anatomy(${print})`); }
