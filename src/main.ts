@@ -19,6 +19,7 @@ import { startApp } from './app/install';
 import { modelsAndVfx } from './models';
 import { creatureSamples, DETAIL_SAMPLE, whenCreatureDetail } from './models/creatures';
 import { createDynamicSkyEnvironment, createSunlitEnvironmentMap } from './rendering/environment';
+import { FullPace } from './rendering/fullPace';
 import { REALISTIC, getQualityLevel, getQualitySettings, isQualityManual, lowerQualityLevel, onQualityChange, rememberRatio, setDrawScale, setQualityLevel, settledRatio } from './rendering/quality';
 import { lensEvents } from './rendering/battleLens';
 import { installLeanLight } from './rendering/leanLight';
@@ -1049,6 +1050,7 @@ async function initGame(): Promise<void> {
   let slowFor = 0;
   let fastFor = 0;
   let drops = 0;
+  const fullPace = new FullPace();
   const applyPixelRatio = (): void => {
     // computers: only the world is drawn smaller; the last step carries it up to the full canvas and keeps its edges clean
     renderer.setPixelRatio(REALISTIC ? maxPixelRatio : pixelRatio);
@@ -1116,17 +1118,24 @@ async function initGame(): Promise<void> {
         return;
       }
     }
-    if (slowFor > 1.2 && pixelRatio > 0.6 && (!REALISTIC || isQualityManual() || !lowerQualityLevel())) {
+    if (REALISTIC) {
+      const size = fullPace.next(rawDt, frameEma, pixelRatio, maxPixelRatio, isQualityManual() || !lowerQualityLevel());
+      if (size !== pixelRatio) {
+        pixelRatio = size;
+        applyPixelRatio();
+        rememberRatio(getQualityLevel(), fullPace.lasting(size));
+      }
+      return;
+    }
+    if (slowFor > 1.2 && pixelRatio > 0.6) {
       pixelRatio = Math.max(0.6, pixelRatio * 0.85);
       slowFor = 0;
       drops++;
       applyPixelRatio();
-      if (REALISTIC) rememberRatio(getQualityLevel(), pixelRatio);
     } else if (fastFor > 8 * (1 + drops * 2) && pixelRatio < maxPixelRatio) {
       pixelRatio = Math.min(maxPixelRatio, pixelRatio * 1.1);
       fastFor = 0;
       applyPixelRatio();
-      if (REALISTIC) rememberRatio(getQualityLevel(), pixelRatio);
     }
   };
 
@@ -1134,7 +1143,7 @@ async function initGame(): Promise<void> {
     onQualityChange(() => {
       maxPixelRatio = Math.min(window.devicePixelRatio || 1, pixelCap());
       pixelRatio = Math.min(maxPixelRatio, settledRatio(getQualityLevel()));
-      drops = 0;
+      fullPace.forget();
       applyPixelRatio();
     });
     applyPixelRatio();
