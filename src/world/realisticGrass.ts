@@ -103,10 +103,16 @@ function bakeRaw(renderer: THREE.WebGLRenderer, scene: THREE.Scene): THREE.WebGL
     varying vec3 vP; varying float vA;
     ${GROUND_NOISE}
     void main() {
+      float solid = 0.0;
       #ifdef TRAIL
         if (trailEdge(vA, vP.xz) < 0.5) discard; // grass creeps in where the path has worn thin
+        // -1 = the path is solid all over this spot, and hides the ground under it
+        vec3 across = vec3(dFdx(vP.xz), dFdx(vA)) / 5.0, along = vec3(dFdy(vP.xz), dFdy(vA)) / 5.0;
+        float least = 1.0;
+        for (int y = -3; y <= 3; y++) for (int x = -3; x <= 3; x++) { vec3 o = float(x) * across + float(y) * along; least = min(least, trailEdge(vA + o.z, vP.xz + o.xy)); }
+        if (least > 0.62) solid = -1.0;
       #endif
-      gl_FragColor = vec4(0.0, 0.0, 0.0, vP.y);
+      gl_FragColor = vec4(vec3(solid), vP.y);
     }`;
   const blocker = new THREE.ShaderMaterial({ vertexShader: vert, fragmentShader: blockFrag, side: THREE.DoubleSide });
   const trail = new THREE.ShaderMaterial({ defines: { TRAIL: '' }, vertexShader: vert, fragmentShader: blockFrag, side: THREE.DoubleSide });
@@ -195,7 +201,10 @@ function bakeRaw(renderer: THREE.WebGLRenderer, scene: THREE.Scene): THREE.WebGL
 interface GrassMaps {
   /** rgb = colour of the grass, a = height of the ground under it. */
   ground: THREE.WebGLRenderTarget;
-  /** r = grass grows here, g = tall patch, b = how far from the next edge (0 at the edge .. 1), a = steepness. */
+  /**
+   * r = grass grows here, g = tall patch, b = how far from the next edge (0 at the edge .. 1), a = steepness.
+   * Nothing grows and g, b and a are full: the solid middle of a path, which hides the ground.
+   */
   info: THREE.WebGLRenderTarget;
   /** Per tile: [0 = bare, 1 = some lawn, 2 = tall patch all over; lowest, highest, tall]. */
   tiles: Float32Array;
@@ -281,6 +290,10 @@ function bakeMaps(renderer: THREE.WebGLRenderer, scene: THREE.Scene): GrassMaps 
         if (abs(a.a - c.a) < 0.45 && abs(b.a - c.a) < 0.45) slope[k] = (a.a - b.a) * ${(MASK_RES / BOUNDS.size / 4).toFixed(4)};
       }
       gl_FragColor = vec4(cover, tall, calm, min(1.0, length(slope)));
+      // in the middle of a path, two spots or more from its border: nothing grows and yet g, b and a are full
+      float most = -1.0;
+      for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++) most = max(most, texelFetch(uRaw, clamp(at + ivec2(x, y), ivec2(0), textureSize(uRaw, 0) - 1), 0).r);
+      if (most < -0.5) gl_FragColor = vec4(0.0, 1.0, 1.0, 1.0);
     }`,
     { uRaw: { value: raw.texture }, uPatch: { value: patches }, uBounds: { value: new THREE.Vector3(BOUNDS.minX, BOUNDS.minZ, BOUNDS.size) } },
     info

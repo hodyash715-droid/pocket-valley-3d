@@ -252,10 +252,11 @@ vec3 pbrAlbedo; vec3 pbrWorldN; float pbrRough;
   const mat2 R = mat2(0.8, 0.6, -0.6, 0.8);
   vec2 uv2 = R * uv * 0.61 + vec2(17.3, 5.1);
   float t = smoothstep(0.3, 0.7, pbrNoise(uv * 0.23) * 0.7 + pbrNoise(uv * 0.9) * 0.3);
-  vec4 c1 = texture(uPbrCol, vec3(uv, uPbrLayer));
-  vec4 c2 = texture(uPbrCol, vec3(uv2, uPbrLayer));
-  vec4 d1 = texture(uPbrDat, vec3(uv, uPbrLayer));
-  vec4 d2 = texture(uPbrDat, vec3(uv2, uPbrLayer));
+  // where only one of the two shows, here and right beside it, the other is not looked up
+  bool even = fwidth(t) == 0.0;
+  vec4 c1 = vec4(0.0), d1 = vec4(0.0), c2 = vec4(0.0), d2 = vec4(0.0);
+  if (!even || t < 1.0) { c1 = texture(uPbrCol, vec3(uv, uPbrLayer)); d1 = texture(uPbrDat, vec3(uv, uPbrLayer)); }
+  if (!even || t > 0.0) { c2 = texture(uPbrCol, vec3(uv2, uPbrLayer)); d2 = texture(uPbrDat, vec3(uv2, uPbrLayer)); }
   pbrAlbedo = mix(c1.rgb, c2.rgb, t);
   if (uPbrMix2 > 0.0) {
     // natural patches of a second surface (worn earth in the forest, darker turf in the meadow)
@@ -313,8 +314,6 @@ const SURF_APPLY_MAP = /* glsl */ `
 pbrWet(pbrAlbedo, pbrRough, pbrWorldN, normalize(vPbrNrm), 1.0, uPbrPuddles);
 #ifdef GROUND_PLANTS
   // under the blades it is dark; where they are too far away to be drawn the lawn's own photo shows
-  vec2 plantAt = (vPbrPos.xz - uPlantBounds.xy) / uPlantBounds.z;
-  vec4 plantCover = texture2D(uPlantMap, vec2(plantAt.x, 1.0 - plantAt.y)) * step(0.0, plantAt.x) * step(plantAt.x, 1.0) * step(0.0, plantAt.y) * step(plantAt.y, 1.0);
   {
     float off = distance(vPbrPos, uPlantEye);
     float lawnThere = uPlantReach.x > 0.0 ? 1.0 - smoothstep(uPlantReach.x * 0.35, uPlantReach.x * 0.95, off) : 0.0;
@@ -343,6 +342,19 @@ pbrWet(pbrAlbedo, pbrRough, pbrWorldN, normalize(vPbrNrm), 1.0, uPbrPuddles);
 #endif
 `;
 
+/**
+ * What grows here. Under the solid middle of a path the ground is painted over completely, so nothing is worked out
+ * there. Near the eye only: a point far away covers more than the margin the map leaves (see `solid` in realisticGrass.ts).
+ */
+const PLANT_COVER = /* glsl */ `
+vec2 plantAt = (vPbrPos.xz - uPlantBounds.xy) / uPlantBounds.z;
+vec4 plantCover = texture2D(uPlantMap, vec2(plantAt.x, 1.0 - plantAt.y)) * step(0.0, plantAt.x) * step(plantAt.x, 1.0) * step(0.0, plantAt.y) * step(plantAt.y, 1.0);
+{
+  vec2 wide = fwidth(vPbrPos.xz);
+  if (max(wide.x, wide.y) < 0.2 && plantCover.r < 0.004 && min(plantCover.g, min(plantCover.b, plantCover.a)) > 0.996) { gl_FragColor = vec4(0.18, 0.14, 0.09, 1.0); return; }
+}
+`;
+
 const PLANT_PARS = /* glsl */ `
 #define GROUND_PLANTS
 uniform sampler2D uPlantMap; uniform vec3 uPlantBounds; uniform vec3 uPlantEye; uniform vec2 uPlantReach;
@@ -351,10 +363,15 @@ uniform sampler2D uPlantMap; uniform vec3 uPlantBounds; uniform vec3 uPlantEye; 
 const TRAIL_COLOUR = /* glsl */ `
 #include <color_fragment>
 {
-  float edge = trailEdge(vColor.a, vPbrPos.xz);
   diffuseColor.a = smoothstep(0.42, 0.58, edge);
   diffuseColor.rgb *= mix(vec3(0.60, 0.56, 0.46), vec3(1.0), smoothstep(0.48, 0.92, edge)); // damp, dark soil at the sides
 }
+`;
+
+/** Beyond its worn border a path is not there: nothing to work out. */
+const TRAIL_EDGE = /* glsl */ `
+float edge = trailEdge(vColor.a, vPbrPos.xz);
+if (edge <= 0.42) discard;
 `;
 
 const APPLY_ROUGH_SURF = /* glsl */ `
@@ -418,7 +435,7 @@ function upgradeSurface(mat: THREE.MeshStandardMaterial, kind: SurfaceKind, canv
   const steep = !!mat.userData.steep;
   const flat = PLANAR[kind] && !steep;
   if (flat) {
-    mat.userData[LIES_BELOW] = true;
+    mat.userData[LIES_BELOW] = kind === 'meadow' ? 2 : 1; // the meadow lies under all the others too
     mat.defines = { ...mat.defines, ALWAYS_SEEN: '' }; // the ground never stands in front of a fight (sightline.ts)
   }
   const mossLit = kind === 'forest' || trail;
@@ -447,7 +464,7 @@ function upgradeSurface(mat: THREE.MeshStandardMaterial, kind: SurfaceKind, canv
     patchVertex(shader);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${FRAG_COMMON}\n${SURF_COMMON}\n${plants}\n${trail ? GROUND_NOISE : ''}\n${mossLit ? MOSS_LIGHT : ''}`)
-      .replace('#include <map_fragment>', `${flat ? SURF_PLANAR : SURF_TRIPLANAR}\n${SURF_APPLY_MAP}`)
+      .replace('#include <map_fragment>', `${trail ? TRAIL_EDGE : ''}${planted ? PLANT_COVER : ''}${flat ? SURF_PLANAR : SURF_TRIPLANAR}\n${SURF_APPLY_MAP}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${APPLY_ROUGH_SURF}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${APPLY_NORMAL}`)
       // still water reflects far more than its grazing Fresnel gives a single env sample credit for

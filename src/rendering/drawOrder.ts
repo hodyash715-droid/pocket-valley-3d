@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Pass } from 'three/examples/jsm/postprocessing/Pass.js';
 
-/** Set by the surfaces that lie flat under everything else (meadow, forest floor, plazas). */
+/** How low a surface lies under everything else: 1 = plazas, forest floor and the like, 2 = the meadow under them. */
 export const LIES_BELOW = 'liesBelow';
 
 interface Drawn {
@@ -24,7 +24,7 @@ export function drawNearFirst(renderer: THREE.WebGLRenderer): void {
   renderer.setOpaqueSort(((a: Drawn, b: Drawn): number => {
     if (a.groupOrder !== b.groupOrder) return a.groupOrder - b.groupOrder;
     if (a.renderOrder !== b.renderOrder) return a.renderOrder - b.renderOrder;
-    const below = (a.material.userData[LIES_BELOW] ? 1 : 0) - (b.material.userData[LIES_BELOW] ? 1 : 0);
+    const below = (a.material.userData[LIES_BELOW] ?? 0) - (b.material.userData[LIES_BELOW] ?? 0);
     if (below) return below;
     const far = ring(a.z) - ring(b.z);
     if (far) return far;
