@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { FullScreenQuad, Pass } from 'three/examples/jsm/postprocessing/Pass.js';
 import type { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import type { N8AOPass } from 'n8ao';
+import { FILM_LOOK_GLSL, filmCube } from './filmLook';
 import type { HazePass } from './volumetricFog';
 
 /**
@@ -212,7 +213,7 @@ export class LastPass extends Pass {
 
   constructor(private readonly bloom: UnrealBloomPass, grade: string, uniforms: Record<string, THREE.IUniform>) {
     super();
-    this.uniforms = { ...THREE.UniformsUtils.clone(uniforms), tDiffuse: { value: null }, tGlow: { value: null }, uCrisp: { value: 0.15 } };
+    this.uniforms = { ...THREE.UniformsUtils.clone(uniforms), tDiffuse: { value: null }, tGlow: { value: null }, tFilm: { value: filmCube() }, uCrisp: { value: 0.15 } };
     this.material = new THREE.ShaderMaterial({
       vertexShader: VERTEX,
       fragmentShader: /* glsl */ `
@@ -221,6 +222,9 @@ export class LastPass extends Pass {
         uniform sampler2D tGlow;
         #endif
         varying vec2 vUv;
+        #ifdef TONE_MAPPING
+        ${FILM_LOOK_GLSL}
+        #endif
         ${grade}
         #ifdef SMOOTH
         ${SMOOTH}
@@ -235,9 +239,12 @@ export class LastPass extends Pass {
           vec4 glow = texture2D(tGlow, vUv);
           seen.rgb += glow.rgb * glow.a;
           #endif
+          #ifdef TONE_MAPPING
+          gl_FragColor = vec4(filmLook(graded(seen.rgb)), 1.0);
+          #else
           gl_FragColor = vec4(graded(seen.rgb), 1.0);
-          #include <tonemapping_fragment>
           #include <colorspace_fragment>
+          #endif
         }
       `,
       uniforms: this.uniforms,
