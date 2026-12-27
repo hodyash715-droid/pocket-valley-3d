@@ -42,7 +42,7 @@ try {
     const A = await open(one, first), list = process.env.FLIP.split(','), got = new Map(list.map((l) => [l, [[], []]])); let n = {};
     for (let t = 0; t < +turns; t++) for (const l of list) for (const on of t % 2 ? [true, false] : [false, true]) { const c = await A.ev(`__probe.flip(${JSON.stringify(l)}, ${on})`); if (on) n[l] = c; await wait(250); got.get(l)[+on].push(await A.ev(`__probe.frames(${process.env.REAL ? 90 : 24}, 0)`)); if (on) await A.ev(`__probe.flip(${JSON.stringify(l)}, false)`); }
     for (const [l, [off, on]] of got) { const d = off.map((x, i) => on[i].gpu - x.gpu); say(`${l} (${n[l]} changed): the card ${f(mid(off.map((x) => x.gpu)))} without, ${f(mid(on.map((x) => x.gpu)))} with it; turn by turn: middle ${f(mid(d))} (${d.map(f).join(' ')}); processor ${f(mid(off.map((x) => x.cpu)))} and ${f(mid(on.map((x) => x.cpu)))}`); }
-    for (const l of ['', ...list]) { if (l) await A.ev(`__probe.flip(${JSON.stringify(l)}, true)`); await wait(400); const pic = await A.send('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync(path.join(dir, `flip-${l || 'none'}.png`), Buffer.from(pic.data, 'base64')); if (l) await A.ev(`__probe.flip(${JSON.stringify(l)}, false)`); }
+    for (const l of ['', ...list]) { if (l) await A.ev(`__probe.flip(${JSON.stringify(l)}, true)`); await wait(400); const pic = await A.send('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync(path.join(dir, `flip-${l ? l + l.charCodeAt(0) : "none"}.png`), Buffer.from(pic.data, 'base64')); if (l) await A.ev(`__probe.flip(${JSON.stringify(l)}, false)`); }
     say(JSON.stringify(await A.ev('__probe.parts(8)'), null, 1)); await quit(0);
   }
   const A = await open(one, first), B = await open(two, await http('new?about:blank', 'PUT'));
