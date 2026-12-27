@@ -233,6 +233,22 @@
     }
     st.remove(); for (const w in got) { const g = got[w].flat().sort((x, y) => x - y), sum = g.reduce((s, x) => s + x, 0); say('ALL ' + w, { fps: +((1000 * g.length) / sum).toFixed(1), middle: +med(g).toFixed(1), slowest5: +g[Math.floor(g.length * 0.95)].toFixed(1), worst: Math.round(g[g.length - 1]), pictures: g.length }); }
   };
+  // what each part of the world costs the card: the same place with one thing after another taken away, the whole picture in between
+  P.world = async (say, most = 16, n = 26) => {
+    say('card', P.card()); const R = P.R, fr = async () => { const f = await P.frames(n, 160); return f.gpu ?? f.cpu; };
+    const first = await P.parts(8); say('parts', first);
+    const names = first.thing.map((l) => l.match(/^[\d.]+ ms \d+x \d+k (?!SH )(.*) \d+x\d+$/)?.[1]).filter(Boolean).slice(0, most), out = []; let base = [await fr()];
+    const esc = (t) => t.replace(/[.*+?^${}()|[\]\\#]/g, (c) => (c === '#' ? '#' : '\\' + c));
+    const tryIt = async (name, on) => { const off = await on(); let v; try { v = await fr(); } finally { await off?.(); } const b = await fr(); out.push([name, (base[base.length - 1] + b) / 2 - v, v]); base.push(b); };
+    const only1 = () => { const own = gl.scissor, dis = gl.disable; gl.enable(gl.SCISSOR_TEST); own.call(gl, 0, 0, 1, 1); gl.scissor = () => {}; gl.disable = (c) => (c === gl.SCISSOR_TEST ? undefined : dis.call(gl, c)); return () => { delete gl.scissor; delete gl.disable; dis.call(gl, gl.SCISSOR_TEST); }; };
+    await tryIt('every point left out, shapes only', only1);
+    await tryIt('sun shadow kept from before', () => { R.shadowMap.autoUpdate = false; return () => { R.shadowMap.autoUpdate = true; }; });
+    for (const n of names) await tryIt('without ' + n, () => P.hide(new RegExp('^' + esc(n) + '$')));
+    for (const [n, re] of [['all grass and flowers', /Grass|Meadow|Flower|Clover/i], ['all trees', /Tree/i], ['far land', /Backdrop|Horizon|Land/i], ['people and creatures', /creature|character|person/i]]) await tryIt('without ' + n, () => P.hide(re));
+    let sun = null; P.where().traverse((o) => { if (o.isDirectionalLight && o.castShadow) sun = o; });
+    if (sun) await tryIt('sun shadow at half size', () => { const m = sun.shadow.mapSize, w = m.x; const set = (v) => { m.set(v, v); sun.shadow.map?.dispose(); sun.shadow.map = null; }; set(w / 2); return () => set(w); });
+    say('whole picture, ms on the card', base.map((v) => +v.toFixed(1)).join(' ')); say('saved by', '\n  ' + out.map(([n, d, v]) => d.toFixed(2) + ' ms (' + v.toFixed(1) + ') ' + n).join('\n  '));
+  };
   P.trial = async (say) => { P.card(); await P.level('Medium', 0); await wait(3000); say('TRY ' + (TRY || 'nothing') + ' ' + JSON.stringify(P.changed), await P.frames(60)); };
   P.all = async (say) => {
     say('card', P.card());
