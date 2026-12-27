@@ -36,6 +36,11 @@
   if (/[ody]/.test(TRY)) { const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (k, a) { if (k === 'webgl2' && this.id === 'game-canvas') { a = { ...a }; if (TRY.includes('o')) a.alpha = false; if (TRY.includes('d')) a.depth = a.stencil = false; if (TRY.includes('y')) a.desynchronized = true; mark('canvas ' + JSON.stringify(a)); } return g.call(this, k, a); }; }
   // x = the card is told to begin every 40 draws, v = every 100, instead of once at the end of a picture
   if (/[xv]/.test(TRY)) { const g = WebGL2RenderingContext.prototype, every = TRY.includes('x') ? 40 : 100; let k = 0; for (const n of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) { const f = g[n]; g[n] = function (...a) { f.apply(this, a); if (++k % every === 0) this.flush(); }; } mark('the card begins every ' + every + ' draws'); }
+  // T = trees far away with 4 of 10 cards, U = trees far away drawn once, without their outlines first; called when the game is open
+  P.tweak = () => { for (const scene of P.scenes) scene.traverse((o) => {
+    if (/^Tree-\d+-2$/.test(o.name)) { const twin = o.parent.getObjectByName(o.name + '-outline');
+      if (TRY.includes('T')) { const old = o.geometry, g = new old.constructor(); for (const [n, x] of Object.entries(old.attributes)) g.setAttribute(n, x); g.setIndex(old.index); g.boundingSphere = old.boundingSphere; g.setDrawRange(0, Math.round(old.index.count / 6 * 0.4) * 6); o.geometry = twin.geometry = g; mark('T far trees with fewer cards'); }
+      if (TRY.includes('U')) { twin.visible = false; o.material.depthFunc = 3; o.material.depthWrite = true; mark('U far trees drawn once'); } } }); };
   if (TRY) { const g = WebGL2RenderingContext.prototype, o = g.shaderSource; g.shaderSource = function (sh, src) { return o.call(this, sh, /RE_Direct/.test(src) ? edit(src) : src); }; }
   // A = photos on slanted ground looked up at most 4 times, a = at most 2 (the game asks for 8)
   if (/[Aa]/.test(TRY)) { const g = WebGL2RenderingContext.prototype, o = g.texParameterf, most = TRY.includes('a') ? 2 : 4; g.texParameterf = function (t, n, v) { if (n === 0x84fe && v > most) { mark('A photos looked up at most ' + most); v = most; } return o.call(this, t, n, v); }; }

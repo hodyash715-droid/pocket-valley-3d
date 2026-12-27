@@ -29,6 +29,7 @@ async function open(folder, info) {
   for (let i = 0; ; i++) { await wait(500); if (await ev("!(document.getElementById('boot-note')||{innerText:''}).innerText.trim()&&!!(window.__probe&&__probe.ready())").catch(() => false)) break; if (i > 700) throw new Error('the start page did not open'); }
   say(`${folder}: ${swapped} files of its own, start page after ${Math.round((Date.now() - t0) / 1000)} s`); await ev(process.env.FIGHT ? `__probe.still(${+process.env.STILL || 420})` : '__probe.enter()'); // battles: the same moment in both
   await wait(9000);
+  if (letters) { await ev('__probe.tweak()'); await wait(500); }
   if (letters) say(folder + ' changed ' + JSON.stringify(await ev('__probe.changed'))); if (tabs.length === 1) say('card ' + JSON.stringify(await ev('__probe.card()')).slice(0, 300)); else await ev('void __probe.card()');
   return tab;
 }
