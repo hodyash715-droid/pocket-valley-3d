@@ -23,6 +23,7 @@
     if (has('B')) rep('B no shade of bodies', /vec2 past = pastBodies\([^;]*;/g, 'vec2 past = vec2( 1.0 );');
     if (has('P')) rep('P no small lamps', /lightNo = (0|firstLight);/, 'lightNo = 3;');
     if (has('O')) rep('O nothing that comes from the sun, the lamps and the sky', /if \( directLight\.color\.r[^;]*?RE_Direct[^;]*;/g, '');
+    if (has('H')) rep('H patches worked out instead of looked up', /return textureLod\( uChance\[ 0 \], \( i \+ f \* f \* \( 3\.0 - 2\.0 \* f \) \+ 0\.5 \) \/ 512\.0, 0\.0 \)\.r;/g, 'f = f * f * ( 3.0 - 2.0 * f ); vec4 h = fract( sin( vec4( dot( i, vec2( 127.1, 311.7 ) ), dot( i + vec2( 1.0, 0.0 ), vec2( 127.1, 311.7 ) ), dot( i + vec2( 0.0, 1.0 ), vec2( 127.1, 311.7 ) ), dot( i + 1.0, vec2( 127.1, 311.7 ) ) ) ) * 43758.5453 ); return mix( mix( h.x, h.y, f.x ), mix( h.z, h.w, f.x ), f.y );');
     if (has('N')) rep('N no lamp light', 'if ( uNight.x > 0.0 ) {', 'if ( false ) {');
     if (has('W')) rep('W no weather code', /#define WEATHER\b/g, '');
     if (has('F')) rep('F flat colour, no light at all', /void main\(\) \{([\s\S]*)\n\s*PhysicalMaterial material;/, 'void main() {$1\n gl_FragColor = vec4( diffuseColor.rgb * 0.2, diffuseColor.a ); return; PhysicalMaterial material;');
