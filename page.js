@@ -196,6 +196,15 @@
   P.ready = () => { const b = [...document.querySelectorAll('button')].find((x) => /CONTINUE ADVENTURE/.test(x.textContent) && x.offsetParent); return !!b; };
   P.enter = () => [...document.querySelectorAll('button')].find((x) => /CONTINUE ADVENTURE/.test(x.textContent)).click();
   P.fight = () => [...document.querySelectorAll('button')].find((x) => /PRACTICE/.test(x.textContent)).click();
+  // the practice battle played for n pictures by a clock and a chance of its own, then left standing: the same place, creatures and camera in every version
+  P.still = (n = 420) => new Promise((done) => {
+    let q = 11; Math.random = () => (q = (q * 16807) % 2147483647) / 2147483647;
+    const clock = performance.now.bind(performance), raf0 = window.requestAnimationFrame, base = clock(); let k = 0;
+    performance.now = () => base + k * (1000 / 60);
+    window.requestAnimationFrame = (f) => raf0.call(window, () => { f(performance.now()); });
+    const count = () => { k++; if (k < n) return void raf0.call(window, count); const lag = clock() - performance.now(); performance.now = () => clock() - lag; window.requestAnimationFrame = raf0; window.dispatchEvent(new Event('blur')); done(k); }; raf0.call(window, count);
+    P.fight();
+  });
   // as a player sees it: ten seconds at a time, with the game's own meter (F8) read at the end of each
   // what the game asks for by itself while it is played, each with its moment (BUSY=1)
   const did = (P.did = []); { const wrap = (o, k, f) => { const w = o && o[k]; if (w) o[k] = function (...a) { try { did.push([performance.now(), k + ' ' + f(a, this)]); } catch {} return w.apply(this, a); }; };
