@@ -65,3 +65,19 @@ export function withoutClears(renderer: THREE.WebGLRenderer, pass: Pass): void {
     }
   };
 }
+
+/** So many draws are given to the card at a time. */
+const AT_A_TIME = 40;
+/**
+ * The browser hands the card its work in one piece, when a picture is complete. The card stood idle until then, and
+ * the page waited for the card afterwards: on a laptop three of sixteen thousandths of a second. Told every now and
+ * then to begin with what there is, the card works while the rest of the picture is still being put together.
+ */
+export function beginEarly(renderer: THREE.WebGLRenderer): void {
+  const gl = renderer.getContext(), draw = renderer.renderBufferDirect;
+  let given = 0;
+  renderer.renderBufferDirect = function (this: THREE.WebGLRenderer, ...all) {
+    draw.apply(this, all);
+    if (++given % AT_A_TIME === 0) gl.flush();
+  };
+}

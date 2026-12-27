@@ -44,7 +44,7 @@ export function installSunShadowRules(): void {
 /** A picture that holds nothing but depth. three.js cannot make one: its targets always carry colour. */
 function depthOnly(renderer: THREE.WebGLRenderer, size: THREE.Vector2): THREE.WebGLRenderTarget {
   const gl = renderer.getContext() as WebGL2RenderingContext;
-  const depth = new THREE.DepthTexture(size.x, size.y, THREE.UnsignedIntType);
+  const depth = new THREE.DepthTexture(size.x, size.y, THREE.UnsignedShortType);
   depth.minFilter = depth.magFilter = THREE.LinearFilter;
   depth.compareFunction = THREE.LessEqualCompare;
   depth.needsUpdate = true;

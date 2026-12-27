@@ -24,6 +24,7 @@ import { lensEvents } from './rendering/battleLens';
 import { installLeanLight } from './rendering/leanLight';
 import { installSunShadowRules, leanSunShadow } from './rendering/sunShadow';
 import { drawChance, installChance } from './rendering/chance';
+import { beginEarly } from './rendering/drawOrder';
 import { installNightLight } from './rendering/nightLight';
 import { installSightline, withoutSightline } from './rendering/sightline';
 import { skyLight } from './world/realWeather';
@@ -115,6 +116,7 @@ async function initGame(): Promise<void> {
   if (REALISTIC) openAgainAfterLoss(renderer.domElement);
   if (REALISTIC) leanSunShadow(renderer);
   if (REALISTIC) drawChance(renderer);
+  if (REALISTIC) beginEarly(renderer);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, phone ? 1.5 : REALISTIC ? getQualitySettings().maxPixelRatio : 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.shadowMap.enabled = true;
