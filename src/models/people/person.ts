@@ -3,6 +3,7 @@ import type { Motion, Motions, PersonMesh, PersonPart } from './files';
 import { personMaterial, type PersonDyes } from './materials';
 import { PoseMixer } from './pose';
 import { throwsLampShadow, throwsNoLampShadow } from '../../rendering/lampShadow';
+import { simplerInSunShadow } from '../../rendering/sunShadow';
 
 export type Gesture = 'interact' | 'cheer' | 'throw' | 'land' | 'use' | 'flinch' | 'command' | 'call' | 'slump';
 
@@ -128,6 +129,7 @@ export class Person {
       body.castShadow = true;
       body.receiveShadow = true;
       this.bodies.push({ mesh: body, levels: mesh.levels });
+      simplerInSunShadow(body, () => mesh.levels[Math.min(Math.max(1, this.level), mesh.levels.length - 1)]);
       this.root.add(body);
       return body;
     };

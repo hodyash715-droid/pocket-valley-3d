@@ -244,25 +244,30 @@ uniform vec3 uCanvasMean;
 uniform float uPbrPuddles;
 `;
 
-/** Planar ground: two samples at different scales and angles, blended by noise, hide the tiling. */
-const SURF_PLANAR = /* glsl */ `
+/**
+ * Planar ground: two samples at different scales and angles, blended by noise, hide the tiling.
+ * `skips`: this ground leaves out what is not seen. Windows looks everything up regardless of any question asked,
+ * unless a look says by itself how large it is; so here each does.
+ */
+const surfPlanar = (skips: boolean): string => {
+  const look = (tex: string, at: string, layer: string, turn = ''): string =>
+    skips ? `textureGrad(${tex}, vec3(${at}, ${layer}), ${turn}uvX, ${turn}uvY)` : `texture(${tex}, vec3(${at}, ${layer}))`;
+  return /* glsl */ `
 vec3 pbrAlbedo; vec3 pbrWorldN; float pbrRough;
 {
   vec2 uv = vec2(vPbrPos.x, -vPbrPos.z) / uPbrScale;
   const mat2 R = mat2(0.8, 0.6, -0.6, 0.8);
   vec2 uv2 = R * uv * 0.61 + vec2(17.3, 5.1);
   float t = smoothstep(0.3, 0.7, pbrNoise(uv * 0.23) * 0.7 + pbrNoise(uv * 0.9) * 0.3);
-  // where only one of the two shows, here and right beside it, the other is not looked up
-  bool even = fwidth(t) == 0.0;
   vec4 c1 = vec4(0.0), d1 = vec4(0.0), c2 = vec4(0.0), d2 = vec4(0.0);
-  if (!even || t < 1.0) { c1 = texture(uPbrCol, vec3(uv, uPbrLayer)); d1 = texture(uPbrDat, vec3(uv, uPbrLayer)); }
-  if (!even || t > 0.0) { c2 = texture(uPbrCol, vec3(uv2, uPbrLayer)); d2 = texture(uPbrDat, vec3(uv2, uPbrLayer)); }
+  ${skips ? 'if (t < 1.0)' : ''} { c1 = ${look('uPbrCol', 'uv', 'uPbrLayer')}; d1 = ${look('uPbrDat', 'uv', 'uPbrLayer')}; }
+  ${skips ? 'if (t > 0.0)' : ''} { c2 = ${look('uPbrCol', 'uv2', 'uPbrLayer', '0.61 * R * ')}; d2 = ${look('uPbrDat', 'uv2', 'uPbrLayer', '0.61 * R * ')}; }
   pbrAlbedo = mix(c1.rgb, c2.rgb, t);
   if (uPbrMix2 > 0.0) {
     // natural patches of a second surface (worn earth in the forest, darker turf in the meadow)
     float pm = smoothstep(0.55, 0.8, pbrNoise(vPbrPos.xz * 0.11 + 3.7) * 0.75 + pbrNoise(vPbrPos.xz * 0.5) * 0.25) * uPbrMix2;
     if (pm > 0.001) {
-      vec4 c3 = texture(uPbrCol, vec3(uv * 0.93 + 0.37, uPbrLayer2));
+      vec4 c3 = ${look('uPbrCol', 'uv * 0.93 + 0.37', 'uPbrLayer2', '0.93 * ')};
       pbrAlbedo = mix(pbrAlbedo, c3.rgb * uPbrTint2, pm);
     }
   }
@@ -281,6 +286,7 @@ vec3 pbrAlbedo; vec3 pbrWorldN; float pbrRough;
   pbrWorldN = normalize(T * tn.x + B * tn.y + N * tn.z);
 }
 `;
+};
 
 const SURF_TRIPLANAR = /* glsl */ `
 vec3 pbrAlbedo; vec3 pbrWorldN; float pbrRough;
@@ -324,7 +330,11 @@ pbrWet(pbrAlbedo, pbrRough, pbrWorldN, normalize(vPbrNrm), 1.0, uPbrPuddles);
   }
 #endif
 #ifdef USE_MAP
-  vec4 sampledDiffuseColor = texture2D(map, vMapUv);
+  #ifdef GROUND_PLANTS
+    vec4 sampledDiffuseColor = textureGrad(map, vMapUv, mapX, mapY);
+  #else
+    vec4 sampledDiffuseColor = texture2D(map, vMapUv);
+  #endif
   diffuseColor.a *= sampledDiffuseColor.a;
   // painted details far from the painted average (flowers, clover, pebbles) stay on top
   float pbrDev = length(sampledDiffuseColor.rgb - uCanvasMean) / max(length(uCanvasMean), 0.05);
@@ -347,6 +357,10 @@ pbrWet(pbrAlbedo, pbrRough, pbrWorldN, normalize(vPbrNrm), 1.0, uPbrPuddles);
  * there. Near the eye only: a point far away covers more than the margin the map leaves (see `solid` in realisticGrass.ts).
  */
 const PLANT_COVER = /* glsl */ `
+vec2 uvX = dFdx(vec2(vPbrPos.x, -vPbrPos.z)) / uPbrScale, uvY = dFdy(vec2(vPbrPos.x, -vPbrPos.z)) / uPbrScale;
+#ifdef USE_MAP
+vec2 mapX = dFdx(vMapUv), mapY = dFdy(vMapUv);
+#endif
 vec2 plantAt = (vPbrPos.xz - uPlantBounds.xy) / uPlantBounds.z;
 vec4 plantCover = texture2D(uPlantMap, vec2(plantAt.x, 1.0 - plantAt.y)) * step(0.0, plantAt.x) * step(plantAt.x, 1.0) * step(0.0, plantAt.y) * step(plantAt.y, 1.0);
 {
@@ -464,7 +478,7 @@ function upgradeSurface(mat: THREE.MeshStandardMaterial, kind: SurfaceKind, canv
     patchVertex(shader);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${FRAG_COMMON}\n${SURF_COMMON}\n${plants}\n${trail ? GROUND_NOISE : ''}\n${mossLit ? MOSS_LIGHT : ''}`)
-      .replace('#include <map_fragment>', `${trail ? TRAIL_EDGE : ''}${planted ? PLANT_COVER : ''}${flat ? SURF_PLANAR : SURF_TRIPLANAR}\n${SURF_APPLY_MAP}`)
+      .replace('#include <map_fragment>', `${trail ? TRAIL_EDGE : ''}${planted ? PLANT_COVER : ''}${flat ? surfPlanar(planted) : SURF_TRIPLANAR}\n${SURF_APPLY_MAP}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${APPLY_ROUGH_SURF}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${APPLY_NORMAL}`)
       // still water reflects far more than its grazing Fresnel gives a single env sample credit for

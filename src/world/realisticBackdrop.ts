@@ -742,7 +742,10 @@ function plantTrees(data: LandData, land: Region): { geometry: THREE.InstancedBu
 // Which slopes the sun reaches
 // ---------------------------------------------------------------------------------------------
 
-function sunPass(data: LandData): { target: THREE.WebGLRenderTarget; render(renderer: THREE.WebGLRenderer, dir: THREE.Vector3): void; dispose(): void } {
+/** The sun creeps on all the time: its light on the slopes is drawn anew a strip a picture, so that no picture has to wait. */
+const SUN_STRIPS = 8;
+
+function sunPass(data: LandData): { target: THREE.WebGLRenderTarget; render(renderer: THREE.WebGLRenderer, dir: THREE.Vector3, strip: number | null): void; dispose(): void } {
   const target = new THREE.WebGLRenderTarget(SUN_RES, SUN_RES, { depthBuffer: false, magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter });
   const uniforms = { tH: { value: data.heightTex }, uDir: { value: new THREE.Vector3(0, 1, 0) } };
   const material = new THREE.ShaderMaterial({
@@ -781,8 +784,12 @@ function sunPass(data: LandData): { target: THREE.WebGLRenderTarget; render(rend
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   return {
     target,
-    render(renderer, dir) {
+    render(renderer, dir, strip) {
       uniforms.uDir.value.copy(dir);
+      const high = SUN_RES / SUN_STRIPS;
+      if (strip === null) target.scissor.set(0, 0, SUN_RES, SUN_RES);
+      else target.scissor.set(0, strip * high, SUN_RES, high);
+      target.scissorTest = strip !== null;
       const before = renderer.getRenderTarget();
       renderer.setRenderTarget(target);
       renderer.render(scene, camera);
@@ -871,6 +878,8 @@ export function createRealisticBackdrop(name: LandName = 'valley'): RealisticBac
 
   const wanted = new THREE.Vector3(0.4, 0.8, 0.3).normalize();
   const drawn = new THREE.Vector3(0, -1, 0);
+  /** Strips still to be drawn for `drawn`. */
+  let strips = 0;
   const airLow = new THREE.Color(0.5, 0.6, 1.4);
   const airGrey = new THREE.Color(0.7, 0.71, 0.73);
   return {
@@ -888,9 +897,16 @@ export function createRealisticBackdrop(name: LandName = 'valley'): RealisticBac
       if (!group.visible) return;
       shared.uLandTime.value = elapsed;
       shared.uLandWet.value = wet;
-      if (drawn.dot(wanted) < 0.99997) {
+      const same = drawn.dot(wanted);
+      if (same < 0.999) {
         drawn.copy(wanted);
-        sun.render(renderer, wanted);
+        strips = 0;
+        sun.render(renderer, drawn, null);
+      } else if (strips > 0) {
+        sun.render(renderer, drawn, --strips);
+      } else if (same < 0.99997) {
+        drawn.copy(wanted);
+        strips = SUN_STRIPS;
       }
     },
     setVisible(on) {

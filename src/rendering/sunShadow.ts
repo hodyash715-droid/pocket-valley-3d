@@ -69,6 +69,12 @@ const way = new THREE.Vector3();
 const ball = new THREE.Sphere();
 /** On while the shadows are drawn for a picture of which the view is known. */
 let sorting = false;
+let drawing = false;
+/** For the shadow another shape of the same body does: one spot of it is three centimetres wide. */
+export function simplerInSunShadow(mesh: THREE.Mesh, simpler: () => THREE.BufferGeometry): void {
+  let own = mesh.geometry;
+  Object.defineProperty(mesh, 'geometry', { configurable: true, enumerable: true, get: () => (drawing ? simpler() : own), set: (shape: THREE.BufferGeometry) => { own = shape; } });
+}
 /** Lower than any ground that can be seen (metres). */
 const GROUND = -8;
 
@@ -113,10 +119,11 @@ export function leanSunShadow(renderer: THREE.WebGLRenderer): void {
       way.setFromMatrixPosition(sun.target.matrixWorld).sub(ball.center.setFromMatrixPosition(sun.matrixWorld)).normalize();
       view.setFromProjectionMatrix(eyeMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     }
+    drawing = true;
     try {
       plain.call(map, lights, scene, camera);
     } finally {
-      sorting = false;
+      sorting = drawing = false;
     }
   };
 }
