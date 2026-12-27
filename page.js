@@ -19,6 +19,10 @@
     if (has('s')) rep('s shadow: four looks', /(#elif defined\( SHADOWMAP_TYPE_PCF_SOFT \)[\s\S]*?)shadow = \([\s\S]*?\) \* \( 1\.0 \/ 9\.0 \);/, `$1shadow = mix( mix( texture2DCompare( shadowMap, uv, shadowCoord.z ), texture2DCompare( shadowMap, uv + vec2( dx, 0.0 ), shadowCoord.z ), f.x ), mix( texture2DCompare( shadowMap, uv + vec2( 0.0, dy ), shadowCoord.z ), texture2DCompare( shadowMap, uv + texelSize, shadowCoord.z ), f.x ), f.y );`);
     if (has('G')) { rep('G ground: one photo', 'vec4 c2 = texture(uPbrCol, vec3(uv2, uPbrLayer));', 'vec4 c2 = c1;'); rep('G2', 'vec4 d2 = texture(uPbrDat, vec3(uv2, uPbrLayer));', 'vec4 d2 = d1;'); }
     if (has('E')) rep('E no sky mirror look-ups', /vec4 textureCubeUV\( sampler2D envMap, vec3 sampleDir, float roughness \) \{/, '$& return vec4( 0.1 );');
+    if (has('D')) rep('D no look at the sun shadow', /if \( receiveShadow \) sunPast = getShadow\([^;]*;/g, '');
+    if (has('B')) rep('B no shade of bodies', /vec2 past = pastBodies\([^;]*;/g, 'vec2 past = vec2( 1.0 );');
+    if (has('P')) rep('P no small lamps', /lightNo = (0|firstLight);/, 'lightNo = 3;');
+    if (has('O')) rep('O nothing that comes from the sun, the lamps and the sky', /if \( directLight\.color\.r[^;]*?RE_Direct[^;]*;/g, '');
     if (has('N')) rep('N no lamp light', 'if ( uNight.x > 0.0 ) {', 'if ( false ) {');
     if (has('W')) rep('W no weather code', /#define WEATHER\b/g, '');
     if (has('F')) rep('F flat colour, no light at all', /void main\(\) \{([\s\S]*)\n\s*PhysicalMaterial material;/, 'void main() {$1\n gl_FragColor = vec4( diffuseColor.rgb * 0.2, diffuseColor.a ); return; PhysicalMaterial material;');
@@ -234,6 +238,18 @@
     st.remove(); for (const w in got) { const g = got[w].flat().sort((x, y) => x - y), sum = g.reduce((s, x) => s + x, 0); say('ALL ' + w, { fps: +((1000 * g.length) / sum).toFixed(1), middle: +med(g).toFixed(1), slowest5: +g[Math.floor(g.length * 0.95)].toFixed(1), worst: Math.round(g[g.length - 1]), pictures: g.length }); }
   };
   // what each part of the world costs the card: the same place with one thing after another taken away, the whole picture in between
+  // each thing drawn whole, and its shapes alone (all points left out but one): what is left is the work on corners
+  P.only1 = () => { const own = gl.scissor, dis = gl.disable; gl.enable(gl.SCISSOR_TEST); own.call(gl, 0, 0, 1, 1); gl.scissor = () => {}; gl.disable = (c) => (c === gl.SCISSOR_TEST ? undefined : dis.call(gl, c)); return () => { delete gl.scissor; delete gl.disable; dis.call(gl, gl.SCISSOR_TEST); }; };
+  P.detail = async (say, short = false) => {
+    say('card', P.card().ratio); await wait(1500); say('TRY ' + (TRY || 'nothing'), P.changed);
+    const row = (l) => { const m = l.match(/^([\d.]+) ms (\d+)x (\d+)k (.*)$/); return [m[4], +m[1], m[2], m[3]]; };
+    const both = {}; const put = (list, k) => { for (const l of list) { const [n, ms, d, t] = row(l); const b = (both[n] ||= { d, t, whole: [], shapes: [] }); b[k].push(ms); } };
+    const tot = { whole: [], shapes: [] };
+    for (let i = 0; i < (short ? 2 : 3); i++) { const a = await P.parts(10); put([...a.pass, ...a.thing], 'whole'); tot.whole.push(parseFloat(a.total)); if (short) continue; const back = P.only1(); let b; try { b = await P.parts(10); } finally { back(); } put([...b.pass, ...b.thing], 'shapes'); tot.shapes.push(parseFloat(b.total)); }
+    const low = (a) => (a.length ? Math.min(...a).toFixed(2) : '-');
+    const f = await P.frames(60); say('whole picture', { card: f.gpu, best: f.best.gpu, processor: f.cpu, gap: f.ms, sum: tot });
+    say('whole / shapes alone', '\n  ' + Object.entries(both).sort((a, b) => low(b[1].whole) - low(a[1].whole)).slice(0, short ? 16 : 46).map(([n, b]) => low(b.whole) + ' / ' + low(b.shapes) + ' ms ' + b.d + 'x ' + b.t + 'k ' + n).join('\n  '));
+  };
   P.world = async (say, most = 16, n = 26) => {
     say('card', P.card()); const R = P.R, fr = async () => { const f = await P.frames(n, 160); return f.gpu ?? f.cpu; };
     const first = await P.parts(8); say('parts', first);
