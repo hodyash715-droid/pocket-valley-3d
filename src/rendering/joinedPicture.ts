@@ -106,7 +106,7 @@ const JOIN = /* glsl */ `
       world.rgb = mix(world.rgb, uContactColor * world.rgb, dark);
     }
     world.rgb = world.rgb * haze.a + haze.rgb;
-    gl_FragColor = vec4(world.rgb, world.a > 0.15 && world.a < 0.25 ? world.a : 1.0);
+    gl_FragColor = vec4(world.rgb, z); // how far away it is, for the lens of a battle
   }
 `;
 

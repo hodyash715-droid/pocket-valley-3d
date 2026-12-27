@@ -22,57 +22,66 @@ const DofShader = {
     uRadScale: { value: 0.8 },
     uTexel: { value: new THREE.Vector2(1 / 1280, 1 / 720) },
   },
+  // The picture brings along how far away each pixel is, in its alpha (see joinedPicture.ts), so one look gives both.
   vertexShader: /* glsl */ `
+    uniform highp sampler2D tDepth;
+    uniform float uNear;
+    uniform float uFar;
+    uniform float uFocus;
     varying vec2 vUv;
-    void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
+    varying float vNearEdge;
+    varying float vClose;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      // only things really close to the lens: with the camera swung in on a fighter, its own arm or belly
+      // can be well inside the focus distance and must stay sharp (it used to blur into a pale ghost)
+      vNearEdge = min(uFocus * 0.42, 1.2);
+      // is there anything that close at all? Asked once for the picture, at 2304 places
+      float least = 1.0;
+      for (int i = 0; i < 2304; i++) least = min(least, textureLod(tDepth, (vec2(i % 64, i / 64) + 0.5) / vec2(64.0, 36.0), 0.0).x);
+      vClose = uNear * uFar / (uFar - least * (uFar - uNear)) < vNearEdge ? 1.0 : 0.0;
+    }
   `,
   fragmentShader: /* glsl */ `
     uniform sampler2D tDiffuse;
-    uniform sampler2D tDepth;
-    uniform float uNear;
-    uniform float uFar;
     uniform float uFocus;
     uniform float uAmount;
     uniform float uMaxBlur;
     uniform float uRadScale;
     uniform vec2 uTexel;
     varying vec2 vUv;
-    const float GOLDEN = 2.39996323;
+    varying float vNearEdge;
+    varying float vClose;
+    const mat2 GOLDEN = mat2(-0.7373688, 0.6754903, -0.6754903, -0.7373688); // a turn of 2.39996323
 
-    float viewDist(float d) {
-      float z = d * 2.0 - 1.0;
-      return 2.0 * uNear * uFar / (uFar + uNear - z * (uFar - uNear));
-    }
     // blur size in pixels: grows behind the fighters, and a little for things almost touching the lens
     float blurSize(float dist) {
       float far = clamp((dist - max(uFocus * 1.35, uFocus + 2.0)) / (uFocus * 2.2), 0.0, 1.0);
-      // only things really close to the lens: with the camera swung in on a fighter, its own arm or belly
-      // can be well inside the focus distance and must stay sharp (it used to blur into a pale ghost)
-      float nearEdge = min(uFocus * 0.42, 1.2);
-      float near = clamp((nearEdge - dist) / nearEdge, 0.0, 1.0) * 0.7;
+      float near = clamp((vNearEdge - dist) / vNearEdge, 0.0, 1.0) * 0.7;
       return max(far, near) * uMaxBlur * uAmount;
     }
     void main() {
       vec4 base = texture2D(tDiffuse, vUv);
-      float centerDist = viewDist(texture2D(tDepth, vUv).x);
-      float centerSize = blurSize(centerDist);
+      float centerSize = blurSize(base.a);
       vec3 color = base.rgb;
       float tot = 1.0;
       float radius = uRadScale;
-      float ang = 0.0;
+      vec2 way = vec2(1.0, 0.0);
+      // with nothing close to the lens, no pixel further out than this can reach the one being worked out
+      float reach = uMaxBlur * uAmount;
+      if (vClose < 0.5) reach = min(reach, centerSize * 2.0 + 0.5);
       for (int i = 0; i < 160; i++) {
-        if (radius >= uMaxBlur * uAmount) break;
-        vec2 tc = vUv + vec2(cos(ang), sin(ang)) * uTexel * radius;
-        vec3 sc = texture2D(tDiffuse, tc).rgb;
-        float sd = viewDist(texture2D(tDepth, tc).x);
-        float ss = blurSize(sd);
+        if (radius >= reach) break;
+        vec4 sc = textureLod(tDiffuse, vUv + way * uTexel * radius, 0.0);
+        float ss = blurSize(sc.a);
         // a sharp thing behind may not spill over a blurred thing in front, and vice versa
-        if (sd > centerDist) ss = clamp(ss, 0.0, centerSize * 2.0);
+        if (sc.a > base.a) ss = clamp(ss, 0.0, centerSize * 2.0);
         float m = smoothstep(radius - 0.5, radius + 0.5, ss);
-        color += mix(color / tot, sc, m);
+        color += mix(color / tot, sc.rgb, m);
         tot += 1.0;
         radius += uRadScale / radius;
-        ang += GOLDEN;
+        way = GOLDEN * way;
       }
       gl_FragColor = vec4(color / tot, base.a);
     }
