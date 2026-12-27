@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { fetchAgain } from '../assets/fetchAgain';
 import { CHANCE_GLSL } from '../rendering/chance';
 import { getQualityLevel, onQualityChange, REALISTIC, type QualityLevel } from '../rendering/quality';
 import { letGoOnceSent } from '../rendering/letGo';
@@ -61,7 +62,7 @@ let treePictures: Promise<[THREE.Texture, THREE.Texture]> | null = null;
 async function bitmap(name: string): Promise<ImageBitmap> {
   const hit = Object.entries(urls).find(([p]) => p.endsWith(`/${name}.webp`));
   if (!hit) throw new Error(`Missing ${name}`);
-  const res = await fetch(hit[1]);
+  const res = await fetchAgain(hit[1]);
   if (!res.ok) throw new Error(`Could not load ${name}`);
   return createImageBitmap(await res.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
 }

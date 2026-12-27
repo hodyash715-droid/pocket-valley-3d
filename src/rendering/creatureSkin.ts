@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { fetchAgain } from '../assets/fetchAgain';
 import { REALISTIC } from './quality';
 import { GRASS_ALPHA } from './groundCover';
 
@@ -31,7 +32,7 @@ export function loadCreatureHides(): Promise<void> {
   const url = REALISTIC ? Object.values(urls)[0] : undefined;
   if (!url) return Promise.resolve();
   loading ??= (async () => {
-    const res = await fetch(url);
+    const res = await fetchAgain(url);
     if (!res.ok) throw new Error(`creature hides: ${res.status}`);
     const bmp = await createImageBitmap(await res.blob());
     const size = bmp.width;

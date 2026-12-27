@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { fetchAgain } from './fetchAgain';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
@@ -36,7 +37,7 @@ async function fetchBuffer(url: string): Promise<ArrayBuffer> {
     for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
     return bytes.buffer;
   }
-  const response = await fetch(url);
+  const response = await fetchAgain(url);
   if (!response.ok) throw new Error(`Could not load model ${url}`);
   return response.arrayBuffer();
 }

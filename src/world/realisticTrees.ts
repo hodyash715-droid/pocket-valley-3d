@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { fetchAgain } from '../assets/fetchAgain';
 import { getQualityLevel, onQualityChange, QUALITY_SETTINGS, REALISTIC, type QualityLevel } from '../rendering/quality';
 import { letGoOnceSent } from '../rendering/letGo';
 import { windClock, windForce } from './wind';
@@ -39,7 +40,7 @@ let loading: Promise<void> | null = null;
 async function fetchFile(file: string): Promise<Response> {
   const hit = Object.entries(urls).find(([p]) => p.endsWith(`/${file}`));
   if (!hit) throw new Error(`Missing ${file}`);
-  const res = await fetch(hit[1]);
+  const res = await fetchAgain(hit[1]);
   if (!res.ok) throw new Error(`Could not load ${file}`);
   return res;
 }

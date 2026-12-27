@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { fetchAgain } from '../../assets/fetchAgain';
 import { getQualityLevel, REALISTIC } from '../../rendering/quality';
 import { getSurfaceTextures, rainUniform, wetUniform } from '../../rendering/pbrSurfaces';
 import { GROUND_NOISE } from '../../rendering/groundCover';
@@ -31,7 +32,7 @@ let loading: Promise<void> | null = null;
 async function layerPixels(name: string, size: number): Promise<Uint8ClampedArray> {
   const hit = Object.entries(urls).find(([p]) => p.endsWith(`/${name}.webp`));
   if (!hit) throw new Error(`Missing town photo ${name}`);
-  const res = await fetch(hit[1]);
+  const res = await fetchAgain(hit[1]);
   if (!res.ok) throw new Error(`${name}: ${res.status}`);
   const bmp = await createImageBitmap(await res.blob());
   const canvas = document.createElement('canvas');

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { fetchAgain } from '../../assets/fetchAgain';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { REALISTIC } from '../../rendering/quality';
 
@@ -44,7 +45,7 @@ export interface Motions {
 async function bytes(file: string): Promise<ArrayBuffer> {
   const url = urlOf(file);
   if (!url) throw new Error(`No file hd-${file}`);
-  const response = await fetch(url);
+  const response = await fetchAgain(url);
   if (!response.ok) throw new Error(`Could not load hd-${file}`);
   return response.arrayBuffer();
 }

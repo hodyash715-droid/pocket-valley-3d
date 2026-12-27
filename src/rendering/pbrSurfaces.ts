@@ -1,4 +1,5 @@
 import { LIES_BELOW } from './drawOrder';
+import { fetchAgain } from '../assets/fetchAgain';
 import * as THREE from 'three';
 import { CHANCE_GLSL } from './chance';
 import { REALISTIC } from './quality';
@@ -66,7 +67,7 @@ export function groundPhotosReady(): boolean {
 }
 
 async function decode(name: string, size: number): Promise<Uint8ClampedArray> {
-  const res = await fetch(url(name));
+  const res = await fetchAgain(url(name));
   const bmp = await createImageBitmap(await res.blob());
   const canvas = document.createElement('canvas');
   canvas.width = size;

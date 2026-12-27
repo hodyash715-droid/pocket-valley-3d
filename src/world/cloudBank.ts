@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { fetchAgain } from '../assets/fetchAgain';
 import { REALISTIC } from '../rendering/quality';
 import { GROUND_NOISE } from '../rendering/groundCover';
 import { letGoOnceSent } from '../rendering/letGo';
@@ -18,7 +19,7 @@ let loading: Promise<void> | null = null;
 async function photo(name: string): Promise<THREE.Texture> {
   const hit = Object.entries(urls).find(([p]) => p.endsWith(`/${name}.webp`));
   if (!hit) throw new Error(`Missing cloud photo ${name}`);
-  const res = await fetch(hit[1]);
+  const res = await fetchAgain(hit[1]);
   if (!res.ok) throw new Error(`${name}: ${res.status}`);
   // the light is stored under the transparent part too, so it must not be multiplied away
   const bmp = await createImageBitmap(await res.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none', imageOrientation: 'flipY' });
