@@ -27,10 +27,29 @@ export interface VolumetricState {
   shafts: number;
 }
 
+/** The chance numbers of the billows, a cube that repeats after this many metres of its grid. */
+const BILLOWS = 32;
+function billows(): THREE.Data3DTexture {
+  const n = BILLOWS, data = new Uint8Array(n * n * n), part = (v: number): number => v - Math.floor(v);
+  for (let i = 0, z = 0; z < n; z++)
+    for (let y = 0; y < n; y++)
+      for (let x = 0; x < n; x++) {
+        const [a, b, c] = [x, y, z].map((v) => part(v * 0.3183099 + 0.1) * 17);
+        data[i++] = Math.min(255, Math.floor(part(a * b * c * (a + b + c)) * 256));
+      }
+  const cube = new THREE.Data3DTexture(data, n, n, n);
+  cube.format = THREE.RedFormat;
+  cube.minFilter = cube.magFilter = THREE.LinearFilter;
+  cube.wrapS = cube.wrapT = cube.wrapR = THREE.RepeatWrapping;
+  cube.needsUpdate = true;
+  return cube;
+}
+
 const FogShader = {
   uniforms: {
     tDepth: { value: null as THREE.Texture | null },
     tShadow: { value: null as THREE.Texture | null },
+    tBillows: { value: null as THREE.Texture | null },
     uShadowMatrix: { value: new THREE.Matrix4() },
     uHasShadow: { value: 0 },
     uProjInv: { value: new THREE.Matrix4() },
@@ -53,6 +72,7 @@ const FogShader = {
     #include <common>
     uniform highp sampler2D tDepth;
     uniform highp sampler2DShadow tShadow;
+    uniform highp sampler3D tBillows;
     uniform mat4 uShadowMatrix;
     uniform float uHasShadow;
     uniform mat4 uProjInv;
@@ -68,11 +88,10 @@ const FogShader = {
     uniform float uMaxDist;
     varying vec2 vUv;
 
-    float vHash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+    // chance numbers on a grid, eased from one to the next: eight of them in a single look
     float vNoise(vec3 x) {
-      vec3 i = floor(x); vec3 f = fract(x); f = f * f * (3.0 - 2.0 * f);
-      return mix(mix(mix(vHash(i), vHash(i + vec3(1,0,0)), f.x), mix(vHash(i + vec3(0,1,0)), vHash(i + vec3(1,1,0)), f.x), f.y),
-                 mix(mix(vHash(i + vec3(0,0,1)), vHash(i + vec3(1,0,1)), f.x), mix(vHash(i + vec3(0,1,1)), vHash(i + vec3(1,1,1)), f.x), f.y), f.z);
+      vec3 i = floor(x), f = x - i;
+      return textureLod(tBillows, (i + f * f * (3.0 - 2.0 * f) + 0.5) / ${BILLOWS.toFixed(1)}, 0.0).r;
     }
     float density(vec3 p) {
       // thick near the ground, thinning with height; slow drifting billows
@@ -140,6 +159,7 @@ export interface HazePass {
 export function createHazePass(): HazePass {
   const material = new THREE.ShaderMaterial({ ...FogShader, uniforms: THREE.UniformsUtils.clone(FogShader.uniforms), depthTest: false, depthWrite: false, blending: THREE.NoBlending });
   const u = material.uniforms as typeof FogShader.uniforms;
+  u.tBillows.value = billows();
   const quad = new FullScreenQuad(material);
   const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
   let sun: THREE.DirectionalLight | null = null;

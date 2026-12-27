@@ -1,5 +1,6 @@
 import { LIES_BELOW } from './drawOrder';
 import * as THREE from 'three';
+import { CHANCE_GLSL } from './chance';
 import { REALISTIC } from './quality';
 import { GROUND_NOISE, groundCover, MOSS_LIGHT } from './groundCover';
 import { letGoOnceSent } from './letGo';
@@ -163,11 +164,8 @@ vec3 pbrUnpack(vec2 xy) {
   return vec3(xy, sqrt(max(0.0, 1.0 - dot(xy, xy))));
 }
 float pbrHash(vec2 q) { return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453); }
-float pbrNoise(vec2 q) {
-  vec2 i = floor(q); vec2 f = fract(q);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(pbrHash(i), pbrHash(i + vec2(1.0, 0.0)), f.x), mix(pbrHash(i + vec2(0.0, 1.0)), pbrHash(i + vec2(1.0, 1.0)), f.x), f.y);
-}
+${CHANCE_GLSL}
+#define pbrNoise chanceNoise
 uniform float uWet;
 uniform float uRain;
 uniform float uRainTime;

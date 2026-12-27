@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { CHANCE_GLSL } from '../rendering/chance';
 import { getQualityLevel, onQualityChange, REALISTIC, type QualityLevel } from '../rendering/quality';
 import { letGoOnceSent } from '../rendering/letGo';
 import { getSurfaceTextures } from '../rendering/pbrSurfaces';
@@ -235,12 +236,8 @@ ${r.icy ? '#define LAND_ICE' : ''}
 uniform sampler2D tLandSun;
 uniform float uLandTime;
 uniform float uLandCloud;
-float ldHash(vec2 q) { return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453); }
-float ldNoise(vec2 q) {
-  vec2 i = floor(q); vec2 f = fract(q);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(ldHash(i), ldHash(i + vec2(1.0, 0.0)), f.x), mix(ldHash(i + vec2(0.0, 1.0)), ldHash(i + vec2(1.0, 1.0)), f.x), f.y);
-}
+${CHANCE_GLSL}
+#define ldNoise chanceNoise
 vec2 landUv(vec2 p) { return (p - vec2(${r.minX.toFixed(1)}, ${r.minZ.toFixed(1)})) / ${SIZE.toFixed(1)}; }
 // sunlight left after the ridges between here and the sun, and the clouds drifting over
 float landSun(vec2 p) {

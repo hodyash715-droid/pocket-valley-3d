@@ -12,6 +12,7 @@ import { groundPhotosReady } from '../rendering/pbrSurfaces';
 import { meadowState } from './meadowState';
 import { shoreSand } from './shoreSand';
 import { createStones, earthBank, type StoneSpot } from './realisticStones';
+import { chance, CHANCE_GLSL } from '../rendering/chance';
 import { REALISTIC } from '../rendering/quality';
 import type { Town } from './realisticTown';
 import { fallingWater } from './town/fallingWater';
@@ -128,7 +129,7 @@ function createAtmosphericSkyMaterial(sunDir: THREE.Vector3): THREE.ShaderMateri
       uSunGlow: { value: 1 },
       uMoonGlow: { value: 0 },
       uStars: { value: 0 },
-      ...(REALISTIC ? { uStorm: stormSky.cover, uFlash: stormSky.flash } : {}),
+      ...(REALISTIC ? { uStorm: stormSky.cover, uFlash: stormSky.flash, uChance: chance } : {}),
     },
     vertexShader: /* glsl */ `
       varying vec3 vDir;
@@ -160,11 +161,8 @@ function createAtmosphericSkyMaterial(sunDir: THREE.Vector3): THREE.ShaderMateri
       #ifdef PHYSICAL_SKY
       uniform float uStorm;
       uniform vec4 uFlash;
-      float cHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-      float cNoise(vec2 p) {
-        vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
-        return mix(mix(cHash(i), cHash(i + vec2(1.0, 0.0)), f.x), mix(cHash(i + vec2(0.0, 1.0)), cHash(i + vec2(1.0, 1.0)), f.x), f.y);
-      }
+      ${CHANCE_GLSL}
+      #define cNoise chanceNoise
       float cFbm(vec2 p) {
         float a = 0.5, s = 0.0;
         for (int i = 0; i < 6; i++) { s += a * cNoise(p); p = p * 2.03 + vec2(1.7, 9.2); a *= 0.5; }
@@ -1000,12 +998,13 @@ export function buildWorldEnvironment(textures: WorldTextureSet, town: Town | nu
         uniform float uWindTime;
         uniform float uCloudShade;
         varying vec2 vMeadowPos;
-        float meadowHash(vec2 q) { return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453); }
+        ${REALISTIC ? `${CHANCE_GLSL}
+        #define meadowNoise chanceNoise` : `float meadowHash(vec2 q) { return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453); }
         float meadowNoise(vec2 q) {
           vec2 i = floor(q); vec2 f = fract(q);
           f = f * f * (3.0 - 2.0 * f);
           return mix(mix(meadowHash(i), meadowHash(i + vec2(1.0, 0.0)), f.x), mix(meadowHash(i + vec2(0.0, 1.0)), meadowHash(i + vec2(1.0, 1.0)), f.x), f.y);
-        }`
+        }`}`
       )
       .replace(
         '#include <map_fragment>',

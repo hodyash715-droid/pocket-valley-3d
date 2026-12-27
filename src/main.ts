@@ -23,6 +23,7 @@ import { REALISTIC, getQualityLevel, getQualitySettings, isQualityManual, lowerQ
 import { lensEvents } from './rendering/battleLens';
 import { installLeanLight } from './rendering/leanLight';
 import { installSunShadowRules, leanSunShadow } from './rendering/sunShadow';
+import { drawChance, installChance } from './rendering/chance';
 import { installNightLight } from './rendering/nightLight';
 import { installSightline, withoutSightline } from './rendering/sightline';
 import { skyLight } from './world/realWeather';
@@ -102,6 +103,7 @@ async function initGame(): Promise<void> {
     installLeanLight();
     installSunShadowRules();
     installWeatherSurfaces();
+    installChance();
   }
   const renderer = new THREE.WebGLRenderer({
     canvas,
@@ -112,6 +114,7 @@ async function initGame(): Promise<void> {
   if (REALISTIC) renderer.debug.checkShaderErrors = import.meta.env.DEV;
   if (REALISTIC) openAgainAfterLoss(renderer.domElement);
   if (REALISTIC) leanSunShadow(renderer);
+  if (REALISTIC) drawChance(renderer);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, phone ? 1.5 : REALISTIC ? getQualitySettings().maxPixelRatio : 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.shadowMap.enabled = true;

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { CHANCE_GLSL } from './chance';
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 
 /**
@@ -38,11 +39,8 @@ export const wetMirrorWanted = (): boolean => wanted;
 
 const NOISE = /* glsl */ `
   float wxHash( vec2 q ) { return fract( sin( dot( q, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }
-  float wxNoise( vec2 q ) {
-    vec2 i = floor( q ), f = fract( q );
-    f = f * f * ( 3.0 - 2.0 * f );
-    return mix( mix( wxHash( i ), wxHash( i + vec2( 1.0, 0.0 ) ), f.x ), mix( wxHash( i + vec2( 0.0, 1.0 ) ), wxHash( i + vec2( 1.0, 1.0 ) ), f.x ), f.y );
-  }
+  ${CHANCE_GLSL}
+  #define wxNoise chanceNoise
 `;
 
 const DECLARE = /* glsl */ `
