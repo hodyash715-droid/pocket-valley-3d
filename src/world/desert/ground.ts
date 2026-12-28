@@ -279,6 +279,14 @@ export function createDesertGround(phone: boolean): DesertGround {
     high[j * nx + i] = l.h;
     rock[j * nx + i] = l.rock;
   }
+  // on a coarse grid the foot of a wall would be smeared with sand: stone starts one step earlier there
+  if (!fine) {
+    const first = rock.slice();
+    for (let j = 1; j < nz - 1; j++) for (let i = 1; i < nx - 1; i++) {
+      const at = j * nx + i;
+      if (!first[at] && (first[at + 1] || first[at - 1] || first[at + nx] || first[at - nx])) rock[at] = 1;
+    }
+  }
   // how much sky a point sees: its height against the ground round it
   const open = new Float32Array(nx * nz).fill(1);
   const span = Math.max(1, Math.round(2.4 / cell));

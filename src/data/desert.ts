@@ -19,9 +19,9 @@ export const CARAVAN_OUT = 'caravan-nima';
 export const CARAVAN_HOME = 'caravan-nima-oasis';
 /** Where the caravan sets the player down, in the desert and back in Crossroads Town. */
 export const DESERT_ARRIVAL = { x: X, z: 41, facing: Math.PI };
-export const CROSSROADS_STOP = { x: 12.4, z: -60.6, facing: 0 };
+export const CROSSROADS_STOP = { x: 11.4, z: -58.4, facing: 0 };
 /** Nima's wagon in Crossroads Town (a collider of its own in worldLayout). */
-export const CARAVAN_CAMP = { x: 15.6, z: -65, turn: 0.12 };
+export const CARAVAN_CAMP = { x: 15.9, z: -61.6, turn: 0.08 };
 
 /** Walkable land. Everything else is dune, cliff or canyon wall. */
 export const DESERT_WALKABLE: readonly { minX: number; maxX: number; minZ: number; maxZ: number }[] = [
@@ -62,7 +62,7 @@ export const DESERT_ROCKS: readonly (Rect2D & { h: number })[] = [
 ];
 /** Lamp posts: [x, z]. */
 export const DESERT_LAMPS: readonly [number, number][] = [
-  [X - 3, 38], [X + 3, 24], [X - 3, 15.6], [X + 3, 2], [X - 3, -10], [X + 24, -7], [X + 3.4, -24.6], [X - 6.6, -34], [X + 6.6, -34],
+  [X - 3, 38], [X + 3, 24], [X - 3, 15.6], [X + 3, 2], [X - 3, -10], [X + 24, -7], [X + 3.4, -24.6], [X - 6.6, -34], [X + 6.6, -34], [X - 5.6, -58.6], [X + 5.6, -58.6],
 ];
 
 export const DESERT_COLLIDERS: readonly Rect2D[] = [
@@ -139,7 +139,7 @@ const N = Math.PI;
 export const DESERT_NPCS: NpcDefinition[] = [
   // ---- the caravan
   {
-    id: CARAVAN_OUT, name: 'Caravaner Nima', role: 'villager', zone: 'crossroads-town', x: 13.4, z: -62.7, facing: 0,
+    id: CARAVAN_OUT, name: 'Caravaner Nima', role: 'villager', zone: 'crossroads-town', x: 13.0, z: -59.4, facing: 0,
     shirtColor: 0xc8503c, hatColor: 0xe8d9b5, hairColor: 0x2a1c14,
     dialogueBefore: ['My caravan rolls east to Sunwell, an oasis in the middle of the great desert.'],
   },
