@@ -1229,8 +1229,8 @@ async function initGame(): Promise<void> {
 
   const moment = (now: number): void => {
     // The first frame can carry a time from before the world was built. Counting that as time running
-    // backwards threw the camera's field of view far off for the first seconds.
-    const rawDt = REALISTIC ? Math.max(0, now - lastTime) / 1000 : (now - lastTime) / 1000;
+    // backwards threw the camera's field of view far off for the first seconds (phones opened upside down).
+    const rawDt = Math.max(0, now - lastTime) / 1000;
     const dt = Math.min(rawDt, 0.05);
     lastTime = now;
     governQuality(rawDt);
