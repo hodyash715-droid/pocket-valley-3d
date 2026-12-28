@@ -44,6 +44,8 @@ const TESSA = f('wild_f', 'dark_f', 0x0e0b0a, 0x5e4a36, 0x4a4038, { fur: 0x4a382
 const NILO = m('robe_m', 'old_m', 0xdedcd6, 0x0c5a88, 0xd8d2c0, { scale: 1.02 });
 const SOL = m('lord_m', 'dark_m', 0x0c0a09, 0xa82222, 0x2a2628, { idle: 'folded', scale: 1.05 });
 const MERROW = m('coat_m', 'old_m', 0xa8a6a2, 0x1c3454, 0x26282e, { hat: 'captain', hatDye: 0x18283e, hatBand: 0xe8e4da });
+const ZURI = f('trek_f', 'dark_f', 0x120d0b, 0xb02a26, 0x6a4a30, { idle: 'folded', scale: 0.98 });
+const NIMA = f('tunic_f', 'dark_f', 0x1c1410, 0xb4452e, 0x8c7448, { hat: 'felt', hatDye: 0xc0a878, idle: 'talking' });
 const MEDIC = 0x86b89a;
 const APRON = 0xd8d2c4;
 
@@ -107,6 +109,27 @@ export const PEOPLE: Record<string, PersonSheet> = {
   'skier-ylva': f('trek_f', 'blond_f', 0xc0a878, 0xb03c3c, 0xc4bcaa, { hat: 'knit', hatDye: 0xb03c3c }),
   'climber-tor': m('fur_m', 'beard_m', 0x6c3418, 0x5c4028, 0x7c5a3c, { fur: 0x5c4630, scale: 1.05 }),
   'hall-scout-iver': m('guard_m', 'plain_m', 0x1e1a1a, 0x4088a4, 0x1c3252, { idle: 'folded' }),
+  // ---- the desert
+  'caravan-nima': NIMA,
+  'caravan-nima-oasis': NIMA,
+  'oasis-medic': f('dress_f', 'girl_f', 0x18110f, MEDIC, APRON),
+  'oasis-trader': m('robe_m', 'dark_m', 0x14100e, 0x24707a, 0xc0a468, { idle: 'talking' }),
+  'oasis-elder': f('robe_f', 'old_f', 0xd8d6d2, 0x7a4270, 0xb8a070),
+  'well-keeper-noor': f('dress_f', 'asia_f', 0x20140f, 0x2c6c98, 0xc8b890),
+  'glassblower-lior': m('tunic_m', 'beard_m', 0x5a3018, 0xb87c28, 0x4a3828),
+  'mapmaker-ziv': m('trek_m', 'plain_m', 0x3a2a1c, 0x4c6c40, 0xb0a078, { hat: 'felt', hatDye: 0xa08450 }),
+  'potter-amal': f('tunic_f', 'maren', 0x20140f, 0x9c4426, 0x6c4c34),
+  'oasis-kid-remi': m('tunic_m', 'boy', 0x2a1c14, 0xc0922c, 0x6a4c34, { scale: 0.82 }),
+  'zuri-dunes': ZURI,
+  'zuri-canyon': ZURI,
+  'zuri-gate': ZURI,
+  'dune-runner-sami': m('trek_m', 'boy', 0x14100e, 0xc0701f, 0xc8b48c),
+  'falconer-hana': f('guard_f', 'blond_f', 0x18121a, 0x44607e, 0x8c6c40, { idle: 'folded' }),
+  'digger-quill': m('trek_m', 'old_m', 0x8a8a86, 0x7a5c38, 0x9c8c68, { hat: 'felt', hatDye: 0xa08450 }),
+  'climber-reza': m('tunic_m', 'asia_m', 0x120d0b, 0x6c3422, 0x4c4038, { idle: 'folded' }),
+  'dancer-leila': f('dress_f', 'girl_f', 0x16100e, 0x6c3480, 0xc8983c, { idle: 'talking' }),
+  'hall-scout-tarek': m('guard_m', 'dark_m', 0x120e0c, 0xb88424, 0x7c2c20, { idle: 'folded' }),
+  'warden-azhar': m('robe_m', 'old_m', 0xe8e4da, 0xc89c38, 0xe0d4b4, { scale: 1.05 }),
   'warden-isolde': f('fur_f', 'pale_f', 0xdcdee2, 0x7ea8c4, 0xb8c4d0, { fur: 0xe4e6ea, idle: 'folded', scale: 1.05 }),
 };
 

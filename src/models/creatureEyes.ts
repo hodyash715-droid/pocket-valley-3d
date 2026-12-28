@@ -112,7 +112,7 @@ const IRIS: Record<string, readonly [Rgb, Rgb]> = {
   normal: [[0.16, 0.07, 0.025], [0.42, 0.21, 0.06]],
 };
 
-const SLIT = ['dragon', 'solar', 'sunsov', 'fish', 'tidal', 'abyss', 'demon', 'cinder', 'infern', 'volcan', 'hywirl', 'shard', 'prism', 'diamon', 'squidle', 'nimbray', 'zeph', 'aether'];
+const SLIT = ['dragon', 'solarw', 'sunsov', 'fish', 'tidal', 'abyss', 'demon', 'cinder', 'infern', 'volcan', 'hywirl', 'shard', 'prism', 'diamon', 'squidle', 'nimbray', 'zeph', 'aether'];
 const BAR = ['frog', 'tadbit', 'venoleap', 'toxileap', 'miasmaw', 'alpaking', 'volt'];
 
 export function creatureSkin(asset: string, type: string, fold: number): CreatureSkin {

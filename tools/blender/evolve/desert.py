@@ -33,6 +33,8 @@ def plume(c, root, path, r, base, tip, bind, cut=0.68, flat=1.0, up=(0, 0, 1), r
 
 
 def ear(c, at, tip, w, outer, inner, bind, face=FRONT):
+    # short-haired: the ear is a colour of its own (one shade off), so that the long coat of the body stops at it
+    h = c.colors[outer]; outer = c.color('ear', h[:-2] + '%02x' % max(0, int(h[-2:], 16) - 2))
     at, tip = Vector(at), Vector(tip)
     mid = at.lerp(tip, 0.5) + (at - Vector((0, at.y, at.z - 0.3))).normalized() * w * 0.12
     c.add(sweep([at, mid, tip], leaf(w, 0.34), flat=0.34, up=face, ring=10, samples=6, name='ear'), outer, bind, anchor=at)
@@ -73,6 +75,7 @@ CAT_EYES = ((8, 0), (0.465, -0.685, 0.64), 0.255, 'rigid:Head')
 DOG_EYES = ((6, 0), (0.57, -0.705, 0.715), 0.215, 'rigid:Head')
 WIZ_EYES = ((6, 0), (0.57, -0.705, 0.76), 0.215, 'rigid:Head')
 HARE_EYES = ((6, 0), (0.335, -0.325, 2.275), 0.165, HEAD)
+REX_EYES = ((6, 0), (0.38, -0.315, 2.515), 0.168, HEAD)
 APE_EYES = ((8, 0), (0.335, -0.335, 2.325), 0.165, HEAD)
 
 
@@ -215,7 +218,7 @@ def mesa(c, at, normal, w, d, layers, bind, anchor=None, seed=0):
 def scutlet(c):
     colors(c, clay='#c8683c', pale='#f0cf9c', slate='#7d4a3a', band='#e2a468', nose='#4a2a22', green='#6f9a4a')
     eyes(c, *DOG_EYES, iris='#5d7d2f')
-    c.recolor('clay', cells=[(0, 0)]); c.recolor('pale', cells=[(2, 0)])
+    c.recolor('clay', cells=[(0, 0)]); c.recolor('clay', cells=[(2, 0)]); c.recolor('pale', cells=[(2, 0)], fn=lambda p, i: p.z < 0.80)
     ears = c.island(lambda lo, hi, ce, ids: len(ids) == 42)
     hide(c, ears, (0, 0, 1.2))
     nose = c.island(lambda lo, hi, ce, ids: len(ids) == 117)
@@ -238,8 +241,10 @@ def scutlet(c):
 def rex_body(c):
     """The dinosaur in canyon colours; its back fins become slabs of rock."""
     c.recolor('clay', cells=[(0, 0)]); c.recolor('clay', cells=[(2, 0)])
+    eyes(c, *REX_EYES, iris='#d9951f')
     fins = c.island(lambda lo, hi, ce, ids: len(ids) == 57)
     hide(c, fins, (0, 0.1, 1.6))
+    no_tongue(c)
 
     c.recolor('dark', cells=[(0, 0)], fn=lambda p, i: p.z < 0.28)
     c.recolor('dark', cells=[(0, 0)], fn=lambda p, i: abs(p.x) > 1.5)
@@ -271,7 +276,7 @@ def stone_tail(c, r, length, color='clay', plates='slate'):
 
 
 def gritjaw(c):
-    colors(c, clay='#b95a34', pale='#efcb95', slate='#6f4034', band='#dd9d62', dark='#74392a', green='#6f9a4a', tooth='#fff3d8')
+    colors(c, clay='#c9703c', pale='#efcb95', slate='#6f4034', band='#dd9d62', dark='#74392a', green='#6f9a4a', tooth='#fff3d8')
     rex_body(c)
     back_slabs(c, 4, 0.26, [('slate', 0.10, 1.0), ('band', 0.07, 0.8), ('slate', 0.09, 0.6)])
     stone_tail(c, 0.25, 0.75)
@@ -282,7 +287,7 @@ def gritjaw(c):
 
 
 def canyodon(c):
-    colors(c, clay='#a94b30', pale='#f0c88e', slate='#5e362f', band='#e0a05f', dark='#5b2c26', green='#6f9a4a', tooth='#fff3d8', cream='#f3dcb4')
+    colors(c, clay='#a3452f', pale='#f0c88e', slate='#5e362f', band='#e0a05f', dark='#5b2c26', green='#6f9a4a', tooth='#fff3d8', cream='#f3dcb4')
     rex_body(c)
     L = [('slate', 0.12, 1.0), ('band', 0.08, 0.84), ('clay', 0.10, 0.7), ('cream', 0.06, 0.52)]
     back_slabs(c, 5, 0.30, L)
@@ -312,12 +317,12 @@ def no_tongue(c):
 
 def mesaurus(c):
     canyodon(c)
-    no_tongue(c)
-    colors(c, clay='#9a4129', slate='#4f2e2b', band='#e6a862', dark='#4a2420', green='#5f8f43', bloom='#ee5f7b', cream='#f7e2ba')
+    colors(c, clay='#c08a4e', slate='#8a3f2c', band='#f0c183', dark='#7a4630', pale='#fae3b4', green='#5f8f43', bloom='#ee5f7b', cream='#f7e2ba')
     # a whole table mountain on the shoulders, with something growing on it
     base = Vector((0, 0.46, 1.86))
-    top = mesa(c, base, (0, 0.55, 1), 0.52, 0.40, [('slate', 0.13, 1.0), ('band', 0.09, 0.92), ('clay', 0.13, 0.84), ('cream', 0.06, 0.78), ('slate', 0.12, 0.7), ('band', 0.05, 0.66)], 'near:Torso,Neck', anchor=(0, 0.3, 1.8), seed=1)
-    little_cactus(c, top + Vector((-0.12, 0, -0.02)), 0.34, 'near:Torso,Neck', (0, 0.3, 1.8))
+    top = mesa(c, base, (0, 0.55, 1), 0.64, 0.46, [('slate', 0.15, 1.0), ('band', 0.09, 0.92), ('clay', 0.13, 0.84), ('cream', 0.06, 0.78), ('slate', 0.12, 0.7), ('band', 0.05, 0.66)], 'near:Torso,Neck', anchor=(0, 0.3, 1.8), seed=1)
+    little_cactus(c, top + Vector((-0.12, 0, -0.02)), 0.36, 'near:Torso,Neck', (0, 0.3, 1.8))
+    little_cactus(c, top + Vector((0.20, 0.02, -0.02)), 0.24, 'near:Torso,Neck', (0, 0.3, 1.8))
     for s in (1, -1):
         side = 'L' if s > 0 else 'R'
         put(c.add(slab(0.24, 0.24, 0.20, n=8, seed=s), 'slate', 'near:LowerArm.' + side, anchor=(1.35 * s, 0.17, 1.82)), (1.30 * s, 0.17, 1.82), (s, 0, 0))
@@ -327,8 +332,7 @@ def mesaurus(c):
 
 def stratarex(c):
     canyodon(c)
-    no_tongue(c)
-    colors(c, clay='#7f3426', slate='#3b2427', band='#f0b064', dark='#371c1d', cream='#ffe9bd', green='#5f8f43', bloom='#ee5f7b', glow='#ffb13d', pale='#f3c47f')
+    colors(c, clay='#5d3340', slate='#2f2229', band='#e0803a', dark='#2a1a20', cream='#ffe9bd', green='#5f8f43', bloom='#ee5f7b', glow='#ffb13d', pale='#f3c47f')
     L = [('slate', 0.13, 1.0), ('band', 0.08, 0.9), ('clay', 0.12, 0.8), ('glow', 0.05, 0.74), ('slate', 0.13, 0.66)]
     top = mesa(c, (0, 0.46, 1.84), (0, 0.6, 1), 0.60, 0.42, L, 'near:Torso,Neck', anchor=(0, 0.3, 1.8), seed=1)
     # hoodoos: pillars of rock with a hat, in a crown over the brow and along the ridge
@@ -368,7 +372,7 @@ def tail_curl(c, root, r, color, tip, bind, length=1.0, fire=0.3, colors2=('flam
 def toastail(c):
     colors(c, fur='#b5642f', face='#f8d9a4', dark='#6b3a22', flame='#f0742a', glow='#ffd154', nose='#4a2a22')
     eyes(c, *DOG_EYES, iris='#a5521c')
-    c.recolor('fur', cells=[(0, 0)]); c.recolor('face', cells=[(2, 0)])
+    c.recolor('fur', cells=[(0, 0)]); c.recolor('fur', cells=[(2, 0)]); c.recolor('face', cells=[(2, 0)], fn=lambda p, i: p.z < 0.80)
     ears = c.island(lambda lo, hi, ce, ids: len(ids) == 42)
     hide(c, ears, (0, 0, 1.0))
     nose = c.island(lambda lo, hi, ce, ids: len(ids) == 117)

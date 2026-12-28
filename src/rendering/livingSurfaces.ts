@@ -50,8 +50,8 @@ export const livingFillUniform = { value: 0 };
 /** Colour of that fill (moonlit sky). */
 export const livingFillColor = { value: new THREE.Color(0.5, 0.58, 0.8) };
 
-const FUR = ['yeti', 'alpaking', 'armabee', 'birb', 'pigeon', 'goleling'];
-const VELVET = ['mush', 'cap', 'spore', 'shroom'];
+const FUR = ['yeti', 'alpaking', 'armabee', 'birb', 'pigeon', 'goleling', 'dunekit', 'duneflit', 'mira', 'toastail', 'blazoon', 'scorchimp', 'solarilla', 'helioking'];
+const VELVET = ['mush', 'cap', 'spore', 'shroom', 'hexlet', 'dusthex'];
 const CRYSTAL = ['prism', 'diamon', 'shard', 'glaci', 'frost', 'hywirl', 'crystal'];
 const BONE = ['skull', 'ossarok'];
 const STONE = ['monolith', 'titanolith', 'spirelith', 'thornolith', 'totem', 'golem', 'avalanch'];

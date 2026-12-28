@@ -142,6 +142,27 @@ const LOOKS: Record<string, CreatureLook> = {
   mirelet: { asset: 'mon-evo-mirelet', rig: 'blob', clips: 'mon-blob-alien' },
   mirewade: { asset: 'mon-evo-mirewade', rig: 'big', clips: 'mon-big-alien' },
   mirelord: { asset: 'mon-evo-mirelord', rig: 'big', clips: 'mon-big-alien' },
+  // the desert: the pack's rigs share their motion, so these borrow the clips of models that are here already (the hare's ears have a file of their own)
+  dunekit: { asset: 'mon-evo-dunekit', rig: 'blob', clips: 'mon-blob-ninja' },
+  duneflit: { asset: 'mon-evo-duneflit', rig: 'big', clips: 'clips-big-bunny' },
+  miravix: { asset: 'mon-evo-miravix', rig: 'big', clips: 'clips-big-bunny' },
+  mirathane: { asset: 'mon-evo-mirathane', rig: 'big', clips: 'clips-big-bunny' },
+  mirasolar: { asset: 'mon-evo-mirasolar', rig: 'big', clips: 'clips-big-bunny' },
+  scutlet: { asset: 'mon-evo-scutlet', rig: 'blob', clips: 'mon-blob-ninja' },
+  gritjaw: { asset: 'mon-evo-gritjaw', rig: 'big', clips: 'mon-big-frog' },
+  canyodon: { asset: 'mon-evo-canyodon', rig: 'big', clips: 'mon-big-frog' },
+  mesaurus: { asset: 'mon-evo-mesaurus', rig: 'big', clips: 'mon-big-frog' },
+  stratarex: { asset: 'mon-evo-stratarex', rig: 'big', clips: 'mon-big-frog' },
+  toastail: { asset: 'mon-evo-toastail', rig: 'blob', clips: 'mon-blob-ninja' },
+  blazoon: { asset: 'mon-evo-blazoon', rig: 'big', clips: 'mon-big-frog' },
+  scorchimp: { asset: 'mon-evo-scorchimp', rig: 'big', clips: 'mon-big-frog' },
+  solarilla: { asset: 'mon-evo-solarilla', rig: 'big', clips: 'mon-big-frog' },
+  helioking: { asset: 'mon-evo-helioking', rig: 'big', clips: 'mon-big-frog' },
+  hexlet: { asset: 'mon-evo-hexlet', rig: 'blob', clips: 'mon-blob-ninja' },
+  dusthex: { asset: 'mon-evo-dusthex', rig: 'blob', clips: 'mon-blob-ninja' },
+  maskvolt: { asset: 'mon-evo-maskvolt', rig: 'big', clips: 'mon-big-frog' },
+  stormidol: { asset: 'mon-evo-stormidol', rig: 'big', clips: 'mon-big-frog' },
+  thunderidol: { asset: 'mon-evo-thunderidol', rig: 'big', clips: 'mon-big-frog' },
 };
 
 interface RigClips {
@@ -209,7 +230,7 @@ function fitAsset(look: CreatureLook, speciesScale: number): AssetFit {
 const HIDE_FOLD: Record<LivingFamily, number> = { skin: 0.7, fur: 0.6, wet: 1, plant: 0.6, velvet: 0.5, stone: 1, crystal: 0.4, bone: 0.7 };
 
 /** Models with a tail, cape or scarf that is modelled but has no bones: it swings in the shader. */
-const TRAILING = /tidal|abyss|cinder|volcan|infern|tempest|maelstr|squall|umbra|eclips|duskr|garden|eden|whorlbloom|toxi|miasma|veno|tadbit|marshking|deluge|mire|nimbray|aether|zephyrion|cyclonis|strato/;
+const TRAILING = /tidal|abyss|cinder|volcan|infern|tempest|maelstr|squall|umbra|eclips|duskr|garden|eden|whorlbloom|toxi|miasma|veno|tadbit|marshking|deluge|mire|nimbray|aether|zephyrion|cyclonis|strato(?!rex)|dunek|dunef|mira|scutl|gritj|canyod|mesaur|stratarex/;
 
 /** Coats on computers: how long hair is (metres), and down compared with it. */
 const HAIR = 0.075;
