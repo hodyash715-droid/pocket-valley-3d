@@ -52,6 +52,7 @@ import {
   useFieldXpItem,
   isRematchJourney,
   isRematchTrainer,
+  desertOpen,
   frostveilOpen,
   rematchBefore,
   rematchAfter,
@@ -62,6 +63,8 @@ import {
 import { questForNpc, questProgress, questStatus, rewardText, type QuestDefinition } from './data/quests';
 import { ITEMS } from './data/items';
 import { FROSTVEIL_ARRIVAL, TIDEWATER_DOCK } from './world/frostveil';
+
+import { CARAVAN_HOME, CARAVAN_OUT, CROSSROADS_STOP, DESERT_ARRIVAL } from './data/desert';
 
 const FERRY_TO_ISLE = 'frost-captain';
 const FERRY_HOME = 'frost-captain-isle';
@@ -611,6 +614,11 @@ async function initGame(): Promise<void> {
       return;
     }
 
+    if (npc.id === CARAVAN_OUT || npc.id === CARAVAN_HOME) {
+      await handleCaravan(npc);
+      return;
+    }
+
     if (npc.id === CUP_STEWARD_ID) {
       await handleCupSteward(npc);
       return;
@@ -619,7 +627,9 @@ async function initGame(): Promise<void> {
     if (npc.requiresDefeated && !st.defeatedTrainers.includes(npc.requiresDefeated) && !st.defeatedTrainers.includes(npc.id)) {
       const before = WORLD_LAYOUT.npcs.find((n) => n.id === npc.requiresDefeated);
       await runDialogue(npc.name, [
-        `The steward has not called our match yet. Win your round against ${before?.name ?? 'your next opponent'} first.`,
+        npc.name === before?.name
+          ? 'Not here, not yet. We have a battle to finish somewhere else first. Come and find me!'
+          : `The steward has not called our match yet. Win your round against ${before?.name ?? 'your next opponent'} first.`,
       ]);
       return;
     }
@@ -794,15 +804,29 @@ async function initGame(): Promise<void> {
     await sailTo(toIsle ? FROSTVEIL_ARRIVAL : TIDEWATER_DOCK, scenery, surfaces);
   }
 
-  /** A short fade to black while the ship crosses, then the player stands on the other shore. */
-  async function sailTo(spot: { x: number; z: number; facing: number }, scenery: Promise<unknown> | null, surfaces: Promise<void> | null): Promise<void> {
+  /** Nima's caravan between Crossroads Town and the desert oasis. */
+  async function handleCaravan(npc: NpcDefinition): Promise<void> {
+    const st = gameStore.getState();
+    const out = npc.id === CARAVAN_OUT;
+    if (out && !desertOpen(st)) {
+      await runDialogue(npc.name, [...npc.dialogueBefore, 'The dunes are no place for beginners. Bring me the Ember Crest, and there is a seat for you on the wagon.']);
+      return;
+    }
+    const scenery = out ? overworld.prepareDesert() : null;
+    const surfaces = scenery?.then((desert) => prepareAhead(renderer, overworld.scene, overworld.camera, desert, 60000)) ?? null;
+    await runDialogue(npc.name, out ? [...npc.dialogueBefore, 'You carry the Ember Crest, so the heat will not bother you. Climb up, we leave at once!'] : [...npc.dialogueBefore, 'Hold on to your hat!']);
+    await sailTo(out ? DESERT_ARRIVAL : CROSSROADS_STOP, scenery, surfaces, out ? '~ rolling east with the caravan ~' : '~ rolling home with the caravan ~');
+  }
+
+  /** A short fade to black while the ship (or the caravan) crosses, then the player stands on the other side. */
+  async function sailTo(spot: { x: number; z: number; facing: number }, scenery: Promise<unknown> | null, surfaces: Promise<void> | null, line = '~ sailing across the northern sea ~'): Promise<void> {
     sequenceBusy = true;
     overworld.setInputEnabled(false);
     gameStore.setMode('dialogue');
     const veil = document.createElement('div');
     veil.style.cssText =
       'position:fixed;inset:0;background:#0b1622;opacity:0;transition:opacity .7s ease;z-index:60;pointer-events:none;display:flex;align-items:center;justify-content:center;color:#dfefff;font:600 20px system-ui,sans-serif;letter-spacing:.08em';
-    veil.textContent = '~ sailing across the northern sea ~';
+    veil.textContent = line;
     document.body.appendChild(veil);
     try {
       await sleep(30);

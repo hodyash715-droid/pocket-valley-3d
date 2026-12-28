@@ -1,6 +1,8 @@
 import type * as THREE from 'three';
 import { WORLD_LAYOUT } from '../data/worldLayout';
 import { LAMP_POSTS, LAMP_POST_HALF } from '../data/lamps';
+import { DESERT_WALKABLE, isInDesert } from '../data/desert';
+import { desertHeight } from './desert/land';
 import type { BuildingKind, LedgeDefinition, Rect2D, Vec2 } from '../types/game';
 
 export interface CircleCollider {
@@ -83,6 +85,8 @@ const WALKABLE_RECTS: readonly { minX: number; maxX: number; minZ: number; maxZ:
   { minX: -40.0, maxX: -11.5, minZ: 398.0, maxZ: 422.0 },
   { minX: 11.5, maxX: 42.0, minZ: 400.0, maxZ: 426.0 },
   { minX: -15.0, maxX: 15.0, minZ: 428.0, maxZ: 454.0 },
+  // The desert (far east, reached only by caravan)
+  ...DESERT_WALKABLE,
 ];
 
 /** The walkable land of Frostveil Isle, for the scenery that grows round it. */
@@ -472,6 +476,18 @@ export function clampCameraPosition(
       const hitT = segmentIntersectsBox(originX, originY, originZ, dx, dy, dz, box);
       if (hitT !== null && hitT > 0.04 && hitT < bestT) {
         bestT = hitT;
+      }
+    }
+    // Desert: dunes and canyon walls have no boxes, so the line of sight is walked along their real shape
+    if (isInDesert(originX)) {
+      const steps = Math.ceil(fullLen / 0.45);
+      for (let i = 2; i <= steps; i++) {
+        const t = i / steps;
+        if (t >= bestT) break;
+        if (desertHeight(originX + dx * t, originZ + dz * t) + 0.35 > originY + dy * t) {
+          bestT = t;
+          break;
+        }
       }
     }
     // Pull slightly ahead of the hit surface while respecting a safe minimum hero clearance

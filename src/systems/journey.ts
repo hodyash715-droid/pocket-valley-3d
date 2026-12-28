@@ -24,7 +24,7 @@ export function isRematchJourney(st: Pick<GameState, 'journey'>): boolean {
 
 /**
  * Trainers who bring a new rematch team each journey. The Champions' Cup keeps its own seasons,
- * and Frostveil Isle's trainers always grow with the player (NpcDefinition.scaleToPlayer).
+ * and the trainers of Frostveil Isle and the desert always grow with the player (NpcDefinition.scaleToPlayer).
  */
 export function isRematchTrainer(npc: Pick<NpcDefinition, 'id' | 'scaleToPlayer'>): boolean {
   return !isCupOpponent(npc.id) && !npc.scaleToPlayer;
@@ -39,7 +39,12 @@ export function frostveilOpen(st: Pick<GameState, 'storyComplete' | 'journey'>):
   return !!st.storyComplete && isRematchJourney(st);
 }
 
-/** Frostveil teams: as designed, but never weaker than `scaleToPlayer` levels above the player's best. */
+/** The caravan to the desert takes everyone who holds the Ember Crest. */
+export function desertOpen(st: Pick<GameState, 'badges'>): boolean {
+  return st.badges.includes('Ember Crest');
+}
+
+/** Teams that grow with the player (Frostveil Isle, the desert): as designed, but never weaker than `scaleToPlayer` levels above the player's best. */
 export function scaledParty(npc: NpcDefinition, st: Pick<GameState, 'party' | 'storage'>): RematchCreature[] {
   const specs = npc.party ?? [];
   if (!specs.length) return [];

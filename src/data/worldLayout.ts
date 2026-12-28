@@ -1,4 +1,5 @@
 import type { WorldLayout, ZoneBounds, ZoneId } from '../types/game';
+import { DESERT_COLLIDERS, DESERT_NPCS, DESERT_PATCHES, DESERT_SIGNS, DESERT_ZONES, OASIS } from './desert';
 
 export const WORLD_LAYOUT: WorldLayout = {
   worldBounds: {
@@ -179,6 +180,7 @@ export const WORLD_LAYOUT: WorldLayout = {
       minZ: 427,
       maxZ: 458,
     },
+    ...DESERT_ZONES,
   ],
   buildings: [
     {
@@ -655,6 +657,7 @@ export const WORLD_LAYOUT: WorldLayout = {
         { speciesId: 'kingcap', minLevel: 44, maxLevel: 48, weight: 8 },
       ],
     },
+    ...DESERT_PATCHES,
   ],
   ledges: [
     { id: 'ledge-r1-south', x: 8, z: -10.5, width: 9, jumpDir: '+z' },
@@ -666,6 +669,7 @@ export const WORLD_LAYOUT: WorldLayout = {
     { x: -14.2, z: -26, w: 6.5, d: 6.5 }, // Meadow Trail western pond
     { x: -47, z: -86, w: 7, d: 5 }, // Mistfen Marsh west pool
     { x: -31, z: -89.5, w: 6, d: 4.6 }, // Mistfen Marsh east pool
+    OASIS, // Sunwell Oasis
   ],
   colliders: [
     // Frostveil Isle: harbor cabins, the moored ferry and the hall's ice pillars
@@ -716,6 +720,7 @@ export const WORLD_LAYOUT: WorldLayout = {
     { x: -31.5, z: -109, w: 1.2, d: 1.2 },
     { x: -46.5, z: -121, w: 1.2, d: 1.2 },
     { x: -31.5, z: -121, w: 1.2, d: 1.2 },
+    ...DESERT_COLLIDERS,
   ],
   starterOrbs: [
     { index: 0, speciesId: 'sproutling', x: 8.3, z: 16.4 },
@@ -1663,6 +1668,7 @@ export const WORLD_LAYOUT: WorldLayout = {
       badgeReward: 'Frost Crest',
       scaleToPlayer: 3,
     },
+    ...DESERT_NPCS,
   ],
   signs: [
     {
@@ -1798,6 +1804,7 @@ export const WORLD_LAYOUT: WorldLayout = {
       title: 'STORMSPIRE HALL',
       lines: ['STORMSPIRE HALL — Trial of the Storm Warden.', 'Lightning rods are for decoration only. Please do not lick them.'],
     },
+    ...DESERT_SIGNS,
   ],
 };
 

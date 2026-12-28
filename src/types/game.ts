@@ -123,7 +123,11 @@ export type ZoneId =
   | 'stormspire-hall'
   | 'frostveil-harbor'
   | 'frostveil-wilds'
-  | 'frostveil-hall';
+  | 'frostveil-hall'
+  | 'sunwell-oasis'
+  | 'amber-dunes'
+  | 'echo-canyon'
+  | 'sun-hall';
 
 export interface Vec2 {
   x: number;
@@ -211,9 +215,9 @@ export interface NpcDefinition {
   badgeReward?: string;
   /** Trainer only reacts once the player holds this many crests (story gating). */
   requiresBadges?: number;
-  /** Champions' Cup: this opponent only battles once the named opponent has been beaten. */
+  /** This opponent only battles once the named opponent has been beaten (Champions' Cup, Zuri in the desert). */
   requiresDefeated?: string;
-  /** Frostveil Isle: the team always grows to this many levels above the player's best creature (max 50). */
+  /** Frostveil Isle and the desert: the team always grows to this many levels above the player's best creature (max 50). */
   scaleToPlayer?: number;
 }
 

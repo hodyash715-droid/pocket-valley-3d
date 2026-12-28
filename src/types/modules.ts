@@ -126,6 +126,8 @@ export interface OverworldController {
   teleportPlayer(x: number, z: number, facing?: number): void;
   /** Computers: fetches and builds the detailed Frostveil Isle ahead of the crossing, and gives it. Null where there is none. */
   prepareIsle(): Promise<THREE.Object3D> | null;
+  /** The desert, built the first time somebody goes there. */
+  prepareDesert(): Promise<THREE.Object3D>;
   getPlayerPosition(): { x: number; z: number; facing: number };
   setStarterOrbTaken(speciesId: string | null): void;
   playHealingTrayAnimation(orbCount: number): Promise<void>;

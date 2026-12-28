@@ -16,10 +16,11 @@ export type { NightLamp } from './nightLamps';
 /** Metres to one cell of the pictures. */
 const CELL = 0.4;
 const COLUMNS = 512;
-/** The valley in the first rows, the island in the rest. */
-const ROWS = { valley: 520, isle: 248 };
+/** The valley in the first rows, then the island, then the desert. */
+const ROWS = { valley: 520, isle: 248, desert: 296 };
 export type NightArea = keyof typeof ROWS;
-const HEIGHT = ROWS.valley + ROWS.isle;
+const FROM = { valley: 0, isle: ROWS.valley, desert: ROWS.valley + ROWS.isle };
+const HEIGHT = ROWS.valley + ROWS.isle + ROWS.desert;
 const picture = (): THREE.DataTexture => {
   const t = new THREE.DataTexture(new Uint16Array(COLUMNS * HEIGHT * 4), COLUMNS, HEIGHT, THREE.RGBAFormat, THREE.HalfFloatType);
   t.minFilter = t.magFilter = THREE.LinearFilter;
@@ -166,7 +167,7 @@ export const lampGlowUniforms = (): Record<string, THREE.IUniform> => ({ uNight:
 /** Works out the light of all lamps of an area. Costs about a tenth of a second; call it once. */
 export function bakeNightLight(place: NightArea, lamps: readonly NightLamp[], walls: readonly Wall[]): void {
   if (!sum || !way || !lamps.length) return;
-  const rows = ROWS[place], from = place === 'valley' ? 0 : ROWS.valley;
+  const rows = ROWS[place], from = FROM[place];
   const box = new THREE.Box2();
   for (const l of lamps) box.expandByPoint(new THREE.Vector2(l.x, l.z));
   const x0 = (box.min.x + box.max.x) / 2 - (COLUMNS * CELL) / 2, z0 = (box.min.y + box.max.y) / 2 - (rows * CELL) / 2;
