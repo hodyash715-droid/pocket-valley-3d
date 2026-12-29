@@ -221,7 +221,8 @@ function createAtmosphericSkyMaterial(sunDir: THREE.Vector3): THREE.ShaderMateri
         #ifdef PHYSICAL_SKY
         {
           // daytime: real scattering takes over from the painted gradient; clouds grey it out
-          float physW = smoothstep(-0.12, 0.08, uSunDir.y);
+          // (in low sun the model is nearly black away from the sun, so the painted dusk and dawn hold until it is high)
+          float physW = smoothstep(0.08, 0.42, uSunDir.y);
           vec3 phys = physicalSky(normalize(vec3(dir.x, max(dir.y, 0.0), dir.z)), uSunDir, 2.0 + uOvercast * 6.0) * 0.12;
           float lum = dot(phys, vec3(0.2126, 0.7152, 0.0722));
           phys = mix(phys, vec3(lum) * vec3(0.92, 0.95, 1.0), uOvercast * 0.85);
