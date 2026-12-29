@@ -357,9 +357,16 @@ def bill(c, root, length, tall, bind, bands, droop=0.12, thin=0.42, gape=True):
             c.add(sweep([root + Vector((tall * thin * 0.97 * s, -length * 0.02, -tall * 0.24)), root + Vector((tall * thin * 0.90 * s, -length * 0.45, -tall * 0.24)), root + Vector((tall * thin * 0.42 * s, -length * 0.86, -tall * 0.24))], [0.016, 0.018, 0.01], ring=5, samples=3, name='gape'), 'dark', bind)
 
 
+def quill(c):
+    h = c.colors['back']; c.color('quill', h[:-2] + '%02x' % max(0, int(h[-2:], 16) - 3))
+
+
 def wing(c, s, side, n, long, colorsw, width=0.17, second=None):
     """Feathers along the arm of the standing bird: a real wing instead of a hand."""
+    # feathers keep their own colour cell (one shade off): the short coat of the body stops at them
+    quill(c); colorsw = tuple('quill' if k == 'back' else k for k in colorsw); second = 'quill' if second == 'back' else second
     hide(c, c.pick(fn=lambda p, i: p.x * s > 1.62), (1.50 * s, 0.17, 1.83))
+    c.recolor('quill', fn=lambda p, i: p.x * s > 0.62 and p.z > 1.4)
     for k in range(n):
         t = k / (n - 1); x = lerp(0.62, 1.72, t)
         B = 'near:%s.%s' % ('UpperArm' if x < 1.15 else 'LowerArm', side); an = (min(x, 1.45) * s, 0.17, 1.83)
@@ -414,12 +421,12 @@ def bird_eyes(c, iris, line='dark', r=0.150):
 def tail_fan(c, n, long, a, b, w=0.13):
     for k in range(n):
         t = (k / (n - 1) - 0.5) * 2
-        c.add(sweep([(0.05 * t, 0.42, 0.98), (0.24 * t, 0.42 + long * 0.55, 0.74), (0.46 * t, 0.42 + long, 0.66 - 0.05 * abs(t))], feather(w), flat=0.22, up=(0.2 * t, 0.2, 1), ring=8, samples=4, name='tail'), a if k % 2 else b, HIPS, anchor=(0, 0.4, 0.95))
+        c.add(sweep([(0.05 * t, 0.42, 0.98), (0.24 * t, 0.42 + long * 0.55, 0.74), (0.46 * t, 0.42 + long, 0.66 - 0.05 * abs(t))], feather(w), flat=0.22, up=(0.2 * t, 0.2, 1), ring=8, samples=4, name='tail'), (a if k % 2 else b).replace('back', 'quill'), HIPS, anchor=(0, 0.4, 0.95))
 
 
 def pipuff(c):
     colors(c, back='#37475c', white='#faf6ec', orange='#f5883c', red='#ee5a3c', blue='#6f8fa6', dark='#1f2833', cheek='#f7b69c', feet='#f5883c')
-    chicken_ball(c, 'back')
+    chicken_ball(c, 'back'); quill(c)
     eyes(c, *HEN_EYES, iris='#5a3a28', big=0.76)
     c.recolor('white', cells=[(0, 0)], fn=lambda p, i: p.y < -0.12 and p.z < 1.28)
     bill(c, (0, -0.66, 0.60), 0.52, 0.225, 'rigid:Head', ['blue', 'orange', 'red'])
@@ -427,10 +434,10 @@ def pipuff(c):
         put(c.add(orb(0.10, 'cheek', seg=10, rings=6, scale=(1.2, 0.8, 0.3)), 'cheek', 'rigid:Head'), c.surface((0, 0, 0.42), (0.66 * s, -0.60, 0))[0], (0.66 * s, -0.60, 0))
         # stubby wings of three feathers
         for k in range(3):
-            c.add(sweep([(0.78 * s, 0.02 + 0.10 * k, 0.94 - 0.06 * k), (1.14 * s, 0.10 + 0.14 * k, 0.80 - 0.14 * k), (1.36 * s, 0.20 + 0.18 * k, 0.56 - 0.16 * k)], feather(0.17), flat=0.3, up=(0.4 * s, -0.8, 0.5), ring=9, name='wing'), 'back' if k != 1 else 'dark', 'near:Head')
+            c.add(sweep([(0.78 * s, 0.02 + 0.10 * k, 0.94 - 0.06 * k), (1.14 * s, 0.10 + 0.14 * k, 0.80 - 0.14 * k), (1.36 * s, 0.20 + 0.18 * k, 0.56 - 0.16 * k)], feather(0.17), flat=0.3, up=(0.4 * s, -0.8, 0.5), ring=9, name='wing'), 'quill' if k != 1 else 'dark', 'near:Head')
         for k in (-1, 0, 1): c.add(sweep([(0.32 * s, -0.40, 0.06), ((0.32 + 0.09 * k) * s, -0.74, 0.04), ((0.32 + 0.15 * k) * s, -0.92, 0.03)], [0.08, 0.07, 0.035], flat=0.5, up=Z, ring=7, samples=3, name='toe'), 'feet', 'near:Body')
     for k, (x, h) in enumerate([(0, 0.42), (0.14, 0.30), (-0.14, 0.30)]):   # a wind-blown tuft
-        c.add(sweep([(x, -0.10, 1.70), (x * 1.5, 0.06, 1.74 + h * 0.7), (x * 2.2, 0.30, 1.72 + h)], horn(0.10), ring=7, name='tuft'), 'back', 'rigid:Head3')
+        c.add(sweep([(x, -0.10, 1.70), (x * 1.5, 0.06, 1.74 + h * 0.7), (x * 2.2, 0.30, 1.72 + h)], horn(0.10), ring=7, name='tuft'), 'quill', 'rigid:Head3')
     for k in (-1, 0, 1): c.add(sweep([(0.08 * k, 0.70, 0.42), (0.18 * k, 1.02, 0.44), (0.26 * k, 1.24, 0.56)], feather(0.14), flat=0.3, up=Z, ring=8, name='tail'), 'dark' if k else 'back', 'near:Body')
 
 
@@ -456,7 +463,7 @@ def spraybeak(c):
             c.add(sweep([(0.44 * s, -0.02, 2.62 - 0.08 * k), (0.70 * s, 0.30, 2.80 - 0.12 * k), (0.84 * s, 0.70, 2.80 - 0.18 * k)], horn(0.085), flat=0.5, up=(s, 0, 0.4), ring=7, name='plume'), 'foam' if k != 1 else 'blue', HEAD)
     for k in range(4):   # a crest like a breaking wave
         h = 0.62 - 0.08 * k
-        c.add(sweep([(0, -0.26 + 0.17 * k, 2.90 - 0.03 * k), (0, -0.22 + 0.24 * k, 2.98 + h * 0.6), (0, 0.10 + 0.24 * k, 2.98 + h)], leaf(0.13, 0.35), flat=0.45, up=X, ring=8, name='crest'), 'teal' if k % 2 else 'back', HEAD)
+        c.add(sweep([(0, -0.26 + 0.17 * k, 2.90 - 0.03 * k), (0, -0.22 + 0.24 * k, 2.98 + h * 0.6), (0, 0.10 + 0.24 * k, 2.98 + h)], leaf(0.13, 0.35), flat=0.45, up=X, ring=8, name='crest'), 'teal' if k % 2 else 'quill', HEAD)
     tail_fan(c, 7, 0.62, 'dark', 'teal')
 
 
@@ -485,7 +492,7 @@ def tradewarden(c):
 
 def typhoonarch(c):
     tradewarden(c)
-    colors(c, back='#1f2f58', white='#eaf4f8', orange='#6fe0dc', red='#2f8fc0', blue='#c9fbf4', dark='#121c3a', feet='#6fe0dc', foam='#f4fdfd', teal='#4fd0d6', gold='#d6f7f0')
+    colors(c, back='#1f2f58', quill='#1f2f55', white='#eaf4f8', orange='#6fe0dc', red='#2f8fc0', blue='#c9fbf4', dark='#121c3a', feet='#6fe0dc', foam='#f4fdfd', teal='#4fd0d6', gold='#d6f7f0')
     # clouds roll over the shoulders, and the storm's spiral turns on the back
     for s in (1, -1):
         c.add(blob([(Vector((0.42 * s, 0.30, 2.02)), 0.24), (Vector((0.66 * s, 0.26, 2.06)), 0.22), (Vector((0.86 * s, 0.24, 2.02)), 0.17), (Vector((0.54 * s, 0.44, 2.18)), 0.17)], resolution=0.06, name='cloud', decimate=0.7), 'foam', 'near:UpperArm.%s,Torso' % ('L' if s > 0 else 'R'), anchor=(0.5 * s, 0.2, 1.9))
