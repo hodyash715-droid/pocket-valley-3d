@@ -46,6 +46,8 @@ const SOL = m('lord_m', 'dark_m', 0x0c0a09, 0xa82222, 0x2a2628, { idle: 'folded'
 const MERROW = m('coat_m', 'old_m', 0xa8a6a2, 0x1c3454, 0x26282e, { hat: 'captain', hatDye: 0x18283e, hatBand: 0xe8e4da });
 const ZURI = f('trek_f', 'dark_f', 0x120d0b, 0xb02a26, 0x6a4a30, { idle: 'folded', scale: 0.98 });
 const NIMA = f('tunic_f', 'dark_f', 0x1c1410, 0xb4452e, 0x8c7448, { hat: 'felt', hatDye: 0xc0a878, idle: 'talking' });
+const LANI = f('tunic_f', 'dark_f', 0x18110d, 0x1f7f86, 0xb8a47c, { hat: 'felt', hatDye: 0xd2bc88, idle: 'talking' });
+const RIO = m('trek_m', 'boy', 0xb88a48, 0x2590a4, 0xd0b48c, { idle: 'folded', scale: 0.98 });
 const MEDIC = 0x86b89a;
 const APRON = 0xd8d2c4;
 
@@ -130,6 +132,27 @@ export const PEOPLE: Record<string, PersonSheet> = {
   'dancer-leila': f('dress_f', 'girl_f', 0x16100e, 0x6c3480, 0xc8983c, { idle: 'talking' }),
   'hall-scout-tarek': m('guard_m', 'dark_m', 0x120e0c, 0xb88424, 0x7c2c20, { idle: 'folded' }),
   'warden-azhar': m('robe_m', 'old_m', 0xe8e4da, 0xc89c38, 0xe0d4b4, { scale: 1.05 }),
+  // ---- the Coral Isles
+  'skipper-lani': LANI,
+  'skipper-lani-isles': LANI,
+  'isles-medic': f('dress_f', 'dark_f', 0x2a1a12, MEDIC, APRON),
+  'isles-trader': m('tunic_m', 'dark_m', 0x14100e, 0x1f7f86, 0xb8a47c, { hat: 'felt', hatDye: 0xd2bc88, idle: 'talking' }),
+  'isles-elder': m('coat_m', 'old_m', 0xd8d6d2, 0x3c5c78, 0x8c8470, { hat: 'knit', hatDye: 0x9c4a34 }),
+  'net-mender-isa': f('dress_f', 'maren', 0x2a1c14, 0xb85a3c, 0xc8b890),
+  'shell-seller-miko': f('tunic_f', 'asia_f', 0x18110d, 0xc49a34, 0x6c8c8c, { idle: 'talking' }),
+  'boatwright-hakon': m('tunic_m', 'beard_m', 0x7a4a22, 0x5e4a3a, 0x8c6c48, { scale: 1.05 }),
+  'lamp-keeper-suri': f('robe_f', 'girl_f', 0x18110d, 0x34406e, 0xc49a48),
+  'isles-kid-pepe': m('tunic_m', 'boy', 0x18110d, 0xd06a3a, 0x3a6c78, { scale: 0.82 }),
+  'rio-beach': RIO,
+  'rio-grotto': RIO,
+  'rio-gate': RIO,
+  'surfer-koa': m('trek_m', 'dark_m', 0x14100e, 0xd0823a, 0x2c7c88),
+  'birder-elin': f('trek_f', 'blond_f', 0xb08440, 0x5c7c50, 0xc8b88c, { hat: 'felt', hatDye: 0xa89060 }),
+  'reef-warden-tia': f('guard_f', 'dark_f', 0x18110d, 0x1f7080, 0xc46a48, { idle: 'folded' }),
+  'caver-bram': m('trek_m', 'plain_m', 0x4a2c18, 0x6c4a34, 0x4c5460, { hat: 'knit', hatDye: 0xc49a34 }),
+  'gem-cutter-yara': f('coat_f', 'asia_f', 0x18121a, 0x5c3a7c, 0xb098c0, { idle: 'folded' }),
+  'hall-diver-noa': m('guard_m', 'asia_m', 0x120d0b, 0x1c5068, 0x2c3440, { idle: 'folded' }),
+  'warden-marisol': f('robe_f', 'maren', 0x181620, 0x126a78, 0xd8d0c0, { idle: 'folded', scale: 1.05 }),
   'warden-isolde': f('fur_f', 'pale_f', 0xdcdee2, 0x7ea8c4, 0xb8c4d0, { fur: 0xe4e6ea, idle: 'folded', scale: 1.05 }),
 };
 

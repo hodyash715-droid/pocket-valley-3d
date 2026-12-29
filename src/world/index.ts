@@ -324,7 +324,7 @@ export function createOverworld(
   let onIsles = false;
   /** 0 under the open sky .. 1 deep in the grotto of the Coral Isles. */
   let cave = 0;
-  const caveSky = new THREE.Color(0.20, 0.42, 0.60);
+  const caveSky = new THREE.Color(0.26, 0.45, 0.58);
   const caveGround = new THREE.Color(0.16, 0.12, 0.26);
   const caveAir = new THREE.Color(0.018, 0.040, 0.066);
   const sandAir = new THREE.Color(0.86, 0.66, 0.44);
@@ -369,7 +369,7 @@ export function createOverworld(
       // under the rock no sun arrives, only what the water and the crystals throw back
       sunLight.intensity *= 1 - 0.97 * cave;
       skyRimLight.intensity *= 1 - 0.7 * cave;
-      hemiLight.intensity += ((REALISTIC ? 0.42 : 0.62) - hemiLight.intensity) * cave;
+      hemiLight.intensity += ((REALISTIC ? 0.62 : 0.72) - hemiLight.intensity) * cave;
       hemiLight.color.lerp(caveSky, cave);
       hemiLight.groundColor.lerp(caveGround, cave);
     }
@@ -389,7 +389,7 @@ export function createOverworld(
     fog.near = a.fogNear * (phoneView ? 0.9 : 1);
     fog.far = a.fogFar * (phoneView ? 0.8 : 1);
     (scene.background as THREE.Color).copy(fog.color);
-    scene.environmentIntensity = a.envIntensity * (REALISTIC ? 1.15 : 1) * (1 - 0.86 * cave);
+    scene.environmentIntensity = a.envIntensity * (REALISTIC ? 1.15 : 1) * (1 - 0.70 * cave);
     // the valley's air grows hazier with distance, with no hard wall; the isle keeps the plain fog
     // that hides the edge of its sea (a negative distance is the signal, see realisticBackdrop.ts)
     const openAir = !!backdrop?.group.visible || !!realIsle?.group.visible || (!!town && (inDesert || onIsles));

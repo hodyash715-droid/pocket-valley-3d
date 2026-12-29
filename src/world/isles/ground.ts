@@ -378,7 +378,7 @@ export function createIslesGround(phone: boolean): IslesGround {
 /** The rock overhead: its underside, its top, the edge over the mouth and the rims of the holes in it. */
 function roof(cell: number): THREE.BufferGeometry {
   const pos: number[] = [], nrm: number[] = [], lay: number[] = [];
-  const x0 = X - 25, z1 = LIP_Z, nx = Math.ceil(50 / cell), nz = Math.ceil((z1 + 99) / cell);
+  const x0 = X - 25, z1 = LIP_Z, nx = Math.ceil(50 / cell), nz = Math.ceil((z1 + 105) / cell);
   const below = (x: number, z: number): THREE.Vector3 => new THREE.Vector3(x, roofShape(x, z), z);
   const above = (x: number, z: number): THREE.Vector3 => {
     const thick = roofShape(x, z) + 3.4, land = islesHeight(x, z) - 0.6, k = Math.min(1, Math.max(0, (caveAway(x, z) - 1.5) / 3));

@@ -52,10 +52,10 @@ export const livingFillColor = { value: new THREE.Color(0.5, 0.58, 0.8) };
 
 const FUR = ['yeti', 'alpaking', 'armabee', 'birb', 'pigeon', 'goleling', 'dunekit', 'duneflit', 'mira', 'toastail', 'blazoon', 'scorchimp', 'solarilla', 'helioking'];
 const VELVET = ['mush', 'cap', 'spore', 'shroom', 'hexlet', 'dusthex'];
-const CRYSTAL = ['prism', 'diamon', 'shard', 'glaci', 'frost', 'hywirl', 'crystal'];
+const CRYSTAL = ['prism', 'diamon', 'shard', 'glaci', 'frost', 'hywirl'];
 const BONE = ['skull', 'ossarok'];
 const STONE = ['monolith', 'titanolith', 'spirelith', 'thornolith', 'totem', 'golem', 'avalanch'];
-const WET = ['fish', 'frog', 'squidle', 'glub', 'tadbit', 'mire', 'toxileap', 'venoleap', 'tidal', 'abyss', 'deluge', 'marsh', 'maelstr'];
+const WET = ['fish', 'frog', 'squidle', 'glub', 'tadbit', 'mire', 'toxileap', 'venoleap', 'tidal', 'abyss', 'deluge', 'marsh', 'maelstr', 'pincrit', 'quartzclaw', 'geodermit', 'amethyrant', 'crystaloss', 'blinkjel', 'lampelle', 'medus', 'aurorei'];
 
 /** What a creature's body is made of, from its model and its type. */
 export function creatureFamily(asset: string, type: string): LivingFamily {

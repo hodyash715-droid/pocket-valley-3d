@@ -1,4 +1,4 @@
-import { GROTTO_COLUMNS, GROTTO_POOL, ISLES, ISLES_WALKABLE, PEARL_HALL } from '../../data/isles';
+import { GROTTO_COLUMNS, GROTTO_POOL, ISLES, ISLES_DECKS, ISLES_WALKABLE, PEARL_HALL } from '../../data/isles';
 import { fbm, noise, smooth } from '../desert/land';
 
 /**
@@ -21,7 +21,9 @@ const MORE: Rect[] = [
   { minX: X - 53, maxX: X - 46, minZ: -15, maxZ: 0 }, { minX: X - 14, maxX: X - 5, minZ: 44, maxZ: 47 },
 ];
 const GREEN: Rect[] = [{ ...WILDS, maxZ: 4 }, { ...ISLET, minX: X - 53, minZ: -16, maxZ: 2 }, MORE[0], MORE[1], { ...TOWN, minX: X - 18, maxX: X + 18, minZ: 18, maxZ: 27 }];
-const CAVE: Rect[] = [MOUTH, GROTTO, PASSAGE, HALL];
+/** The niche behind the Warden, where the great shell stands. */
+const NICHE: Rect = { minX: X - 5.6, maxX: X + 5.6, minZ: -99.5, maxZ: -92 };
+const CAVE: Rect[] = [MOUTH, GROTTO, PASSAGE, HALL, NICHE];
 
 const from = (r: Rect, x: number, z: number): number => Math.hypot(Math.max(r.minX - x, 0, x - r.maxX), Math.max(r.minZ - z, 0, z - r.maxZ));
 const away = (rects: readonly Rect[], x: number, z: number): number => {
@@ -61,12 +63,17 @@ export function layAt(x: number, z: number): Lay {
     const e = d - w;
     return SEA - 0.115 * e - 0.9 * smooth(5, 26, e) - 7 * smooth(30, 80, e) * (0.6 + 0.4 * n);
   };
-  let h = Math.max(bed(sand, wide), bed(bar, 0.9 + ripple * 1.5 + n));
+  let h = Math.max(bed(sand, wide), bed(bar, 0.9 + ripple * 1.5 + n), bed(stone, 1.2));
+  // the sand stays below the boards of the piers
+  for (const q of ISLES_DECKS) {
+    const e = Math.max(Math.abs(x - q.x) - q.w / 2 - 0.2, Math.abs(z - q.z) - q.d / 2 + 0.35);
+    if (e < 0.6) h = Math.min(h, -0.16 + 0.16 * smooth(-0.1, 0.6, e) + (e > 0 ? 0.2 * smooth(0, 0.6, e) : 0));
+  }
   // ---- the hollow rock
   if (stone < 40) {
     const rough = (fbm(x * 0.32, z * 0.32) - 0.5) * 2.4 + (noise(x * 1.2, z * 1.2) - 0.5) * 0.8;
     const lobes = 15 + (fbm(x * 0.055 + 3, z * 0.055 + 8) - 0.5) * 17 + 4 * smooth(-40, -70, z);
-    const inner = Math.max(0, Math.min(stone, sand, path) + Math.max(-0.5, rough) * smooth(0, 1.4, path) * 0.8 - 0.05), outer = Math.max(0, lobes - stone + rough);
+    const inner = Math.max(0, Math.min(stone, sand, path) + Math.max(-0.5, rough) * smooth(0, 1.4, Math.min(path, stone)) * 0.8 - 0.05), outer = Math.max(0, lobes - stone + rough);
     const top = 10.5 + fbm(x * 0.07 + 21, z * 0.07 + 5) * 9;
     // walls lean back a little, in two or three swells
     const wall = (d: number): number => 3.4 * smooth(0, 1.0, d) + 4.4 * smooth(0.8, 2.3, d) + Math.max(0, top - 7.8) * smooth(2.2, 5.2, d);

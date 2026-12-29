@@ -14,7 +14,7 @@ const ROPE = { layer: PLAIN, tint: [0.34, 0.255, 0.145] as Tone, rough: 0.95, we
 export const LIMESTONE: Tone = [0.98, 0.96, 0.86];
 const CAVESTONE: Tone = [0.50, 0.52, 0.60];
 const wood = (b: TownBuilder, k = 1): void => { const v = k * (0.86 + b.rnd() * 0.28); b.wear({ layer: OAK, tint: [1.12 * v, 0.96 * v, 0.80 * v], weather: 0.06 }); };
-const plank = (b: TownBuilder, k = 1, c: Tone = [1.62, 1.36, 1.06]): void => { const v = k * (0.80 + b.rnd() * 0.36); b.wear({ layer: BOARDS, metres: 1.6, tint: [c[0] * v, c[1] * v, c[2] * v], weather: 0.06 }); };
+const plank = (b: TownBuilder, k = 1, c: Tone = [2.3, 2.0, 1.64]): void => { const v = k * (0.80 + b.rnd() * 0.36); b.wear({ layer: BOARDS, metres: 1.6, tint: [c[0] * v, c[1] * v, c[2] * v], weather: 0.06 }); };
 
 /** Silvery planks on posts that stand in the water, a rope along both sides; runs along z, its top at y = 0. */
 export function jetty(b: TownBuilder, w: number, d: number, open: { side?: number; from?: number; to?: number }[] = [], turn = false): void {
@@ -50,7 +50,7 @@ export function jetty(b: TownBuilder, w: number, d: number, open: { side?: numbe
 
 /** A roof of palm leaves laid in rows, steep, with a crest of bound leaves. The ridge runs along x. */
 function thatch(b: TownBuilder, w: number, d: number, eave: number, ridge: number): void {
-  const rows = b.fine ? 9 : 4, per = b.fine ? 26 : 6, straw: Tone = [0.40, 0.285, 0.135];
+  const rows = b.fine ? 11 : 4, per = b.fine ? 58 : 7, straw: Tone = [0.40, 0.285, 0.135];
   // a closed core, so that no sky shows between the leaves
   b.wear({ layer: PLAIN, tint: [0.15, 0.10, 0.05], rough: 1, weather: 0 });
   for (const s of [-1, 1]) {
@@ -63,10 +63,10 @@ function thatch(b: TownBuilder, w: number, d: number, eave: number, ridge: numbe
     for (let j = 0; j < rows; j++) {
       const t = j / rows;
       for (let i = 0; i < per * wide; i++) {
-        const u = (i + b.rnd() * 0.8) / (per * wide), p = from(u, t), q = from(u + (b.rnd() - 0.5) * 0.02, t - (long / rows) * (0.9 + b.rnd() * 0.5)), lift = 0.05 + b.rnd() * 0.07, k = 0.62 + b.rnd() * 0.75, half = ((w / (per * wide)) * (b.fine ? 0.95 : 0.75)) * (0.8 + b.rnd() * 0.5);
+        const u = (i + b.rnd() * 0.8) / (per * wide), p = from(u, t), q = from(u + (b.rnd() - 0.5) * 0.02, t - (long / rows) * (0.9 + b.rnd() * 0.5)), lift = 0.05 + b.rnd() * 0.07, k = 0.70 + b.rnd() * 0.5, half = ((w / (per * wide)) * (b.fine ? 1.15 : 0.75)) * (0.7 + b.rnd() * 0.6);
         const side = V(n.z, 0, -n.x).normalize().multiplyScalar(half), c: Tone = [straw[0] * k, straw[1] * k * (0.94 + b.rnd() * 0.1), straw[2] * k], dark: Tone = [c[0] * 0.55, c[1] * 0.5, c[2] * 0.45], nn = n.clone().add(V((b.rnd() - 0.5) * 0.5, 0, (b.rnd() - 0.5) * 0.5)).normalize(), ph = b.rnd() * 6;
         p.addScaledVector(n, 0.03); q.addScaledVector(n, lift);
-        const a0 = p.clone().sub(side), a1 = p.clone().add(side), b0 = q.clone().addScaledVector(side, -0.8), b1 = q.clone().addScaledVector(side, 0.8);
+        const a0 = p.clone().sub(side), a1 = p.clone().add(side), b0 = q.clone().addScaledVector(side, b.fine ? -0.42 : -0.8), b1 = q.clone().addScaledVector(side, b.fine ? 0.42 : 0.8);
         for (const [v, col, sway] of [[a0, dark, 0], [b0, c, 0.012], [b1, c, 0.012], [a0, dark, 0], [b1, c, 0.012], [a1, dark, 0]] as const) b.softVertex(v, nn, 0, 0, col, sway, 0, ph, 1);
       }
     }
@@ -81,7 +81,7 @@ function thatch(b: TownBuilder, w: number, d: number, eave: number, ridge: numbe
 /** A hut of planks on posts, with a porch towards the door. Those over the water stand on long legs. */
 export function hut(b: TownBuilder, h: IslesHouse, k: number): void {
   const side = h.door !== 'south', w = side ? h.d : h.w, d = side ? h.w : h.d, turn = h.door === 'west' ? -Math.PI / 2 : h.door === 'east' ? Math.PI / 2 : 0;
-  const y0 = 0.34, porch = 1.25, back = -d / 2 + 0.35, front = d / 2 - porch, paint = ([[1.9, 1.62, 1.22], [0.95, 1.52, 1.50], [2.0, 1.20, 0.92], [1.5, 1.5, 1.3]] as Tone[])[k % 4], cloth = tone(h.cloth, 0.8), xw = w / 2 - 0.45;
+  const y0 = 0.34, porch = 1.25, back = -d / 2 + 0.35, front = d / 2 - porch, paint = ([[3.4, 2.95, 2.3], [1.7, 3.0, 3.0], [3.5, 2.2, 1.7], [2.9, 2.9, 2.6]] as Tone[])[k % 4], cloth = tone(h.cloth, 0.8), xw = w / 2 - 0.45;
   b.moved(0, 0, 0, turn, () => {
     // floor and legs
     const n = b.fine ? Math.round(d / 0.3) : 4;
@@ -223,16 +223,16 @@ function hull(b: TownBuilder, long: number, wide: number, deep: number, sheer: n
 /** Lani's boat: a long hull, an outrigger, a mast with its sail rolled up, baskets and a lamp. Its water line is at y = 0; runs along x. */
 export function sailCanoe(b: TownBuilder): void {
   b.moved(0, -0.42, 0, 0, () => hull(b, 6.4, 1.5, 0.95, 0.75, [0.85, 1.35, 1.32], [1.7, 1.4, 1.05], [0.62, 0.52, 0.34]));
-  for (const x of [-1.5, 1.3]) { wood(b); b.pole(V(x, 0.62, -0.75), V(x, 0.50, 2.35), 0.05, 0.045, 7); wood(b); b.pole(V(x, 0.5, 2.35), V(x, 0.06, 2.4), 0.04, 0.04, 6); }
+  for (const x of [-1.5, 1.3]) { wood(b); b.pole(V(x, 0.62, -0.75), V(x, 0.50, 2.35), 0.05, 0.045, 7); wood(b); b.pole(V(x, 0.5, 2.35), V(x, 0.12, 2.4), 0.04, 0.04, 6); }
   b.wear({ layer: OAK, tint: [1.25, 1.0, 0.76], weather: 0 });
-  stem(b, Array.from({ length: 9 }, (_, i) => { const t = i / 8; return V(-2.3 + t * 4.6, 0.02 + 0.28 * Math.max(0, t - 0.82) * 5 * (t - 0.82) * 5, 2.4); }), (t) => 0.13 * Math.sin(Math.PI * Math.min(1, 0.12 + t * 0.84)) + 0.02, 10);
+  { const at = [-2.45, -2.1, -1.4, 0, 1.4, 1.95, 2.3], up = [0.10, 0.08, 0.08, 0.08, 0.08, 0.12, 0.26], w = [0.04, 0.11, 0.14, 0.15, 0.13, 0.10, 0.03]; for (let i = 0; i + 1 < at.length; i++) b.pole(V(at[i], up[i], 2.4), V(at[i + 1], up[i + 1], 2.4), w[i], w[i + 1], 10, i === 0 || i === 5); }
   for (const x of [-1.7, -0.2, 1.5]) { plank(b); b.box(x, 0.38, 0, 0.32, 0.05, 1.25); }
   wood(b); b.pole(V(0.5, -0.2, 0), V(0.62, 4.5, 0), 0.075, 0.05, 9);
   wood(b); b.pole(V(-1.9, 1.35, 0.05), V(1.1, 3.75, 0.05), 0.045, 0.035, 7);
   // the sail, rolled round its yard and tied
   const rows: THREE.Vector3[][] = [], n = b.fine ? 24 : 8;
   for (let i = 0; i <= n; i++) { const t = i / n, p = V(-1.9 + 3 * t, 1.33 + 2.4 * t, 0.05), q = 0.20 * Math.sin(Math.PI * Math.min(1, 0.08 + t * 0.86)) * (0.8 + 0.2 * Math.abs(Math.sin(t * 15))); rows.push(Array.from({ length: 9 }, (_, j) => { const a = (j / 8) * 6.2832; return V(p.x + Math.sin(a) * q * 0.62, p.y - Math.sin(a) * q * 0.78 - q * 0.5, p.z + Math.cos(a) * q); })); }
-  b.cloth(rows, (i) => (Math.floor(i / 4) % 3 === 1 ? [0.62, 0.20, 0.09] : [0.70, 0.64, 0.52]), 0, () => 0);
+  b.cloth(rows, (i) => (i % 5 === 2 ? [0.30, 0.22, 0.13] : [0.64, 0.57, 0.43]), 0, () => 0);
   for (const [x, z, s] of [[-2.2, 0.1, 0.55], [-1.05, 0.25, 0.7], [2.2, 0, 0.5]] as const) jar(b, x, z, s, [0.95, 0.8, 0.6], 0.12);
   b.wear(ROPE); for (let i = 0; i < 3; i++) b.lathe(0.95, 0.25, [[0.16, 0.42 + i * 0.05], [0.21, 0.445 + i * 0.05], [0.16, 0.47 + i * 0.05]], 14);
   wood(b); b.pole(V(-2.75, 0.4, 0), V(-2.95, 1.5, 0), 0.04, 0.035, 7);
@@ -391,12 +391,14 @@ export function hallGate(b: TownBuilder): void {
 /** The great shell behind the Warden: open, as high as a house, with steps up to it. */
 export function greatShell(b: TownBuilder): void {
   for (let i = 0; i < 3; i++) { court(b, 0.95 + i * 0.05); b.lathe(0, -0.6, [[4.6 - i * 0.55, -0.1 + i * 0.2], [4.6 - i * 0.55, 0.2 + i * 0.2], [0.001, 0.2 + i * 0.2]], 44, { from: -Math.PI / 2, to: Math.PI / 2 }); }
+  court(b, 1.05); b.lathe(0, -0.4, [[1.7, 0.55], [1.15, 0.64], [1.0, 0.74], [1.5, 0.9], [0.001, 0.9]], 30);
   const ribs = 11, per = b.fine ? 8 : 3, rows = b.fine ? 26 : 9;
   // both halves share a hinge at the back; the upper one stands, the lower one lies
   for (const [tilt, size, k] of [[0.20, 5.2, 0], [1.36, 3.9, 1]] as const) {
     const P = (i: number, j: number, inside: number): THREE.Vector3 => {
       const u = i / (ribs * per), a = (u - 0.5) * 2.55, t = j / rows, fold = Math.abs(Math.sin(u * ribs * Math.PI)), out = size * t * (0.94 + 0.09 * fold), cup = (0.95 * Math.sin(Math.PI * Math.min(1, t * 0.82 + 0.02)) - 0.55 * t ** 3 + (0.16 * t + 0.03) * fold) * size * 0.26 - inside * 0.09;
       const p = V(Math.sin(a) * out, Math.cos(a) * out, -cup);
+      if (k) return V(p.x * 1.05, 0.74 + 0.72 * t ** 2.4 + 0.16 * t * fold + inside * 0.08, -1.7 + p.y * 1.02);
       return V(p.x, 0.62 + p.y * Math.cos(tilt) - p.z * Math.sin(tilt) * (k ? 1 : 0.4), -1.6 + p.y * Math.sin(tilt) + p.z * Math.cos(tilt) * (k ? -1 : 1));
     };
     const grid = (inside: number): THREE.Vector3[][] => Array.from({ length: ribs * per + 1 }, (_, i) => Array.from({ length: rows + 1 }, (_v, j) => P(i, j, inside)));
