@@ -894,7 +894,8 @@ export function createModalsController(
       'Ember Crest': { warden: 'Warden Sol', next: 'All three crests! Climb the stairs north of Ember Hall to Cloud Summit. The boardwalk north of Sunlit Forest is open too, and Nima in Crossroads Town will take you to the desert.' },
       'Storm Crest': { warden: 'Warden Vesna', next: 'The fourth crest! Few travelers have ever carried all four.' },
       'Frost Crest': { warden: 'Warden Isolde', next: 'The fifth crest, carried off Frostveil Isle for the very first time!' },
-      'Sun Crest': { warden: 'Warden Azhar', next: 'The Sun Crest of the desert! They will tell this story in Sunwell for years.' },
+      'Sun Crest': { warden: 'Warden Azhar', next: 'The Sun Crest of the desert! They will tell this story in Sunwell for years. And Skipper Lani in Tidewater Town has a boat ready for you.' },
+      'Pearl Crest': { warden: 'Warden Marisol', next: 'The Pearl Crest from under the sea! In Coralhaven they are cooking for the whole village tonight.' },
     };
     const info = crestText[badgeName] ?? { warden: 'the Warden', next: 'Keep exploring the valley!' };
     titleWrap.append(

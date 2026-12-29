@@ -14,9 +14,9 @@ import { AIR_FOG_GLSL } from '../world/realisticBackdrop';
  * Phones never load any of this: they keep the painted water.
  */
 
-export type RealisticWaterMode = 'lake' | 'pond' | 'fountain' | 'sea' | 'marsh' | 'mere';
+export type RealisticWaterMode = 'lake' | 'pond' | 'fountain' | 'sea' | 'marsh' | 'mere' | 'lagoon';
 
-const MODE_INDEX: Record<RealisticWaterMode, number> = { lake: 0, pond: 1, fountain: 2, sea: 3, marsh: 4, mere: 5 };
+const MODE_INDEX: Record<RealisticWaterMode, number> = { lake: 0, pond: 1, fountain: 2, sea: 3, marsh: 4, mere: 5, lagoon: 3 };
 
 /** All the realistic water materials, so the shared mirror and sky map reach each one. */
 const waterMaterials = new Set<THREE.ShaderMaterial>();
@@ -95,7 +95,8 @@ export function createRealisticWaterMaterial(sunDir: THREE.Vector3, mode: Realis
     blendDst: THREE.OneMinusSrcAlphaFactor,
     blendSrcAlpha: THREE.ZeroFactor,
     blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
-    defines: { ...cubeUvDefines(sharedEnv.texture.value) },
+    // a lagoon is sea whose shore can have any shape: its geometry says how far away the shore is (uv.x, metres)
+    defines: { ...cubeUvDefines(sharedEnv.texture.value), ...(mode === 'lagoon' ? { LAGOON: '' } : {}) },
     uniforms: {
       // time, sun and fog are one shared set: the valley's water updates them for every sea and pool
       ...sharedSky,
@@ -118,6 +119,9 @@ export function createRealisticWaterMaterial(sunDir: THREE.Vector3, mode: Realis
         vec4 wp = modelMatrix * vec4(position, 1.0);
         // a slow swell on the open water only (the mirror plane stays put, so keep it small)
         float amp = uMode > 2.5 && uMode < 3.5 ? 0.06 : (uMode < 0.5 ? 0.025 : 0.0);
+        #ifdef LAGOON
+          amp *= 0.4;
+        #endif
         wp.y += sin(wp.x * 0.21 + uTime * 0.9) * cos(wp.z * 0.17 + uTime * 0.7) * amp;
         vWorldPos = wp.xyz;
         gl_Position = projectionMatrix * viewMatrix * wp;
@@ -188,8 +192,12 @@ export function createRealisticWaterMaterial(sunDir: THREE.Vector3, mode: Realis
           shoreDist = max(0.0, (1.0 - length(vUv - 0.5) * 2.0) * 1.25);
           bodyScale = 0.2;
         } else if (uMode < 3.5) {
+          #ifdef LAGOON
+          shoreDist = max(0.0, vUv.x);
+          #else
           vec2 e = (p - uCenter) / vec2(58.0, 56.0);
           shoreDist = max(0.0, (length(e) - 1.0) * 57.0);
+          #endif
           bodyScale = 1.8;
         } else if (uMode < 4.5) {
           shoreDist = max(0.0, (1.0 - length(vUv - 0.5) * 2.0) * 2.2);
@@ -253,6 +261,18 @@ export function createRealisticWaterMaterial(sunDir: THREE.Vector3, mode: Realis
         float caus = vnoise(p * 1.7 + g * 2.0 + vec2(uTime * 0.3, -uTime * 0.2));
         caus = pow(1.0 - abs(caus * 2.0 - 1.0), 6.0) * (1.0 - depthT) * fine;
         vec3 alb = mix(shallowAlb * (1.0 + caus * 0.8 * sunUp), deepAlb, depthT);
+        #ifdef LAGOON
+        {
+          // white sand under clear water: green glass near the beach, turquoise, then blue; dark patches are coral
+          float net = pow(1.0 - abs(vnoise(p * 1.1 + g * 1.5 + vec2(uTime * 0.21, -uTime * 0.16)) + vnoise(p * 1.9 - vec2(uTime * 0.17, uTime * 0.23)) - 1.0), 7.0) * fine;
+          alb = mix(vec3(0.36, 0.40, 0.27), vec3(0.030, 0.225, 0.225), smoothstep(0.0, 11.0, shoreDist));
+          alb *= 1.0 + net * 0.7 * sunUp * (1.0 - smoothstep(4.0, 22.0, shoreDist));
+          float grown = vnoise(p * 0.13 + 3.0) * 0.5 + vnoise(p * 0.41) * 0.32 + vnoise(p * 1.3 + g) * 0.18;
+          float reef = smoothstep(0.50, 0.60, grown) * smoothstep(3.0, 9.0, shoreDist) * (1.0 - smoothstep(28.0, 44.0, shoreDist));
+          alb = mix(alb, alb * vec3(0.30, 0.42, 0.42) + vec3(0.010, 0.004, 0.0), reef * 0.85);
+          alb = mix(alb, vec3(0.004, 0.040, 0.078), smoothstep(13.0, 46.0, shoreDist));
+        }
+        #endif
         vec3 body = alb * (skyIrr + sunE * 0.9);
 
         // ---- reflection: the mirrored world where we have it, the sky map elsewhere ----
@@ -297,7 +317,11 @@ export function createRealisticWaterMaterial(sunDir: THREE.Vector3, mode: Realis
         float fogFactor = uFogNear < 0.0 ? airFog(camDist, uFogFar) : smoothstep(uFogNear, uFogFar, camDist) * 0.85;
         col = mix(col, uFogColor, fogFactor);
 
+        #ifdef LAGOON
+        float alpha = mix(0.16, 1.0, max(max(F, foam), smoothstep(0.0, 6.5, shoreDist)));
+        #else
         float alpha = mix(0.9, 1.0, max(F, depthT));
+        #endif
         gl_FragColor = vec4(col, alpha);
       }
     `,

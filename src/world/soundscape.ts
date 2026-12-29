@@ -2,6 +2,8 @@ import { WORLD_LAYOUT, getZoneAt } from '../data/worldLayout';
 import type { ZoneId } from '../types/game';
 import { HALL, ROADS, inland } from './isle/land';
 import { DESERT, isInDesert } from '../data/desert';
+import { isInIsles, ISLES, ISLES_DECKS, isUnderground } from '../data/isles';
+import { islesInland } from './isles/land';
 
 /**
  * Computers: what there is to hear in a place. Which ground lies under a foot, how far the next water and the
@@ -79,6 +81,7 @@ export function groundAt(x: number, z: number): Ground {
   if (PAVED.some((b) => inBox(x, z, b)) || PAVED_ROUND.some(([bx, bz, r]) => inDisc(x, z, bx, bz, r))) return 'stone';
   // feet keep the crown of the isle's roads bare: gravel shows through there
   if (isInDesert(x)) return z < -28 && Math.abs(x - DESERT.x) < 18 ? 'stone' : Math.abs(x - DESERT.x) < 2 ? 'path' : 'grit';
+  if (isInIsles(x)) return isUnderground(x, z) ? 'stone' : ISLES_DECKS.some((b) => inBox(x, z, [b.x, b.z, b.w / 2, b.d / 2])) ? 'wood' : 'grit';
   if (z > 300) return ROADS.some(([bx, bz, w, d]) => inBox(x, z, [bx, bz, w - 0.9, d - 0.9])) ? 'grit' : 'snow';
   if (inBox(x, z, ASH)) return 'grit';
   // the sandy shore round the mill's lake crunches like a path
@@ -103,6 +106,9 @@ const VOICES: Partial<Record<ZoneId, Partial<Voices>>> = {
   'amber-dunes': { birds: 0.08, crickets: 0.55, owls: 0.25 },
   'echo-canyon': { birds: 0.25, crickets: 0.35, owls: 0.6 },
   'sun-hall': { crickets: 0.2 },
+  coralhaven: { birds: 0.25, gulls: 1, crickets: 0.6, frogs: 0.1 },
+  'palm-shallows': { birds: 0.5, gulls: 0.7, crickets: 0.8, frogs: 0.25, owls: 0.2 },
+  'whisper-grotto': { frogs: 0.15 },
   'stormspire-hall': { frogs: 0.3, crickets: 0.15 },
 };
 
@@ -122,7 +128,12 @@ export function soundsAt(x: number, z: number): Soundscape {
   Object.assign(out.voices, NOTHING, isle ? { gulls: pier ? 0.8 : 0.15 } : VOICES[getZoneAt(x, z).id]);
   const { lake, sea, fountain, mill, fire } = out;
   lake.away = sea.away = fire.away = 1e3;
-  if (isle) {
+  if (isInIsles(x)) {
+    // the sea lies round every island; under the rock it is far away, and the pool murmurs
+    sea.away = islesInland(x, z) + (isUnderground(x, z) ? 9 : 0);
+    sea.x = x + (x < ISLES.x ? -40 : 40);
+    sea.z = z + 10;
+  } else if (isle) {
     // the surf is all round: it comes from where the coast is nearest
     const far = Math.hypot(x, z - 410) || 1;
     sea.away = Math.max(0, pier ? Math.min(inland(x, z), 4) : inland(x, z));

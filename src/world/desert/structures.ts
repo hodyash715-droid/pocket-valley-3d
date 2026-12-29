@@ -51,7 +51,7 @@ export function jar(b: TownBuilder, x: number, z: number, s: number, tint: Tone,
 }
 
 /** A woven carpet, hung on a wall or spread on the ground (`flat`). */
-function carpet(b: TownBuilder, x: number, y: number, z: number, w: number, h: number, colour: Tone, flat = false): void {
+export function carpet(b: TownBuilder, x: number, y: number, z: number, w: number, h: number, colour: Tone, flat = false): void {
   const nx = b.fine ? 12 : 4, ny = b.fine ? 18 : 6, rows: THREE.Vector3[][] = [];
   for (let i = 0; i <= nx; i++) {
     const row: THREE.Vector3[] = [];
@@ -181,7 +181,7 @@ export function wagon(b: TownBuilder, colour = 0xc8503c): void {
 }
 
 /** A stem that follows a line of points; `ribs` > 0 gives it pleats. Closed at the top. */
-function stem(b: TownBuilder, line: THREE.Vector3[], r: (t: number) => number, sides: number, ribs = 0, deep = 0): void {
+export function stem(b: TownBuilder, line: THREE.Vector3[], r: (t: number) => number, sides: number, ribs = 0, deep = 0): void {
   const n = b.fine ? sides : Math.max(6, Math.round(sides / 3)), rows: THREE.Vector3[][] = Array.from({ length: n + 1 }, () => []);
   line.forEach((p, k) => {
     const dir = line[Math.min(line.length - 1, k + 1)].clone().sub(line[Math.max(0, k - 1)]).normalize();
@@ -306,11 +306,12 @@ export function reeds(b: TownBuilder, s: number): void {
 }
 
 /** Broken stone: a ball cut by flat planes, in the colour of the canyon. */
-export function stone(b: TownBuilder, s: number, tall = 0.7): void {
+export function stone(b: TownBuilder, s: number, tall = 0.7, tint?: Tone, weather = 0.02): void {
   const r = b.rnd, planes = Array.from({ length: 13 }, () => ({ n: V(r() * 2 - 1, r() * 2 - 1, r() * 2 - 1).normalize(), h: 0.66 + r() * 0.34 }));
   const geo = new THREE.IcosahedronGeometry(1, b.fine ? 4 : 1).attributes.position, k = 0.85 + r() * 0.35, turn = r() * 6.28;
   sand(b, k);
-  b.wear({ layer: CLIFF, metres: 4.6, tint: [1.75 * k, (0.88 + r() * 0.2) * k, 0.50 * k], weather: 0.02 });
+  const g = 0.88 + r() * 0.2;
+  b.wear({ layer: CLIFF, metres: 4.6, tint: tint ? [tint[0] * k, tint[1] * k, tint[2] * k] : [1.75 * k, g * k, 0.50 * k], weather });
   const at = (d: THREE.Vector3): THREE.Vector3 => { let q = 1.05; for (const p of planes) { const c = d.dot(p.n); if (c > 0.05) q = Math.min(q, p.h / c); } q *= 1 + 0.03 * Math.sin(d.x * 9 + d.y * 7); return V(d.x * q * s, (d.y * q + 0.45) * s * tall, d.z * q * s * 0.85); };
   b.moved(0, 0, 0, turn, () => {
     const p = [V(0, 0, 0), V(0, 0, 0), V(0, 0, 0)];

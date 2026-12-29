@@ -182,6 +182,7 @@ const smooth = (a: number, b: number, x: number) => {
 function precipitationFor(zone: ZoneId): Precipitation {
   if (zone === 'ember-pass' || zone === 'ember-hall') return 'none'; // the ember country is dry
   if (zone === 'sunwell-oasis' || zone === 'amber-dunes' || zone === 'echo-canyon' || zone === 'sun-hall') return 'none'; // so is the desert
+  if (zone === 'whisper-grotto' || zone === 'pearl-hall') return 'none'; // under the rock
   if (zone === 'cloud-summit' || zone === 'starfall-plateau' || zone.startsWith('frostveil')) return 'snow';
   return 'rain';
 }

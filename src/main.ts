@@ -54,6 +54,7 @@ import {
   isRematchTrainer,
   desertOpen,
   frostveilOpen,
+  islesOpen,
   rematchBefore,
   rematchAfter,
   journeyProgress,
@@ -64,6 +65,7 @@ import { questForNpc, questProgress, questStatus, rewardText, type QuestDefiniti
 import { ITEMS } from './data/items';
 import { FROSTVEIL_ARRIVAL, TIDEWATER_DOCK } from './world/frostveil';
 
+import { BOAT_HOME, BOAT_OUT, ISLES_ARRIVAL, TIDEWATER_LANDING } from './data/isles';
 import { CARAVAN_HOME, CARAVAN_OUT, CROSSROADS_STOP, DESERT_ARRIVAL } from './data/desert';
 
 const FERRY_TO_ISLE = 'frost-captain';
@@ -619,6 +621,11 @@ async function initGame(): Promise<void> {
       return;
     }
 
+    if (npc.id === BOAT_OUT || npc.id === BOAT_HOME) {
+      await handleBoat(npc);
+      return;
+    }
+
     if (npc.id === CUP_STEWARD_ID) {
       await handleCupSteward(npc);
       return;
@@ -816,6 +823,20 @@ async function initGame(): Promise<void> {
     const surfaces = scenery?.then((desert) => prepareAhead(renderer, overworld.scene, overworld.camera, desert, 60000)) ?? null;
     await runDialogue(npc.name, out ? [...npc.dialogueBefore, 'You carry the Ember Crest, so the heat will not bother you. Climb up, we leave at once!'] : [...npc.dialogueBefore, 'Hold on to your hat!']);
     await sailTo(out ? DESERT_ARRIVAL : CROSSROADS_STOP, scenery, surfaces, out ? '~ rolling east with the caravan ~' : '~ rolling home with the caravan ~');
+  }
+
+  /** Skipper Lani's boat between Tidewater Town and the Coral Isles. */
+  async function handleBoat(npc: NpcDefinition): Promise<void> {
+    const st = gameStore.getState();
+    const out = npc.id === BOAT_OUT;
+    if (out && !islesOpen(st)) {
+      await runDialogue(npc.name, [...npc.dialogueBefore, 'The currents out there are strong, and so is everything that swims in them. Come back with the Sun Crest from the desert, and I will take you.']);
+      return;
+    }
+    const scenery = out ? overworld.prepareIsles() : null;
+    const surfaces = scenery?.then((isles) => prepareAhead(renderer, overworld.scene, overworld.camera, isles, 60000)) ?? null;
+    await runDialogue(npc.name, out ? [...npc.dialogueBefore, 'The Sun Crest! Then you will not mind a bit of sun on the way. Jump in, and keep your hands out of the water. Things nibble.'] : [...npc.dialogueBefore, 'Hold on, she jumps a little over the reef!']);
+    await sailTo(out ? ISLES_ARRIVAL : TIDEWATER_LANDING, scenery, surfaces, out ? '~ sailing west to the Coral Isles ~' : '~ sailing home to Tidewater ~');
   }
 
   /** A short fade to black while the ship (or the caravan) crosses, then the player stands on the other side. */

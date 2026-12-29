@@ -2,6 +2,7 @@ import { WORLD_LAYOUT } from '../data/worldLayout';
 import type { GameState, ZoneId } from '../types/game';
 import { hexNumToCss } from './helpers';
 import { DESERT, isInDesert } from '../data/desert';
+import { GROTTO_POOL, ISLES, ISLES_DECKS, isInIsles } from '../data/isles';
 import { objective } from '../systems/fieldGuide';
 
 const ZONE_FILLS: Record<ZoneId, string> = {
@@ -26,6 +27,10 @@ const ZONE_FILLS: Record<ZoneId, string> = {
   'amber-dunes': '#e2b774',
   'echo-canyon': '#c47c50',
   'sun-hall': '#d9a35f',
+  'coralhaven': '#f1dfae',
+  'palm-shallows': '#e6dda0',
+  'whisper-grotto': '#7d86a8',
+  'pearl-hall': '#9a8fbe',
 };
 
 export interface MinimapRenderer {
@@ -43,7 +48,9 @@ export function createMinimapRenderer(canvas: HTMLCanvasElement): MinimapRendere
   // Frostveil Isle lies far across the sea: the map switches to it while the player is there
   const ISLAND_BOUNDS = { minX: -46, maxX: 46, minZ: 362, maxZ: 458 };
   const DESERT_BOUNDS = { minX: DESERT.x - 50, maxX: DESERT.x + 56, minZ: -68, maxZ: 52 };
+  const ISLES_BOUNDS = { minX: ISLES.x - 52, maxX: ISLES.x + 54, minZ: -98, maxZ: 60 };
   let onIsland = false;
+  let onIsles = false;
   let inDesert = false;
   let bounds = WORLD_LAYOUT.worldBounds;
   let worldW = bounds.maxX - bounds.minX;
@@ -82,7 +89,7 @@ export function createMinimapRenderer(canvas: HTMLCanvasElement): MinimapRendere
     sctx.scale(dpr, dpr);
 
     // Backdrop border woods
-    sctx.fillStyle = inDesert ? '#a9683f' : '#477a48';
+    sctx.fillStyle = inDesert ? '#a9683f' : onIsles ? '#2f9fb4' : '#477a48';
     sctx.fillRect(0, 0, w, h);
 
     // 1. Zones
@@ -107,6 +114,13 @@ export function createMinimapRenderer(canvas: HTMLCanvasElement): MinimapRendere
       sctx.fillRect(toX(DESERT.x) - trailW * 0.5, toY(-58), trailW, (45 + 58) * cachedScale);
       sctx.fillRect(toX(DESERT.x - 38), toY(-4) - trailW * 0.4, 38 * cachedScale, trailW * 0.8);
       sctx.fillRect(toX(DESERT.x), toY(-9.5) - trailW * 0.4, 40 * cachedScale, trailW * 0.8);
+    } else if (onIsles) {
+      // the water runs right up to the land: only what can be walked on is drawn over it
+      sctx.fillStyle = '#e8c98e';
+      for (const p of ISLES_DECKS) sctx.fillRect(toX(p.x - p.w / 2), toY(p.z - p.d / 2), p.w * cachedScale, p.d * cachedScale);
+      sctx.fillStyle = '#f3dfb4';
+      sctx.fillRect(toX(ISLES.x) - trailW * 0.4, toY(-90), trailW * 0.8, (7 + 90) * cachedScale);
+      sctx.fillRect(toX(ISLES.x) - trailW * 0.4, toY(19), trailW * 0.8, 24 * cachedScale);
     } else if (onIsland) {
       sctx.fillStyle = '#2f6f9a';
       sctx.fillRect(0, 0, w, toY(368));
@@ -227,11 +241,12 @@ export function createMinimapRenderer(canvas: HTMLCanvasElement): MinimapRendere
       state: GameState | null
     ) {
       if (!ctx || !staticCanvas) return;
-      const island = playerZ > 300, desert = isInDesert(playerX);
-      if (island !== onIsland || desert !== inDesert) {
+      const island = playerZ > 300, desert = isInDesert(playerX), isles = isInIsles(playerX);
+      if (island !== onIsland || desert !== inDesert || isles !== onIsles) {
         onIsland = island;
         inDesert = desert;
-        bounds = desert ? DESERT_BOUNDS : island ? ISLAND_BOUNDS : WORLD_LAYOUT.worldBounds;
+        onIsles = isles;
+        bounds = desert ? DESERT_BOUNDS : isles ? ISLES_BOUNDS : island ? ISLAND_BOUNDS : WORLD_LAYOUT.worldBounds;
         worldW = bounds.maxX - bounds.minX;
         worldD = bounds.maxZ - bounds.minZ;
         lastW = 0; // rebuild the static layer for the other map

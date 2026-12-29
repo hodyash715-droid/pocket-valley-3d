@@ -1,5 +1,6 @@
 import { CARAVAN_HOME, CARAVAN_OUT, isInDesert } from '../data/desert';
-import { desertOpen, frostveilOpen, isRematchJourney, journeyOf, journeyProgress, JOURNEY_TRAINER_IDS } from './journey';
+import { BOAT_HOME, BOAT_OUT, isInIsles } from '../data/isles';
+import { desertOpen, frostveilOpen, islesOpen, isRematchJourney, journeyOf, journeyProgress, JOURNEY_TRAINER_IDS } from './journey';
 import { CREATURE_LIST, STARTER_IDS, getEvolutionFamily, getFormAtLevel, getSpecies } from '../data/creatures';
 import { CUP_ROUND_TITLES, cupOpponent, cupRound } from '../data/cup';
 import { getZoneById, WORLD_LAYOUT } from '../data/worldLayout';
@@ -8,10 +9,12 @@ import type { GameState, GrassPatchDefinition, ZoneId } from '../types/game';
 /** The optional fourth crest, won at Stormspire Hall north of Sunlit Forest. */
 export const STORM_CREST = 'Storm Crest';
 /** Every crest in the valley: three on the story's road, the fourth one optional. */
-export const CREST_COUNT = 6;
+export const CREST_COUNT = 7;
 export const FROST_CREST = 'Frost Crest';
 /** Won in the Hall of the Sun, in the desert the caravan from Crossroads Town goes to. */
 export const SUN_CREST = 'Sun Crest';
+/** Won in the Hall of Pearls, under the Coral Isles. */
+export const PEARL_CREST = 'Pearl Crest';
 
 const rare = [
   ...STARTER_IDS.map(speciesId => ({ speciesId, minLevel: 5, maxLevel: 7, weight: 20 })),
@@ -25,7 +28,7 @@ export interface WildSky {
 }
 
 /** Families that sleep through the day: far more common after dark. */
-const NOCTURNAL_ROOTS = ['hushlet', 'flapkin', 'wispflame', 'cinderpup', 'hexlet'];
+const NOCTURNAL_ROOTS = ['hushlet', 'flapkin', 'wispflame', 'cinderpup', 'hexlet', 'blinkjel'];
 
 export function isNocturnal(speciesId: string): boolean {
   return NOCTURNAL_ROOTS.includes(getEvolutionFamily(speciesId)[0].id);
@@ -83,10 +86,16 @@ export function objective(state: GameState) {
   const desert = () => (isInDesert(state.playerPos.x)
     ? { label: 'Earn the Sun Crest', place: 'Hall of the Sun', point: npc('warden-azhar') }
     : { label: 'Ride to Sunwell Oasis', place: 'Caravaner Nima, Crossroads', point: npc(CARAVAN_OUT) });
+  const isles = () => (isInIsles(state.playerPos.x)
+    ? { label: 'Earn the Pearl Crest', place: 'Hall of Pearls', point: npc('warden-marisol') }
+    : { label: 'Sail to the Coral Isles', place: 'Skipper Lani, Tidewater', point: npc(BOAT_OUT) });
+  if (isInIsles(state.playerPos.x) && !state.badges.includes(PEARL_CREST)) return isles();
+  if (isInIsles(state.playerPos.x)) return { label: 'Return to the valley', place: 'Skipper Lani, Coralhaven', point: npc(BOAT_HOME) };
   // whoever is in the desert is shown the way there, whenever they came
   if (isInDesert(state.playerPos.x) && !state.badges.includes(SUN_CREST)) return desert();
   if (isInDesert(state.playerPos.x)) return { label: 'Return to the valley', place: 'Caravaner Nima, Sunwell', point: npc(CARAVAN_HOME) };
   if (desertOpen(state) && isRematchJourney(state) && !state.badges.includes(SUN_CREST)) return desert();
+  if (islesOpen(state) && isRematchJourney(state) && !state.badges.includes(PEARL_CREST)) return isles();
   if (frostveilOpen(state) && !state.badges.includes(FROST_CREST)) {
     const onIsle = state.playerPos.z > 300;
     return onIsle
@@ -106,6 +115,7 @@ export function objective(state: GameState) {
     return { label: 'Earn the Storm Crest', place: 'Stormspire Hall', point: npc('warden-vesna') };
   }
   if (!state.badges.includes(SUN_CREST) && !state.cupWins && cupRound(state.defeatedTrainers) === 0) return desert();
+  if (islesOpen(state) && !state.badges.includes(PEARL_CREST) && !state.cupWins && cupRound(state.defeatedTrainers) === 0) return isles();
   if (!state.cupWins) {
     const round = cupRound(state.defeatedTrainers);
     return { label: round === 0 ? "Enter the Champions' Cup" : `Champions' Cup: ${CUP_ROUND_TITLES[round].toLowerCase()}`, place: 'Crown Arena', point: cupOpponent(round) };

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { isInDesert } from '../data/desert';
+import { isInIsles } from '../data/isles';
 import { WORLD_LAYOUT } from '../data/worldLayout';
 import type { WorldTextureSet } from '../textures/proceduralTextures';
 import { getKitBounds, getKitPiece } from '../assets/library';
@@ -1560,7 +1561,7 @@ export function buildWorldEnvironment(textures: WorldTextureSet, town: Town | nu
   const paintedPatch = (z: number): boolean => !realGround || z > 200;
 
   for (const patch of WORLD_LAYOUT.grassPatches) {
-    if (isInDesert(patch.x)) continue; // dry desert grass grows in world/desert
+    if (isInDesert(patch.x) || isInIsles(patch.x)) continue; // these grow in world/desert and world/isles
     const pad = new THREE.Mesh(new THREE.PlaneGeometry(patch.w + 0.4, patch.d + 0.4), grassPadMat);
     pad.rotation.x = -Math.PI / 2;
     pad.position.set(patch.x, 0.04, patch.z);
@@ -1978,7 +1979,7 @@ export function buildWorldEnvironment(textures: WorldTextureSet, town: Town | nu
   });
   const signFaceMat = new THREE.MeshStandardMaterial({ map: textures.woodSign, roughness: 0.72 });
   for (const sign of WORLD_LAYOUT.signs) {
-    if (isInDesert(sign.x)) continue; // stone markers of its own
+    if (isInDesert(sign.x) || isInIsles(sign.x)) continue; // stone markers of its own
     const sy = getGroundHeight(sign.x, sign.z);
     if (town && sign.z < 200) {
       town.craft(sign.x, sy, sign.z, 0, signpost);

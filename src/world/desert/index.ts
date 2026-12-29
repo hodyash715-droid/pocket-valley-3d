@@ -1,14 +1,16 @@
 import * as THREE from 'three';
 import { DESERT_HALL, DESERT_HOUSES, DESERT_LAMPS, DESERT_ROCKS, DESERT_SIGNS, DESERT_STALLS, DESERT_WAGON, OASIS, SUN_PILLARS, CARAVAN_CAMP } from '../../data/desert';
 import type { NightLamp } from '../../rendering/nightLight';
-import { getQualityLevel, onQualityChange, REALISTIC, type QualityLevel } from '../../rendering/quality';
+import { REALISTIC } from '../../rendering/quality';
 import { createRealisticWaterMaterial, registerWaterArea } from '../../rendering/realisticWater';
 import type { AtmosphereState } from '../atmosphere';
-import { seeded as craftSeed, TownBuilder } from '../town/craft';
-import { createSoftMaterial, createTownMaterial, townLight, townPhotosReady } from '../town/surfaces';
-import { createDesertGrass } from './grass';
+import type { TownBuilder } from '../town/craft';
+import { townLight, townPhotosReady } from '../town/surfaces';
+import { Yard } from '../yard';
+import { DESERT_PATCHES } from '../../data/desert';
+import { createTufts } from '../tufts';
 import { createDesertGround, desertFeet } from './ground';
-import { awayFromPaths, desertHeight, layAt, LAND, noise, seeded, X } from './land';
+import { awayFromPaths, desertHeight, fbm, layAt, LAND, noise, seeded, X } from './land';
 import { agave, barrelCactus, desertLamp, earthHouse, hallGate, marker, palm, reeds, saguaro, scrub, signOfTheHealer, stall, stone, sunGate, sunPillar, wagon } from './structures';
 
 /**
@@ -39,113 +41,6 @@ export interface Desert {
   update(elapsed: number, actors: DesertActors): void;
   prepareFrame(eye: THREE.Vector3): void;
   dispose(): void;
-}
-
-/** What each surface of the town photos looks like from afar, for looks without photos. */
-const TONES = [[0.40, 0.38, 0.34], [0.36, 0.34, 0.30], [0.72, 0.68, 0.60], [0.52, 0.24, 0.13], [0.22, 0.25, 0.30], [0.38, 0.25, 0.15], [0.32, 0.21, 0.13], [0.46, 0.44, 0.40]];
-
-/** The town's vertices in plain colours. */
-function plainHard(): THREE.MeshStandardMaterial {
-  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.88, metalness: 0 });
-  mat.onBeforeCompile = (shader) => {
-    shader.uniforms.uTownGlow = townLight.glow;
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>
-        attribute vec4 aMat; attribute vec4 aTint; varying vec3 vPaint; varying vec3 vShine; uniform float uTownGlow;
-        const vec3 tones[8] = vec3[8](${TONES.map((t) => `vec3(${t.join(', ')})`).join(', ')});`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>
-        {
-          int layer = int(aMat.x + 0.5) - 8;
-          vPaint = aTint.rgb * (layer >= 0 ? tones[layer] : vec3(1.0));
-          vShine = vec3(0.0);
-          if (layer == -2) { vPaint = vec3(0.05, 0.06, 0.07); vShine = vec3(1.0, 0.55, 0.18) * aTint.r * (0.03 + 0.97 * uTownGlow); }
-          if (layer == -3) vShine = mix(aTint.rgb * 0.3, vec3(1.0, 0.62, 0.26) * 2.2, uTownGlow);
-          vPaint *= mix(0.72, 1.0, clamp(aTint.a * 0.8 + 0.2, 0.0, 1.0));
-        }`);
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vPaint; varying vec3 vShine;')
-      .replace('#include <map_fragment>', 'diffuseColor.rgb = vPaint;')
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vShine;');
-  };
-  mat.customProgramCacheKey = () => 'pv-desert-plain-1';
-  return mat;
-}
-
-/** Cloth and leaves without the weave; they still move in the wind. */
-function plainSoft(): THREE.MeshStandardMaterial {
-  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, metalness: 0, side: THREE.DoubleSide });
-  mat.onBeforeCompile = (shader) => {
-    shader.uniforms.uTownTime = townLight.time;
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec4 aSway; attribute vec4 aTint; varying vec3 vPaint; uniform float uTownTime;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPaint = aTint.rgb * (aSway.w > 0.5 ? 1.9 : 1.35);\ntransformed += normal * sin(uTownTime * 2.8 + aSway.z - aSway.y * 5.0) * aSway.x;');
-    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vPaint;').replace('#include <map_fragment>', 'diffuseColor.rgb = vPaint;');
-  };
-  mat.customProgramCacheKey = () => 'pv-desert-soft-1';
-  return mat;
-}
-
-const NEAR: Record<QualityLevel, number> = { ultra: 60, high: 40, medium: 26, low: 14 };
-
-interface Site { near: THREE.Mesh[]; far: THREE.Mesh[]; at: THREE.Vector3; reach: number; end: number }
-
-/** Raises things with the town's tools and swaps the detailed version for the simple one with distance. */
-class Yard {
-  readonly group = new THREE.Group();
-  readonly lights: THREE.Vector3[] = [];
-  readonly windows: NightLamp[] = [];
-  private readonly fine = REALISTIC && townPhotosReady();
-  private readonly hard = this.fine ? createTownMaterial() : plainHard();
-  private readonly soft = this.fine ? createSoftMaterial() : plainSoft();
-  private readonly sites: Site[] = [];
-  private seed = 1;
-  private near = NEAR[getQualityLevel()];
-  private readonly forget = onQualityChange((_, l) => { this.near = NEAR[l]; });
-
-  /** Several things in one site; `end` = metres at which it is no longer drawn. */
-  raise(list: readonly { x: number; y?: number; z: number; turn?: number; fn: (b: TownBuilder) => void }[], end = 1e9): void {
-    if (!list.length) return;
-    const s = this.seed++;
-    const make = (fine: boolean): [THREE.Mesh[], TownBuilder] => {
-      const b = new TownBuilder(fine, craftSeed(s * 7 + 3), 0), out: THREE.Mesh[] = [];
-      for (const { x, y = 0, z, turn = 0, fn } of list) b.moved(x, y, z, turn, () => fn(b));
-      for (const [geo, mat] of [[b.solid(), this.hard], [b.soft(), this.soft]] as const) {
-        if (!geo) continue;
-        const m = new THREE.Mesh(geo, mat);
-        m.name = 'Desert';
-        m.castShadow = m.receiveShadow = true;
-        this.group.add(m);
-        out.push(m);
-      }
-      return [out, b];
-    };
-    const [far, simple] = make(false);
-    const [near, b] = this.fine ? make(true) : [far, simple];
-    this.lights.push(...b.lights);
-    for (const { at, before, lit } of b.panes) {
-      const fx = before.x - at.x, fz = before.z - at.z, long = Math.hypot(fx, fz) || 1;
-      this.windows.push({ x: at.x, y: at.y, z: at.z, light: [lit * 7, lit * 3.9, lit * 1.5], reach: 7, facing: [fx / long, fz / long] });
-    }
-    const ball = new THREE.Sphere();
-    far.forEach((m, i) => { const q = m.geometry.boundingSphere!; if (i === 0) ball.copy(q); else ball.union(q); });
-    if (near !== far) for (const m of near) m.visible = false;
-    this.sites.push({ near, far, at: ball.center, reach: ball.radius, end });
-  }
-
-  look(eye: THREE.Vector3): void {
-    for (const s of this.sites) {
-      const away = Math.max(0, eye.distanceTo(s.at) - s.reach), close = away < this.near, seen = away < s.end;
-      for (const m of s.far) m.visible = seen && (!close || s.near === s.far);
-      if (s.near !== s.far) for (const m of s.near) m.visible = seen && close;
-    }
-  }
-
-  dispose(): void {
-    this.forget();
-    for (const s of this.sites) for (const m of [...s.near, ...s.far]) m.geometry.dispose();
-    this.hard.dispose();
-    this.soft.dispose();
-  }
 }
 
 /** The bridge of stone over the cleft: a bent beam of the same beds as the walls beside it. */
@@ -198,7 +93,7 @@ function build(group: THREE.Group, phone: boolean): Built {
   group.add(pool);
 
   // ---- what people built
-  const yard = new Yard();
+  const yard = new Yard('Desert');
   DESERT_HOUSES.forEach((h, i) => yard.raise([{ x: h.x, z: h.z, fn: (b) => earthHouse(b, h, i) }]));
   const healer = DESERT_HOUSES[0];
   yard.raise([
@@ -254,7 +149,18 @@ function build(group: THREE.Group, phone: boolean): Built {
   for (const list of cells.values()) yard.raise(list, phone ? 75 : 170);
   group.add(yard.group);
 
-  const grass = createDesertGrass(fine, phone);
+  const grass = createTufts({
+    name: 'desert', fine, phone, patches: DESERT_PATCHES, height: desertHeight, seed: 77, plumes: true,
+    root: fine ? 'vec3(0.130, 0.080, 0.022)' : 'vec3(0.34, 0.20, 0.045)', tip: fine ? 'vec3(0.430, 0.255, 0.058)' : 'vec3(0.80, 0.50, 0.115)', plume: fine ? 'vec3(0.50, 0.335, 0.150)' : 'vec3(0.86, 0.62, 0.30)',
+    loose: {
+      count: fine ? 9000 : phone ? 1500 : 3000, land: LAND, size: [0.32, 0.42],
+      grows(x, z) {
+        if (z < -30 && awayFromPaths(x, z) < 2) return false; // the court is swept
+        if (awayFromPaths(x, z) > 34 || layAt(x, z).rock > 0.5 || fbm(x * 0.13 + 70, z * 0.13) < 0.56) return false;
+        return !(Math.abs(x - 420) < 2.4 && z > -30 && z < 46);
+      },
+    },
+  });
   group.add(grass.group);
   group.updateMatrixWorld(true);
   group.traverse((o) => { o.matrixAutoUpdate = false; });
@@ -319,7 +225,7 @@ export function createDesert(phone: boolean): Desert {
 
 /** Nima's wagon where it waits in Crossroads Town. */
 export function createCaravan(): { group: THREE.Group; look(eye: THREE.Vector3): void; dispose(): void } {
-  const yard = new Yard();
+  const yard = new Yard('Desert');
   yard.raise([{ x: CARAVAN_CAMP.x, z: CARAVAN_CAMP.z, turn: CARAVAN_CAMP.turn, fn: (b) => wagon(b) }], 90);
   yard.group.name = 'Caravan';
   return { group: yard.group, look: (eye) => yard.look(eye), dispose: () => { yard.group.removeFromParent(); yard.dispose(); } };

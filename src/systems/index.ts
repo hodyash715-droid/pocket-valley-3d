@@ -22,6 +22,7 @@ export type { SystemActionResult } from './economy';
 export {
   desertOpen,
   frostveilOpen,
+  islesOpen,
   isRematchTrainer,
   isRematchJourney,
   journeyOf,

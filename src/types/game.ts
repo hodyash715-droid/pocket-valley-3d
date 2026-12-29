@@ -127,7 +127,11 @@ export type ZoneId =
   | 'sunwell-oasis'
   | 'amber-dunes'
   | 'echo-canyon'
-  | 'sun-hall';
+  | 'sun-hall'
+  | 'coralhaven'
+  | 'palm-shallows'
+  | 'whisper-grotto'
+  | 'pearl-hall';
 
 export interface Vec2 {
   x: number;
@@ -215,9 +219,9 @@ export interface NpcDefinition {
   badgeReward?: string;
   /** Trainer only reacts once the player holds this many crests (story gating). */
   requiresBadges?: number;
-  /** This opponent only battles once the named opponent has been beaten (Champions' Cup, Zuri in the desert). */
+  /** This opponent only battles once the named opponent has been beaten (Champions' Cup, Zuri in the desert, Rio on the isles). */
   requiresDefeated?: string;
-  /** Frostveil Isle and the desert: the team always grows to this many levels above the player's best creature (max 50). */
+  /** Frostveil Isle, the desert and the Coral Isles: the team always grows to this many levels above the player's best creature (max 50). */
   scaleToPlayer?: number;
 }
 

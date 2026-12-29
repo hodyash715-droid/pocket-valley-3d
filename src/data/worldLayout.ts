@@ -1,5 +1,6 @@
 import type { WorldLayout, ZoneBounds, ZoneId } from '../types/game';
 import { DESERT_COLLIDERS, DESERT_NPCS, DESERT_PATCHES, DESERT_SIGNS, DESERT_ZONES, OASIS } from './desert';
+import { GROTTO_POOL, ISLES_COLLIDERS, ISLES_NPCS, ISLES_PATCHES, ISLES_SIGNS, ISLES_ZONES } from './isles';
 
 export const WORLD_LAYOUT: WorldLayout = {
   worldBounds: {
@@ -181,6 +182,7 @@ export const WORLD_LAYOUT: WorldLayout = {
       maxZ: 458,
     },
     ...DESERT_ZONES,
+    ...ISLES_ZONES,
   ],
   buildings: [
     {
@@ -658,6 +660,7 @@ export const WORLD_LAYOUT: WorldLayout = {
       ],
     },
     ...DESERT_PATCHES,
+    ...ISLES_PATCHES,
   ],
   ledges: [
     { id: 'ledge-r1-south', x: 8, z: -10.5, width: 9, jumpDir: '+z' },
@@ -670,6 +673,7 @@ export const WORLD_LAYOUT: WorldLayout = {
     { x: -47, z: -86, w: 7, d: 5 }, // Mistfen Marsh west pool
     { x: -31, z: -89.5, w: 6, d: 4.6 }, // Mistfen Marsh east pool
     OASIS, // Sunwell Oasis
+    GROTTO_POOL, // Whisper Grotto
   ],
   colliders: [
     // Frostveil Isle: harbor cabins, the moored ferry and the hall's ice pillars
@@ -721,6 +725,7 @@ export const WORLD_LAYOUT: WorldLayout = {
     { x: -46.5, z: -121, w: 1.2, d: 1.2 },
     { x: -31.5, z: -121, w: 1.2, d: 1.2 },
     ...DESERT_COLLIDERS,
+    ...ISLES_COLLIDERS,
   ],
   starterOrbs: [
     { index: 0, speciesId: 'sproutling', x: 8.3, z: 16.4 },
@@ -1669,6 +1674,7 @@ export const WORLD_LAYOUT: WorldLayout = {
       scaleToPlayer: 3,
     },
     ...DESERT_NPCS,
+    ...ISLES_NPCS,
   ],
   signs: [
     {
@@ -1805,6 +1811,7 @@ export const WORLD_LAYOUT: WorldLayout = {
       lines: ['STORMSPIRE HALL — Trial of the Storm Warden.', 'Lightning rods are for decoration only. Please do not lick them.'],
     },
     ...DESERT_SIGNS,
+    ...ISLES_SIGNS,
   ],
 };
 
