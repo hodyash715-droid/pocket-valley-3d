@@ -326,7 +326,7 @@ test('street lamps stand clear of buildings, people and signs, and block nobody'
   }
   const near=(x,z,r)=>{for(let a=0;a<6.3;a+=.3)for(let d=.9;d<=r;d+=.3)if(seen.has(key(x+Math.cos(a)*d,z+Math.sin(a)*d)))return true;return false;};
   // (Frostveil Isle is across the sea, reached by ferry, and the desert by caravan: their own tests walk them)
-  for(const s of [...map.npcs,...map.signs].filter(s=>s.z<300&&s.x<300))assert.ok(near(s.x,s.z,2.8),s.id+' cannot be reached'); // 2.9 is the talk range
+  for(const s of [...map.npcs,...map.signs].filter(s=>s.z<300&&Math.abs(s.x)<300))assert.ok(near(s.x,s.z,2.8),s.id+' cannot be reached'); // 2.9 is the talk range
   terrain.setHeldCrests([]);
 });
 
@@ -535,7 +535,7 @@ test('Frostveil Isle: ferry only for champions on a rematch journey, every place
   const j=await load('systems/journey');
   const fv=await load('world/frostveil');
   const {CREST_COUNT}=await load('systems/fieldGuide');
-  assert.equal(CREST_COUNT,6);
+  assert.equal(CREST_COUNT,7);
   const st=reset(3);
   assert.equal(j.frostveilOpen(st),false);
   st.storyComplete=true;assert.equal(j.frostveilOpen(st),false);
@@ -579,6 +579,55 @@ test('Frostveil Isle: ferry only for champions on a rematch journey, every place
   b.advance(30);await b.finish();
   assert.equal(b.result.outcome,'win');
   assert.ok(st.badges.includes('Frost Crest'));
+});
+
+test('the Coral Isles: Lani sails after the Sun Crest, every place can be walked to, Rio is met three times in order, Marisol gives the seventh crest',async()=>{
+  const terrain=await load('world/terrain');
+  const j=await load('systems/journey');
+  const d=await load('data/isles');
+  const st=reset(3);
+  st.badges=['Stone Crest','Tide Crest','Ember Crest'];assert.equal(j.islesOpen(st),false);
+  st.badges=['Stone Crest','Tide Crest','Ember Crest','Sun Crest'];assert.equal(j.islesOpen(st),true);
+  const boxes=terrain.buildStaticAabbColliders();
+  const people=map.npcs.map(n=>({id:n.id,x:n.x,z:n.z,radius:.55}));
+  for(const p of [d.ISLES_ARRIVAL,d.TIDEWATER_LANDING])assert.ok(terrain.isPositionFree(p.x,p.z,.42,boxes,people),JSON.stringify(p));
+  const step=.4,key=(x,z)=>Math.round(x/step)+','+Math.round(z/step),a=d.ISLES_ARRIVAL;
+  const seen=new Set([key(a.x,a.z)]),queue=[[a.x,a.z]];
+  while(queue.length){
+    const [x,z]=queue.pop();
+    for(const [dx,dz] of [[step,0],[-step,0],[0,step],[0,-step]]){
+      const nx=x+dx,nz=z+dz,k=key(nx,nz);
+      if(seen.has(k)||!terrain.isPositionFree(nx,nz,.42,boxes,people))continue;
+      seen.add(k);queue.push([nx,nz]);
+    }
+  }
+  const near=(x,z,r)=>{for(let a=0;a<6.3;a+=.3)for(let d=.9;d<=r;d+=.3)if(seen.has(key(x+Math.cos(a)*d,z+Math.sin(a)*d)))return true;return false;};
+  const zones=['coralhaven','palm-shallows','whisper-grotto','pearl-hall'];
+  const folk=map.npcs.filter(n=>zones.includes(n.zone));
+  assert.ok(folk.length>=18);
+  for(const s of [...folk,...d.ISLES_SIGNS,...d.ISLES_PATCHES])assert.ok(near(s.x,s.z,2.2),s.id+' cannot be reached');
+  for(const n of folk)assert.ok(n.x<-300,n.id);
+  // no way in or out on foot
+  for(let x=-340;x<-120;x+=4)for(const z of [-50,0,40])assert.equal(terrain.isWithinWalkableZones(x,z),false,'walkable '+x+','+z);
+  // every family of the isles starts in its grass, one of them only at night
+  const kinds=new Set(d.ISLES_PATCHES.flatMap(p=>p.encounters.map(e=>e.speciesId)));
+  for(const id of ['atollet','pincrit','pipuff','blinkjel'])assert.ok(kinds.has(id),id);
+  // Rio: each meeting after the one before, and stronger
+  const rio=['rio-beach','rio-grotto','rio-gate'].map(id=>map.npcs.find(n=>n.id===id));
+  assert.deepEqual(rio.map(n=>n.requiresDefeated),[undefined,'rio-beach','rio-grotto']);
+  const top=rio.map(n=>Math.max(...n.party.map(m=>m.level)));
+  assert.ok(top[0]<top[1]&&top[1]<top[2]);
+  // the valley's own story does not wait for the isles
+  for(const n of folk)assert.ok(!j.JOURNEY_TRAINER_IDS.includes(n.id),n.id);
+  const marisol=map.npcs.find(n=>n.id==='warden-marisol');
+  const ctx=trainer(marisol);
+  assert.equal(ctx.enemyParty.at(-1).speciesId,map.npcs.find(n=>n.id==='warden-marisol').party.at(-1).speciesId);
+  for(const m of ctx.enemyParty)m.currentHp=1;
+  const b=fight(ctx);
+  b.send('all');
+  b.advance(60);await b.finish();
+  assert.equal(b.result.outcome,'win');
+  assert.ok(st.badges.includes('Pearl Crest'));
 });
 
 test('the desert: the caravan rolls after the Ember Crest, every place can be walked to, Zuri is met three times in order, Azhar gives the sixth crest',async()=>{

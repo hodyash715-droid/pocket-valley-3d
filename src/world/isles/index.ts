@@ -14,7 +14,7 @@ import { createCrystals, type CrystalLight } from './crystals';
 import { createIslesGround, islesFeet, islesLight } from './ground';
 import { awayFromPaths, caveRoof, islesHeight, LAND, layAt, LIP_Z, SEA, X } from './land';
 import { createSea } from './sea';
-import { board, boulder, canoe, caveStone, coral, dripstone, fern, fishStall, flotsam, greatShell, hallGate, hut, islesLamp, jetty, jungle, netRack, pearlPillar, sailCanoe } from './structures';
+import { board, boulder, canoe, caveStone, caveTone, coral, dripstone, fern, fishStall, flotsam, greatShell, hallGate, hut, islesLamp, jetty, jungle, netRack, pearlPillar, sailCanoe } from './structures';
 
 /**
  * The Coral Isles: Coralhaven on its piers, the Palm Shallows with the reef, the Whisper Grotto and the
@@ -183,7 +183,7 @@ function column(b: TownBuilder, q: number, high: number): void {
     b.moved(x, 0, z, a, () => dripstone(b, high * 0.62, false));
     b.moved(x, high + 0.4, z, a, () => dripstone(b, high * 0.62, true));
     const n = b.fine ? 24 : 7;
-    b.wear({ layer: 7, metres: 4.6, tint: [0.80, 0.76, 0.72], weather: 0 }).lathe(x, z, Array.from({ length: n + 1 }, (_, j) => { const t = j / n; return [w * (0.62 + 0.75 * Math.abs(t * 2 - 1) ** 2.4 + 0.05 * Math.sin(t * 31 + i)), t * (high + 0.8) - 0.4] as [number, number]; }), b.fine ? 18 : 9);
+    b.wear({ layer: 7, metres: 4.6, tint: caveTone(0.80, 0.76, 0.72), weather: 0 }).lathe(x, z, Array.from({ length: n + 1 }, (_, j) => { const t = j / n; return [w * (0.62 + 0.75 * Math.abs(t * 2 - 1) ** 2.4 + 0.05 * Math.sin(t * 31 + i)), t * (high + 0.8) - 0.4] as [number, number]; }), b.fine ? 18 : 9);
   }
 }
 

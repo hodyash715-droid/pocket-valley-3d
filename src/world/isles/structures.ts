@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import type { IslesHouse } from '../../data/isles';
 import { V, doorOn, lantern, windowOn, type TownBuilder } from '../town/craft';
 import { awning, counter, onWall } from '../town/houses';
-import { BOARDS, CLIFF, OAK, PLAIN } from '../town/surfaces';
+import { REALISTIC } from '../../rendering/quality';
+import { BOARDS, CLIFF, OAK, PLAIN, townPhotosReady } from '../town/surfaces';
 import { carpet, jar, stem, stone, tone, type Tone } from '../desert/structures';
 
 /** What people built and what grows on the Coral Isles: huts under palm thatch, piers, boats, corals, the shell hall. */
@@ -13,6 +14,8 @@ const GOLD = { layer: PLAIN, tint: [1.0, 0.60, 0.16] as Tone, rough: 0.4, weathe
 const ROPE = { layer: PLAIN, tint: [0.34, 0.255, 0.145] as Tone, rough: 0.95, weather: 0 };
 export const LIMESTONE: Tone = [0.98, 0.96, 0.86];
 const CAVESTONE: Tone = [0.50, 0.52, 0.60];
+/** Without the photos the rock under the roof is painted dark blue (see ground.ts): what hangs from it follows. */
+export const caveTone = (r: number, g: number, b: number): Tone => (REALISTIC && townPhotosReady() ? [r, g, b] : [r * 0.34, g * 0.42, b * 0.56]);
 const wood = (b: TownBuilder, k = 1): void => { const v = k * (0.86 + b.rnd() * 0.28); b.wear({ layer: OAK, tint: [1.12 * v, 0.96 * v, 0.80 * v], weather: 0.06 }); };
 const plank = (b: TownBuilder, k = 1, c: Tone = [2.3, 2.0, 1.64]): void => { const v = k * (0.80 + b.rnd() * 0.36); b.wear({ layer: BOARDS, metres: 1.6, tint: [c[0] * v, c[1] * v, c[2] * v], weather: 0.06 }); };
 
@@ -320,14 +323,14 @@ export function coral(b: TownBuilder, s: number, kind: number, hue: number): voi
 
 /** Boulders of limestone, with green on top where it is dry. */
 export const boulder = (b: TownBuilder, s: number, tall = 0.8): void => stone(b, s, tall, LIMESTONE, 0.42);
-export const caveStone = (b: TownBuilder, s: number, tall = 0.7): void => stone(b, s, tall, CAVESTONE, 0);
+export const caveStone = (b: TownBuilder, s: number, tall = 0.7): void => stone(b, s, tall, caveTone(...CAVESTONE), 0);
 
 /** Icicles of stone: hanging (`down`) or standing. A few of different length, close together. */
 export function dripstone(b: TownBuilder, long: number, down: boolean): void {
   const r = b.rnd, n = b.fine ? 3 + Math.floor(r() * 4) : 3, s = down ? -1 : 1;
   for (let k = 0; k < n; k++) {
     const a = r() * 6.283, q = k ? 0.25 + r() * 0.5 : 0, L = long * (k ? 0.25 + r() * 0.5 : 1), w = (0.10 + L * 0.085) * (down ? 1 : 1.35), v = 0.85 + r() * 0.35, x = Math.sin(a) * q, z = Math.cos(a) * q;
-    b.wear({ layer: CLIFF, metres: 4.6, tint: [0.80 * v, 0.76 * v, 0.72 * v], weather: 0 });
+    b.wear({ layer: CLIFF, metres: 4.6, tint: caveTone(0.80 * v, 0.76 * v, 0.72 * v), weather: 0 });
     const m = b.fine ? 11 : 4;
     stem(b, Array.from({ length: m + 1 }, (_, i) => { const t = i / m; return V(x + 0.03 * Math.sin(t * 5 + k), s * (t * L - 0.45), z + 0.03 * Math.cos(t * 4 + k)); }), (t) => w * (1 - t) ** (down ? 1.25 : 0.8) * (1 + (b.fine ? 0.10 * Math.sin(t * L * 9 + k) : 0)) + 0.008, 12);
   }

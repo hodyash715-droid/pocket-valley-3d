@@ -24,7 +24,7 @@ export const BOAT_OUT = 'skipper-lani';
 export const BOAT_HOME = 'skipper-lani-isles';
 /** Where the boat sets the player down, on the isles and back in Tidewater Town. */
 export const ISLES_ARRIVAL = { x: X, z: 51.4, facing: Math.PI };
-export const TIDEWATER_LANDING = { x: 68.2, z: -69.2, facing: 0 };
+export const TIDEWATER_LANDING = { x: 65.2, z: -68, facing: 0 };
 /** Lani's boat at the little dock on Tidewater's lake. */
 export const TIDEWATER_BOAT = { x: 59.2, z: -70.4, turn: 0.12 };
 
@@ -183,7 +183,7 @@ const E = Math.PI / 2;
 export const ISLES_NPCS: NpcDefinition[] = [
   // ---- the boat
   {
-    id: BOAT_OUT, name: 'Skipper Lani', role: 'villager', zone: 'tidewater-town', x: 66.6, z: -69.8, facing: E,
+    id: BOAT_OUT, name: 'Skipper Lani', role: 'villager', zone: 'tidewater-town', x: 65.2, z: -70.6, facing: W,
     shirtColor: 0x2a8f97, hatColor: 0xe6d7a8, hairColor: 0x20140f,
     dialogueBefore: ['See that little boat? It goes all the way to the Coral Isles, where the water is so clear that the fish get shy.'],
   },
