@@ -257,9 +257,10 @@ export function createJungle(phone: boolean): Jungle {
 }
 
 /** The arch of roots at the western edge of Sunlit Forest, where the old path begins. */
-export function createForestArch(): { group: THREE.Group; look(eye: THREE.Vector3): void; dispose(): void } {
+export function createForestArch(phone: boolean): { group: THREE.Group; look(eye: THREE.Vector3): void; dispose(): void } {
   const yard = new Yard('Jungle');
-  yard.raise([{ x: FOREST_ARCH.x, y: 0, z: FOREST_ARCH.z, turn: FOREST_ARCH.turn, fn: (b) => rootArch(b, 4) }], 90);
+  // the painted hills of the simple picture begin at the edge of the forest: there the arch stands in front of them
+  yard.raise([{ x: FOREST_ARCH.x + (phone ? 2.3 : 0), y: 0, z: FOREST_ARCH.z, turn: FOREST_ARCH.turn, fn: (b) => rootArch(b, 4) }], 90);
   yard.group.name = 'ForestArch';
   return { group: yard.group, look: (eye) => yard.look(eye), dispose: () => { yard.group.removeFromParent(); yard.dispose(); } };
 }

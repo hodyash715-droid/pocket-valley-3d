@@ -2187,7 +2187,7 @@ export function buildWorldEnvironment(textures: WorldTextureSet, town: Town | nu
   const treeCount = treePositions.length;
   const treeTurns = treePositions.map(() => rand() * Math.PI * 2);
   // the arch of roots where the path to the jungle begins: trees that stood there keep their place in the count, but do not grow
-  for (const t of treePositions) if (Math.hypot(t.x - FOREST_ARCH.x + 2, t.z - FOREST_ARCH.z) < 4.6 || (t.x > FOREST_ARCH.x && t.x < FOREST_ARCH.x + 16 && Math.abs(t.z - FOREST_ARCH.z) < 3.4)) t.scale = 1e-4;
+  for (const t of treePositions) if (Math.hypot(t.x - FOREST_ARCH.x + 2, t.z - FOREST_ARCH.z) < 4.6 || (t.x > FOREST_ARCH.x && t.x < FOREST_ARCH.x + 16 && Math.abs(t.z - FOREST_ARCH.z) < 4.6)) t.scale = 1e-4;
   // Computers grow detailed trees in the same places; everything below then stays unbuilt.
   const realTrees = createRealisticTrees([
     ...treePositions.map((t, i) => ({ x: t.x, y: t.y, z: t.z, scale: t.scale, turn: treeTurns[i], woods: t.woods })),

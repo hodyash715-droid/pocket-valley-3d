@@ -300,7 +300,7 @@ export function createOverworld(
   // The jungle, built when Pathfinder Wren first leads there; the old path begins under an arch of roots in Sunlit Forest
   const jungle = createJungle(isTouchDevice());
   scene.add(jungle.group);
-  const forestArch = createForestArch();
+  const forestArch = createForestArch(!REALISTIC);
   scene.add(forestArch.group);
   if (isInJungle(gameStore.getState().playerPos.z)) void jungle.prepare();
   if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__pvJungle = jungle;

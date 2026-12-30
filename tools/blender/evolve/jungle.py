@@ -35,9 +35,10 @@ def big_leaf(c, at, d, face, L, w, color, vein, bind, anchor=None, veins=4, droo
     curve = lambda t: at + d * L * t + face * L * droop * (math.sin(math.pi * t) * 0.8 - t * t * 0.9)
     pts = [curve(t) for t in (0, 0.25, 0.5, 0.75, 1.0)]
     prof = leaf(w, peak)
-    c.add(sweep(pts, prof, flat=flat, up=face, ring=12, samples=4, name='leaf'), color, bind, anchor=anchor or at)
+    small = L < 0.7 and veins == 0
+    c.add(sweep(pts, prof, flat=flat, up=face, ring=8 if small else 12, samples=2 if small else 4, name='leaf'), color, bind, anchor=anchor or at)
     lift = lambda t: face * (prof(t) * flat + 0.004)
-    c.add(sweep([curve(t) + lift(t) for t in (0.02, 0.3, 0.6, 0.94)], [thick * 1.5, thick * 1.2, thick, thick * 0.3], ring=5, samples=3, name='midrib'), vein, bind, anchor=anchor or at)
+    c.add(sweep([curve(t) + lift(t) for t in (0.02, 0.3, 0.6, 0.94)], [thick * 1.5, thick * 1.2, thick, thick * 0.3], ring=4 if small else 5, samples=2 if small else 3, name='midrib'), vein, bind, anchor=anchor or at)
     for k in range(veins):
         t = 0.20 + 0.60 * k / max(1, veins - 1)
         for e in (1, -1):
@@ -74,7 +75,7 @@ def pod(c, at, axis, r, h, color, ridge, bind, anchor=None, n=9, wave=0.07, peak
     """A ribbed cacao pod standing on `at`: round at the foot, drawn out to a point."""
     at, axis = Vector(at), Vector(axis).normalized()
     prof = lambda t: r * (math.sin(math.pi * min(0.999, max(0.0001, t)) ** (math.log(0.5) / math.log(peak))) ** 0.62) * (1 - 0.10 * tip * t)
-    M, R = n * 6, 18
+    M, R = (n * 6, 18) if r > 0.4 else (n * 4, 10)
     verts, faces = [], []
     for i in range(R + 1):
         t = lerp(cut, 1.0, i / R); q = prof(t) if 0 < t < 1 else r * 0.02
@@ -91,18 +92,18 @@ def pod(c, at, axis, r, h, color, ridge, bind, anchor=None, n=9, wave=0.07, peak
         for j in range(6):
             t = lerp(max(cut, 0.03), 0.97, j / 5); q = prof(t) * (1 + wave * math.sin(math.pi * t) ** 0.5) + width * 0.1
             pts.append(at + m @ Vector((math.cos(a) * q, math.sin(a) * q, h * (t - cut))))
-        c.add(sweep(pts, lambda t: width * (0.5 + 0.6 * math.sin(math.pi * t)), ring=5, samples=3, name='rib'), ridge, bind, anchor=anchor)
+        c.add(sweep(pts, lambda t: width * (0.5 + 0.6 * math.sin(math.pi * t)), ring=5 if r > 0.4 else 4, samples=3 if r > 0.4 else 2, name='rib'), ridge, bind, anchor=anchor)
 
 
 def log_drum(c, at, normal, r, depth, bind, anchor, laces=9):
     """A drum cut from a hollow log: bark, a pale skin, a ring of rope and lacing."""
     at, normal = Vector(at), Vector(normal).normalized(); s = normal.orthogonal().normalized(); q = normal.cross(s)
     a, b = at - normal * depth, at
-    c.add(sweep([a, (a + b) / 2, b], [r * 0.90, r * 1.02, r * 0.96], ring=18, samples=3, name='drum'), 'wood', bind, anchor=anchor)
+    c.add(sweep([a, (a + b) / 2, b], [r * 0.90, r * 1.02, r * 0.96], ring=18 if r > 0.35 else 14, samples=2, name='drum'), 'wood', bind, anchor=anchor)
     put(c.add(orb(r * 0.94, 'drum_skin', seg=18, rings=6, scale=(1, 1, 0.12)), 'hide', bind, anchor=anchor), b, normal)
     put(c.add(orb(r * 0.40, 'drum_mark', seg=14, rings=6, scale=(1, 1, 0.12)), 'mark', bind, anchor=anchor), b + normal * r * 0.075, normal)
-    put(c.add(torus(r * 0.97, r * 0.10, 'drum_rope', seg=20, ring=6), 'rope', bind, anchor=anchor), b - normal * r * 0.05, normal)
-    put(c.add(torus(r * 0.92, r * 0.08, 'drum_rope', seg=20, ring=6), 'rope', bind, anchor=anchor), a + normal * r * 0.10, normal)
+    put(c.add(torus(r * 0.97, r * 0.10, 'drum_rope', seg=20 if r > 0.35 else 14, ring=6 if r > 0.35 else 5), 'rope', bind, anchor=anchor), b - normal * r * 0.05, normal)
+    put(c.add(torus(r * 0.92, r * 0.08, 'drum_rope', seg=20 if r > 0.35 else 14, ring=6 if r > 0.35 else 5), 'rope', bind, anchor=anchor), a + normal * r * 0.10, normal)
     for k in range(laces):
         u, v = k / laces * math.tau, (k + 0.5) / laces * math.tau; w = (k + 1) / laces * math.tau
         p = lambda ang, base, rr: base + (s * math.cos(ang) + q * math.sin(ang)) * rr
@@ -425,7 +426,7 @@ def templephant(c):
 def monumoth(c):
     colors(c, skin='#586260', pale='#9da197', crease='#454e4c', leaf='#35713a', leaf2='#63a047', vein='#c8ea86', ivory='#f6ead0', mouth='#252b2b', moss='#6b9c3c', stone='#bdb49a', stone2='#97907b', gold='#e8b040', gem='#5ff0c4', bark='#6d4a2c')
     elephant(c, 1.18)
-    new_eyes(c, (0.38, -0.48, 2.50), 0.13, 0.42, '#5ff0c4', lid='skin')
+    new_eyes(c, (0.38, -0.48, 2.50), 0.13, 0.42, '#5aecc0', lid='skin')
     trunk(c, TRUNK, 0.29, 0.13, HEAD, rings=6)
     for k, (i, w) in enumerate(((1, 0.285), (2, 0.25), (3, 0.215))):
         put(c.add(torus(w * 0.95, 0.04, 'trunk_band', seg=18, ring=6), 'gold', HEAD), TRUNK[i], Vector(TRUNK[i + 1]) - Vector(TRUNK[i - 1]))
@@ -843,7 +844,7 @@ def chromaleon(c):
 
 def spectrazor(c):
     colors(c, skin='#3a56b4', pale='#e4ecf2', dark='#1c2560', neon='#ffc23a', neon2='#ff5f7a', neon3='#58e0d8', claw='#ffc23a', blade='#cfe0ff')
-    top = cham_body(c, '#ffc23a', casque=(0.6, 0.54), r=0.265); flank_bolts(c, 'neon', 0.036, rows=3)
+    top = cham_body(c, '#ffbe36', casque=(0.6, 0.54), r=0.265); flank_bolts(c, 'neon', 0.036, rows=3)
     cheek_fans(c, ('neon2', 'neon', 'neon3'), 'neon', 0.58, 6)
     crest(c, top, lambda t: (0, -0.75 + 0.55 * t, 1), 0.36, ('neon', 'neon2'), HEAD, n=7, spike='blade')
     crest(c, [(0, 0.40, 2.06), (0, 0.54, 1.60), (0, 0.46, 1.04)], lambda t: (0, 1, 0.45 - 0.6 * t), 0.66, ('neon2', 'neon', 'neon3'), BACKB, n=9, lean=-0.40, spike='blade', anchor=AN, w=0.115)
@@ -856,7 +857,7 @@ def spectrazor(c):
 
 def kaleidrax(c):
     colors(c, skin='#46308c', pale='#e6dcf4', dark='#22164e', neon='#39e0c0', neon2='#ff5fa8', neon3='#ffd24a', neon4='#4fa8ff', claw='#39e0c0', blade='#d8fff4', gold='#f0c45a')
-    top = cham_body(c, '#39e0c0', casque=(0.6, 0.62), r=0.26); flank_bolts(c, 'neon', 0.038, rows=3)
+    top = cham_body(c, '#3de3c4', casque=(0.6, 0.62), r=0.26); flank_bolts(c, 'neon', 0.038, rows=3)
     H = ('neon2', 'neon3', 'neon', 'neon4')
     cheek_fans(c, H, 'neon3', 0.76, 8); cheek_fans(c, ('neon4', 'neon'), 'blade', 0.46, 4)
     crest(c, top, lambda t: (0, -0.75 + 0.55 * t, 1), 0.44, H, HEAD, n=8, spike='blade')
