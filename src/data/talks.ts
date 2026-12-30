@@ -524,6 +524,64 @@ export const TALKS: Record<string, readonly TalkTopic[]> = {
     { ask: "How can you hear so well?", answer: "I do not talk so much, my dear. You would be surprised how loud everything is behind that." },
     { ask: "Have you ever been up there?", answer: "Once, as a boy. I sat in a meadow at night and heard the grass grow. I still think of it. Such a crowd!" },
   ],
+  "herald-pim": [
+    { ask: "Where does the stair go?", answer: "Up! Then further up! Then there is a short flat bit, where everybody says: is that all? And then up." },
+    { ask: "What do you announce up there?", answer: "Everything. Yesterday I announced that it was yesterday. They were very surprised." },
+  ],
+  "herald-pim-feathergate": [
+    { ask: "How many steps are there?", answer: "Four hundred and twelve. Or four hundred and eleven, and one that I dreamt." },
+  ],
+  "old-sir-oswin": [
+    { ask: "Will the king come back?", answer: "Certainly. He has got the key to the pantry. We go in through the window until then." },
+    { ask: "Were you in many battles?", answer: "In one. It was about the last pancake. I still have the scar, and she still has the pancake." },
+  ],
+  "baker-barley": [
+    { ask: "Which bread is the best?", answer: "The one under your arm. You have not got one? Now you have got one." },
+    { ask: "Do you eat your own bread?", answer: "Never! ...Mmpf. What makes you ask?" },
+  ],
+  "castles-kid-nib": [
+    { ask: "Are you not afraid up here?", answer: "Of what? Down is only up from the other side." },
+    { ask: "What do you want to be one day?", answer: "A knight! Or a weathercock. They stand even higher." },
+  ],
+  "cloud-shepherd-moss": [
+    { ask: "How do you herd clouds?", answer: "You walk very slowly in the direction where they are going anyway. And then you look proud." },
+    { ask: "Do they ever run away?", answer: "Every evening. In the morning they are back, and act as if nothing had happened." },
+  ],
+  "rime-gardener-hazel": [
+    { ask: "Why do the roses not wither?", answer: "They have forgotten how. I shall not be the one to remind them." },
+    { ask: "Do you have a favourite rose?", answer: "The crooked one at the back. It leans over when I come. Or it is the wind. I have not asked." },
+  ],
+  "tilda-spans": [
+    { ask: "Is your armour not too big?", answer: "I shall grow into it. The book says: with patience. Clonk. That was my elbow." },
+  ],
+  "tilda-gardens": [
+    { ask: "Does the book help you?", answer: "It always knows what I should do. It never knows what I should do NOW." },
+  ],
+  "tilda-hall": [
+    { ask: "What is on your next page?", answer: "A knight takes off the armour when it is too warm. I am looking forward to that page." },
+  ],
+  "marble-polisher-otis": [
+    { ask: "What happens when it rains?", answer: "Up here it rains downwards from us. That is the best thing about this job." },
+  ],
+  "sir-tumbleton": [
+    { ask: "A goat who is afraid of heights?", answer: "Shh! Not so loud! My mother lives on a chimney." },
+  ],
+  "cloud-fisher-cormac": [
+    { ask: "What do you use for bait?", answer: "A little sunshine and a piece of cheese. The cheese is for me." },
+  ],
+  "ice-sculptor-anouk": [
+    { ask: "What if your figures melt?", answer: "Then I have made a puddle. My puddles are very well thought of, too." },
+  ],
+  "flag-seamstress-philippa": [
+    { ask: "What is on the goats' own flag?", answer: "A goat eating a flag. On that flag there is a goat eating a flag. I went half blind." },
+  ],
+  "chamberlain-fenella": [
+    { ask: "Why is there no roof?", answer: "The four winds could not agree by which window to come in. So now there are no windows, and no roof, and no arguing." },
+  ],
+  "warden-capriola": [
+    { ask: "What are you knitting?", answer: "A scarf for the castle, dear. The big tower has a cold. You can hear it whistle at night." },
+    { ask: "Would you like the king to come back?", answer: "I have kept his chair warm for three hundred years. He may have it back at once. If he brings the bread." },
+  ],
 };
 
 /** Moments in a battle at which a trainer says something. */
@@ -594,6 +652,17 @@ export const BATTLE_LINES: Record<string, Partial<Record<BattleMoment, readonly 
     start: ["The hour has struck."],
     hurt: ["A good stroke. Right on the beat."],
     last: ["One minute to twelve."],
+  },
+  capriola: {
+    start: ["Posture, my dears. Heads up, horns level."],
+    hurt: ["Oh, now I have dropped a stitch."],
+    last: ["All four winds. Come in, and do not wipe your feet."],
+  },
+  tilda: {
+    start: ["Page two! Forward! Clonk."],
+    hurt: ["Ouch! That is not allowed! ...It is? Where does it say that?"],
+    last: ["Forget the book. We do it our own way!"],
+    proud: ["Yes! I must write that down!"],
   },
   barnaby: {
     start: ["Quietly, my dears. Listen first."],

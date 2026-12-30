@@ -24,7 +24,7 @@ export function isRematchJourney(st: Pick<GameState, 'journey'>): boolean {
 
 /**
  * Trainers who bring a new rematch team each journey. The Champions' Cup keeps its own seasons,
- * and the trainers of Frostveil Isle, the desert, the Coral Isles, the jungle, the Winding Vale, Mount Mumble and Umber Hollow always grow with the player (NpcDefinition.scaleToPlayer).
+ * and the trainers of Frostveil Isle, the desert, the Coral Isles, the jungle, the Winding Vale, Mount Mumble, Umber Hollow and Loftwhistle always grow with the player (NpcDefinition.scaleToPlayer).
  */
 export function isRematchTrainer(npc: Pick<NpcDefinition, 'id' | 'scaleToPlayer'>): boolean {
   return !isCupOpponent(npc.id) && !npc.scaleToPlayer;
@@ -69,7 +69,12 @@ export function hollowOpen(st: Pick<GameState, 'badges'>): boolean {
   return st.badges.includes('Crater Crest');
 }
 
-/** Teams that grow with the player (Frostveil Isle, the desert, the Coral Isles, the jungle, the Winding Vale, Mount Mumble, Umber Hollow): as designed, but never weaker than `scaleToPlayer` levels above the player's best. */
+/** Herald Pim opens the Long Stair for everyone who holds the Truffle Crest. */
+export function castlesOpen(st: Pick<GameState, 'badges'>): boolean {
+  return st.badges.includes('Truffle Crest');
+}
+
+/** Teams that grow with the player (Frostveil Isle, the desert, the Coral Isles, the jungle, the Winding Vale, Mount Mumble, Umber Hollow, Loftwhistle): as designed, but never weaker than `scaleToPlayer` levels above the player's best. */
 export function scaledParty(npc: NpcDefinition, st: Pick<GameState, 'party' | 'storage'>): RematchCreature[] {
   const specs = npc.party ?? [];
   if (!specs.length) return [];

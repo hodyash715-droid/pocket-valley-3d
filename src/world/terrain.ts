@@ -13,6 +13,8 @@ import { COLUMN_CLUMPS, GLASS_SPIRES, isInVolcano, KETTLE, PASS_MOUTH, VOLCANO_H
 import { volcanoHeight } from './volcano/land';
 import { GIANTS, HOLLOW_HOUSES, HOLLOW_WALKABLE, isInHollow, MOLEHILL, OLD_UMBRELLA, RING_CAPS } from '../data/hollow';
 import { hollowHeight, hollowRoof } from './hollow/land';
+import { CASTLE_HOUSES, CASTLES_WALKABLE, GATE_TOWERS, GREAT_TOWERS, HALL_PILLARS, HEDGES, isInCastles, LONG_STAIR, WALL_TOWERS, WIND_HARP } from '../data/castles';
+import { castlesHeight, castlesRoof } from './castles/land';
 import type { BuildingKind, LedgeDefinition, Rect2D, Vec2 } from '../types/game';
 
 export interface CircleCollider {
@@ -104,6 +106,7 @@ const WALKABLE_RECTS: readonly { minX: number; maxX: number; minZ: number; maxZ:
   ...VALE_WALKABLE,
   ...VOLCANO_WALKABLE,
   ...HOLLOW_WALKABLE,
+  ...CASTLES_WALKABLE,
 ];
 
 /** The walkable land of Frostveil Isle, for the scenery that grows round it. */
@@ -418,6 +421,13 @@ const CAMERA_OBSTACLE_BOXES: readonly Box3Bounds[] = [
   ...VOLCANO_HOUSES.map((h) => ({ minX: h.x - h.w / 2 + 0.3, maxX: h.x + h.w / 2 - 0.3, minY: -0.5, maxY: h.h, minZ: h.z - h.d / 2 + 0.3, maxZ: h.z + h.d / 2 - 0.3 })),
   { minX: KETTLE.x - 2, maxX: KETTLE.x + 2, minY: 0.6, maxY: 4.4, minZ: KETTLE.z - 2, maxZ: KETTLE.z + 2 },
   ...[...COLUMN_CLUMPS, ...GLASS_SPIRES].map(([x, z, r, h]) => ({ minX: x - r * 0.7, maxX: x + r * 0.7, minY: -0.5, maxY: h * 0.85, minZ: z - r * 0.7, maxZ: z + r * 0.7 })),
+  // the foot of the Long Stair on Cloud Summit, the houses, towers, hedges and pillars of Loftwhistle
+  { minX: LONG_STAIR.x + 0.6, maxX: LONG_STAIR.x + 8, minY: -0.5, maxY: 5.2, minZ: LONG_STAIR.z - 2.6, maxZ: LONG_STAIR.z + 2.6 },
+  ...CASTLE_HOUSES.map((h) => ({ minX: h.x - h.w / 2 + 0.4, maxX: h.x + h.w / 2 - 0.4, minY: -0.5, maxY: h.h + 0.4, minZ: h.z - h.d / 2 + 0.5, maxZ: h.z + h.d / 2 - 0.5 })),
+  ...[...GATE_TOWERS.map(([x, z, r]) => [x, z, r, 8] as const), ...WALL_TOWERS, ...GREAT_TOWERS].map(([x, z, r, h]) => ({ minX: x - r * 0.85, maxX: x + r * 0.85, minY: -0.5, maxY: h, minZ: z - r * 0.85, maxZ: z + r * 0.85 })),
+  ...HALL_PILLARS.map(([x, z]) => ({ minX: x - 0.5, maxX: x + 0.5, minY: -0.5, maxY: 6.2, minZ: z - 0.5, maxZ: z + 0.5 })),
+  ...HEDGES.map((h) => ({ minX: h.x - h.w / 2 + 0.2, maxX: h.x + h.w / 2 - 0.2, minY: -0.5, maxY: 1.2, minZ: h.z - h.d / 2 + 0.2, maxZ: h.z + h.d / 2 - 0.2 })),
+  { minX: WIND_HARP.x - 0.8, maxX: WIND_HARP.x + 0.8, minY: -0.5, maxY: 5.4, minZ: WIND_HARP.z - 0.8, maxZ: WIND_HARP.z + 0.8 },
   // the molehill in Willowbrook, the burrows of Diggleby and the stems of the great mushrooms
   { minX: MOLEHILL.x - 4.6, maxX: MOLEHILL.x - 0.4, minY: -0.5, maxY: 3.0, minZ: MOLEHILL.z - 2.9, maxZ: MOLEHILL.z + 2.9 },
   ...HOLLOW_HOUSES.map((h) => ({ minX: h.x - h.w / 2 + 0.6, maxX: h.x + h.w / 2 - 0.6, minY: -0.5, maxY: h.h - 0.9, minZ: h.z - h.d / 2 + 0.8, maxZ: h.z + h.d / 2 - 0.8 })),
@@ -528,13 +538,14 @@ export function clampCameraPosition(
     const vale = isInVale(originZ);
     const volcano = isInVolcano(originZ);
     const hollow = isInHollow(originZ);
-    if (isles || jungle || vale || volcano || hollow || isInDesert(originX)) {
+    const castles = isInCastles(originZ);
+    if (isles || jungle || vale || volcano || hollow || castles || isInDesert(originX)) {
       const steps = Math.ceil(fullLen / 0.45);
       for (let i = 2; i <= steps; i++) {
         const t = i / steps;
         if (t >= bestT) break;
         const px = originX + dx * t, py = originY + dy * t, pz = originZ + dz * t;
-        if ((isles ? islesHeight(px, pz) : jungle ? jungleHeight(px, pz) : vale ? valeHeight(px, pz) : volcano ? volcanoHeight(px, pz) : hollow ? hollowHeight(px, pz) : desertHeight(px, pz)) + 0.35 > py || (isles && caveRoof(px, pz) - 0.5 < py) || (hollow && hollowRoof(px, pz) - 0.5 < py)) {
+        if ((isles ? islesHeight(px, pz) : jungle ? jungleHeight(px, pz) : vale ? valeHeight(px, pz) : volcano ? volcanoHeight(px, pz) : hollow ? hollowHeight(px, pz) : castles ? castlesHeight(px, pz) : desertHeight(px, pz)) + 0.35 > py || (isles && caveRoof(px, pz) - 0.5 < py) || (hollow && hollowRoof(px, pz) - 0.5 < py) || (castles && castlesRoof(px, pz) - 0.35 < py)) {
           bestT = t;
           break;
         }

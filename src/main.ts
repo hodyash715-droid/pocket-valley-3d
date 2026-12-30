@@ -59,6 +59,7 @@ import {
   valeOpen,
   volcanoOpen,
   hollowOpen,
+  castlesOpen,
   rematchBefore,
   rematchAfter,
   journeyProgress,
@@ -76,6 +77,7 @@ import { BOAT_HOME, BOAT_OUT, ISLES_ARRIVAL, TIDEWATER_LANDING } from './data/is
 import { FOREST_LANDING, JUNGLE_ARRIVAL, PATH_HOME, PATH_OUT } from './data/jungle';
 import { HALT_LANDING, RAIL_HOME, RAIL_OUT, VALE_ARRIVAL } from './data/clockwork';
 import { PASS_LANDING, TUBE_HOME, TUBE_OUT, VOLCANO_ARRIVAL } from './data/volcano';
+import { CASTLES_ARRIVAL, STAIR_HOME, STAIR_OUT, SUMMIT_LANDING } from './data/castles';
 import { HOLLOW_ARRIVAL, LIFT_HOME, LIFT_OUT, MOLEHILL_LANDING } from './data/hollow';
 import { CARAVAN_HOME, CARAVAN_OUT, CROSSROADS_STOP, DESERT_ARRIVAL } from './data/desert';
 
@@ -735,6 +737,11 @@ async function initGame(): Promise<void> {
       return;
     }
 
+    if (npc.id === STAIR_OUT || npc.id === STAIR_HOME) {
+      await handleLongStair(npc);
+      return;
+    }
+
     if (npc.id === LIFT_OUT || npc.id === LIFT_HOME) {
       await handleBucketLift(npc);
       return;
@@ -1010,6 +1017,20 @@ async function initGame(): Promise<void> {
     const surfaces = scenery?.then((hollow) => prepareAhead(renderer, overworld.scene, overworld.camera, hollow, 60000)) ?? null;
     if (!(await propose(npc, out ? [...npc.dialogueBefore, 'The Crater Crest! Then in you get. It is a long way down, and it smells of mushrooms. That means we are nearly home.'] : [...npc.dialogueBefore, 'Hold on to the rim, and up we go!'], runDialogue, "Let's go!", LATER))) return;
     await sailTo(out ? HOLLOW_ARRIVAL : MOLEHILL_LANDING, scenery, surfaces, out ? '~ down and down in the bucket ~' : '~ up and up, towards the light ~');
+  }
+
+  /** The Long Stair, between Cloud Summit and Feathergate, with Herald Pim going ahead. */
+  async function handleLongStair(npc: NpcDefinition): Promise<void> {
+    const st = gameStore.getState();
+    const out = npc.id === STAIR_OUT;
+    if (out && !castlesOpen(st)) {
+      await runDialogue(npc.name, [...npc.dialogueBefore, 'Up there is Loftwhistle, the castle above the clouds. The wind there pushes over everybody who has not got both feet on the ground. So go down first, as deep as you can. Show me the Truffle Crest of the moles, and I shall announce you.']);
+      return;
+    }
+    const scenery = out ? overworld.prepareCastles() : null;
+    const surfaces = scenery?.then((castles) => prepareAhead(renderer, overworld.scene, overworld.camera, castles, 60000)) ?? null;
+    if (!(await propose(npc, out ? [...npc.dialogueBefore, 'The Truffle Crest! Pooh. I mean: tarataa! Four hundred and twelve steps, and then we are above everything. Shall we?'] : [...npc.dialogueBefore, 'Down is easier. Down goes almost by itself. Shall we?'], runDialogue, "Let's go!", LATER))) return;
+    await sailTo(out ? CASTLES_ARRIVAL : SUMMIT_LANDING, scenery, surfaces, out ? '~ up and up, through the clouds ~' : '~ down and down, through the clouds ~');
   }
 
   /** A short fade to black while the ship (or the caravan) crosses, then the player stands on the other side. */

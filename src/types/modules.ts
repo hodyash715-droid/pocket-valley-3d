@@ -140,6 +140,8 @@ export interface OverworldController {
   prepareVolcano(): Promise<THREE.Object3D>;
   /** The caves of the moles, built the first time the bucket goes down. */
   prepareHollow(): Promise<THREE.Object3D>;
+  /** The castle above the clouds, built the first time the player climbs the Long Stair. */
+  prepareCastles(): Promise<THREE.Object3D>;
   getPlayerPosition(): { x: number; z: number; facing: number };
   setStarterOrbTaken(speciesId: string | null): void;
   playHealingTrayAnimation(orbCount: number): Promise<void>;

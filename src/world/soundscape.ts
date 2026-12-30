@@ -8,6 +8,8 @@ import { FURNACE, isInVale, VALE } from '../data/clockwork';
 import { isInJungle, JUNGLE_FALLS } from '../data/jungle';
 import { HOT_POOLS, isInVolcano, VOLCANO } from '../data/volcano';
 import { isInHollow, SOUP_POT } from '../data/hollow';
+import { CLOUD_JETTY, isInCastles, KING_FOUNTAIN } from '../data/castles';
+import { onGravel, onMarble } from './castles/land';
 import { onPlanks, onRoad as onClay, onStone as onPaving, toLake } from './hollow/land';
 import { onBridge as onLavaBridge, onRoad as onAshRoad, onStone as onBasalt, toLava } from './volcano/land';
 import { canalAt, onBridge as onValeBridge, onRoad as onValeRoad, onStone } from './clockwork/land';
@@ -94,6 +96,7 @@ export function groundAt(x: number, z: number): Ground {
   if (isInVale(z)) return onValeBridge(x, z) ? (Math.abs(x) > 5 ? 'wood' : 'stone') : onStone(x, z) || onValeRoad(x, z) ? 'stone' : 'grass';
   if (isInVolcano(z)) return onLavaBridge(x, z) || onBasalt(x, z) ? 'stone' : onAshRoad(x, z) || z < VOLCANO.z - 32 ? 'grit' : 'grass';
   if (isInHollow(z)) return onPlanks(x, z) ? 'wood' : onPaving(x, z) ? 'stone' : onClay(x, z) ? 'path' : 'grass';
+  if (isInCastles(z)) return inBox(x, z, [CLOUD_JETTY.x, CLOUD_JETTY.z, CLOUD_JETTY.w / 2, CLOUD_JETTY.d / 2]) ? 'wood' : onMarble(x, z) ? 'stone' : onGravel(x, z) ? 'grit' : 'grass';
   if (z > 300) return ROADS.some(([bx, bz, w, d]) => inBox(x, z, [bx, bz, w - 0.9, d - 0.9])) ? 'grit' : 'snow';
   if (inBox(x, z, ASH)) return 'grit';
   // the sandy shore round the mill's lake crunches like a path
@@ -137,6 +140,10 @@ const VOICES: Partial<Record<ZoneId, Partial<Voices>>> = {
   'toadstool-wood': { crickets: 0.25, frogs: 0.2 },
   stillmere: { frogs: 0.35 },
   'ring-hall': {},
+  feathergate: { birds: 0.35, gulls: 0.2, crickets: 0.15, owls: 0.2 },
+  'marble-spans': { birds: 0.45, crickets: 0.4, owls: 0.35 },
+  'rime-gardens': { birds: 0.12, owls: 0.4 },
+  'loft-hall': { owls: 0.25 },
   'stormspire-hall': { frogs: 0.3, crickets: 0.15 },
 };
 
@@ -212,7 +219,8 @@ export function soundsAt(x: number, z: number): Soundscape {
       }
     }
   }
-  at(fountain, 0, -56, x, z, 1.4);
+  if (isInCastles(z)) at(fountain, KING_FOUNTAIN.x, KING_FOUNTAIN.z, x, z, 1.6);
+  else at(fountain, 0, -56, x, z, 1.4);
   at(mill, 37.7, -69.3, x, z, 1);
   for (const f of fires) {
     const d = Math.hypot(f.x - x, f.z - z);

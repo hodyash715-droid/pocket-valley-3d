@@ -16,7 +16,7 @@ const X = HOLLOW.x;
 const Z = HOLLOW.z;
 
 export function isInHollow(z: number): boolean {
-  return z < -1750;
+  return z < -1750 && z > -2250;
 }
 
 export const LIFT_OUT = 'digger-dibble';

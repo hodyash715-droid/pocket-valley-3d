@@ -6,6 +6,7 @@ import { GROTTO_POOL, ISLES, ISLES_DECKS, isInIsles } from '../data/isles';
 import { JUNGLE, JUNGLE_BRIDGES, JUNGLE_LAND, JUNGLE_RAVINES, isInJungle } from '../data/jungle';
 import { ARMILLARY, CLOCK_TOWER, isInVale, RAILS_Z, VALE, VALE_BRIDGES, VALE_CANAL, VALE_LAND } from '../data/clockwork';
 import { CRATER, GLASS_POOL, HOT_POOLS, isInVolcano, LAVA_RIVER, VOLCANO, VOLCANO_BRIDGES, VOLCANO_LAND } from '../data/volcano';
+import { CASTLES, CASTLES_LAND, CLOUD_JETTY, FROZEN_FOUNTAIN, GREAT_TOWERS, HEDGES, isInCastles, KING_FOUNTAIN, MARBLE_SPANS, WALL_TOWERS, WIND_HARP, WIND_ROSE } from '../data/castles';
 import { HOLLOW, HOLLOW_BRIDGES, HOLLOW_LAND, isInHollow, OLD_UMBRELLA, RING, STILLMERE } from '../data/hollow';
 import { objective } from '../systems/fieldGuide';
 
@@ -51,6 +52,10 @@ const ZONE_FILLS: Record<ZoneId, string> = {
   'toadstool-wood': '#5b8a76',
   'stillmere': '#6a7f86',
   'ring-hall': '#8a6f8f',
+  'feathergate': '#d9cba6',
+  'marble-spans': '#8fb86a',
+  'rime-gardens': '#a9c7cf',
+  'loft-hall': '#cfc8bd',
 };
 
 export interface MinimapRenderer {
@@ -74,7 +79,9 @@ export function createMinimapRenderer(canvas: HTMLCanvasElement): MinimapRendere
   let onIsland = false;
   const VOLCANO_BOUNDS = { minX: VOLCANO.x - 58, maxX: VOLCANO.x + 58, minZ: VOLCANO.z - 126, maxZ: VOLCANO.z + 54 };
   const HOLLOW_BOUNDS = { minX: HOLLOW.x - 58, maxX: HOLLOW.x + 58, minZ: HOLLOW.z - 128, maxZ: HOLLOW.z + 50 };
+  const CASTLES_BOUNDS = { minX: CASTLES.x - 58, maxX: CASTLES.x + 58, minZ: CASTLES.z - 128, maxZ: CASTLES.z + 52 };
   let inHollow = false;
+  let inCastles = false;
   let inVale = false;
   let inVolcano = false;
   let inJungle = false;
@@ -117,7 +124,7 @@ export function createMinimapRenderer(canvas: HTMLCanvasElement): MinimapRendere
     sctx.scale(dpr, dpr);
 
     // Backdrop border woods
-    sctx.fillStyle = inDesert ? '#a9683f' : onIsles ? '#2f9fb4' : inJungle ? '#2f6b3c' : inVale ? '#a08a42' : inVolcano ? '#4b5a3a' : inHollow ? '#33282a' : '#477a48';
+    sctx.fillStyle = inDesert ? '#a9683f' : onIsles ? '#2f9fb4' : inJungle ? '#2f6b3c' : inVale ? '#a08a42' : inVolcano ? '#4b5a3a' : inHollow ? '#33282a' : inCastles ? '#e6edf4' : '#477a48';
     sctx.fillRect(0, 0, w, h);
 
     // 1. Zones
@@ -262,6 +269,39 @@ export function createMinimapRenderer(canvas: HTMLCanvasElement): MinimapRendere
       sctx.beginPath();
       sctx.arc(toX(RING.x), toY(RING.z), RING.r * 0.86 * cachedScale, 0, Math.PI * 2);
       sctx.stroke();
+    } else if (inCastles) {
+      // clouds all round; the rocks, the bridges of marble, the way, hedges, towers and the rose of the winds
+      const disc = (x: number, z: number, r: number): void => { sctx.beginPath(); sctx.arc(toX(x), toY(z), Math.max(1.5, r * cachedScale), 0, Math.PI * 2); sctx.fill(); };
+      sctx.fillStyle = '#d5dfe9';
+      for (let i = 0; i < 26; i++) disc(CASTLES.x + Math.sin(i * 2.4) * (30 + (i % 5) * 7), CASTLES.z + 46 - i * 6.6, 3.5 + (i % 3) * 1.6);
+      for (const [name, p] of Object.entries(CASTLES_LAND)) {
+        const fill = ZONE_FILLS[name === 'town' || name === 'landing' ? 'feathergate' : name === 'gardens' ? 'rime-gardens' : name === 'court' || name === 'passage' ? 'loft-hall' : 'marble-spans'];
+        sctx.fillStyle = '#8f8c88';
+        sctx.fillRect(toX(p.minX - 1.4), toY(p.minZ - 1.4), (p.maxX - p.minX + 2.8) * cachedScale, (p.maxZ - p.minZ + 2.8) * cachedScale);
+        sctx.fillStyle = fill;
+        sctx.fillRect(toX(p.minX), toY(p.minZ), (p.maxX - p.minX) * cachedScale, (p.maxZ - p.minZ) * cachedScale);
+      }
+      sctx.fillStyle = '#f7f3ea';
+      for (const p of [...MARBLE_SPANS, CLOUD_JETTY]) sctx.fillRect(toX(p.x - p.w / 2), toY(p.z - p.d / 2), Math.max(2, p.w * cachedScale), Math.max(2, p.d * cachedScale));
+      const n = trailW * 0.7;
+      sctx.fillStyle = '#f1e8d2';
+      sctx.fillRect(toX(CASTLES.x) - n / 2, toY(CASTLES.z - 102), n, (43 + 102) * cachedScale);
+      sctx.fillRect(toX(CASTLES.x - 30), toY(CASTLES.z - 19) - n / 2, 60 * cachedScale, n);
+      sctx.fillRect(toX(CASTLES.x - 27), toY(CASTLES.z - 57) - n / 2, 54 * cachedScale, n);
+      sctx.fillStyle = '#4d8a72';
+      for (const p of HEDGES) sctx.fillRect(toX(p.x - p.w / 2), toY(p.z - p.d / 2), Math.max(1.5, p.w * cachedScale), Math.max(1.5, p.d * cachedScale));
+      sctx.fillStyle = '#3f63a8';
+      for (const [x, z, r] of [...WALL_TOWERS, ...GREAT_TOWERS]) disc(x, z, r);
+      sctx.fillStyle = '#7fc3e0';
+      disc(KING_FOUNTAIN.x, KING_FOUNTAIN.z, KING_FOUNTAIN.r);
+      disc(FROZEN_FOUNTAIN.x, FROZEN_FOUNTAIN.z, FROZEN_FOUNTAIN.r);
+      sctx.fillStyle = '#9a9488';
+      disc(WIND_HARP.x, WIND_HARP.z, WIND_HARP.r * 1.3);
+      sctx.strokeStyle = '#c99a3a';
+      sctx.lineWidth = Math.max(1.5, 1.2 * cachedScale);
+      sctx.beginPath();
+      sctx.arc(toX(WIND_ROSE.x), toY(WIND_ROSE.z), WIND_ROSE.r * cachedScale, 0, Math.PI * 2);
+      sctx.stroke();
     } else if (onIsland) {
       sctx.fillStyle = '#2f6f9a';
       sctx.fillRect(0, 0, w, toY(368));
@@ -382,8 +422,8 @@ export function createMinimapRenderer(canvas: HTMLCanvasElement): MinimapRendere
       state: GameState | null
     ) {
       if (!ctx || !staticCanvas) return;
-      const island = playerZ > 300, desert = isInDesert(playerX), isles = isInIsles(playerX), jungle = isInJungle(playerZ), vale = isInVale(playerZ), volcano = isInVolcano(playerZ), hollow = isInHollow(playerZ);
-      if (island !== onIsland || desert !== inDesert || isles !== onIsles || jungle !== inJungle || vale !== inVale || volcano !== inVolcano || hollow !== inHollow) {
+      const island = playerZ > 300, desert = isInDesert(playerX), isles = isInIsles(playerX), jungle = isInJungle(playerZ), vale = isInVale(playerZ), volcano = isInVolcano(playerZ), hollow = isInHollow(playerZ), castles = isInCastles(playerZ);
+      if (island !== onIsland || desert !== inDesert || isles !== onIsles || jungle !== inJungle || vale !== inVale || volcano !== inVolcano || hollow !== inHollow || castles !== inCastles) {
         onIsland = island;
         inDesert = desert;
         onIsles = isles;
@@ -391,7 +431,8 @@ export function createMinimapRenderer(canvas: HTMLCanvasElement): MinimapRendere
         inVale = vale;
         inVolcano = volcano;
         inHollow = hollow;
-        bounds = desert ? DESERT_BOUNDS : isles ? ISLES_BOUNDS : jungle ? JUNGLE_BOUNDS : vale ? VALE_BOUNDS : volcano ? VOLCANO_BOUNDS : hollow ? HOLLOW_BOUNDS : island ? ISLAND_BOUNDS : WORLD_LAYOUT.worldBounds;
+        inCastles = castles;
+        bounds = desert ? DESERT_BOUNDS : isles ? ISLES_BOUNDS : jungle ? JUNGLE_BOUNDS : vale ? VALE_BOUNDS : volcano ? VOLCANO_BOUNDS : hollow ? HOLLOW_BOUNDS : castles ? CASTLES_BOUNDS : island ? ISLAND_BOUNDS : WORLD_LAYOUT.worldBounds;
         worldW = bounds.maxX - bounds.minX;
         worldD = bounds.maxZ - bounds.minZ;
         lastW = 0; // rebuild the static layer for the other map
