@@ -1088,6 +1088,7 @@ async function initGame(): Promise<void> {
       'position:fixed;left:0;right:0;bottom:max(18px,env(safe-area-inset-bottom));text-align:center;color:#fff;font:600 16px system-ui,sans-serif;text-shadow:0 1px 4px #000c;opacity:0;transition:opacity .8s ease;z-index:59;pointer-events:none';
     hint.textContent = t('Tap or press any key to get off');
     document.body.append(veil, hint);
+    const hud = document.getElementById('ui-root');
     let off = false, ready = false;
     const leave = (e: Event): void => {
       e.preventDefault();
@@ -1100,6 +1101,7 @@ async function initGame(): Promise<void> {
       audio.playSfx('run-away');
       await sleep(900);
       const seconds = overworld.takeSeat(kind);
+      if (hud) hud.style.visibility = 'hidden';
       veil.addEventListener('pointerdown', leave);
       window.addEventListener('keydown', leave, true);
       await sleep(350);
@@ -1117,11 +1119,13 @@ async function initGame(): Promise<void> {
       veil.style.opacity = '1';
       await sleep(600);
       overworld.leaveSeat();
+      if (hud) hud.style.visibility = '';
       await sleep(650);
       veil.style.opacity = '0';
       await sleep(500);
     } finally {
       overworld.leaveSeat();
+      if (hud) hud.style.visibility = '';
       window.removeEventListener('keydown', leave, true);
       veil.remove();
       hint.remove();
