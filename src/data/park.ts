@@ -22,17 +22,17 @@ export function isInPark(z: number): boolean {
 export const MIRROR_OUT = 'usher-smudge';
 export const MIRROR_HOME = 'usher-smudge-stubtown';
 /** Where the crooked mirror lets the player out, in Stubtown and back in Mistfen Marsh. */
-export const PARK_ARRIVAL = { x: X, z: Z + 46.2, facing: Math.PI };
+export const PARK_ARRIVAL = { x: X, z: Z + 41.6, facing: Math.PI };
 export const MARSH_LANDING = { x: -29.6, z: -88.2, facing: -Math.PI / 2 };
 /** The little striped tent with the mirror in it at the edge of the marsh (it looks west), and its other end in Stubtown. */
 export const MIRROR_TENT = { x: -26.4, z: -88.2, turn: -Math.PI / 2 };
-export const MIRROR_BACK = { x: X, z: Z + 49.6 };
+export const MIRROR_BACK = { x: X, z: Z + 53.6 };
 
 type Box = { minX: number; maxX: number; minZ: number; maxZ: number };
 const box = (x0: number, x1: number, z0: number, z1: number): Box => ({ minX: X + x0, maxX: X + x1, minZ: Z + z0, maxZ: Z + z1 });
 /** Level ground where people walk. */
 export const PARK_LAND = {
-  landing: box(-7, 7, 42.6, 48.6),
+  landing: box(-7, 7, 42.6, 51.4),
   town: box(-24.6, 24.6, 9, 43),
   gate: box(-4.2, 4.2, 1.8, 9.4),
   midway: box(-45, 45, -30, 2.4),

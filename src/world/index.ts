@@ -407,6 +407,8 @@ export function createOverworld(
   // over the sea of clouds the air is thin and clear, and the clouds throw the light of the sun back up
   const highAir = new THREE.Color(0.74, 0.85, 0.98);
   const cloudBounce = new THREE.Color(0.66, 0.70, 0.78);
+  // heather in bloom and pale earth: the shade of the park is warm
+  const heatherBounce = new THREE.Color(0.56, 0.47, 0.43);
   const strokeColor = new THREE.Color(0.74, 0.84, 1);
   const weatherAround = { wind: 0, cover: 0, strokes: 0, away: 0, side: 0 };
   const soundsAround = { scene: soundsAt(0, 0), x: 0, z: 0, rightX: 1, rightZ: 0 };
@@ -428,6 +430,7 @@ export function createOverworld(
     // black rock and a river of lava: little light comes back, and what does is warm
     if (onVolcano) hemiLight.groundColor.copy(a.sunColor).multiply(emberBounce).multiplyScalar(0.18 + 0.72 * a.daylight);
     if (inCastles) hemiLight.groundColor.copy(a.sunColor).multiply(cloudBounce).multiplyScalar(0.14 + 0.76 * a.daylight);
+    if (inPark) hemiLight.groundColor.copy(a.sunColor).multiply(heatherBounce).multiplyScalar(0.14 + 0.72 * a.daylight);
     skyRimLight.color.copy(a.rimColor);
     if (REALISTIC) {
       // real light: a strong sun and much less flat fill, so form and shadow read like daylight;

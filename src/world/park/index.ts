@@ -123,7 +123,7 @@ function build(group: THREE.Group, phone: boolean): Built {
     const some = spots.slice(k, k + 5);
     yard.raise([{ x: 0, z: 0, fn: (b) => some.forEach(({ i, floor }, m) => { if (m < 4) trestle(b, i, floor); const to = some[m + 1]; if (m < 4 && to && to.i - i < 28) braces(b, i, to.i, floor, to.floor); }) }], phone ? 150 : 1e9);
   }
-  yard.raise([{ x: 0, z: 0, fn: (b) => loopFrame(b, LOOP.x - 1.3, LOOP.y, LOOP.z, LOOP.r) }], phone ? 150 : 1e9);
+  yard.raise([{ x: 0, z: 0, fn: loopFrame }], phone ? 150 : 1e9);
   yard.raise([{ x: COASTER_STATION.x, z: COASTER_STATION.z, turn: W, fn: (b) => coasterStation(b, COASTER_STATION.long, fixed) }], far);
   one(-42.6, -51.6, W, measure, here);
   const basis = new THREE.Matrix4(), bx = V(0, 0, 0), by = V(0, 0, 0), bz = V(0, 0, 0);
@@ -208,8 +208,8 @@ function build(group: THREE.Group, phone: boolean): Built {
   const open = (x: number, z: number, low: number, high: number): boolean => { const a = awayFromLand(x, z), l = awayFromLevel(x, z); return a > 0.3 && a < high && l >= low && layAt(x, z).rock < 0.3 && taken.every(([p, q, s]) => s < 5 || Math.hypot(p - x, q - z) > s - 1); };
   const lawn = (name: string, ids: string, seed: number, root: string, tip: string, plume: string, count: number, size: [number, number], grows: (x: number, z: number) => boolean) => createTufts({ name, fine, phone, patches: PARK_PATCHES.filter((p) => ids && p.id.startsWith(ids)), height: parkHeight, seed, plumes: true, root, tip, plume, loose: { count, land: near, size, grows } });
   const tufts = [
-    lawn('moor', 'grass-', 301, fine ? 'vec3(0.024, 0.048, 0.012)' : 'vec3(0.13, 0.25, 0.06)', fine ? 'vec3(0.150, 0.235, 0.050)' : 'vec3(0.52, 0.70, 0.24)', fine ? 'vec3(0.34, 0.115, 0.30)' : 'vec3(0.80, 0.42, 0.74)', fine ? 6500 : phone ? 700 : 2000, [0.22, 0.40], (x, z) => open(x, z, 0, 30) && layAt(x, z).heath < 0.4),
-    lawn('heather', '', 302, fine ? 'vec3(0.040, 0.034, 0.018)' : 'vec3(0.22, 0.15, 0.14)', fine ? 'vec3(0.200, 0.075, 0.165)' : 'vec3(0.62, 0.34, 0.56)', fine ? 'vec3(0.40, 0.150, 0.330)' : 'vec3(0.84, 0.50, 0.78)', fine ? 9000 : phone ? 900 : 2600, [0.18, 0.30], (x, z) => open(x, z, 0.5, 36) && layAt(x, z).heath > 0.4),
+    lawn('moor', 'grass-', 301, fine ? 'vec3(0.024, 0.048, 0.012)' : 'vec3(0.09, 0.20, 0.04)', fine ? 'vec3(0.150, 0.235, 0.050)' : 'vec3(0.36, 0.54, 0.13)', fine ? 'vec3(0.34, 0.115, 0.30)' : 'vec3(0.60, 0.21, 0.52)', fine ? 6500 : phone ? 700 : 2000, [0.22, 0.40], (x, z) => open(x, z, 0, 30) && layAt(x, z).heath < 0.4),
+    lawn('heather', '', 302, fine ? 'vec3(0.040, 0.034, 0.018)' : 'vec3(0.17, 0.11, 0.10)', fine ? 'vec3(0.200, 0.075, 0.165)' : 'vec3(0.46, 0.20, 0.38)', fine ? 'vec3(0.40, 0.150, 0.330)' : 'vec3(0.62, 0.26, 0.54)', fine ? 9000 : phone ? 900 : 2600, [0.18, 0.30], (x, z) => open(x, z, 0.5, 36) && layAt(x, z).heath > 0.4),
   ];
   for (const t of tufts) group.add(t.group);
   group.updateMatrixWorld(true);

@@ -72,27 +72,28 @@ const PLAIN_GROUND = /* glsl */ `
 {
   vec2 w = vPark.xz;
   float broad = pkNoise(w * 0.07), mid = pkNoise(w * 0.6 + 3.0), fine = pkNoise(w * 2.6), up = normalize(vParkN).y, px = max(length(fwidth(w)), 1e-4), seen = 1.0 - smoothstep(0.05, 0.16, px);
-  vec3 c = mix(vec3(0.27, 0.42, 0.125), vec3(0.42, 0.56, 0.18), broad * 0.6 + fine * 0.4);
-  c = mix(c, vec3(0.50, 0.44, 0.20), smoothstep(0.55, 0.78, pkNoise(w * 0.13 + 9.0)) * 0.6);
-  vec3 heath = mix(vec3(0.36, 0.17, 0.36), vec3(0.60, 0.33, 0.56), fine * 0.7 + mid * 0.3);
+  vec3 c = mix(vec3(0.150, 0.300, 0.070), vec3(0.270, 0.430, 0.105), broad * 0.6 + fine * 0.4);
+  c = mix(c, vec3(0.37, 0.33, 0.13), smoothstep(0.55, 0.78, pkNoise(w * 0.13 + 9.0)) * 0.6);
+  vec3 heath = mix(vec3(0.27, 0.13, 0.22), vec3(0.44, 0.24, 0.36), fine * 0.7 + mid * 0.3);
+  heath = mix(heath, vec3(0.27, 0.32, 0.11), smoothstep(0.44, 0.66, pkNoise(w * 0.085 + 21.0) * 0.62 + pkNoise(w * 0.45 + 3.0) * 0.38) * 0.6);
   c = mix(c, heath, smoothstep(0.30, 0.62, vLay.z + (fine - 0.5) * 0.5));
   // trodden earth and paper
   float street = 1.0 - smoothstep(-0.35, 0.45, pkStreet(w) + (mid - 0.5) * 1.5);
-  vec3 earth = mix(vec3(0.66, 0.49, 0.31), vec3(0.76, 0.60, 0.40), broad * 0.5 + fine * 0.5);
+  vec3 earth = mix(vec3(0.50, 0.35, 0.20), vec3(0.62, 0.46, 0.28), broad * 0.5 + fine * 0.5);
   vec4 bit = pkPaper(w, px);
-  c = mix(c, mix(earth, bit.rgb * 1.45, bit.a), street);
+  c = mix(c, mix(earth, bit.rgb * 1.2, bit.a), street);
   // sawdust
   float saw = 1.0 - smoothstep(-0.3, 0.3, pkSaw(w) + (mid - 0.5) * 0.9);
   vec4 ring = pkRing(w, 0.10);
-  c = mix(c, mix(mix(vec3(0.74, 0.55, 0.32), vec3(0.84, 0.66, 0.42), fine), ring.rgb * 1.5, ring.a * 0.85), saw);
+  c = mix(c, mix(mix(vec3(0.60, 0.42, 0.21), vec3(0.72, 0.53, 0.29), fine), ring.rgb * 1.5, ring.a * 0.85), saw);
   // boards
   vec2 bd = pkBoards(w); vec2 q = bd.y > 0.5 ? w.yx : w;
   float n = floor(q.x / 0.24), wood = 1.0 - smoothstep(-0.02, 0.04, bd.x + (pkHash(vec2(n, 5.0)) - 0.5) * 0.18);
-  vec3 plank = mix(vec3(0.46, 0.37, 0.27), vec3(0.64, 0.54, 0.41), pkHash(vec2(n, 1.0))) * (0.92 + 0.16 * pkNoise(vec2(q.x * 6.0, q.y * 0.7)));
+  vec3 plank = mix(vec3(0.30, 0.21, 0.135), vec3(0.47, 0.355, 0.235), pkHash(vec2(n, 1.0))) * (0.92 + 0.16 * pkNoise(vec2(q.x * 6.0, q.y * 0.7)));
   plank *= 1.0 - 0.42 * smoothstep(0.40, 0.48, abs(fract(q.x / 0.24) - 0.5)) * seen;
   c = mix(c, plank, wood);
   // rock
-  vec3 rock = mix(vec3(0.42, 0.40, 0.38), vec3(0.62, 0.60, 0.56), pkNoise(vec2((vPark.x + vPark.z) * 0.5, vPark.y * 1.4)) * 0.7 + 0.3 * fine);
+  vec3 rock = mix(vec3(0.32, 0.30, 0.29), vec3(0.50, 0.48, 0.45), pkNoise(vec2((vPark.x + vPark.z) * 0.5, vPark.y * 1.4)) * 0.7 + 0.3 * fine);
   c = mix(c, rock, smoothstep(0.35, 0.65, vLay.x));
   diffuseColor.rgb = c * mix(0.5, 1.0, vLay.y);
 }`;
@@ -115,7 +116,10 @@ void pkGround(inout vec3 albedo) {
   vec3 c = mix(turf * vec3(0.98, 1.06, 0.72), vec3(0.200, 0.172, 0.060) * mix(0.5 + 0.5 * lum, 1.0, far), dry * 0.55);
   c *= mix(1.0, 0.7 + 0.3 * wl, 0.8);
   float bloom = smoothstep(0.22, 0.62, vLay.z + (fine - 0.5) * 0.45 + (mid - 0.5) * 0.35), tuftn = pkNoise(w * 5.3) * 0.6 + pkNoise(w * 13.0) * 0.4;
-  vec3 heath = mix(vec3(0.055, 0.050, 0.028), mix(vec3(0.150, 0.048, 0.125), vec3(0.260, 0.098, 0.210), broad), smoothstep(0.34, 0.66, mix(tuftn, 0.58, far)));
+  vec3 heath = mix(vec3(0.055, 0.050, 0.028), mix(vec3(0.118, 0.052, 0.092), vec3(0.200, 0.092, 0.152), broad), smoothstep(0.34, 0.66, mix(tuftn, 0.58, far)));
+  // between the cushions moor grass and bracken, more of it in some places
+  float gaps = smoothstep(0.42, 0.66, pkNoise(w * 0.085 + 21.0) * 0.62 + pkNoise(w * 0.45 + 3.0) * 0.38);
+  heath = mix(heath, mix(vec3(0.075, 0.082, 0.026), vec3(0.150, 0.128, 0.046), mid), gaps * 0.72);
   c = mix(c, heath, bloom);
   vec3 n = normalize(N + vec3(pkTilt(turfDat).x, 0.0, pkTilt(turfDat).y) * mix(0.55, 0.95, bloom) * (1.0 - far));
   float rough = 0.95, ao = mix(1.0, 0.80 + 0.30 * tuftn, bloom * (1.0 - far)), shine = 0.0;

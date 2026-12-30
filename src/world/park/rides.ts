@@ -3,7 +3,9 @@ import { facing, IRON, paint, spun, STEEL } from '../clockwork/kit';
 import type { Tone } from '../desert/structures';
 import { flag } from '../town/castle';
 import { V, type TownBuilder } from '../town/craft';
-import { onTrack, TRACK, type TrackSpot } from './coaster';
+import { PARK } from '../../data/park';
+import { LOOP, onTrack, TRACK, type TrackSpot } from './coaster';
+import { parkHeight } from './land';
 import { ball, BLACK, BLUE, BULBS, Bulbs, CREAM, cutout, finial, GOLD, GOLDEN, GREEN, limb, lit, MIRROR, old, oval, PINK, planks, polar, RED, round, SHOW, shiny, star, stickOfRock, stripedRoof, TAU, TEAL, valance, VIOLET } from './kit';
 
 /** The rides of Merrymoor. What turns is made round its own origin; the caller turns it (see index.ts). */
@@ -36,7 +38,7 @@ export function carouselBody(b: TownBuilder, r: number, h: number, bulbs: Bulbs)
   // roof: striped, with rounding boards, mirrors in oval frames and bulbs all the way round
   const ribs = 18;
   stripedRoof(b, rim, eaves + 0.62, h - eaves - 1.0, ribs, [RED, CREAM], { sag: 0.035, curl: 0.5 });
-  b.wear(old(CREAM, 0.75)); b.lathe(0, 0, [[rim - 0.04, eaves + 0.60], [1.5, eaves + 0.86]], n, { inside: true });
+  b.wear(paint(CREAM, 0.7)); b.lathe(0, 0, [[rim - 0.04, eaves + 0.60], [1.5, eaves + 0.86]], n, { inside: true });
   round(b, rim * Math.cos(Math.PI / ribs), ribs, (_a, i) => {
     const w = 2 * rim * Math.sin(Math.PI / ribs);
     cutout(b, [[-w / 2, eaves + 0.02], [w / 2, eaves + 0.02], [w / 2, eaves + 0.62], [w * 0.30, eaves + 0.70], [0, eaves + 0.98], [-w * 0.30, eaves + 0.70], [-w / 2, eaves + 0.62]], 0, eaves + 0.36, -0.07, 0, shiny(i % 2 ? CREAM : TEAL), true);
@@ -181,7 +183,7 @@ export function swingFoot(b: TownBuilder, h: number, bulbs: Bulbs): void {
 /** The crown with everything that flies from it. Origin at its middle, where the mast ends; turns round y. */
 export function swingCrown(b: TownBuilder, bulbs: Bulbs): void {
   const r = 3.9, n = b.fine ? 32 : 16;
-  stripedRoof(b, r + 0.15, 0.25, 1.75, 16, [BLUE, CREAM], { sag: 0.04, curl: 0.55 }); b.wear(old(CREAM, 0.7)).lathe(0, 0, [[r, 0.22], [0.4, 0.5]], n, { inside: true });
+  stripedRoof(b, r + 0.15, 0.25, 1.75, 16, [BLUE, CREAM], { sag: 0.04, curl: 0.55 }); b.wear(paint(CREAM, 0.7)).lathe(0, 0, [[r, 0.22], [0.4, 0.5]], n, { inside: true });
   round(b, (r + 0.14) * Math.cos(Math.PI / 16), 16, (_a, i) => { const w = 2 * (r + 0.14) * Math.sin(Math.PI / 16); cutout(b, [[-w / 2, -0.30], [w / 2, -0.30], [w / 2, 0.24], [0, 0.52], [-w / 2, 0.24]], 0, 0.05, -0.06, 0, shiny(i % 2 ? GOLDEN : RED), true); cutout(b, oval(0, 0.02, w * 0.22, 0.17, b.fine ? 16 : 7), 0, 0.02, 0, 0.03, i % 2 ? MIRROR : shiny(BLUE)); for (let k = 0; k < 3; k++) bulbs.put(b, V((-0.5 + (k + 0.5) / 3) * w, -0.30, 0.05), (i * 3 + k) / 6, undefined, 0.06); });
   valance(b, r + 0.06, -0.28, 32, 0.26, [CREAM, BLUE]); finial(b, 0, 1.95, 0, 0.55);
   b.wear(IRON).lathe(0, 0, [[0.5, -0.7], [0.5, 0.2]], 14); for (let i = 0; i < 8; i++) b.wear(shiny(RED)).pole(polar((i / 8) * TAU, 0.45, -0.5), polar((i / 8) * TAU, r - 0.2, 0.05), 0.045, 0.045, 6, false);
@@ -260,12 +262,19 @@ export function braces(b: TownBuilder, i: number, j: number, f0: number, f1: num
   }
 }
 /** The frame that carries the loop from outside: two tall legs with a bow over them. In the coordinates of the world. */
-export function loopFrame(b: TownBuilder, x: number, y: number, z: number, r: number): void {
-  for (const s of [-1, 1]) {
-    b.wear(shiny(BLUE)).pole(V(x - 0.2, 0, z + s * (r + 4.0)), V(x, y + r * 2 + 0.95, z + s * 0.9), 0.17, 0.13, 10); b.wear(old(CREAM, 0.55)).box(x - 0.2, 0.15, z + s * (r + 4.0), 1.0, 0.4, 1.0);
-    b.wear(shiny(BLUE)).pole(V(x - 0.1, y + r * 1.02, z + s * (r * 0.62 + 3.0)), V(x - 0.1, y + r, z + s * (r + 0.40)), 0.10, 0.10, 8);
+export function loopFrame(b: TownBuilder): void {
+  // the part of the line that lies above the middle of the loop, and a tube that runs along outside it
+  const over = TRACK.filter((s) => s.x > PARK.x + 43 && s.x < PARK.x + 49.8 && Math.abs(s.z - LOOP.z) < LOOP.r * 1.4 && s.y > LOOP.y + LOOP.r * 0.92 && s.u[1] < 0.25);
+  if (over.length < 6) return;
+  const m = b.fine ? 18 : 9, at = Array.from({ length: m + 1 }, (_, i) => over[Math.round((i / m) * (over.length - 1))]);
+  const bow = at.map((s) => V(s.x - s.u[0] * 1.05, s.y - s.u[1] * 1.05, s.z - s.u[2] * 1.05));
+  b.wear(shiny(BLUE)); limb(b, bow.map((p) => [p.x, p.y, p.z, 0.15] as const), b.fine ? 12 : 6, 2);
+  at.forEach((s, i) => { if (i % (b.fine ? 3 : 2)) return; const p = bow[i]; b.wear(shiny(BLUE)); for (const e of [-1, 1]) b.pole(p, V(s.x + s.r[0] * e * 0.42 - s.u[0] * 0.1, s.y + s.r[1] * e * 0.42 - s.u[1] * 0.1, s.z + s.r[2] * e * 0.42 - s.u[2] * 0.1), 0.055, 0.055, 8, false); });
+  for (const p of [bow[0], bow[m]]) {
+    const s = Math.sign(p.z - LOOP.z), foot = (dx: number): THREE.Vector3 => V(p.x + dx, parkHeight(p.x + dx, p.z + s * 2.6), p.z + s * 2.6);
+    for (const dx of [-1.5, 1.5]) { const f = foot(dx); b.wear(shiny(BLUE)).pole(f, p, 0.15, 0.13, 10); b.wear(old(CREAM, 0.55)).box(f.x, f.y + 0.12, f.z, 0.9, 0.44, 0.9); }
+    const l = foot(-1.5).lerp(p, 0.45), q = foot(1.5).lerp(p, 0.45); b.wear(shiny(BLUE)).pole(l, q, 0.08, 0.08, 8);
   }
-  b.wear(shiny(BLUE)).pole(V(x, y + r * 2 + 0.95, z - 0.95), V(x, y + r * 2 + 0.95, z + 0.95), 0.14, 0.14, 10);
 }
 
 /** A car, its middle on the rails at the origin, front to +z. The first one has the face of a raccoon. */
