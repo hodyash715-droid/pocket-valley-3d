@@ -131,7 +131,7 @@ export class Bulbs {
     if (!this.list.length) return null;
     const geo = new THREE.IcosahedronGeometry(1, phone ? 0 : 1), mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.25 }), n = this.list.length;
     const m = new THREE.InstancedMesh(geo, mat, n), phase = new Float32Array(n), o = new THREE.Matrix4(), c = new THREE.Color();
-    this.list.forEach((q, i) => { m.setMatrixAt(i, o.makeScale(q.r, q.r, q.r).setPosition(q.p)); m.setColorAt(i, c.setRGB(...q.c)); phase[i] = q.phase; });
+    this.list.forEach((q, i) => { const r = q.r * (phone ? 1.35 : 1); m.setMatrixAt(i, o.makeScale(r, r, r).setPosition(q.p)); m.setColorAt(i, c.setRGB(...q.c)); phase[i] = q.phase; });
     geo.setAttribute('aPhase', new THREE.InstancedBufferAttribute(phase, 1));
     mat.onBeforeCompile = (s) => {
       s.uniforms.uTownGlow = townLight.glow; s.uniforms.uParkTime = parkTime;

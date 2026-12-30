@@ -68,6 +68,7 @@ import { createHollow, createMolehill } from './hollow';
 import { CASTLES, isInCastles } from '../data/castles';
 import { createCastles, createLongStair } from './castles';
 import { isInPark, PARK } from '../data/park';
+import { lookFromSeat, sitDown, standUp, type RideKind } from './park/seats';
 import { createMirrorTent, createPark } from './park';
 import { buildFrostveil, FROSTVEIL_CENTER, isOnFrostveil } from './frostveil';
 import { isQuestGiver, questBeacon } from '../data/quests';
@@ -348,6 +349,7 @@ export function createOverworld(
   const park = createPark(isTouchDevice());
   scene.add(park.group);
   const mirrorTent = createMirrorTent(isTouchDevice());
+  let rideClock = 0;
   scene.add(mirrorTent.group);
   if (isInPark(gameStore.getState().playerPos.z)) void park.prepare();
   if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__pvPark = park;
@@ -500,6 +502,7 @@ export function createOverworld(
     hollow.applyAtmosphere(a);
     castles.applyAtmosphere(a);
     park.applyAtmosphere(a);
+    if (!town && mirrorTent.group.visible) townLight.glow.value = a.lamps;
     town?.applyAtmosphere(a);
     regions.clouds?.applyAtmosphere(a);
     toonRimUniform.value = 0.3 + a.daylight * 0.7;
@@ -2503,6 +2506,7 @@ export function createOverworld(
           if (town) bakeNightLight('park', [...park.lamps.map((p) => lantern(p)), ...park.windows], WORLD_LAYOUT.colliders.filter((c) => isInPark(c.z) && c.w * c.d > 14));
         }
         if (town) showNightLight('park');
+        rideClock = elapsed;
         park.update(elapsed, {
           hero: { x: playerX, z: playerZ },
           roamers: wildlife.positions(),
@@ -2870,7 +2874,18 @@ export function createOverworld(
       rehearseLampShadows(renderer);
     },
 
+    takeSeat(kind: RideKind): number {
+      playerModel.group.visible = false;
+      return sitDown(kind, rideClock);
+    },
+
+    leaveSeat(): void {
+      standUp();
+      playerModel.group.visible = true;
+    },
+
     prepareFrame(renderer: THREE.WebGLRenderer, elapsed: number): void {
+      if (lookFromSeat(camera, rideClock)) playerModel.group.visible = false;
       backdrop?.prepare(renderer, elapsed, wetUniform.value);
       const at = field.focus ?? playerModel.group.position;
       environment.trees?.prepare(camera, at, !!field.focus, elapsed);

@@ -79,7 +79,7 @@ import { FOREST_LANDING, JUNGLE_ARRIVAL, PATH_HOME, PATH_OUT } from './data/jung
 import { HALT_LANDING, RAIL_HOME, RAIL_OUT, VALE_ARRIVAL } from './data/clockwork';
 import { PASS_LANDING, TUBE_HOME, TUBE_OUT, VOLCANO_ARRIVAL } from './data/volcano';
 import { CASTLES_ARRIVAL, STAIR_HOME, STAIR_OUT, SUMMIT_LANDING } from './data/castles';
-import { MARSH_LANDING, MIRROR_HOME, MIRROR_OUT, PARK_ARRIVAL } from './data/park';
+import { MARSH_LANDING, MIRROR_HOME, MIRROR_OUT, PARK_ARRIVAL, RIDE_SIGNS } from './data/park';
 import { HOLLOW_ARRIVAL, LIFT_HOME, LIFT_OUT, MOLEHILL_LANDING } from './data/hollow';
 import { CARAVAN_HOME, CARAVAN_OUT, CROSSROADS_STOP, DESERT_ARRIVAL } from './data/desert';
 
@@ -200,7 +200,7 @@ async function initGame(): Promise<void> {
 
     onInteractSign(sign: SignDefinition): void {
       if (sequenceBusy || gameStore.getState().mode !== 'overworld') return;
-      void runDialogue(sign.title, sign.lines);
+      void handleSign(sign);
     },
 
     onInteractStarterOrb(pedestal: StarterOrbPedestal): void {
@@ -1061,6 +1061,74 @@ async function initGame(): Promise<void> {
     const surfaces = scenery?.then((park) => prepareAhead(renderer, overworld.scene, overworld.camera, park, 60000)) ?? null;
     if (!(await propose(npc, out ? [...npc.dialogueBefore, 'The Feather Crest! That counts as a ticket. Go straight in, towards the one with the long neck and the short legs. That is you. Do not laugh, or you will get stuck half way. Shall we?'] : [...npc.dialogueBefore, 'Back through the mirror, and mind your nose. It arrives first. Shall we?'], runDialogue, "Let's go!", LATER))) return;
     await sailTo(out ? PARK_ARRIVAL : MARSH_LANDING, scenery, surfaces, out ? '~ long, wide, upside down, and through ~' : '~ through, upside down, wide, long ~');
+  }
+
+  /** Signs are read; the ones at the rides of the old park also let people on. */
+  async function handleSign(sign: SignDefinition): Promise<void> {
+    const kind = RIDE_SIGNS[sign.id];
+    if (!kind) {
+      await runDialogue(sign.title, sign.lines);
+      return;
+    }
+    if ((await runDialogue(sign.title, sign.lines, ['Get on!', 'Not now.'])) !== 0) return;
+    await takeRide(kind);
+  }
+
+  /** Merrymoor: once round on the carousel, the big wheel or the coaster, seen from the seat. A tap or a key ends it early. */
+  async function takeRide(kind: 'coaster' | 'wheel' | 'carousel'): Promise<void> {
+    sequenceBusy = true;
+    overworld.setInputEnabled(false);
+    gameStore.setMode('dialogue');
+    const veil = document.createElement('div');
+    veil.style.cssText =
+      'position:fixed;inset:0;background:#0b1622;opacity:0;transition:opacity .5s ease;z-index:60;display:flex;align-items:center;justify-content:center;color:#dfefff;font:600 20px system-ui,sans-serif;letter-spacing:.08em;touch-action:none';
+    veil.textContent = t('~ hold on tight ~');
+    const hint = document.createElement('div');
+    hint.style.cssText =
+      'position:fixed;left:0;right:0;bottom:max(18px,env(safe-area-inset-bottom));text-align:center;color:#fff;font:600 16px system-ui,sans-serif;text-shadow:0 1px 4px #000c;opacity:0;transition:opacity .8s ease;z-index:59;pointer-events:none';
+    hint.textContent = t('Tap or press any key to get off');
+    document.body.append(veil, hint);
+    let off = false, ready = false;
+    const leave = (e: Event): void => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (ready) off = true;
+    };
+    try {
+      await sleep(30);
+      veil.style.opacity = '1';
+      audio.playSfx('run-away');
+      await sleep(900);
+      const seconds = overworld.takeSeat(kind);
+      veil.addEventListener('pointerdown', leave);
+      window.addEventListener('keydown', leave, true);
+      await sleep(350);
+      veil.style.opacity = '0';
+      hint.style.opacity = '1';
+      const start = performance.now();
+      await sleep(800);
+      ready = true;
+      while (!off && performance.now() - start < seconds * 1000 - 500) {
+        if (performance.now() - start > 5500) hint.style.opacity = '0';
+        await sleep(80);
+      }
+      hint.style.opacity = '0';
+      veil.textContent = t('~ back on your own two feet ~');
+      veil.style.opacity = '1';
+      await sleep(600);
+      overworld.leaveSeat();
+      await sleep(650);
+      veil.style.opacity = '0';
+      await sleep(500);
+    } finally {
+      overworld.leaveSeat();
+      window.removeEventListener('keydown', leave, true);
+      veil.remove();
+      hint.remove();
+      sequenceBusy = false;
+    }
+    gameStore.setMode('overworld');
+    overworld.setInputEnabled(true);
   }
 
   /** A short fade to black while the ship (or the caravan) crosses, then the player stands on the other side. */

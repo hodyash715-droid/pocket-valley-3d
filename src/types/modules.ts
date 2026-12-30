@@ -148,6 +148,9 @@ export interface OverworldController {
   prepareCastles(): Promise<THREE.Object3D>;
   /** The old park on the moor, built the first time the player steps through the crooked mirror. */
   preparePark(): Promise<THREE.Object3D>;
+  /** Merrymoor: the hero gets on a ride and the picture is seen from the seat. Gives the seconds of one ride. */
+  takeSeat(kind: 'coaster' | 'wheel' | 'carousel'): number;
+  leaveSeat(): void;
   getPlayerPosition(): { x: number; z: number; facing: number };
   setStarterOrbTaken(speciesId: string | null): void;
   playHealingTrayAnimation(orbCount: number): Promise<void>;

@@ -365,4 +365,9 @@ export const PARK_SIGNS: SignDefinition[] = [
   { id: 'sign-midway', x: X - 6.0, z: Z - 10.0, title: 'THE MIDWAY', lines: ['THE MIDWAY — West: the flying chairs. East: the big wheel. Spoons may be exchanged for other spoons.'] },
   { id: 'sign-meadow', x: X - 6.2, z: Z - 41.6, title: 'LOOP MEADOW', lines: ['LOOP MEADOW — You must be THIS tall for the coaster. (The line has been moved down several times, with a claw.)'] },
   { id: 'sign-ring', x: X + 6.0, z: Z - 68.2, title: 'THE BIG TOP', lines: ['THE BIG TOP — Warden: Ottoline, ringmistress. The show is on. Please clap at the end, if there is one.', 'Recommended team level: 45 and up.'] },
+  { id: 'sign-carousel', x: X + 6.4, z: Z + 32.2, title: 'THE CAROUSEL', lines: ['THE CAROUSEL — Twenty-one horses. The green one is said to be the fastest.'] },
+  { id: 'sign-wheel', x: X + 22.0, z: Z - 28.4, title: 'THE BIG WHEEL', lines: ['THE BIG WHEEL — Once up and once down again. That is the whole idea, and it is a very good one.'] },
+  { id: 'sign-coaster', x: X - 39.8, z: Z - 57.8, title: 'THE COASTER', lines: ['THE COASTER — Hold on to your hat. Whoever finds a hat: Sweeper Juniper already has forty of them.'] },
 ];
+/** The signs where one can get on. */
+export const RIDE_SIGNS: Readonly<Record<string, 'coaster' | 'wheel' | 'carousel'>> = { 'sign-carousel': 'carousel', 'sign-wheel': 'wheel', 'sign-coaster': 'coaster' };

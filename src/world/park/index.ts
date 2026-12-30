@@ -14,7 +14,8 @@ import { railFence, signpost } from '../town/props';
 import { townLight, townPhotosReady } from '../town/surfaces';
 import { createTufts } from '../tufts';
 import { Yard } from '../yard';
-import { LOOP, onTrack, TRACK, trainAt } from './coaster';
+import { LOOP, onTrack, TRACK } from './coaster';
+import { CARS, carouselTurn, COUPLED, horseLift, trainClock, wheelTurn } from './seats';
 import { createParkGround, parkDamp, parkFeet } from './ground';
 import { BLUE, Bulbs, CREAM, GOLDEN, GREEN, parkTime, PINK, RED, SHOW, TAU, TEAL, VIOLET } from './kit';
 import { awayFromLand, awayFromLevel, layAt, parkHeight, TAKEN, X, Z } from './land';
@@ -47,9 +48,6 @@ interface Built { yard: Yard; update: Park['update']; prepareFrame: Park['prepar
 /** One thing that moves, and how. */
 interface Mover { o: THREE.Object3D; move(o: THREE.Object3D, t: number): void }
 
-/** Metres from the middle of one car to the next. */
-const COUPLED = 2.24;
-const CARS = 4;
 
 function build(group: THREE.Group, phone: boolean): Built {
   const fine = REALISTIC && townPhotosReady(), grown = fine && treesReady();
@@ -77,9 +75,8 @@ function build(group: THREE.Group, phone: boolean): Built {
   for (const z of [17.2, 33.6]) one(0, z, 0, (b) => string(b, V(-15.9, 4.0, 0), V(15.9, 4.0, 0), 0.7, fixed, 1.15), here);
   for (const s of [-1, 1]) one(0, 0, 0, (b) => pennants(b, V(s * 15.8, 3.9, 21.2), V(s * 6.6, 6.6, 9.0), 0.8), here);
   yard.raise([{ x: CAROUSEL.x, z: CAROUSEL.z, fn: (b) => carouselFoot(b, CAROUSEL.r) }], far);
-  const turn = (t: number): number => t * 0.36;
-  ride(CAROUSEL.x, 0, CAROUSEL.z, (b, bulbs) => carouselBody(b, CAROUSEL.r, CAROUSEL.h, bulbs), (o, t) => { o.rotation.y = turn(t); });
-  for (let k = 0; k < 3; k++) ride(CAROUSEL.x, 0.42, CAROUSEL.z, (b) => carouselHorses(b, k), (o, t) => { o.rotation.y = turn(t); o.position.y = 0.50 + 0.20 * Math.sin(t * 1.45 + (k / 3) * TAU); }, phone ? 70 : 170);
+  ride(CAROUSEL.x, 0, CAROUSEL.z, (b, bulbs) => carouselBody(b, CAROUSEL.r, CAROUSEL.h, bulbs), (o, t) => { o.rotation.y = carouselTurn(t); });
+  for (let k = 0; k < 3; k++) ride(CAROUSEL.x, 0.42, CAROUSEL.z, (b) => carouselHorses(b, k), (o, t) => { o.rotation.y = carouselTurn(t); o.position.y = horseLift(t, k); }, phone ? 70 : 170);
 
   // behind the wagons: more of them, for show, and fences that keep the heather out
   for (const [x, z, t, c, kind] of [[-31.4, 24.6, W + 0.12, 0xb05a2a, 'healer'], [31.6, 25.8, -W - 0.1, 0x3a7a6a, 'tickets'], [-15.6, 52.6, 2.86, 0x8a3a5a, 'tickets'], [16.4, 53.0, -2.9, 0x34569c, 'healer']] as const) yard.raise([{ x: X + x, y: Math.max(0, parkHeight(X + x, Z + z) - 0.25), z: Z + z, turn: t, fn: (b) => showWagon(b, { long: 7.6, deep: 3.9, h: 4.4, paint: c, kind }, fixed) }], far, 'both');
@@ -90,7 +87,7 @@ function build(group: THREE.Group, phone: boolean): Built {
   yard.raise([{ x: HIGH_STRIKER.x, z: HIGH_STRIKER.z, turn: Math.PI, fn: (b) => highStriker(b, HIGH_STRIKER.h, fixed) }], here);
   for (const s of [-1, 1]) one(0, 0, 0, (b) => { string(b, V(s * 6.4, 5.2, 8.0), V(s * 10.8, 3.9, -5.2), 0.9, fixed); }, here);
   one(0, 0, 0, (b) => string(b, V(-10.6, 3.9, -5.2), V(-11.4, 3.9, -18.8), 0.5, fixed), here);
-  const wheel = BIG_WHEEL, roll = (t: number): number => -t * 0.075;
+  const wheel = BIG_WHEEL, roll = wheelTurn;
   yard.raise([{ x: wheel.x, z: wheel.z, fn: (b) => wheelFrame(b, wheel.y, wheel.r, fixed) }], phone ? 170 : 1e9);
   ride(wheel.x, wheel.y, wheel.z, (b, bulbs) => wheelRing(b, wheel.r, wheel.cars, bulbs), (o, t) => { o.rotation.z = roll(t); }, phone ? 170 : 1e9);
   for (let i = 0; i < wheel.cars; i++) {
@@ -128,7 +125,7 @@ function build(group: THREE.Group, phone: boolean): Built {
   one(-42.6, -51.6, W, measure, here);
   const basis = new THREE.Matrix4(), bx = V(0, 0, 0), by = V(0, 0, 0), bz = V(0, 0, 0);
   for (let i = 0; i < CARS; i++) ride(X, 5, Z, (b) => coasterCar(b, i === 0, [RED, BLUE, GOLDEN, GREEN][i]), (o, t) => {
-    const s = onTrack(trainAt(t) + (1.5 - i) * COUPLED);
+    const s = onTrack(trainClock(t) + (1.5 - i) * COUPLED);
     bx.set(-s.r[0], -s.r[1], -s.r[2]); by.set(s.u[0], s.u[1], s.u[2]); bz.set(s.f[0], s.f[1], s.f[2]);
     o.quaternion.setFromRotationMatrix(basis.makeBasis(bx, by, bz));
     o.position.set(s.x + s.u[0] * 0.10, s.y + s.u[1] * 0.10, s.z + s.u[2] * 0.10);
