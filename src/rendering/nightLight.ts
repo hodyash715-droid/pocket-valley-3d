@@ -109,6 +109,9 @@ const LIGHT_LOOP = /* glsl */ `
   for ( int i = 0; i < NUM_POINT_LIGHTS; i ++ ) burning += pointLights[ i ].color;
   if ( burning == vec3( 0.0 ) ) firstLight = NUM_POINT_LIGHTS;
   #endif
+  #if defined( NIGHT_LIGHT ) && defined( STANDARD )
+  float ownRough = material.roughness;
+  #endif
   for ( int lightNo = firstLight; lightNo < lightCount; lightNo ++ ) {
     #if NUM_POINT_LIGHTS > 0
     if ( lightNo < NUM_POINT_LIGHTS ) {
@@ -136,12 +139,19 @@ const LIGHT_LOOP = /* glsl */ `
       directLight.direction = nightTo;
       directLight.color = nightFalls * mix( 0.6, 1.0, nightSided ) * nightOpen;
       directLight.visible = true;
+      #ifdef STANDARD
+      // a ring of lamps has no middle lamp: light from all round leaves no sharp spot on a polished floor
+      material.roughness = mix( max( ownRough, 0.9 ), ownRough, nightSided );
+      #endif
       #endif
     }
     // a light that brings nothing to this point (too far, switched off, in full shadow) is not worked out
     if ( directLight.color.r + directLight.color.g + directLight.color.b > 0.0 ) RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
   }
   #ifdef NIGHT_LIGHT
+  #ifdef STANDARD
+  material.roughness = ownRough;
+  #endif
   // what the lit surroundings throw back
   reflectedLight.indirectDiffuse += nightFalls * ( 0.45 + 0.55 * nightOpen ) * ( 0.16 + 0.24 * ( 1.0 - nightSided ) ) * BRDF_Lambert( material.diffuseColor );
   #endif

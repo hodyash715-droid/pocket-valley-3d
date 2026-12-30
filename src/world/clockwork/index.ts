@@ -229,7 +229,7 @@ function build(group: THREE.Group, phone: boolean): Built {
   }
 
   // ---- tall grass: gold with copper heads in the fields, dark and rusty between the plates of the foundry
-  const outside = { count: fine ? 13000 : phone ? 1500 : 3600, land: near, size: [0.26, 0.44] as [number, number], grows: (x: number, z: number): boolean => { const a = awayFromPaths(x, z); if (a > 34 || a < 0.15 || canalAt(x, z) < 0.9 || (z > Z + 7 && Math.abs(x - X) < 48 && z < Z + 58) || (z < Z - 30.5 && z > Z - 60.5 && Math.abs(x - X) < 40)) return false; const l = layAt(x, z); return l.rock < 0.4 && !l.wet; } };
+  const outside = { count: fine ? 13000 : phone ? 1500 : 3600, land: near, size: [0.26, 0.44] as [number, number], grows: (x: number, z: number): boolean => { const a = awayFromPaths(x, z); if (a > 34 || a < 0.15 || canalAt(x, z) < 0.9 || (z > Z + 7 && Math.abs(x - X) < 48 && z < Z + 58) || (z < Z - 30.5 && z > Z - 60.5 && Math.abs(x - X) < 40) || (z < Z - 60 && z > Z - 112 && Math.abs(x - X) < 24)) return false; const l = layAt(x, z); return l.rock < 0.4 && !l.wet; } };
   const nothing = { ...outside, count: 0 };
   const lawn = (name: string, zone: string, seed: number, root: string, tip: string, plume: string, loose = nothing) => createTufts({ name, fine, phone, patches: VALE_PATCHES.filter((p) => p.zone === zone), height: valeHeight, seed, plumes: true, root, tip, plume, loose });
   const tufts = [
