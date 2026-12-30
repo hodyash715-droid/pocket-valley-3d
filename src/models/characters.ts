@@ -81,6 +81,11 @@ function pickLook(o: CharacterModelOptions): Look {
   if (id === 'cloud-fisher-cormac') return { body: 'barbarian', hat: true, cape: false };
   if (id === 'ice-sculptor-anouk') return { body: 'mage', hat: false, cape: true };
   if (id === 'flag-seamstress-philippa') return { body: 'rogue', hat: false, cape: false };
+  if (id.startsWith('magnus-')) return { body: 'mage', hat: true, cape: true };
+  if (id === 'ring-tosser-greta') return { body: 'rogue', hat: false, cape: false };
+  if (id === 'floss-spinner-mirek') return { body: 'barbarian', hat: false, cape: false };
+  if (id === 'coaster-tester-rudi') return { body: 'knight', hat: true, cape: false };
+  if (id === 'stilt-walker-lena') return { body: 'rogue', hat: false, cape: true };
   if (id.startsWith('felix-')) return { body: 'knight', hat: false, cape: true };
   if (id.startsWith('driver-dot')) return { body: 'mage', hat: false, cape: false };
   if (id.startsWith('juno-')) return { body: 'rogue', hat: false, cape: true };

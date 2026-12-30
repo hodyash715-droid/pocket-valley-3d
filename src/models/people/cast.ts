@@ -56,6 +56,7 @@ const BRUNA = f('trek_f', 'maren', 0x2a1812, 0x7a4a2c, 0xc08a34, { hat: 'knit', 
 const VIKA = f('trek_f', 'girl_f', 0xb8461c, 0xb02822, 0x2c2628, { idle: 'folded', scale: 0.98 });
 const NICO = m('trek_m', 'asia_m', 0x2a1c14, 0x2f8a8a, 0xc08a34, { idle: 'folded', scale: 0.98 });
 const TILDA = f('guard_f', 'girl_f', 0xb8562a, 0x5a6c86, 0xc8a03a, { idle: 'folded', scale: 0.97 });
+const MAGNUS = m('coat_m', 'kai', 0x2a1a14, 0x4a2468, 0x9a2634, { idle: 'folded', hat: 'cone', hatDye: 0x2c1c48, hatBand: 0xc49a44 });
 const MEDIC = 0x86b89a;
 const APRON = 0xd8d2c4;
 
@@ -240,6 +241,14 @@ export const PEOPLE: Record<string, PersonSheet> = {
   'cloud-fisher-cormac': m('coat_m', 'beard_m', 0xa85a2a, 0x2f6288, 0x8a7038, { hat: 'knit', hatDye: 0xc8a03a }),
   'ice-sculptor-anouk': f('fur_f', 'asia_f', 0x1e1a20, 0x4a7aa4, 0x8a94a4, { fur: 0xe8e4dc, idle: 'folded' }),
   'flag-seamstress-philippa': f('dress_f', 'maren', 0x5a3a2a, 0xa83a4a, 0x2f56a8, { idle: 'talking' }),
+  // ---- Merrymoor (the raccoons of the park are in data/folk.ts)
+  'magnus-midway': MAGNUS,
+  'magnus-meadow': MAGNUS,
+  'magnus-ring': MAGNUS,
+  'ring-tosser-greta': f('dress_f', 'pale_f', 0xc08a4a, 0xb83228, 0xd8c08a, { hat: 'felt', hatDye: 0xd8b872, idle: 'talking' }),
+  'floss-spinner-mirek': m('tunic_m', 'beard_m', 0x6a4028, 0xc06a8c, 0xe0d8cc, { idle: 'talking', scale: 1.03 }),
+  'coaster-tester-rudi': m('trek_m', 'plain_m', 0x9a5426, 0x3468a0, 0xc0902c, { idle: 'folded' }),
+  'stilt-walker-lena': f('tunic_f', 'dark_f', 0x18110d, 0x2f8a78, 0xb84a30, { idle: 'folded', scale: 1.1 }),
 };
 
 export function sheetFor(w: PersonWish): PersonSheet | null {
