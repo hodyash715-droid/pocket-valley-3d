@@ -292,6 +292,9 @@ function fitAsset(look: CreatureLook, speciesScale: number): AssetFit {
 /** How deep the folds of each kind of hide are (1 = a toad's). */
 const HIDE_FOLD: Record<LivingFamily, number> = { skin: 0.7, fur: 0.6, wet: 1, plant: 0.6, velvet: 0.5, stone: 1, crystal: 0.4, bone: 0.7, metal: 0.3 };
 
+/** Wet, but no toad: a snail is smooth. */
+const SMOOTH = /ohmlet|coilusk|solenail|dynamollusk|galvanaut/;
+
 /** Models with a tail, cape or scarf that is modelled but has no bones: it swings in the shader. */
 const TRAILING = /tidal|abyss|cinder|volcan|infern|tempest|maelstr|squall|umbra|eclips|duskr|garden|eden|whorlbloom|toxi|miasma|veno|tadbit|marshking|deluge|mire|nimbray|aether|zephyrion|cyclonis|strato(?!rex)|dunek|dunef|mira|scutl|gritj|canyod|mesaur|stratarex|driftb|sprayb|tradew|typhoon|medus|aurorei|glidgit|sailynx|canopard|zephard|monsoonyx|swivlet|huelisk|chromaleon|spectrazor|kaleidrax|clockoo|pendulark/;
 
@@ -466,7 +469,7 @@ export function createCreatureModel(speciesId: string): CreatureModelHandle {
     markBody(model, look.asset);
   }
   const family = creatureFamily(look.asset, species.type);
-  const skin = REALISTIC ? creatureSkin(look.asset, species.type, HIDE_FOLD[family]) : null;
+  const skin = REALISTIC ? creatureSkin(look.asset, species.type, SMOOTH.test(look.asset) ? 0.24 : HIDE_FOLD[family]) : null;
   const eyes = skin && createEyeLife(skin);
   const bodies: THREE.SkinnedMesh[] = [];
   model.traverse((o) => {
