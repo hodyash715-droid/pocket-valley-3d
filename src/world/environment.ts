@@ -40,6 +40,8 @@ export interface EnvironmentHandle {
   applyAtmosphere(a: AtmosphereState, openAir?: boolean): void;
   /** Moves the sky dome (Frostveil Isle lies far outside the valley's dome); no argument puts it back. */
   setSkyCentre(centre?: { x: number; z: number; scale: number }): void;
+  /** Every frame: at the edge of a region the far side of its dome would lie beyond what the camera sees, and leave a hole in the sky; the dome comes along just far enough. */
+  keepSkyInSight(camera: THREE.PerspectiveCamera): void;
   /** The sky itself, which stays when the rest of the valley is out of sight. */
   sky: THREE.Object3D;
   /** Where the lanterns of the old valley stand: the world lights the nearest ones at night. */
@@ -2423,6 +2425,7 @@ export function buildWorldEnvironment(textures: WorldTextureSet, town: Town | nu
   const matrixDummy = new THREE.Object3D();
 
   const waterMats = [lakeWaterMat, pondWaterMat, fountainWaterMat];
+  let skyAway: { x: number; z: number; scale: number } | undefined;
 
   return {
     group: root,
@@ -2430,7 +2433,16 @@ export function buildWorldEnvironment(textures: WorldTextureSet, town: Town | nu
     trees: realTrees,
     sky: skyDome,
 
+    keepSkyInSight(camera) {
+      if (!skyAway) return;
+      const dx = camera.position.x - skyAway.x, dz = camera.position.z - skyAway.z, d = Math.hypot(dx, dz);
+      const slack = camera.far - 245 * skyAway.scale - 6, k = d > slack ? 1 - Math.max(slack, 0) / d : 0;
+      skyDome.position.set(skyAway.x + dx * k, 0, skyAway.z + dz * k);
+      skyDome.updateMatrixWorld();
+    },
+
     setSkyCentre(centre) {
+      skyAway = centre;
       if (centre) {
         skyDome.position.set(centre.x, 0, centre.z);
         skyDome.scale.setScalar(centre.scale);

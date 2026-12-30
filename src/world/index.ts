@@ -496,7 +496,7 @@ export function createOverworld(
     // the vale is wide and its tower is to be seen from everywhere in it, and so is the mountain
     const wide = inVale || onVolcano || inCastles || inPark || inLibrary;
     fog.near = a.fogNear * (phoneView ? 0.9 : 1) * (wide ? 1.35 : 1);
-    fog.far = a.fogFar * (phoneView ? 0.8 : 1) * (wide ? 1.9 : 1);
+    fog.far = a.fogFar * (phoneView ? 0.8 : 1) * (inLibrary ? 2.6 : wide ? 1.9 : 1); // the far shelves are to be shelves, not a white wall
     if (inHollow) { fog.near = phoneView ? 14 : 18; fog.far = phoneView ? 78 : 128; }
     (scene.background as THREE.Color).copy(fog.color);
     scene.environmentIntensity = a.envIntensity * (REALISTIC ? 1.15 : 1) * (1 - (inHollow ? 0.92 : 0.70) * cave);
@@ -2942,6 +2942,7 @@ export function createOverworld(
       backdrop?.prepare(renderer, elapsed, wetUniform.value);
       const at = field.focus ?? playerModel.group.position;
       environment.trees?.prepare(camera, at, !!field.focus, elapsed);
+      environment.keepSkyInSight(camera);
       town?.update(camera.position, elapsed);
       if (town?.group.visible) regions.clouds?.update(camera.position, elapsed);
       realIsle?.prepareFrame(renderer, camera, at, !!field.focus, elapsed, wetUniform.value);
