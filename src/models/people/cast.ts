@@ -55,6 +55,7 @@ const FELIX = m('coat_m', 'boy', 0x1c1512, 0x243660, 0xb8862c, { idle: 'folded' 
 const BRUNA = f('trek_f', 'maren', 0x2a1812, 0x7a4a2c, 0xc08a34, { hat: 'knit', hatDye: 0xc8882a, idle: 'talking' });
 const VIKA = f('trek_f', 'girl_f', 0xb8461c, 0xb02822, 0x2c2628, { idle: 'folded', scale: 0.98 });
 const NICO = m('trek_m', 'asia_m', 0x2a1c14, 0x2f8a8a, 0xc08a34, { idle: 'folded', scale: 0.98 });
+const TILDA = f('guard_f', 'girl_f', 0xb8562a, 0x5a6c86, 0xc8a03a, { idle: 'folded', scale: 0.97 });
 const MEDIC = 0x86b89a;
 const APRON = 0xd8d2c4;
 
@@ -231,6 +232,14 @@ export const PEOPLE: Record<string, PersonSheet> = {
   'drip-counter-edda': f('coat_f', 'maren', 0x7a7470, 0x4a6a7a, 0xc8bca4, { hat: 'felt', hatDye: 0xc8bca4, idle: 'folded' }),
   'cave-swimmer-marlo': m('tunic_m', 'dark_m', 0x1c1410, 0x2f72a8, 0xc8b48c, { idle: 'folded' }),
   'warden-isolde': f('fur_f', 'pale_f', 0xdcdee2, 0x7ea8c4, 0xb8c4d0, { fur: 0xe4e6ea, idle: 'folded', scale: 1.05 }),
+  // ---- Loftwhistle (the goats of the castle are in data/folk.ts)
+  'tilda-spans': TILDA,
+  'tilda-gardens': TILDA,
+  'tilda-hall': TILDA,
+  'marble-polisher-otis': m('tunic_m', 'dark_m', 0x2a1c14, 0xb8a684, 0x5c4028, { idle: 'folded' }),
+  'cloud-fisher-cormac': m('coat_m', 'beard_m', 0xa85a2a, 0x2f6288, 0x8a7038, { hat: 'knit', hatDye: 0xc8a03a }),
+  'ice-sculptor-anouk': f('fur_f', 'asia_f', 0x1e1a20, 0x4a7aa4, 0x8a94a4, { fur: 0xe8e4dc, idle: 'folded' }),
+  'flag-seamstress-philippa': f('dress_f', 'maren', 0x5a3a2a, 0xa83a4a, 0x2f56a8, { idle: 'talking' }),
 };
 
 export function sheetFor(w: PersonWish): PersonSheet | null {
