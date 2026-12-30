@@ -107,6 +107,7 @@ const MEETS_PARTNER: Record<ElementType, readonly [string, string]> = {
   electric: ['Ouch! ...A little spark. Now my hair is standing up, right?', 'It hums! Do you hear it? Like a kettle that is happy.'],
   rock: ['It is heavier than it looks. No, no, it can stay on my foot. I do not mind.', 'So calm. With a friend like that, nothing can knock you over.'],
   wind: ['There goes my hat! It is laughing. It did that on purpose!', 'It never stands still for a moment, does it? Just like you.'],
+  metal: ['It is ticking! No, wait, that is my watch. ...No, it is not my watch.', 'So shiny! I can see my face in it. I should have combed my hair.'],
   normal: ['What a good friend. You can see that it trusts you.', 'Look at that face! I want one too.'],
 };
 
@@ -964,7 +965,7 @@ async function initGame(): Promise<void> {
     }
     const scenery = out ? overworld.prepareVale() : null;
     const surfaces = scenery?.then((vale) => prepareAhead(renderer, overworld.scene, overworld.camera, vale, 60000)) ?? null;
-    await runDialogue(npc.name, out ? [...npc.dialogueBefore, 'The Jade Crest! Hear that? She whistled. All aboard for Tickerby, and mind your head in the tunnel.'] : [...npc.dialogueBefore, 'All aboard! Four minutes, more or less.']);
+    if (!(await propose(npc, out ? [...npc.dialogueBefore, 'The Jade Crest! Hear that? She whistled. All aboard for Tickerby, and mind your head in the tunnel.'] : [...npc.dialogueBefore, 'All aboard! Four minutes, more or less.'], runDialogue, "Let's go!", LATER))) return;
     await sailTo(out ? VALE_ARRIVAL : HALT_LANDING, scenery, surfaces, out ? '~ through the mountain with Old Punctual ~' : '~ riding home with Old Punctual ~');
   }
 

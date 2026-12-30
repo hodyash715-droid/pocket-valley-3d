@@ -346,6 +346,68 @@ export const TALKS: Record<string, readonly TalkTopic[]> = {
     { ask: "Why do you speak so slowly?", answer: "...... Do I?" },
     { ask: "What do trees think about?", answer: "About water. About light. And now and then, about a bird that did not come back this spring." },
   ],
+  "driver-dot": [
+    { ask: "How fast does she go?", answer: "As fast as she likes. On Sundays, a little slower. She enjoys the view." },
+    { ask: "Why is she called Old Punctual?", answer: "Because she is old. The other half we do not discuss in front of her." },
+  ],
+  "driver-dot-tickerby": [
+    { ask: "Are you never late?", answer: "Never. If we arrive later, they move the clock. There are ten thousand of them, one will always agree with us." },
+  ],
+  "clockmaker-anselm": [
+    { ask: "How do you repair a clock?", answer: "First you listen. Most of them are not broken. They are only tired of being looked at." },
+    { ask: "Which clock do you like best?", answer: "The one in the kitchen. It has been wrong for fifty years, and dinner was never late." },
+  ],
+  "baker-rosa": [
+    { ask: "What does the oven sing?", answer: "Old songs, mostly. When the rolls burn, something sad." },
+    { ask: "May I taste one?", answer: "Take two. One for you, and one for whoever is looking out of your bag." },
+  ],
+  "lamplighter-otto": [
+    { ask: "Do you ever forget a lamp?", answer: "Once. A cat sat under it all night and waited. I have never forgotten one since." },
+    { ask: "Is it a lonely job?", answer: "No. Every window I pass says good evening. Some of them mean it." },
+  ],
+  "station-master-finn": [
+    { ask: "When does the train really leave?", answer: "In four minutes! I have just told you. Do you want to miss it?" },
+    { ask: "May I blow the whistle?", answer: "Nobody may blow the whistle. ...One very small toot. Quickly, before Dot looks!" },
+  ],
+  "window-washer-bo": [
+    { ask: "Is it high up there?", answer: "Only when you look down. So I look at my face in the glass. It is always surprised." },
+    { ask: "What do you see from the tower?", answer: "The whole valley, and all the places where I should have wiped again." },
+  ],
+  "vale-kid-tess": [
+    { ask: "Why is Felix always in a hurry?", answer: "He says that he is saving time. I asked him where he keeps it. He did not know!" },
+    { ask: "What do you want to be?", answer: "Eight! And after that, nine." },
+  ],
+  "felix-fields": [
+    { ask: "Why are you in such a hurry?", answer: "This question alone cost me two seconds. And the answer three more!" },
+  ],
+  "felix-foundry": [
+    { ask: "What do you do with the time you save?", answer: "I... put it aside. For later. You are asking very slow questions today." },
+  ],
+  "felix-hall": [
+    { ask: "Do you miss the stopwatch?", answer: "Less every minute. I think. I have no way to check!" },
+  ],
+  "cog-polisher-emil": [
+    { ask: "Which tooth is it today?", answer: "The forty-first. A very fine tooth. I am looking forward to the forty-second." },
+  ],
+  "mill-keeper-berta": [
+    { ask: "What do you grind?", answer: "Flour in the morning, coffee at noon. In the evening only the wind." },
+  ],
+  "scrap-collector-juri": [
+    { ask: "What is your best find?", answer: "A key. I have no idea what it opens. That is what makes it the best." },
+  ],
+  "stoker-hanne": [
+    { ask: "Who started the fire?", answer: "My great-grandmother. She only wanted to make tea." },
+  ],
+  "hammer-smith-boris": [
+    { ask: "Is it always this loud here?", answer: "A CLOUD? No, no! It is just the hammer!" },
+  ],
+  "bell-ringer-cleo": [
+    { ask: "Is the bell not very loud?", answer: "The bell is not the loud part. The loud part is the silence afterwards." },
+  ],
+  "warden-horatia": [
+    { ask: "What time is it?", answer: "Now. It is always now. That is the first thing that I teach." },
+    { ask: "What do you do when a clock stops?", answer: "I thank it. Then I wind it up again. Everybody may rest for a moment." },
+  ],
 };
 
 /** Moments in a battle at which a trainer says something. */
@@ -411,6 +473,17 @@ export const BATTLE_LINES: Record<string, Partial<Record<BattleMoment, readonly 
     start: ["Slowly, now. We have time."],
     hurt: ["A leaf fell. The tree still stands."],
     last: ["The roots, now."],
+  },
+  horatia: {
+    start: ["The hour has struck."],
+    hurt: ["A good stroke. Right on the beat."],
+    last: ["One minute to twelve."],
+  },
+  felix: {
+    start: ["Quick, quick, quick!"],
+    hurt: ["That was not on the timetable!"],
+    last: ["My last one, and no time to lose!"],
+    proud: ["Two seconds faster than planned!"],
   },
   zuri: {
     start: ["Try to keep up!"],
