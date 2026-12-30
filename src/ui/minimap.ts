@@ -4,6 +4,7 @@ import { hexNumToCss } from './helpers';
 import { DESERT, isInDesert } from '../data/desert';
 import { GROTTO_POOL, ISLES, ISLES_DECKS, isInIsles } from '../data/isles';
 import { JUNGLE, JUNGLE_BRIDGES, JUNGLE_LAND, JUNGLE_RAVINES, isInJungle } from '../data/jungle';
+import { ARMILLARY, CLOCK_TOWER, isInVale, RAILS_Z, VALE, VALE_BRIDGES, VALE_CANAL, VALE_LAND } from '../data/clockwork';
 import { objective } from '../systems/fieldGuide';
 
 const ZONE_FILLS: Record<ZoneId, string> = {
@@ -36,6 +37,10 @@ const ZONE_FILLS: Record<ZoneId, string> = {
   'emerald-tangle': '#5fa352',
   'root-court': '#a9a68c',
   'heartwood-hall': '#93a083',
+  'tickerby': '#dcc9a2',
+  'cogwheel-fields': '#dcb95c',
+  'old-foundry': '#a3938b',
+  'hall-of-hours': '#8f93b0',
 };
 
 export interface MinimapRenderer {
@@ -55,7 +60,9 @@ export function createMinimapRenderer(canvas: HTMLCanvasElement): MinimapRendere
   const DESERT_BOUNDS = { minX: DESERT.x - 50, maxX: DESERT.x + 56, minZ: -68, maxZ: 52 };
   const ISLES_BOUNDS = { minX: ISLES.x - 52, maxX: ISLES.x + 54, minZ: -98, maxZ: 60 };
   const JUNGLE_BOUNDS = { minX: JUNGLE.x - 58, maxX: JUNGLE.x + 54, minZ: JUNGLE.z - 100, maxZ: JUNGLE.z + 62 };
+  const VALE_BOUNDS = { minX: VALE.x - 56, maxX: VALE.x + 56, minZ: VALE.z - 118, maxZ: VALE.z + 62 };
   let onIsland = false;
+  let inVale = false;
   let inJungle = false;
   let onIsles = false;
   let inDesert = false;
@@ -96,7 +103,7 @@ export function createMinimapRenderer(canvas: HTMLCanvasElement): MinimapRendere
     sctx.scale(dpr, dpr);
 
     // Backdrop border woods
-    sctx.fillStyle = inDesert ? '#a9683f' : onIsles ? '#2f9fb4' : inJungle ? '#2f6b3c' : '#477a48';
+    sctx.fillStyle = inDesert ? '#a9683f' : onIsles ? '#2f9fb4' : inJungle ? '#2f6b3c' : inVale ? '#a08a42' : '#477a48';
     sctx.fillRect(0, 0, w, h);
 
     // 1. Zones
@@ -151,6 +158,35 @@ export function createMinimapRenderer(canvas: HTMLCanvasElement): MinimapRendere
       sctx.fillRect(toX(JUNGLE.x), toY(JUNGLE.z - 4) - n / 2, 36 * cachedScale, n);
       sctx.fillStyle = '#b98a52';
       for (const p of JUNGLE_BRIDGES) sctx.fillRect(toX(p.x - p.w / 2), toY(p.z - p.d / 2), Math.max(2, p.w * cachedScale), Math.max(2, p.d * cachedScale));
+    } else if (inVale) {
+      // meadows all over; what can be walked on in the colour of its region, then canal, rails, bridges and the tower
+      sctx.fillStyle = '#a08a42';
+      sctx.fillRect(0, 0, w, h);
+      for (const [name, p] of Object.entries(VALE_LAND)) {
+        sctx.fillStyle = ZONE_FILLS[name === 'hall' || name === 'gate' ? 'hall-of-hours' : name === 'foundry' || name === 'neck' ? 'old-foundry' : name === 'square' || name === 'platform' ? 'tickerby' : 'cogwheel-fields'];
+        sctx.fillRect(toX(p.minX), toY(p.minZ), (p.maxX - p.minX) * cachedScale, (p.maxZ - p.minZ) * cachedScale);
+      }
+      sctx.strokeStyle = '#48a4c8';
+      sctx.lineJoin = 'round';
+      sctx.lineWidth = Math.max(2, VALE_CANAL.half * 1.8 * cachedScale);
+      sctx.beginPath();
+      VALE_CANAL.line.forEach(([x, z], i) => (i ? sctx.lineTo(toX(x), toY(z)) : sctx.moveTo(toX(x), toY(z))));
+      sctx.stroke();
+      sctx.strokeStyle = '#4a4038';
+      sctx.lineWidth = Math.max(1.5, 1.6 * cachedScale);
+      sctx.beginPath();
+      sctx.moveTo(0, toY(RAILS_Z));
+      sctx.lineTo(w, toY(RAILS_Z));
+      sctx.stroke();
+      sctx.fillStyle = '#f0dfb6';
+      const n = trailW * 0.7;
+      sctx.fillRect(toX(VALE.x) - n / 2, toY(VALE.z - 91), n, (50 + 91) * cachedScale);
+      sctx.fillRect(toX(VALE.x - 43), toY(VALE.z - 10.4) - n / 2, 43 * cachedScale, n);
+      sctx.fillRect(toX(VALE.x), toY(VALE.z - 6) - n / 2, 43 * cachedScale, n);
+      sctx.fillStyle = '#b98a52';
+      for (const p of VALE_BRIDGES) sctx.fillRect(toX(p.x - p.w / 2), toY(p.z - p.d / 2), Math.max(2, p.w * cachedScale), Math.max(2, p.d * cachedScale));
+      sctx.fillStyle = '#c8892e';
+      for (const [x, z, r] of [[ARMILLARY.x, ARMILLARY.z, ARMILLARY.r], [CLOCK_TOWER.x, CLOCK_TOWER.z, CLOCK_TOWER.half]]) { sctx.beginPath(); sctx.arc(toX(x), toY(z), Math.max(2, r * cachedScale), 0, Math.PI * 2); sctx.fill(); }
     } else if (onIsland) {
       sctx.fillStyle = '#2f6f9a';
       sctx.fillRect(0, 0, w, toY(368));
@@ -271,13 +307,14 @@ export function createMinimapRenderer(canvas: HTMLCanvasElement): MinimapRendere
       state: GameState | null
     ) {
       if (!ctx || !staticCanvas) return;
-      const island = playerZ > 300, desert = isInDesert(playerX), isles = isInIsles(playerX), jungle = isInJungle(playerZ);
-      if (island !== onIsland || desert !== inDesert || isles !== onIsles || jungle !== inJungle) {
+      const island = playerZ > 300, desert = isInDesert(playerX), isles = isInIsles(playerX), jungle = isInJungle(playerZ), vale = isInVale(playerZ);
+      if (island !== onIsland || desert !== inDesert || isles !== onIsles || jungle !== inJungle || vale !== inVale) {
         onIsland = island;
         inDesert = desert;
         onIsles = isles;
         inJungle = jungle;
-        bounds = desert ? DESERT_BOUNDS : isles ? ISLES_BOUNDS : jungle ? JUNGLE_BOUNDS : island ? ISLAND_BOUNDS : WORLD_LAYOUT.worldBounds;
+        inVale = vale;
+        bounds = desert ? DESERT_BOUNDS : isles ? ISLES_BOUNDS : jungle ? JUNGLE_BOUNDS : vale ? VALE_BOUNDS : island ? ISLAND_BOUNDS : WORLD_LAYOUT.worldBounds;
         worldW = bounds.maxX - bounds.minX;
         worldD = bounds.maxZ - bounds.minZ;
         lastW = 0; // rebuild the static layer for the other map

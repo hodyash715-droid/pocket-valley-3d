@@ -195,8 +195,8 @@ export function giant(b: TownBuilder, r: number, high: number, crown = true): vo
 const smoothUp = (y: number, a: number, c: number): number => { const t = Math.min(1, Math.max(0, (y - a) / (c - a))); return t * t * (3 - 2 * t); };
 
 /** A lump of leaves: phones see it as a round green cloud, computers as a cloud with leaves on it. */
-export function leafBall(b: TownBuilder, at: THREE.Vector3, r: number, flat = 0.62, hue = -1): void {
-  const c = hue < 0 ? green(b, 1.1) : LEAVES[hue], ph = b.rnd() * 9, n = b.fine ? 14 : 9, m = b.fine ? 8 : 5, dark: Tone = [c[0] * (b.fine ? 0.7 : 2.4), c[1] * (b.fine ? 0.7 : 2.2), c[2] * (b.fine ? 0.7 : 2.0)];
+export function leafBall(b: TownBuilder, at: THREE.Vector3, r: number, flat = 0.62, hue = -1, own?: Tone): void {
+  const c = own ?? (hue < 0 ? green(b, 1.1) : LEAVES[hue]), ph = b.rnd() * 9, n = b.fine ? 14 : 9, m = b.fine ? 8 : 5, dark: Tone = [c[0] * (b.fine ? 0.7 : 2.4), c[1] * (b.fine ? 0.7 : 2.2), c[2] * (b.fine ? 0.7 : 2.0)];
   b.wear({ layer: PLAIN, tint: dark, rough: 0.95, weather: 0 });
   const p = (i: number, j: number): THREE.Vector3 => { const a = (i / n) * 6.2832, e = (j / m - 0.5) * 3.1416, q = r * (1 + 0.13 * Math.sin(a * 3 + ph) * Math.cos(e * 2 + ph) + 0.08 * Math.sin(a * 5 + e * 4 + ph)); return V(at.x + Math.sin(a) * Math.cos(e) * q, at.y + Math.sin(e) * q * flat, at.z + Math.cos(a) * Math.cos(e) * q); };
   b.skin(Array.from({ length: n + 1 }, (_, i) => Array.from({ length: m + 1 }, (_v, j) => p(i % n, j))), 0.2, 0.2);

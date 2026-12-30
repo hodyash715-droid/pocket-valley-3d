@@ -4,7 +4,9 @@ import { HALL, ROADS, inland } from './isle/land';
 import { DESERT, isInDesert } from '../data/desert';
 import { isInIsles, ISLES, ISLES_DECKS, isUnderground } from '../data/isles';
 import { islesInland } from './isles/land';
+import { FURNACE, isInVale, VALE } from '../data/clockwork';
 import { isInJungle, JUNGLE_FALLS } from '../data/jungle';
+import { canalAt, onBridge as onValeBridge, onRoad as onValeRoad, onStone } from './clockwork/land';
 import { onBridge, onHewn, onRoad, ravineAt } from './jungle/land';
 
 /**
@@ -85,6 +87,7 @@ export function groundAt(x: number, z: number): Ground {
   if (isInDesert(x)) return z < -28 && Math.abs(x - DESERT.x) < 18 ? 'stone' : Math.abs(x - DESERT.x) < 2 ? 'path' : 'grit';
   if (isInIsles(x)) return isUnderground(x, z) ? 'stone' : ISLES_DECKS.some((b) => inBox(x, z, [b.x, b.z, b.w / 2, b.d / 2])) ? 'wood' : 'grit';
   if (isInJungle(z)) return onBridge(x, z) ? 'wood' : onHewn(x, z) ? 'stone' : onRoad(x, z) ? 'path' : 'grass';
+  if (isInVale(z)) return onValeBridge(x, z) ? (Math.abs(x) > 5 ? 'wood' : 'stone') : onStone(x, z) || onValeRoad(x, z) ? 'stone' : 'grass';
   if (z > 300) return ROADS.some(([bx, bz, w, d]) => inBox(x, z, [bx, bz, w - 0.9, d - 0.9])) ? 'grit' : 'snow';
   if (inBox(x, z, ASH)) return 'grit';
   // the sandy shore round the mill's lake crunches like a path
@@ -116,6 +119,10 @@ const VOICES: Partial<Record<ZoneId, Partial<Voices>>> = {
   'emerald-tangle': { birds: 0.25, wood: 1, crickets: 1, frogs: 0.9, owls: 0.9 },
   'root-court': { birds: 0.2, wood: 0.7, crickets: 0.8, frogs: 0.45, owls: 0.8 },
   'heartwood-hall': { wood: 0.4, crickets: 0.5, owls: 0.5 },
+  tickerby: { birds: 0.6, wood: 0.1, crickets: 0.45, owls: 0.35 },
+  'cogwheel-fields': { birds: 1, wood: 0.15, crickets: 1, frogs: 0.2, owls: 0.5 },
+  'old-foundry': { birds: 0.2, crickets: 0.5, owls: 0.3 },
+  'hall-of-hours': { birds: 0.15, crickets: 0.25, owls: 0.4 },
   'stormspire-hall': { frogs: 0.3, crickets: 0.15 },
 };
 
@@ -146,6 +153,14 @@ export function soundsAt(x: number, z: number): Soundscape {
     lake.away = Math.min(river, falls);
     lake.x = falls < river ? fx : x + (x > 0 ? 3 : -3);
     lake.z = falls < river ? fz : z + (Math.abs(z + 474) < Math.abs(z + 528) ? (z < -474 ? 6 : -6) : z < -528 ? 6 : -6);
+  } else if (isInVale(z)) {
+    // the canal with its mill, and the furnace that nobody ever put out
+    lake.away = Math.max(0, canalAt(x, z)) * 1.6 + 5;
+    lake.x = x - 2;
+    lake.z = VALE.z + 4.2;
+    fire.away = Math.max(0, Math.hypot(x - FURNACE.x + 5, z - FURNACE.z) - 1);
+    fire.x = FURNACE.x - 5;
+    fire.z = FURNACE.z;
   } else if (isle) {
     // the surf is all round: it comes from where the coast is nearest
     const far = Math.hypot(x, z - 410) || 1;

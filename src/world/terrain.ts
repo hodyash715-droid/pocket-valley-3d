@@ -7,6 +7,8 @@ import { ISLES_WALKABLE, isInIsles } from '../data/isles';
 import { caveRoof, islesHeight } from './isles/land';
 import { FOREST_ARCH, isInJungle, JUNGLE_ARCH, JUNGLE_WALKABLE } from '../data/jungle';
 import { jungleHeight } from './jungle/land';
+import { BOILER, CLOCK_TOWER, FURNACE, HALT, HAMMER, isInVale, TRAIN, VALE, VALE_HOUSES, VALE_WALKABLE, WINDMILLS } from '../data/clockwork';
+import { valeHeight } from './clockwork/land';
 import type { BuildingKind, LedgeDefinition, Rect2D, Vec2 } from '../types/game';
 
 export interface CircleCollider {
@@ -95,6 +97,7 @@ const WALKABLE_RECTS: readonly { minX: number; maxX: number; minZ: number; maxZ:
   ...ISLES_WALKABLE,
   // The Emerald Deep (far south, reached only along the root path)
   ...JUNGLE_WALKABLE,
+  ...VALE_WALKABLE,
 ];
 
 /** The walkable land of Frostveil Isle, for the scenery that grows round it. */
@@ -389,6 +392,21 @@ const CAMERA_OBSTACLE_BOXES: readonly Box3Bounds[] = [
   // the two arches of roots at the ends of the old path (the one in the forest stands further out in the simple picture)
   { minX: FOREST_ARCH.x - 8, maxX: FOREST_ARCH.x + 2.5, minY: -0.5, maxY: 4.6, minZ: FOREST_ARCH.z - 3, maxZ: FOREST_ARCH.z + 3 },
   { minX: JUNGLE_ARCH.x - 3, maxX: JUNGLE_ARCH.x + 3, minY: -0.5, maxY: 4.6, minZ: JUNGLE_ARCH.z - 0.5, maxZ: JUNGLE_ARCH.z + 8 },
+  // the little railway's tunnel beside Meadow Trail
+  { minX: HALT.x - 4.2, maxX: HALT.x + 10, minY: -0.5, maxY: 7.0, minZ: HALT.z - 6.5, maxZ: HALT.z + 6.5 },
+  // the Winding Vale: houses, the train, the works on both sides of the foundry, the walls of the hall and the tower
+  ...VALE_HOUSES.map((h) => ({ minX: h.x - h.w / 2 + 0.3, maxX: h.x + h.w / 2 - 0.3, minY: -0.5, maxY: h.kind === 'station' ? 4.2 : 6.5, minZ: h.z - h.d / 2 + 0.3, maxZ: h.z + h.d / 2 - 0.3 })),
+  ...([[TRAIN, TRAIN.h], [FURNACE, 7], [BOILER, BOILER.h], [HAMMER, HAMMER.h]] as const).map(([q, h]) => ({ minX: q.x - q.w / 2, maxX: q.x + q.w / 2, minY: -0.5, maxY: h, minZ: q.z - q.d / 2, maxZ: q.z + q.d / 2 })),
+  { minX: WINDMILLS[0][0] - 2.6, maxX: WINDMILLS[0][0] + 2.6, minY: -0.5, maxY: 9, minZ: WINDMILLS[0][1] - 2.6, maxZ: WINDMILLS[0][1] + 2.6 },
+  ...[-1, 1].flatMap((s) => [
+    { minX: VALE.x + (s < 0 ? -39 : 21.9), maxX: VALE.x + (s < 0 ? -21.9 : 39), minY: -0.5, maxY: 9, minZ: VALE.z - 59, maxZ: VALE.z - 32 },
+    { minX: VALE.x + (s < 0 ? -21.6 : 4.5), maxX: VALE.x + (s < 0 ? -4.5 : 21.6), minY: -0.5, maxY: 1.9, minZ: VALE.z - 31.4, maxZ: VALE.z - 31.0 },
+    { minX: VALE.x + (s < 0 ? -21.6 : 4.5), maxX: VALE.x + (s < 0 ? -4.5 : 21.6), minY: -0.5, maxY: 2.6, minZ: VALE.z - 59.8, maxZ: VALE.z - 59.3 },
+    { minX: VALE.x + (s < 0 ? -16.6 : 15.3), maxX: VALE.x + (s < 0 ? -15.3 : 16.6), minY: -0.5, maxY: 7, minZ: VALE.z - 96.5, maxZ: VALE.z - 65 },
+    { minX: VALE.x + (s < 0 ? -16.6 : 4.3), maxX: VALE.x + (s < 0 ? -4.3 : 16.6), minY: -0.5, maxY: 7, minZ: VALE.z - 66, maxZ: VALE.z - 65 },
+    { minX: VALE.x + (s < 0 ? -16.6 : 4.5), maxX: VALE.x + (s < 0 ? -4.5 : 16.6), minY: -0.5, maxY: 7, minZ: VALE.z - 97, maxZ: VALE.z - 95.3 },
+  ]),
+  { minX: CLOCK_TOWER.x - 7.4, maxX: CLOCK_TOWER.x + 7.4, minY: -0.5, maxY: 50, minZ: CLOCK_TOWER.z - 7.4, maxZ: CLOCK_TOWER.z + 6.0 },
   // Stonecrest Hall rocky canyon cliff walls
   { minX: -24, maxX: -15.4, minY: 0, maxY: 11, minZ: -106, maxZ: -67.5 },
   { minX: 15.4, maxX: 24, minY: 0, maxY: 11, minZ: -106, maxZ: -67.5 },
@@ -489,16 +507,17 @@ export function clampCameraPosition(
         bestT = hitT;
       }
     }
-    // Desert, isles and jungle: dunes, canyon, cave and temple walls have no boxes, so the line of sight is walked along their real shape
+    // Desert, isles, jungle and vale: dunes, canyon, cave and temple walls have no boxes, so the line of sight is walked along their real shape
     const isles = isInIsles(originX);
     const jungle = isInJungle(originZ);
-    if (isles || jungle || isInDesert(originX)) {
+    const vale = isInVale(originZ);
+    if (isles || jungle || vale || isInDesert(originX)) {
       const steps = Math.ceil(fullLen / 0.45);
       for (let i = 2; i <= steps; i++) {
         const t = i / steps;
         if (t >= bestT) break;
         const px = originX + dx * t, py = originY + dy * t, pz = originZ + dz * t;
-        if ((isles ? islesHeight(px, pz) : jungle ? jungleHeight(px, pz) : desertHeight(px, pz)) + 0.35 > py || (isles && caveRoof(px, pz) - 0.5 < py)) {
+        if ((isles ? islesHeight(px, pz) : jungle ? jungleHeight(px, pz) : vale ? valeHeight(px, pz) : desertHeight(px, pz)) + 0.35 > py || (isles && caveRoof(px, pz) - 0.5 < py)) {
           bestT = t;
           break;
         }

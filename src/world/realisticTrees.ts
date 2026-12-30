@@ -326,7 +326,7 @@ function shadowMaterial(shared: Shared, span: THREE.IUniform<THREE.Vector3>, sha
 // The trees of the world
 // ---------------------------------------------------------------------------------------------
 
-export interface TreeSpot { x: number; y: number; z: number; scale: number; turn: number; woods: boolean; /** Left out: whatever grows in this part of the wood. */ kind?: Bark }
+export interface TreeSpot { x: number; y: number; z: number; scale: number; turn: number; woods: boolean; /** Left out: whatever grows in this part of the wood. */ kind?: Bark; /** Autumn: what its green is multiplied with. */ tint?: readonly [number, number, number] }
 
 export interface RealisticTrees {
   group: THREE.Group;
@@ -417,6 +417,7 @@ export function createRealisticTrees(spots: TreeSpot[], snow = false): Realistic
     colours[i * 3] = v * (1 + warm);
     colours[i * 3 + 1] = v;
     colours[i * 3 + 2] = v * (1 - warm * 0.6);
+    if (s.tint) for (let k = 0; k < 3; k++) colours[i * 3 + k] *= s.tint[k];
   });
 
   interface Batch { mesh: THREE.InstancedMesh; outline: THREE.InstancedMesh; extra: THREE.InstancedMesh | null; level: 0 | 1 | 2; shape: number }

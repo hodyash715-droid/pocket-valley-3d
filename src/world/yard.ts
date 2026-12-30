@@ -28,6 +28,8 @@ export function plainHard(): THREE.MeshStandardMaterial {
           vPaint = aTint.rgb * (layer >= 0 ? tones[layer] : vec3(1.0));
           vShine = vec3(0.0);
           if (layer == -2) { vPaint = vec3(0.05, 0.06, 0.07); vShine = vec3(1.0, 0.55, 0.18) * aTint.r * (0.03 + 0.97 * uTownGlow); }
+          if (layer == -4) vShine = aTint.rgb * 1.6;
+          if (layer == -5) vShine = aTint.rgb * vec3(1.0, 0.76, 0.46) * aMat.w / 250.0 * 1.15 * uTownGlow;
           if (layer == -3) vShine = mix(aTint.rgb * 0.3, vec3(1.0, 0.62, 0.26) * 2.2, uTownGlow);
           vPaint *= mix(0.72, 1.0, clamp(aTint.a * 0.8 + 0.2, 0.0, 1.0));
         }`);
@@ -36,7 +38,7 @@ export function plainHard(): THREE.MeshStandardMaterial {
       .replace('#include <map_fragment>', 'diffuseColor.rgb = vPaint;')
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vShine;');
   };
-  mat.customProgramCacheKey = () => 'pv-desert-plain-1';
+  mat.customProgramCacheKey = () => 'pv-desert-plain-2';
   return mat;
 }
 
@@ -56,7 +58,7 @@ export function plainSoft(): THREE.MeshStandardMaterial {
 
 const NEAR: Record<QualityLevel, number> = { ultra: 60, high: 40, medium: 26, low: 14 };
 
-interface Site { near: THREE.Mesh[]; far: THREE.Mesh[]; at: THREE.Vector3; reach: number; end: number }
+interface Site { near: THREE.Mesh[]; far: THREE.Mesh[]; at: THREE.Vector3; reach: number; end: number; whole?: THREE.Object3D }
 
 /** Raises things with the town's tools and swaps the detailed version for the simple one with distance. */
 export class Yard {
@@ -73,8 +75,8 @@ export class Yard {
 
   constructor(private readonly name: string) {}
 
-  /** Several things in one site; `end` = metres at which it is no longer drawn. */
-  raise(list: readonly { x: number; y?: number; z: number; turn?: number; fn: (b: TownBuilder) => void }[], end = 1e9): void {
+  /** Several things in one site; `end` = metres at which it is no longer drawn; `simple` = never looked at closely. */
+  raise(list: readonly { x: number; y?: number; z: number; turn?: number; fn: (b: TownBuilder) => void }[], end = 1e9, detail: 'both' | 'simple' = 'both'): void {
     if (!list.length) return;
     const s = this.seed++;
     const make = (fine: boolean): [THREE.Mesh[], TownBuilder] => {
@@ -91,7 +93,7 @@ export class Yard {
       return [out, b];
     };
     const [far, simple] = make(false);
-    const [near, b] = this.fine ? make(true) : [far, simple];
+    const [near, b] = this.fine && detail === 'both' ? make(true) : [far, simple];
     this.lights.push(...b.lights);
     for (const { at, before, lit } of b.panes) {
       const fx = before.x - at.x, fz = before.z - at.z, long = Math.hypot(fx, fz) || 1;
@@ -103,9 +105,38 @@ export class Yard {
     this.sites.push({ near, far, at: ball.center, reach: ball.radius, end });
   }
 
+  /**
+   * Something that moves: made round its own origin, hung up at x, y, z, turned by the caller through the object that
+   * comes back (call `updateMatrix` on it; it is not worth it while the object is out of sight).
+   */
+  loose(x: number, y: number, z: number, fn: (b: TownBuilder) => void, end = 1e9): THREE.Object3D {
+    const s = this.seed++, whole = new THREE.Group();
+    const make = (fine: boolean): THREE.Mesh[] => {
+      const b = new TownBuilder(fine, craftSeed(s * 7 + 3), -y);
+      fn(b);
+      return ([[b.solid(), this.hard], [b.soft(), this.soft]] as const).flatMap(([geo, mat]) => {
+        if (!geo) return [];
+        const m = new THREE.Mesh(geo, mat);
+        m.name = this.name;
+        m.castShadow = m.receiveShadow = true;
+        whole.add(m);
+        return [m];
+      });
+    };
+    const far = make(false), near = this.fine ? make(true) : far;
+    if (near !== far) for (const m of near) m.visible = false;
+    whole.position.set(x, y, z);
+    whole.matrixAutoUpdate = false;
+    whole.updateMatrix();
+    this.group.add(whole);
+    this.sites.push({ near, far, at: new THREE.Vector3(x, y, z), reach: far.reduce((r, m) => Math.max(r, m.geometry.boundingSphere!.radius), 0), end, whole });
+    return whole;
+  }
+
   look(eye: THREE.Vector3): void {
     for (const s of this.sites) {
       const away = Math.max(0, eye.distanceTo(s.at) - s.reach), close = away < this.near, seen = away < s.end;
+      if (s.whole) s.whole.visible = seen;
       for (const m of s.far) m.visible = seen && (!close || s.near === s.far);
       if (s.near !== s.far) for (const m of s.near) m.visible = seen && close;
     }

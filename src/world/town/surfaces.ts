@@ -18,7 +18,7 @@ const LAYERS = ['castle', 'field', 'plaster', 'clay', 'slate', 'oak', 'boards', 
 /** Photo layers. */
 export const CASTLE = 0, FIELD = 1, PLASTER = 2, CLAY = 3, SLATE = 4, OAK = 5, BOARDS = 6, CLIFF = 7;
 /** Surfaces without a photo: painted or metal, window glass, a lamp's flame, embers that always glow. */
-export const PLAIN = -1, GLASS = -2, FLAME = -3, EMBER = -4;
+export const PLAIN = -1, GLASS = -2, FLAME = -3, EMBER = -4, /** Milky glass, like the face of a clock: its own colour by day, lit from behind at night. */ OPAL = -5;
 
 /** Night and time, shared by everything here. */
 export const townLight = { glow: { value: 0 }, time: { value: 0 } };
@@ -168,9 +168,9 @@ export function createTownMaterial(): THREE.MeshStandardMaterial {
             townDat.xy = vec2(0.5) + (vec2(groundNoise(vAt.xy * 7.0 + vAt.z * 7.0), groundNoise(vAt.zy * 7.0 + 9.0 + vAt.x * 7.0)) - 0.5) * 0.09;
             townRough = 0.09;
           } else {
-            bool ember = layer < -3.5;
+            bool ember = layer < -3.5, opal = layer < -4.5;
             float beat = 0.90 + 0.10 * sin(uTownTime * 7.0 + vAt.x * 3.0) * sin(uTownTime * 4.3 + vAt.z);
-            townGlowNow = (ember ? vTint.rgb * 2.2 * (0.4 + 0.9 * small) : mix(vTint.rgb * 0.35, vec3(1.0, 0.35, 0.065) * 1.9, uTownGlow)) * beat;
+            townGlowNow = opal ? vTint.rgb * vec3(1.0, 0.70, 0.36) * vMat.w * 1.15 * uTownGlow : (ember ? vTint.rgb * 2.2 * (0.4 + 0.9 * small) : mix(vTint.rgb * 0.35, vec3(1.0, 0.35, 0.065) * 1.9, uTownGlow)) * beat;
             townRough = 0.4;
           }
           diffuseColor.rgb = c;
