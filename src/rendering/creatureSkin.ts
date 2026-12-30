@@ -67,6 +67,8 @@ export interface CreatureSkin {
   /** How deep the folds of the hide are (1 = a toad's). */
   fold: number;
   scaled: boolean;
+  /** Has parts of bare metal and painted tin. */
+  metal?: boolean;
   coated: boolean;
   /** Eyelids open above and below (radians round the ball), gaze to the side and up. */
   eyeLive: Float32Array;
@@ -150,6 +152,7 @@ uniform float uLsPlainRough;
 uniform float uLsScaled;
 uniform float uLsCoated;
 uniform float uLsFold;
+uniform float uLsMetal;
 uniform vec4 uLsEyeLive;
 uniform vec4 uLsEyeLook;
 uniform vec3 uLsIris;
@@ -160,6 +163,8 @@ float lsLid = 0.0;    // eyelid
 float lsTooth = 0.0;  // teeth, tusks and claws
 float lsCav = 1.0;    // 0 in the grooves of the hide, 1 on its ridges
 float lsGrip = 0.0;   // how much hide there is here at all
+float lsMetal = 0.0;  // bare metal: brass, copper, steel, iron
+float lsEnamel = 0.0; // painted tin
 float lsWool = 0.0;   // fur, feathers, velvet: what catches light with a soft bloom
 float sq(float x) { return x * x; }
 
@@ -255,6 +260,11 @@ vec3 lsFlat = normal;
   // ---- what is this spot made of?
   float soft = smoothstep(0.40, 0.47, rr) * (1.0 - smoothstep(0.575, 0.6, rr));
   float horn = smoothstep(0.34, 0.36, rr) * (1.0 - smoothstep(0.40, 0.47, rr));
+  if (uLsMetal > 0.5 && R <= 1e-4) {   // machines: the shine tells bare metal from paint, and neither has a hide
+    lsMetal = smoothstep(0.135, 0.15, rr) * (1.0 - smoothstep(0.32, 0.335, rr));
+    lsEnamel = smoothstep(0.335, 0.345, rr) * (1.0 - smoothstep(0.42, 0.44, rr));
+    horn *= 1.0 - lsEnamel;
+  }
   float hard = smoothstep(0.575, 0.6, rr) * (1.0 - smoothstep(0.67, 0.7, rr));
   float down_ = smoothstep(0.67, 0.7, rr) * (1.0 - smoothstep(0.855, 0.875, rr));
   float rock = smoothstep(0.855, 0.875, rr);
@@ -290,7 +300,7 @@ vec3 lsFlat = normal;
   if (R <= 1e-4) normal = normalize(mix(lsFlat, normal, keep));
   normal = lsPerturb(seen, normal, lift, faceDirection);
   // ---- colour: no animal is one flat paint. Broad patches, a darker back, freckles, deep grooves
-  float body = (1.0 - lsBall) * (1.0 - lsTooth) * smoothstep(0.34, 0.4, rr);
+  float body = (1.0 - lsBall) * (1.0 - lsTooth) * (1.0 - 0.75 * lsEnamel) * smoothstep(0.34, 0.4, rr);
   float broad = lsNoise(m * 3.1 + 3.1);
   float back = smoothstep(-0.35, 0.9, vLsRestN.y - vLsRestN.z * 0.35);
   float fleck = smoothstep(0.62, 0.78, lsNoise(m * 13.0) * 0.8 + broad * 0.2);
@@ -321,11 +331,15 @@ export const SKIN_MATERIAL = /* glsl */ `
   material.specularF90 *= mix(1.0, 0.35 + 0.65 * lsCav, lsGrip);
   material.specularColor *= mix(1.0, 0.35 + 0.65 * lsCav, lsGrip) * mix(1.0, 0.45, lsLid);
   material.specularF90 *= mix(1.0, 0.3, lsLid);
+  // metal has no colour under its skin: it colours what it mirrors, and handling leaves it a little uneven
+  material.diffuseColor *= 1.0 - 0.72 * lsMetal;
+  material.specularColor = mix(material.specularColor, min(diffuseColor.rgb * 1.25 + 0.04, 1.0), lsMetal);
+  material.roughness = mix(material.roughness, clamp(material.roughness + (lsNoise(vLsRest * uLsUnit * 7.0) - 0.4) * 0.28, 0.10, 0.6), lsMetal);
   #ifdef USE_CLEARCOAT
   // what is wet on a body follows its relief; the eye's own film is smooth and always there
   material.clearcoat = mix(max(min(material.clearcoat, mix(1.0, 0.5, lsGrip)) * mix(1.0, lsCav, lsGrip), max(dark * 0.3, lsTooth * 0.3) * (1.0 - lsGrip)), 1.0, lsBall);
-  material.clearcoat = mix(material.clearcoat, 0.05, lsLid);
-  material.clearcoatRoughness = mix(max(material.clearcoatRoughness, 0.24), 0.03, lsBall);
+  material.clearcoat = mix(max(material.clearcoat, lsEnamel * 0.85), 0.05, lsLid);
+  material.clearcoatRoughness = mix(mix(max(material.clearcoatRoughness, 0.24), 0.13, lsEnamel), 0.03, lsBall);
   clearcoatNormal = normalize(mix(normal, clearcoatNormal, lsBall));
   #endif
   #ifdef USE_SHEEN

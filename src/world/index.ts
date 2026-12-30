@@ -418,8 +418,9 @@ export function createOverworld(
     if (inVale) fog.color.lerp(goldAir, 0.30 * a.daylight);
     if (cave > 0) fog.color.lerp(caveAir, cave);
     // phones draw a shorter distance (see farCull), so their haze closes in a little sooner
-    fog.near = a.fogNear * (phoneView ? 0.9 : 1);
-    fog.far = a.fogFar * (phoneView ? 0.8 : 1);
+    // the vale is wide and its tower is to be seen from everywhere in it
+    fog.near = a.fogNear * (phoneView ? 0.9 : 1) * (inVale ? 1.35 : 1);
+    fog.far = a.fogFar * (phoneView ? 0.8 : 1) * (inVale ? 1.9 : 1);
     (scene.background as THREE.Color).copy(fog.color);
     scene.environmentIntensity = a.envIntensity * (REALISTIC ? 1.15 : 1) * (1 - 0.70 * cave);
     // the valley's air grows hazier with distance, with no hard wall; the isle keeps the plain fog

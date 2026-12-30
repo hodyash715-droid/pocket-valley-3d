@@ -118,9 +118,9 @@ const PLAIN_GROUND = /* glsl */ `
   float street = 1.0 - smoothstep(-0.25, 0.25, cwStreet(w) + (mid - 0.5) * 0.7);
   vec4 s = cwSetts(w * 0.62);
   float seen = 1.0 - smoothstep(0.05, 0.16, px);
-  vec3 pave = vec3(0.44, 0.40, 0.355) * (0.88 + 0.12 * broad + 0.20 * (cwHash(s.zw) - 0.5) * seen);
+  vec3 pave = vec3(0.52, 0.425, 0.315) * (0.88 + 0.12 * broad + 0.20 * (cwHash(s.zw) - 0.5) * seen);
   vec2 sq = cwSquare(w, aa);
-  pave = mix(pave, vec3(0.25, 0.235, 0.25), sq.x * 0.85);
+  pave = mix(pave, vec3(0.29, 0.245, 0.225), sq.x * 0.85);
   pave = mix(pave, vec3(0.74, 0.52, 0.20), sq.y);
   pave *= 1.0 - 0.30 * smoothstep(0.38, 0.49, max(abs(s.x - 0.5), abs(s.y - 0.5))) * seen;
   c = mix(c, pave, street);
@@ -163,10 +163,10 @@ void cwGround(inout vec3 albedo) {
   // ---- the meadow: turf that a long summer has turned to gold, greener in the hollows
   vec3 turf = texture(uPhoto, vec3(w * 0.43, 0.0)).rgb, turfDat = texture(uPhotoDat, vec3(w * 0.43, 0.0)).rgb, wide = texture(uPhoto, vec3(w * 0.061 + 0.3, 1.0)).rgb;
   float lum = dot(turf, vec3(0.30, 0.60, 0.10)) / 0.125, wl = dot(wide, vec3(0.33)) / 0.12;
-  float dry = smoothstep(0.24, 0.62, broad + (mid - 0.5) * 0.3);
-  vec3 straw = mix(vec3(0.130, 0.118, 0.026), vec3(0.265, 0.180, 0.050), dry) * mix(0.55 + 0.45 * lum, 0.85 + 0.15 * wl, far * 0.8);
+  float dry = smoothstep(0.36, 0.76, broad + (mid - 0.5) * 0.3);
+  vec3 straw = mix(vec3(0.098, 0.128, 0.028), vec3(0.300, 0.215, 0.050), dry) * mix(0.55 + 0.45 * lum, 0.85 + 0.15 * wl, far * 0.8);
   vec3 c = mix(straw, turf * vec3(0.95, 0.98, 0.60), (1.0 - dry) * 0.45);
-  c = mix(c, c * vec3(1.18, 0.86, 0.66), smoothstep(0.58, 0.80, cwNoise(w * 0.33 + 17.0)) * 0.6);
+  c = mix(c, c * vec3(1.14, 0.92, 0.72), smoothstep(0.58, 0.80, cwNoise(w * 0.33 + 17.0)) * 0.45);
   vec3 n = normalize(N + vec3(cwTilt(turfDat).x, 0.0, cwTilt(turfDat).y) * 0.55 * (1.0 - far));
   float rough = 0.95, ao = 1.0, shine = 0.0;
   // ---- bare earth along the edges of the ways
@@ -183,10 +183,10 @@ void cwGround(inout vec3 albedo) {
     vec4 s = cwSetts(w);
     vec2 e = abs(s.xy - 0.5);
     float near = 1.0 - smoothstep(0.012, 0.05, px), joint = smoothstep(0.36, 0.485, max(e.x, e.y));
-    vec3 sett = mix(vec3(0.175, 0.150, 0.125), vec3(0.270, 0.240, 0.205), cwHash(s.zw + 2.0)) * mix(1.0, dot(st, vec3(0.33)) / 0.155, 0.45);
+    vec3 sett = mix(vec3(0.200, 0.158, 0.112), vec3(0.310, 0.255, 0.190), cwHash(s.zw + 2.0)) * mix(1.0, dot(st, vec3(0.33)) / 0.155, 0.45);
     sett = mix(sett, vec3(0.215, 0.120, 0.082), step(0.86, cwHash(s.zw + 9.0)) * 0.7);
     vec2 sq = cwSquare(w, aa);
-    sett = mix(sett, vec3(0.052, 0.050, 0.060) * (0.8 + 0.5 * cwHash(s.zw + 4.0)), sq.x);
+    sett = mix(sett, vec3(0.066, 0.054, 0.046) * (0.8 + 0.5 * cwHash(s.zw + 4.0)), sq.x);
     sett = mix(sett, sett * (0.80 + 0.36 * broad), 1.0);
     sett = mix(sett, vec3(0.055, 0.047, 0.036), joint * 0.80 * near * (1.0 - sq.y));
     vec2 dome = (s.xy - 0.5) * smoothstep(0.10, 0.5, max(e.x, e.y)) * near;

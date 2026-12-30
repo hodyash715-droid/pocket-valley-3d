@@ -14,7 +14,7 @@ import { hideTiles, SKIN_COAT, SKIN_COAT_END, SKIN_COAT_LIGHT, SKIN_COAT_MATERIA
  * At night a soft cool fill keeps creatures and people readable without lifting the whole scene.
  */
 
-export type LivingFamily = 'skin' | 'fur' | 'wet' | 'plant' | 'velvet' | 'stone' | 'crystal' | 'bone';
+export type LivingFamily = 'skin' | 'fur' | 'wet' | 'plant' | 'velvet' | 'stone' | 'crystal' | 'bone' | 'metal';
 
 interface FamilySpec {
   rough: number;
@@ -40,22 +40,26 @@ const FAMILIES: Record<LivingFamily, FamilySpec> = {
   stone: { rough: 0.86, sheen: 0, sheenRough: 0.5, clearcoat: 0, clearcoatRough: 0.5, iridescence: 0, sss: [0, 0, 0], wrap: 0.1, trans: 0 },
   crystal: { rough: 0.2, sheen: 0, sheenRough: 0.5, clearcoat: 1.0, clearcoatRough: 0.04, iridescence: 0.45, sss: [0.6, 0.85, 1.0], wrap: 0.4, trans: 0.6 },
   bone: { rough: 0.55, sheen: 0.1, sheenRough: 0.5, clearcoat: 0.2, clearcoatRough: 0.35, iridescence: 0, sss: [1.0, 0.85, 0.6], wrap: 0.35, trans: 0.2 },
+  metal: { rough: 0.36, sheen: 0, sheenRough: 0.5, clearcoat: 0.3, clearcoatRough: 0.2, iridescence: 0, sss: [0, 0, 0], wrap: 0.12, trans: 0 },
 };
 
 /** Models without a baked shine: the shine that tells the hide shader what the body is made of. */
-const PLAIN_ROUGH: Record<LivingFamily, number> = { skin: 0.5, fur: 0.8, wet: 0.5, plant: 0.45, velvet: 0.78, stone: 0.88, crystal: 0.14, bone: 0.62 };
+const PLAIN_ROUGH: Record<LivingFamily, number> = { skin: 0.5, fur: 0.8, wet: 0.5, plant: 0.45, velvet: 0.78, stone: 0.88, crystal: 0.14, bone: 0.62, metal: 0.36 };
 
 /** Night fill strength (0 by day), shared by every living material; set each frame from the light. */
 export const livingFillUniform = { value: 0 };
 /** Colour of that fill (moonlit sky). */
 export const livingFillColor = { value: new THREE.Color(0.5, 0.58, 0.8) };
 
-const FUR = ['yeti', 'alpaking', 'armabee', 'birb', 'pigeon', 'goleling', 'dunekit', 'duneflit', 'mira', 'toastail', 'blazoon', 'scorchimp', 'solarilla', 'helioking'];
+const FUR = ['yeti', 'alpaking', 'armabee', 'birb', 'pigeon', 'goleling', 'dunekit', 'duneflit', 'mira', 'toastail', 'blazoon', 'scorchimp', 'solarilla', 'helioking', 'tickoo', 'clockoo', 'pendulark', 'belfrook', 'chronarch'];
 const VELVET = ['mush', 'cap', 'spore', 'shroom', 'hexlet', 'dusthex'];
 const CRYSTAL = ['prism', 'diamon', 'shard', 'glaci', 'frost', 'hywirl'];
 const BONE = ['skull', 'ossarok'];
 const STONE = ['monolith', 'titanolith', 'spirelith', 'thornolith', 'totem', 'golem', 'avalanch'];
-const WET = ['fish', 'frog', 'squidle', 'glub', 'tadbit', 'mire', 'toxileap', 'venoleap', 'tidal', 'abyss', 'deluge', 'marsh', 'maelstr', 'pincrit', 'quartzclaw', 'geodermit', 'amethyrant', 'crystaloss', 'blinkjel', 'lampelle', 'medus', 'aurorei'];
+/** Living things with machinery on them: which of their paints is bare metal is told by its shine. */
+const MACHINE = /tincub|keybruin|grizzlock|ursprocket|ursamaton|ohmlet|coilusk|solenail|dynamollusk|galvanaut|chugling|boilhorn|railceros|steamoceros|colossteam|tickoo|clockoo|pendulark|belfrook|chronarch/;
+export const hasMachinery = (asset: string): boolean => MACHINE.test(asset);
+const WET = ['ohmlet', 'coilusk', 'solenail', 'dynamollusk', 'galvanaut', 'fish', 'frog', 'squidle', 'glub', 'tadbit', 'mire', 'toxileap', 'venoleap', 'tidal', 'abyss', 'deluge', 'marsh', 'maelstr', 'pincrit', 'quartzclaw', 'geodermit', 'amethyrant', 'crystaloss', 'blinkjel', 'lampelle', 'medus', 'aurorei'];
 
 /** Rock by type, but in the flesh: an elephant's hide. */
 const HIDE = ['trumpip', 'elefern', 'mossodon', 'templephant', 'monumoth'];
@@ -77,6 +81,8 @@ export function creatureFamily(asset: string, type: string): LivingFamily {
       return 'plant';
     case 'rock':
       return 'stone';
+    case 'metal':
+      return 'metal';
     case 'wind':
     case 'normal':
       return 'fur';
@@ -303,6 +309,7 @@ export function makeLivingMaterial(src: THREE.MeshStandardMaterial, opts: Living
       uLsPlainRough: { value: PLAIN_ROUGH[opts.family] },
       uLsScaled: { value: skin.scaled ? 1 : 0 },
       uLsFold: { value: skin.fold },
+      uLsMetal: { value: skin.metal ? 1 : 0 },
       uLsCoated: { value: skin.coated ? 1 : 0 },
       uLsEyeLive: { value: skin.eyeLive },
       uLsEyeLook: { value: skin.eyeLook },
@@ -336,6 +343,6 @@ export function makeLivingMaterial(src: THREE.MeshStandardMaterial, opts: Living
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${FRAG_FILL}`)
       .replace('#include <dithering_fragment>', `#include <dithering_fragment>\n${hair ? SKIN_COAT_END : ''}`);
   };
-  mat.customProgramCacheKey = () => `living-v4${skin ? (hair ? '-coat' : '-skin') : ''}`;
+  mat.customProgramCacheKey = () => `living-v5${skin ? (hair ? '-coat' : '-skin') : ''}`;
   return mat;
 }

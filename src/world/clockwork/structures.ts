@@ -205,7 +205,7 @@ export function bank(b: TownBuilder, w: number, d: number, h: number, gap: numbe
     const bump = 0.35 * Math.sin(x * 1.3 + ph) + 0.3 * Math.sin(v * 9 + x * 0.7 + ph * 2) + 0.16 * Math.sin(x * 3.1 + v * 14);
     return V(x + 0.4 * Math.sin(v * 7 + ph), Math.max(-0.3, h * k + bump * k * 0.8 - 0.2), -v * d + (j ? 0 : 0) + (j === 0 ? 0 : 0.35 * Math.sin(x * 1.7 + ph)));
   }));
-  b.wear({ layer: CLIFF, metres: 5.5, tint: [0.98, 0.92, 0.80], weather: 0.95 });
+  b.wear({ layer: CLIFF, metres: 5.5, tint: b.fine ? [0.98, 0.92, 0.80] : [0.62, 0.74, 0.34], weather: 0.95 });
   b.skin([...rows].reverse(), 1, 1);
   // the front, on both sides of the opening
   for (const s of [-1, 1]) { const list = rows.map((r) => r[0]).filter((p) => p.x * s > gap - 0.6), base = list.map((p) => V(p.x, -0.3, p.z + 0.25)); const strip = list.map((p, i) => [base[i], base[i].clone().lerp(p, 0.5).add(V(0, 0, 0.25)), p]); b.skin(strip, 1, 1); }
