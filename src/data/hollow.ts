@@ -200,7 +200,7 @@ const E = Math.PI / 2;
 export const HOLLOW_NPCS: NpcDefinition[] = [
   // ---- the bucket lift
   {
-    id: LIFT_OUT, name: 'Digger Dibble', role: 'villager', zone: 'starter-town', x: -16.6, z: 14.2, facing: E, folk: 'mole-digger',
+    id: LIFT_OUT, name: 'Digger Dibble', role: 'villager', zone: 'starter-town', x: -16.8, z: 10.0, facing: E, folk: 'mole-digger',
     shirtColor: 0xd8a03a, hairColor: 0x3a3230,
     dialogueBefore: ['Good day! Or is it night? I never know, up here. Sorry about the lawn. I was aiming for the lake.'],
   },

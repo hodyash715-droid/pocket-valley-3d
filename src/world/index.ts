@@ -429,7 +429,7 @@ export function createOverworld(
       // under the rock no sun arrives, only what the water and the crystals throw back
       sunLight.intensity *= 1 - 0.97 * cave;
       skyRimLight.intensity *= 1 - 0.7 * cave;
-      hemiLight.intensity += ((REALISTIC ? 0.62 : inHollow ? 1.0 : 0.72) - hemiLight.intensity) * cave;
+      hemiLight.intensity += ((REALISTIC ? (inHollow ? 0.88 : 0.62) : inHollow ? 1.0 : 0.72) - hemiLight.intensity) * cave;
       hemiLight.color.lerp(inHollow ? hollowSky : caveSky, cave);
       hemiLight.groundColor.lerp(inHollow ? hollowGround : caveGround, cave);
     }
