@@ -37,6 +37,11 @@ CC0 means the assets may be used, modified and redistributed freely, including c
   `tools/blender/evolve/hollow.py` and `tools/blender/evolve/moles.py`.
   The caves themselves (bucket lift, burrows, giant mushrooms, the black lake, the hall of the ring) are made by the game's own code in `src/world/hollow/`,
   with their data in `src/data/hollow.ts`.
+- **The twenty creatures of Merrymoor** (families of Stitchpup, Whinnikin, Boinglet and Tuxlet) and the **raccoons of the park**: bodies from the same "Ultimate Monsters" pack
+  (CC0), reshaped and dressed with patches, seams, buttons, rockers, carousel poles, springs, boxes, jesters' caps, tailcoats, top hats and wands, and the clothes, hats and tools of eleven trades, modelled in
+  `tools/blender/evolve/park.py` and `tools/blender/evolve/coons.py`.
+  The park itself (the mirror tent, the town, the carousel, the big wheel, the flying chairs, the teacups, the coaster, the stalls, the Big Top) is made by the game's own code in
+  `src/world/park/`, with its data in `src/data/park.ts`.
 - **The twenty creatures of Loftwhistle** (families of Crestling, Rimelet, Ermlet and Whispup) and the **goats of the castle**: bodies from the same "Ultimate Monsters" pack
   (CC0), reshaped and dressed with feathers, wings of ice, bells, helmets, shields, crowns, collars of cloud, tusks and thunderbolts, and the clothes, armour, hats and tools of eleven trades, modelled in
   `tools/blender/evolve/castles.py` and `tools/blender/evolve/goats.py`.

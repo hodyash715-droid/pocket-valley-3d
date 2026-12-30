@@ -23,9 +23,9 @@ export const MIRROR_OUT = 'usher-smudge';
 export const MIRROR_HOME = 'usher-smudge-stubtown';
 /** Where the crooked mirror lets the player out, in Stubtown and back in Mistfen Marsh. */
 export const PARK_ARRIVAL = { x: X, z: Z + 41.6, facing: Math.PI };
-export const MARSH_LANDING = { x: -29.6, z: -88.2, facing: -Math.PI / 2 };
+export const MARSH_LANDING = { x: -30.8, z: -95.2, facing: -Math.PI / 2 };
 /** The little striped tent with the mirror in it at the edge of the marsh (it looks west), and its other end in Stubtown. */
-export const MIRROR_TENT = { x: -26.4, z: -88.2, turn: -Math.PI / 2 };
+export const MIRROR_TENT = { x: -27.4, z: -95.2, turn: -Math.PI / 2 };
 export const MIRROR_BACK = { x: X, z: Z + 53.6 };
 
 type Box = { minX: number; maxX: number; minZ: number; maxZ: number };
@@ -219,7 +219,7 @@ const E = Math.PI / 2;
 export const PARK_NPCS: NpcDefinition[] = [
   // ---- the crooked mirror
   {
-    id: MIRROR_OUT, name: 'Usher Smudge', role: 'villager', zone: 'mistfen-marsh', x: -28.8, z: -85.6, facing: W, folk: 'coon-usher',
+    id: MIRROR_OUT, name: 'Usher Smudge', role: 'villager', zone: 'mistfen-marsh', x: -29.8, z: -92.8, facing: W, folk: 'coon-usher',
     shirtColor: 0xa82a34, hatColor: 0xa82a34, hairColor: 0x7a7670,
     dialogueBefore: ['Tickets, please! ...No ticket? Doesn\'t matter. I haven\'t seen one since I was a kit. I just like saying it.'],
   },
