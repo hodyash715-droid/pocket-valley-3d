@@ -105,8 +105,8 @@ function build(group: THREE.Group, phone: boolean): Built {
   yard.raise([{ x: READING_LAMP.x, z: READING_LAMP.z, fn: (b) => readingLamp(b, READING_LAMP.h) }], sky);
   yard.raise([{ x: TEA_MUG.x, z: TEA_MUG.z, turn: 0.5, fn: (b) => teaMug(b, TEA_MUG.r, TEA_MUG.h) }], far);
   one(-20.6, -103.0, 1.2, (b) => spectacles(b, 3.6), far, low);
-  // the lamp shines on the page and the chair, and the page throws a little of it back
-  yard.windows.push({ x: READING_LAMP.x - 8.2, y: READING_LAMP.h * 0.76, z: READING_LAMP.z + 6.6, light: [560, 372, 168], reach: 60 }, { x: ARMCHAIR.x, y: 9, z: ARMCHAIR.z + 5.6, light: [70, 48, 24], reach: 26 });
+  // the lamp shines on the page and the chair, and the page throws a little of it back (its light sits well below the shade, or the shade would blind)
+  yard.windows.push({ x: READING_LAMP.x - 8.2, y: 13, z: READING_LAMP.z + 6.6, light: [500, 332, 150], reach: 60 }, { x: ARMCHAIR.x, y: 9, z: ARMCHAIR.z + 5.6, light: [70, 48, 24], reach: 26 });
 
   // ---- lamps, signs
   for (let i = 0; i < LIBRARY_LAMPS.length; i += 2) yard.raise(LIBRARY_LAMPS.slice(i, i + 2).map(([x, z]) => ({ x, z, turn: x < X ? W : -W, fn: pencilLamp })), here);

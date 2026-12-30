@@ -327,7 +327,7 @@ export function maple(b: TownBuilder, x: number, y: number, z: number, s: number
 export function openBook(b: TownBuilder, w: number, d: number, drop: number): void {
   const c = OXBLOOD, y0 = -drop - 0.12;
   b.wear(leather(c, 1, 0.15)).box(0, y0 + 0.11, 0, w + 2.6, 0.22, d + 1.8); b.wear(GOLD); for (const sx of [-1, 1]) for (const sz of [-1, 1]) b.box(sx * (w / 2 + 0.9), y0 + 0.12, sz * (d / 2 + 0.5), 1.1, 0.27, 1.1);
-  const n = b.fine ? 13 : 4, lay = (drop - 0.10) / n;
+  const n = b.fine ? 13 : 4, lay = (drop - 0.17) / n; // the written sheet lies on top and dips 4 cm into the fold
   for (const s of [-1, 1]) for (let i = 0; i < n; i++) { const k = 0.82 + b.rnd() * 0.28, low = b.rnd() * 0.12 + (n - i) * 0.02; b.wear(paper(k, 0.04)).box(s * (w / 4 + 0.05), y0 + 0.22 + (i + 0.5) * lay, 0, w / 2 - low, lay * (b.fine ? 0.94 : 1), d - low * 0.6); }
   litter(b, -w / 2 - 1.1, -w / 2 - 0.1, -d / 2, d / 2, y0 + 0.22, 60, 0.32); litter(b, w / 2 + 0.1, w / 2 + 1.1, -d / 2, d / 2, y0 + 0.22, 60, 0.32); litter(b, -w / 2, w / 2, d / 2 + 0.05, d / 2 + 0.8, y0 + 0.22, 60, 0.32);
 }
