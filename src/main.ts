@@ -20,6 +20,7 @@ import { modelsAndVfx } from './models';
 import { creatureSamples, DETAIL_SAMPLE, whenCreatureDetail } from './models/creatures';
 import { createDynamicSkyEnvironment, createSunlitEnvironmentMap } from './rendering/environment';
 import { FullPace } from './rendering/fullPace';
+import { PhonePace } from './rendering/phonePace';
 import { PHONE_HIGH, PHONE_LIGHT, REALISTIC, choosePhoneLook, getQualityLevel, getQualitySettings, isQualityManual, lowerQualityLevel, onQualityChange, phoneLoad, rememberRatio, setDrawScale, setQualityLevel, settledRatio } from './rendering/quality';
 import { lensEvents } from './rendering/battleLens';
 import { installLeanLight } from './rendering/leanLight';
@@ -1417,7 +1418,8 @@ async function initGame(): Promise<void> {
   // phones pack far more pixels than their graphics chips enjoy filling: cap them lower
   const pixelCap = (): number => (PHONE_LIGHT ? 1.5 : REALISTIC ? getQualitySettings().maxPixelRatio : 2);
   let maxPixelRatio = Math.min(window.devicePixelRatio || 1, pixelCap());
-  let pixelRatio = REALISTIC ? Math.min(maxPixelRatio, settledRatio(getQualityLevel())) : maxPixelRatio;
+  const phonePace = new PhonePace();
+  let pixelRatio = PHONE_HIGH ? Math.min(maxPixelRatio, phonePace.size) : REALISTIC ? Math.min(maxPixelRatio, settledRatio(getQualityLevel())) : maxPixelRatio;
   let frameEma = 1 / 60;
   let slowFor = 0;
   let fastFor = 0;
@@ -1430,7 +1432,8 @@ async function initGame(): Promise<void> {
     postFx.resize(window.innerWidth, window.innerHeight, pixelRatio);
   };
   // Phones: when the frame rate sags the picture is lightened one step at a time, cheapest loss
-  // first: resolution down to 1x, then the glow pass, then real-time shadows, then resolution again.
+  // first: resolution down to 1.25x, then the glow pass, then real-time shadows, then resolution again.
+  // Never far: a phone's screen has three dots or more for each one drawn, and a small picture shows as blocks.
   // If two steps in a row buy nothing, the browser itself is holding the frame rate down (battery
   // saver caps it at 30) and giving up more picture would be pointless, so the ladder stops.
   let phoneStep = 0;
@@ -1442,8 +1445,8 @@ async function initGame(): Promise<void> {
     if (emaAtLastStep > 0) futileSteps = frameEma > emaAtLastStep * 0.93 ? futileSteps + 1 : 0;
     if (futileSteps >= 2) return false;
     emaAtLastStep = frameEma;
-    if (pixelRatio > 1.001) {
-      pixelRatio = Math.max(1, pixelRatio * 0.85);
+    if (pixelRatio > 1.251) {
+      pixelRatio = 1.25;
       applyPixelRatio();
     } else if (phoneStep === 0) {
       phoneStep = 1;
@@ -1452,8 +1455,8 @@ async function initGame(): Promise<void> {
     } else if (phoneStep === 1) {
       phoneStep = 2;
       overworld.setShadows(false);
-    } else if (pixelRatio > 0.7) {
-      pixelRatio = Math.max(0.7, pixelRatio * 0.85);
+    } else if (pixelRatio > 1.101 || (pixelRatio > 1.001 && frameEma > 1 / 22)) {
+      pixelRatio = pixelRatio > 1.101 ? 1.1 : 1;
       applyPixelRatio();
     } else {
       return false;
@@ -1468,6 +1471,18 @@ async function initGame(): Promise<void> {
       if (slowFor > 1.5) {
         slowFor = 0;
         phoneStepDown();
+      }
+      return;
+    }
+    if (PHONE_HIGH) {
+      const to = phonePace.next(rawDt, frameEma, lowerQualityLevel() !== null);
+      if (to === 'level') setQualityLevel(lowerQualityLevel()!, false);
+      else if (to === 'size') {
+        pixelRatio = Math.min(maxPixelRatio, phonePace.size);
+        applyPixelRatio();
+      } else if (to === 'heavy' && !toldHeavy) {
+        toldHeavy = true;
+        ui.showToast('High quality is heavy for this device. The light picture will feel smoother.');
       }
       return;
     }
@@ -1491,10 +1506,6 @@ async function initGame(): Promise<void> {
         ui.showToast(`Graphics lowered to ${getQualitySettings().label} for smoother play`);
         return;
       }
-    }
-    if (PHONE_HIGH && !toldHeavy && pixelRatio <= 0.6 && !lowerQualityLevel() && frameEma > 1 / 24) {
-      toldHeavy = true;
-      ui.showToast('High quality is heavy for this device. The light picture will feel smoother.');
     }
     if (REALISTIC) {
       const size = fullPace.next(rawDt, frameEma, pixelRatio, maxPixelRatio, isQualityManual() || !lowerQualityLevel());
@@ -1520,7 +1531,7 @@ async function initGame(): Promise<void> {
   if (REALISTIC) {
     onQualityChange(() => {
       maxPixelRatio = Math.min(window.devicePixelRatio || 1, pixelCap());
-      pixelRatio = Math.min(maxPixelRatio, settledRatio(getQualityLevel()));
+      pixelRatio = Math.min(maxPixelRatio, PHONE_HIGH ? phonePace.size : settledRatio(getQualityLevel()));
       fullPace.forget();
       applyPixelRatio();
     });

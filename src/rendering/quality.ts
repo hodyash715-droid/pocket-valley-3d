@@ -129,7 +129,7 @@ if (PHONE_HIGH) {
   // a phone draws many small pixels, so it can do with fewer samples; its memory is shared with everything else
   Object.assign(QUALITY_SETTINGS.high, { shadowMap: 2048, shadowExtent: 28, aoSamples: 6, aoDenoise: 4, msaa: 0, maxPixelRatio: 1.5, volSteps: 8, dofBlur: 6, waterReflect: 0.4, lampShadows: 2, coatLayers: 8, drops: 3000, splashes: 400, flakes: 3000, wetMirror: false });
   Object.assign(QUALITY_SETTINGS.medium, { shadowMap: 1024, shadowExtent: 24, aoSamples: 4, aoDenoise: 2, maxPixelRatio: 1.25, volSteps: 0, dofBlur: 0, waterReflect: 0.3, lampShadows: 0, coatLayers: 4, drops: 1800, splashes: 220, flakes: 1600 });
-  Object.assign(QUALITY_SETTINGS.low, { maxPixelRatio: 1 });
+  Object.assign(QUALITY_SETTINGS.low, { maxPixelRatio: 1.25 });
 }
 
 /** True for graphics that are part of the processor and share its memory (most laptops without a card of their own). */
@@ -150,6 +150,7 @@ function builtInGraphics(): boolean {
 const autoStart = (): QualityLevel => (PHONE_HIGH || (REALISTIC && builtInGraphics()) ? 'medium' : 'high');
 
 function readLevel(): QualityLevel {
+  if (PHONE_HIGH) return autoStart(); // phones begin each game afresh (rendering/phonePace.ts)
   try {
     const v = globalThis.localStorage?.getItem('pv-quality') as QualityLevel | null;
     return v && v in QUALITY_SETTINGS ? v : autoStart();
@@ -159,6 +160,7 @@ function readLevel(): QualityLevel {
 }
 
 function readManual(): boolean {
+  if (PHONE_HIGH) return false;
   try {
     const v = globalThis.localStorage?.getItem('pv-quality-manual');
     // a level saved before Auto existed was picked by hand with the old Ultra/High switch
