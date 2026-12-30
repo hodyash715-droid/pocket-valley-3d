@@ -87,6 +87,8 @@ export const COURT_PILLARS: readonly (readonly [number, number, boolean])[] = [
   [X - 6, Z - 40, true], [X + 6, Z - 40, false], [X - 6, Z - 48, false], [X + 6, Z - 48, true], [X - 6, Z - 56, true], [X + 6, Z - 56, true],
 ];
 export const HALL_PILLARS: readonly (readonly [number, number])[] = ([[-11, -72.4], [11, -72.4], [-12.6, -80.4], [12.6, -80.4], [-11, -88.4], [11, -88.4]] as const).map(([x, z]) => [X + x, Z + z]);
+/** Two low fires beside the Warden, so that the end of the hall is not dark at night. */
+export const HALL_FIRES: readonly (readonly [number, number])[] = [[X - 4.4, Z - 91.8], [X + 4.4, Z - 91.8]];
 /** Stone beasts that watch the way in: x, z, turn. */
 export const JUNGLE_STATUES: readonly (readonly [number, number, number])[] = [[X - 5.6, Z - 36.2, 0], [X + 5.6, Z - 36.2, 0], [X - 6.6, Z - 58.2, 0], [X + 6.6, Z - 58.2, 0]];
 /** Mossy rocks and blocks that fell from the temple. */
@@ -112,6 +114,7 @@ export const JUNGLE_COLLIDERS: readonly Rect2D[] = [
   collide(JUNGLE_STALL),
   ...COURT_PILLARS.map(([x, z]) => ({ x, z, w: 1.5, d: 1.5 })),
   ...HALL_PILLARS.map(([x, z]) => ({ x, z, w: 1.7, d: 1.7 })),
+  ...HALL_FIRES.map(([x, z]) => ({ x, z, w: 1.5, d: 1.5 })),
   ...JUNGLE_STATUES.map(([x, z]) => ({ x, z, w: 1.8, d: 2.2 })),
   ...JUNGLE_ROCKS.map(collide),
   ...JUNGLE_LAMPS.map(([x, z]) => ({ x, z, w: 0.32, d: 0.32 })),

@@ -184,6 +184,27 @@ const LOOKS: Record<string, CreatureLook> = {
   medusine: { asset: 'mon-evo-medusine', rig: 'flying', clips: 'mon-flying-ghost' },
   stormedusa: { asset: 'mon-evo-stormedusa', rig: 'flying', clips: 'mon-flying-ghost' },
   auroreign: { asset: 'mon-evo-auroreign', rig: 'flying', clips: 'mon-flying-ghost' },
+  // the Emerald Deep: borrowed motion once more
+  nibseed: { asset: 'mon-evo-nibseed', rig: 'blob', clips: 'mon-blob-ninja' },
+  podrum: { asset: 'mon-evo-podrum', rig: 'big', clips: 'mon-big-frog' },
+  cacaboom: { asset: 'mon-evo-cacaboom', rig: 'big', clips: 'mon-big-frog' },
+  timbrawl: { asset: 'mon-evo-timbrawl', rig: 'big', clips: 'mon-big-frog' },
+  drumarch: { asset: 'mon-evo-drumarch', rig: 'big', clips: 'mon-big-frog' },
+  trumpip: { asset: 'mon-evo-trumpip', rig: 'blob', clips: 'mon-blob-ninja' },
+  elefern: { asset: 'mon-evo-elefern', rig: 'big', clips: 'mon-big-frog' },
+  mossodon: { asset: 'mon-evo-mossodon', rig: 'big', clips: 'mon-big-frog' },
+  templephant: { asset: 'mon-evo-templephant', rig: 'big', clips: 'mon-big-frog' },
+  monumoth: { asset: 'mon-evo-monumoth', rig: 'big', clips: 'mon-big-frog' },
+  glidgit: { asset: 'mon-evo-glidgit', rig: 'blob', clips: 'mon-blob-ninja' },
+  sailynx: { asset: 'mon-evo-sailynx', rig: 'big', clips: 'mon-big-frog' },
+  canopard: { asset: 'mon-evo-canopard', rig: 'big', clips: 'mon-big-frog' },
+  zephard: { asset: 'mon-evo-zephard', rig: 'big', clips: 'mon-big-frog' },
+  monsoonyx: { asset: 'mon-evo-monsoonyx', rig: 'big', clips: 'mon-big-frog' },
+  swivlet: { asset: 'mon-evo-swivlet', rig: 'blob', clips: 'mon-blob-ninja' },
+  huelisk: { asset: 'mon-evo-huelisk', rig: 'big', clips: 'mon-big-frog' },
+  chromaleon: { asset: 'mon-evo-chromaleon', rig: 'big', clips: 'mon-big-frog' },
+  spectrazor: { asset: 'mon-evo-spectrazor', rig: 'big', clips: 'mon-big-frog' },
+  kaleidrax: { asset: 'mon-evo-kaleidrax', rig: 'big', clips: 'mon-big-frog' },
 };
 
 interface RigClips {
@@ -251,7 +272,7 @@ function fitAsset(look: CreatureLook, speciesScale: number): AssetFit {
 const HIDE_FOLD: Record<LivingFamily, number> = { skin: 0.7, fur: 0.6, wet: 1, plant: 0.6, velvet: 0.5, stone: 1, crystal: 0.4, bone: 0.7 };
 
 /** Models with a tail, cape or scarf that is modelled but has no bones: it swings in the shader. */
-const TRAILING = /tidal|abyss|cinder|volcan|infern|tempest|maelstr|squall|umbra|eclips|duskr|garden|eden|whorlbloom|toxi|miasma|veno|tadbit|marshking|deluge|mire|nimbray|aether|zephyrion|cyclonis|strato(?!rex)|dunek|dunef|mira|scutl|gritj|canyod|mesaur|stratarex|driftb|sprayb|tradew|typhoon|medus|aurorei/;
+const TRAILING = /tidal|abyss|cinder|volcan|infern|tempest|maelstr|squall|umbra|eclips|duskr|garden|eden|whorlbloom|toxi|miasma|veno|tadbit|marshking|deluge|mire|nimbray|aether|zephyrion|cyclonis|strato(?!rex)|dunek|dunef|mira|scutl|gritj|canyod|mesaur|stratarex|driftb|sprayb|tradew|typhoon|medus|aurorei|glidgit|sailynx|canopard|zephard|monsoonyx|swivlet|huelisk|chromaleon|spectrazor|kaleidrax/;
 
 /** Coats on computers: how long hair is (metres), and down compared with it. */
 const HAIR = 0.075;

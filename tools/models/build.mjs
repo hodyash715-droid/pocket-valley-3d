@@ -203,6 +203,17 @@ function weightsNear(p, allowed, count) {
   return { j, w };
 }
 
+/** Weights the design worked out itself, as { bone: weight }. */
+function given(table, name) {
+  const top = Object.entries(table).sort((a, b) => b[1] - a[1]).slice(0, 4), total = top.reduce((s, e) => s + e[1], 0);
+  const j = [0, 0, 0, 0], w = [0, 0, 0, 0];
+  top.forEach(([bone, weight], k) => {
+    if (!m.jointIndex.has(bone)) throw new Error(name + ': no joint ' + bone);
+    j[k] = m.jointIndex.get(bone); w[k] = weight / total;
+  });
+  return { j, w };
+}
+
 let partVerts = 0;
 for (const part of design.parts) {
   const [mode, arg] = part.bind.split(':');
@@ -218,10 +229,10 @@ for (const part of design.parts) {
     if (mode === 'near') {
       const anchor = part.anchor ?? part.pos.reduce((s, p) => vec3.add(s, s, p), [0, 0, 0]).map((v) => v / part.pos.length);
       fixed = weightsNear(anchor, allowed, 5);
-    } else if (mode !== 'soft') throw new Error(part.name + ': unknown bind ' + part.bind);
+    } else if (mode !== 'soft' && mode !== 'given') throw new Error(part.name + ': unknown bind ' + part.bind);
   }
   for (let i = 0; i < part.pos.length; i++) {
-    const s = fixed ?? weightsNear(part.pos[i], allowed, 3);
+    const s = fixed ?? (mode === 'given' ? given(part.weights[i], part.name) : weightsNear(part.pos[i], allowed, 3));
     m.pos.push(toBind(part.pos[i], s.j, s.w)); m.nor.push(toBindNormal(part.nor[i], s.j, s.w)); m.uv.push(cellUv(cell));
     m.jnt.push(s.j.slice()); m.wgt.push(s.w.slice());
   }

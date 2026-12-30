@@ -48,6 +48,8 @@ const ZURI = f('trek_f', 'dark_f', 0x120d0b, 0xb02a26, 0x6a4a30, { idle: 'folded
 const NIMA = f('tunic_f', 'dark_f', 0x1c1410, 0xb4452e, 0x8c7448, { hat: 'felt', hatDye: 0xc0a878, idle: 'talking' });
 const LANI = f('tunic_f', 'dark_f', 0x18110d, 0x1f7f86, 0xb8a47c, { hat: 'felt', hatDye: 0xd2bc88, idle: 'talking' });
 const RIO = m('trek_m', 'boy', 0xb88a48, 0x2590a4, 0xd0b48c, { idle: 'folded', scale: 0.98 });
+const WREN = f('trek_f', 'girl_f', 0x7a3a1c, 0x4a7038, 0xb09a6c, { hat: 'felt', hatDye: 0xa8804a, idle: 'talking' });
+const JUNO = f('tunic_f', 'girl_f', 0x9c3c16, 0xc8922a, 0x3e5c3a, { idle: 'folded', scale: 0.98 });
 const MEDIC = 0x86b89a;
 const APRON = 0xd8d2c4;
 
@@ -153,6 +155,27 @@ export const PEOPLE: Record<string, PersonSheet> = {
   'gem-cutter-yara': f('coat_f', 'asia_f', 0x18121a, 0x5c3a7c, 0xb098c0, { idle: 'folded' }),
   'hall-diver-noa': m('guard_m', 'asia_m', 0x120d0b, 0x1c5068, 0x2c3440, { idle: 'folded' }),
   'warden-marisol': f('robe_f', 'maren', 0x181620, 0x126a78, 0xd8d0c0, { idle: 'folded', scale: 1.05 }),
+  // ---- the Emerald Deep
+  'pathfinder-wren': WREN,
+  'pathfinder-wren-jungle': WREN,
+  'jungle-medic': f('dress_f', 'dark_f', 0x18100c, MEDIC, APRON),
+  'jungle-trader': m('tunic_m', 'beard_m', 0x33200f, 0xb86c28, 0x4a5a38, { hat: 'felt', hatDye: 0x54381f, idle: 'talking' }),
+  'jungle-elder': f('robe_f', 'old_f', 0xe0deda, 0x5c4278, 0x6c8a5a),
+  'drum-maker-tobo': m('tunic_m', 'dark_m', 0x120d0b, 0xa2462a, 0x5c452c, { idle: 'talking', scale: 1.03 }),
+  'weaver-lio': m('robe_m', 'asia_m', 0x231812, 0x36767a, 0xc09a50),
+  'orchid-keeper-fenna': f('dress_f', 'blond_f', 0xb88a4c, 0x9c4076, 0xb8c49a, { idle: 'talking' }),
+  'bridge-builder-maro': m('trek_m', 'dark_m', 0x18110d, 0x6c5030, 0xa88c5c, { hat: 'knit', hatDye: 0xb8924e }),
+  'jungle-kid-nim': m('tunic_m', 'boy', 0x8a3a18, 0xc89c34, 0x3e6448, { scale: 0.82 }),
+  'juno-trail': JUNO,
+  'juno-court': JUNO,
+  'juno-gate': JUNO,
+  'botanist-hale': m('coat_m', 'plain_m', 0x74492a, 0x54783f, 0xb8a878, { hat: 'felt', hatDye: 0xc0b080 }),
+  'climber-oka': f('guard_f', 'asia_f', 0x120d0b, 0xb0502a, 0x4a4030, { idle: 'folded' }),
+  'picture-hunter-mila': f('trek_f', 'maren', 0x231812, 0x44617e, 0x8c7c5c, { hat: 'felt', hatDye: 0x7a6c50, idle: 'talking' }),
+  'ruin-reader-renn': m('coat_m', 'old_m', 0x92908a, 0x84745a, 0x4c4438, { hat: 'felt', hatDye: 0x5e4830 }),
+  'vine-runner-adi': m('trek_m', 'boy', 0x1a120d, 0x34704e, 0xc08a34),
+  'hall-keeper-sanna': f('guard_f', 'dark_f', 0x18110d, 0x2c6246, 0xb8923a, { idle: 'folded' }),
+  'warden-kapok': m('robe_m', 'old_m', 0xb4b0a4, 0x3a6c38, 0xb8923a, { idle: 'folded', scale: 1.06 }),
   'warden-isolde': f('fur_f', 'pale_f', 0xdcdee2, 0x7ea8c4, 0xb8c4d0, { fur: 0xe4e6ea, idle: 'folded', scale: 1.05 }),
 };
 

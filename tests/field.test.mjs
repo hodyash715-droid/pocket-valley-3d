@@ -326,7 +326,7 @@ test('street lamps stand clear of buildings, people and signs, and block nobody'
   }
   const near=(x,z,r)=>{for(let a=0;a<6.3;a+=.3)for(let d=.9;d<=r;d+=.3)if(seen.has(key(x+Math.cos(a)*d,z+Math.sin(a)*d)))return true;return false;};
   // (Frostveil Isle is across the sea, reached by ferry, and the desert by caravan: their own tests walk them)
-  for(const s of [...map.npcs,...map.signs].filter(s=>s.z<300&&Math.abs(s.x)<300))assert.ok(near(s.x,s.z,2.8),s.id+' cannot be reached'); // 2.9 is the talk range
+  for(const s of [...map.npcs,...map.signs].filter(s=>s.z<300&&s.z>-330&&Math.abs(s.x)<300))assert.ok(near(s.x,s.z,2.8),s.id+' cannot be reached'); // 2.9 is the talk range
   terrain.setHeldCrests([]);
 });
 
@@ -535,7 +535,7 @@ test('Frostveil Isle: ferry only for champions on a rematch journey, every place
   const j=await load('systems/journey');
   const fv=await load('world/frostveil');
   const {CREST_COUNT}=await load('systems/fieldGuide');
-  assert.equal(CREST_COUNT,7);
+  assert.equal(CREST_COUNT,8);
   const st=reset(3);
   assert.equal(j.frostveilOpen(st),false);
   st.storyComplete=true;assert.equal(j.frostveilOpen(st),false);
@@ -579,6 +579,55 @@ test('Frostveil Isle: ferry only for champions on a rematch journey, every place
   b.advance(30);await b.finish();
   assert.equal(b.result.outcome,'win');
   assert.ok(st.badges.includes('Frost Crest'));
+});
+
+test('the Emerald Deep: Wren leads the way after the Pearl Crest, every place can be walked to, Juno is met three times in order, Kapok gives the eighth crest',async()=>{
+  const terrain=await load('world/terrain');
+  const j=await load('systems/journey');
+  const d=await load('data/jungle');
+  const st=reset(3);
+  st.badges=['Stone Crest','Tide Crest','Ember Crest','Sun Crest'];assert.equal(j.jungleOpen(st),false);
+  st.badges=['Stone Crest','Tide Crest','Ember Crest','Sun Crest','Pearl Crest'];assert.equal(j.jungleOpen(st),true);
+  const boxes=terrain.buildStaticAabbColliders();
+  const people=map.npcs.map(n=>({id:n.id,x:n.x,z:n.z,radius:.55}));
+  for(const p of [d.JUNGLE_ARRIVAL,d.FOREST_LANDING])assert.ok(terrain.isPositionFree(p.x,p.z,.42,boxes,people),JSON.stringify(p));
+  const step=.4,key=(x,z)=>Math.round(x/step)+','+Math.round(z/step),a=d.JUNGLE_ARRIVAL;
+  const seen=new Set([key(a.x,a.z)]),queue=[[a.x,a.z]];
+  while(queue.length){
+    const [x,z]=queue.pop();
+    for(const [dx,dz] of [[step,0],[-step,0],[0,step],[0,-step]]){
+      const nx=x+dx,nz=z+dz,k=key(nx,nz);
+      if(seen.has(k)||!terrain.isPositionFree(nx,nz,.42,boxes,people))continue;
+      seen.add(k);queue.push([nx,nz]);
+    }
+  }
+  const near=(x,z,r)=>{for(let a=0;a<6.3;a+=.3)for(let d=.9;d<=r;d+=.3)if(seen.has(key(x+Math.cos(a)*d,z+Math.sin(a)*d)))return true;return false;};
+  const zones=['lianaford','emerald-tangle','root-court','heartwood-hall'];
+  const folk=map.npcs.filter(n=>zones.includes(n.zone));
+  assert.ok(folk.length>=18);
+  for(const s of [...folk,...d.JUNGLE_SIGNS,...d.JUNGLE_PATCHES])assert.ok(near(s.x,s.z,2.2),s.id+' cannot be reached');
+  for(const n of folk)assert.ok(n.z<-330,n.id);
+  // no way in or out on foot
+  for(let z=-432;z<-200;z+=4)for(const x of [-50,0,40])assert.equal(terrain.isWithinWalkableZones(x,z),false,'walkable '+x+','+z);
+  // every family of the jungle starts in its grass, one of them only at night
+  const kinds=new Set(d.JUNGLE_PATCHES.flatMap(p=>p.encounters.map(e=>e.speciesId)));
+  for(const id of ['nibseed','trumpip','glidgit','swivlet'])assert.ok(kinds.has(id),id);
+  // Juno: each meeting after the one before, and stronger
+  const juno=['juno-trail','juno-court','juno-gate'].map(id=>map.npcs.find(n=>n.id===id));
+  assert.deepEqual(juno.map(n=>n.requiresDefeated),[undefined,'juno-trail','juno-court']);
+  const top=juno.map(n=>Math.max(...n.party.map(m=>m.level)));
+  assert.ok(top[0]<top[1]&&top[1]<top[2]);
+  // the valley's own story does not wait for the jungle
+  for(const n of folk)assert.ok(!j.JOURNEY_TRAINER_IDS.includes(n.id),n.id);
+  const kapok=map.npcs.find(n=>n.id==='warden-kapok');
+  const ctx=trainer(kapok);
+  assert.equal(ctx.enemyParty.at(-1).speciesId,map.npcs.find(n=>n.id==='warden-kapok').party.at(-1).speciesId);
+  for(const m of ctx.enemyParty)m.currentHp=1;
+  const b=fight(ctx);
+  b.send('all');
+  b.advance(60);await b.finish();
+  assert.equal(b.result.outcome,'win');
+  assert.ok(st.badges.includes('Jade Crest'));
 });
 
 test('the Coral Isles: Lani sails after the Sun Crest, every place can be walked to, Rio is met three times in order, Marisol gives the seventh crest',async()=>{

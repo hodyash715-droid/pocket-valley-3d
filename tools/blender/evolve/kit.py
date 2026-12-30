@@ -181,7 +181,8 @@ class Creature:
     # ---- parts
     def add(self, obj, color, bind='near', anchor=None):
         """bind: 'near' (follows the body surface next to the anchor), 'soft' (every vertex follows the body
-        next to it), 'rigid:Bone'. 'near:A,B' / 'soft:A,B' only look at body parts driven by those bones."""
+        next to it), 'rigid:Bone'. 'near:A,B' / 'soft:A,B' only look at body parts driven by those bones.
+        A function p -> {bone: weight} gives the weights directly (a skin stretched between two limbs)."""
         objs = obj if isinstance(obj, (list, tuple)) else [obj]
         for o in objs:
             self.parts.append({'obj': o, 'color': color, 'bind': bind, 'anchor': anchor})
@@ -218,8 +219,10 @@ class Creature:
                 idx += tri
             ev.to_mesh_clear()
             anchor = part['anchor']
-            out['parts'].append({'name': ob.name, 'color': part['color'], 'bind': part['bind'],
-                                 'anchor': r(anchor) if anchor is not None else None, 'pos': pos, 'nor': nor, 'idx': idx})
+            entry = {'name': ob.name, 'color': part['color'], 'bind': part['bind'],
+                     'anchor': r(anchor) if anchor is not None else None, 'pos': pos, 'nor': nor, 'idx': idx}
+            if callable(part['bind']): entry.update(bind='given', weights=[{k: round(w, 4) for k, w in part['bind'](p).items() if w > 1e-3} for p in pos])
+            out['parts'].append(entry)
             tris += len(idx) // 3
         with open(path, 'w') as f:
             json.dump(out, f, separators=(',', ':'))

@@ -57,9 +57,13 @@ const BONE = ['skull', 'ossarok'];
 const STONE = ['monolith', 'titanolith', 'spirelith', 'thornolith', 'totem', 'golem', 'avalanch'];
 const WET = ['fish', 'frog', 'squidle', 'glub', 'tadbit', 'mire', 'toxileap', 'venoleap', 'tidal', 'abyss', 'deluge', 'marsh', 'maelstr', 'pincrit', 'quartzclaw', 'geodermit', 'amethyrant', 'crystaloss', 'blinkjel', 'lampelle', 'medus', 'aurorei'];
 
+/** Rock by type, but in the flesh: an elephant's hide. */
+const HIDE = ['trumpip', 'elefern', 'mossodon', 'templephant', 'monumoth'];
+
 /** What a creature's body is made of, from its model and its type. */
 export function creatureFamily(asset: string, type: string): LivingFamily {
   const has = (list: string[]): boolean => list.some((k) => asset.includes(k));
+  if (has(HIDE)) return 'skin';
   if (has(BONE)) return 'bone';
   if (has(CRYSTAL)) return 'crystal';
   if (has(VELVET)) return 'velvet';

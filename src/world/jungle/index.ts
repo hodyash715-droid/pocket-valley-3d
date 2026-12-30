@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { COURT_PILLARS, DRUM_STAND, FOREST_ARCH, HALL_PILLARS, JUNGLE_ARCH, JUNGLE_BRIDGES, JUNGLE_GIANTS, JUNGLE_HOUSES, JUNGLE_LAMPS, JUNGLE_LAND, JUNGLE_PATCHES, JUNGLE_ROCKS, JUNGLE_SIGNS, JUNGLE_STALL, JUNGLE_STATUES, LOOM, TEMPLE_HALL } from '../../data/jungle';
+import { COURT_PILLARS, DRUM_STAND, FOREST_ARCH, HALL_FIRES, HALL_PILLARS, JUNGLE_ARCH, JUNGLE_BRIDGES, JUNGLE_GIANTS, JUNGLE_HOUSES, JUNGLE_LAMPS, JUNGLE_LAND, JUNGLE_PATCHES, JUNGLE_ROCKS, JUNGLE_SIGNS, JUNGLE_STALL, JUNGLE_STATUES, LOOM, TEMPLE_HALL } from '../../data/jungle';
 import type { NightLamp } from '../../rendering/nightLight';
 import { REALISTIC } from '../../rendering/quality';
 import { wetUniform } from '../../rendering/pbrSurfaces';
@@ -70,6 +70,7 @@ function build(group: THREE.Group, phone: boolean): Built {
   // ---- the temple
   COURT_PILLARS.forEach(([x, z, whole]) => yard.raise([{ x, z, fn: (b) => pillar(b, whole, 3.4, z) }], 110));
   HALL_PILLARS.forEach(([x, z]) => yard.raise([{ x, z, fn: (b) => pillar(b, true, 4.3, Math.atan2(TEMPLE_HALL.x - x, TEMPLE_HALL.z - z)) }], 110));
+  yard.raise(HALL_FIRES.map(([x, z]) => ({ x, z, fn: (b: TownBuilder) => pillar(b, true, 1.3, z) })), 110);
   yard.raise(JUNGLE_STATUES.slice(0, 2).map(([x, z, t], i) => ({ x, z, turn: t, fn: (b: TownBuilder) => guardian(b, i % 2) })), 110);
   yard.raise(JUNGLE_STATUES.slice(2).map(([x, z, t], i) => ({ x, z, turn: t, fn: (b: TownBuilder) => guardian(b, (i + 1) % 2) })), 110);
   const { court, hall, gate } = JUNGLE_LAND;
