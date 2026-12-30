@@ -50,6 +50,8 @@ const LANI = f('tunic_f', 'dark_f', 0x18110d, 0x1f7f86, 0xb8a47c, { hat: 'felt',
 const RIO = m('trek_m', 'boy', 0xb88a48, 0x2590a4, 0xd0b48c, { idle: 'folded', scale: 0.98 });
 const WREN = f('trek_f', 'girl_f', 0x7a3a1c, 0x4a7038, 0xb09a6c, { hat: 'felt', hatDye: 0xa8804a, idle: 'talking' });
 const JUNO = f('tunic_f', 'girl_f', 0x9c3c16, 0xc8922a, 0x3e5c3a, { idle: 'folded', scale: 0.98 });
+const DOT = f('coat_f', 'maren', 0x7a3a1e, 0x2a4a3c, 0x9c7430, { hat: 'captain', hatDye: 0x1c3228, hatBand: 0xc49a44, idle: 'talking' });
+const FELIX = m('coat_m', 'boy', 0x1c1512, 0x243660, 0xb8862c, { idle: 'folded' });
 const MEDIC = 0x86b89a;
 const APRON = 0xd8d2c4;
 
@@ -176,6 +178,27 @@ export const PEOPLE: Record<string, PersonSheet> = {
   'vine-runner-adi': m('trek_m', 'boy', 0x1a120d, 0x34704e, 0xc08a34),
   'hall-keeper-sanna': f('guard_f', 'dark_f', 0x18110d, 0x2c6246, 0xb8923a, { idle: 'folded' }),
   'warden-kapok': m('robe_m', 'old_m', 0xb4b0a4, 0x3a6c38, 0xb8923a, { idle: 'folded', scale: 1.06 }),
+  // ---- the Winding Vale
+  'driver-dot': DOT,
+  'driver-dot-tickerby': DOT,
+  'vale-medic': m('coat_m', 'plain_m', 0x5c3a20, MEDIC, 0xb8b2a4),
+  'vale-trader': f('coat_f', 'old_f', 0xb8b4ae, 0x7c3a2a, 0xb09448, { idle: 'talking' }),
+  'clockmaker-anselm': m('robe_m', 'old_m', 0xe2e0da, 0x34466c, 0xa88a48, { hat: 'knit', hatDye: 0x6c2a28 }),
+  'baker-rosa': f('dress_f', 'dark_f', 0x18110d, 0xb0503a, 0xd8ccb0, { idle: 'talking', scale: 1.02 }),
+  'lamplighter-otto': m('trek_m', 'beard_m', 0x7a7672, 0x30343e, 0xb88c3a, { hat: 'felt', hatDye: 0x2a2c34 }),
+  'station-master-finn': m('coat_m', 'asia_m', 0x1a1512, 0x24344e, 0x26282e, { hat: 'captain', hatDye: 0x7c2420, hatBand: 0xc49a44, idle: 'folded' }),
+  'window-washer-bo': m('tunic_m', 'plain_m', 0x8a5a2c, 0x4a7f9c, 0x5c4c38, { hat: 'knit', hatDye: 0xc09a3c }),
+  'vale-kid-tess': f('tunic_f', 'girl_f', 0x9c4a1c, 0xc0862c, 0x4a5c70, { scale: 0.82 }),
+  'felix-fields': FELIX,
+  'felix-foundry': FELIX,
+  'felix-hall': FELIX,
+  'cog-polisher-emil': m('tunic_m', 'boy', 0xb08440, 0x8c5a2c, 0x3c4450, { hat: 'knit', hatDye: 0x3c4450 }),
+  'mill-keeper-berta': f('dress_f', 'blond_f', 0xb89048, 0x4c6c8c, 0xe0d8c4, { hat: 'felt', hatDye: 0xc8b078, scale: 1.02 }),
+  'scrap-collector-juri': m('trek_m', 'dark_m', 0x14100e, 0x6c4a30, 0x7c5a34, { hat: 'felt', hatDye: 0x4a3a2c }),
+  'stoker-hanne': f('guard_f', 'maren', 0x3a1c12, 0x7c3422, 0x2a2a30, { idle: 'folded' }),
+  'hammer-smith-boris': m('guard_m', 'beard_m', 0x231812, 0x4a4038, 0x8c4428, { idle: 'folded', scale: 1.08 }),
+  'bell-ringer-cleo': f('tunic_f', 'asia_f', 0x18121a, 0x5c4480, 0xb8923a),
+  'warden-horatia': f('robe_f', 'old_f', 0xe6e4de, 0x1e2c58, 0xb8902c, { idle: 'folded', scale: 1.05 }),
   'warden-isolde': f('fur_f', 'pale_f', 0xdcdee2, 0x7ea8c4, 0xb8c4d0, { fur: 0xe4e6ea, idle: 'folded', scale: 1.05 }),
 };
 

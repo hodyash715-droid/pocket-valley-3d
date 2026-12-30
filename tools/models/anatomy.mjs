@@ -36,7 +36,7 @@ for (const f of files) {
   const s = spec[id], SHINE = { eyewhite: .06, iris: .06, pupil: .06, glint: .06, glow: .3, tooth: .3, cream: .55, nose: .3, slate: .88, band: .85, gold: .3, brass: .3, turq: .2, gem: .14, flame: .4, green: .5, ...s.shine };
   const out = [];
   const lid = colours[s.lid]; if (eyes.length) { out.push(`lid: 0x${lid.slice(1)}`); out.push('eyes: [' + eyes.flat().map(f4).join(', ') + ']'); }
-  if (s.scaled) out.push('scaled: true');
+  if (s.scaled) out.push('scaled: true'); if (s.metal) out.push('metal: true');
   if (s.fur) out.push('fur: [' + s.fur.flatMap((n) => [...(cellsOf[n] ?? [])]).map((c) => `'${c}'`).join(', ') + ']');
   out.push('wear: { ' + Object.entries(wear).map(([c, n]) => `'${c}': ${s.fur?.includes(n) ? 0.85 : SHINE[n] ?? 0.5}`).join(', ') + ' }');
   console.log(`  'mon-evo-${id}': { ${out.join(', ')} },`);

@@ -24,6 +24,10 @@ CC0 means the assets may be used, modified and redistributed freely, including c
   Voltquin, Squallfang, Flaperor, Mournblaze, Totemarch, Zephlet, Zephyrion, Tadbit, Venoleap, Shardlet, Prismarch):
   designed in Blender on top of the pack's models. Bodies reshaped and recoloured; crowns, horns, crystals, wings, capes,
   flames and the rest modelled with `tools/blender/evolve/`. The `.blend` files are in `blender/evolved/`.
+- **The twenty creatures of the Winding Vale** (families of Tincub, Ohmlet, Chugling and Tickoo): bodies from the same "Ultimate Monsters" pack
+  (CC0), reshaped and dressed with keys, cogwheels, coils, boilers, chimneys, clock faces, bells and the rest modelled in `tools/blender/evolve/clockwork.py`.
+  The vale itself (train, town, windmills, foundry, hall, clock tower) is made by the game's own code in `src/world/clockwork/`,
+  and the sound of metal moves (`src/assets/blows/hd-metal.mp3`) is worked out from nothing by `tools/audio/metal.py`.
 - **The twenty creatures of the Emerald Deep** (families of Nibseed, Trumpip, Glidgit and Swivlet): bodies from the same "Ultimate Monsters" pack
   (CC0), reshaped and dressed with pods, drums, leaves, stones, gliding skins, sails and the rest modelled in `tools/blender/evolve/jungle.py`.
   The jungle itself (river, falls, bridges, village, giant trees, temple, hall) is made by the game's own code in `src/world/jungle/`.

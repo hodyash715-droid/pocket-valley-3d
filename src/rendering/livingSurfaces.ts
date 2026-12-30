@@ -56,9 +56,6 @@ const VELVET = ['mush', 'cap', 'spore', 'shroom', 'hexlet', 'dusthex'];
 const CRYSTAL = ['prism', 'diamon', 'shard', 'glaci', 'frost', 'hywirl'];
 const BONE = ['skull', 'ossarok'];
 const STONE = ['monolith', 'titanolith', 'spirelith', 'thornolith', 'totem', 'golem', 'avalanch'];
-/** Living things with machinery on them: which of their paints is bare metal is told by its shine. */
-const MACHINE = /tincub|keybruin|grizzlock|ursprocket|ursamaton|ohmlet|coilusk|solenail|dynamollusk|galvanaut|chugling|boilhorn|railceros|steamoceros|colossteam|tickoo|clockoo|pendulark|belfrook|chronarch/;
-export const hasMachinery = (asset: string): boolean => MACHINE.test(asset);
 const WET = ['ohmlet', 'coilusk', 'solenail', 'dynamollusk', 'galvanaut', 'fish', 'frog', 'squidle', 'glub', 'tadbit', 'mire', 'toxileap', 'venoleap', 'tidal', 'abyss', 'deluge', 'marsh', 'maelstr', 'pincrit', 'quartzclaw', 'geodermit', 'amethyrant', 'crystaloss', 'blinkjel', 'lampelle', 'medus', 'aurorei'];
 
 /** Rock by type, but in the flesh: an elephant's hide. */

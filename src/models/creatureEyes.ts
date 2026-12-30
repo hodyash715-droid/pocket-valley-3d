@@ -124,6 +124,7 @@ export function creatureSkin(asset: string, type: string, fold: number): Creatur
     unit: 1,
     fold,
     scaled: !!a.scaled,
+    metal: !!a.metal,
     coated: !!(a.fur || a.down),
     eyeLive: new Float32Array([OPEN, LOWER, 0, 0]),
     eyeLook: new Float32Array([0.12, 0.4, has(SLIT) ? 1 : has(BAR) && !asset.includes('evo-voltemp') ? 2 : 0, 0]),

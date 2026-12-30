@@ -617,7 +617,7 @@ def boilhorn(c):
 
 def railceros(c):
     colors(c, skin='#8f2f2b', belly='#e6c79c', iron='#2f343c', brass='#eab544', steel='#cdd5da', ivory='#dfe5e8', mouth='#2c1414', crease='#dcae88', leaf='#2f343c', vein='#50565f', fire='#ff9a2e', red='#d8432e', light='#fff0a8')
-    rhino(c, 1.12, '#ffb02e', horn1=0.70, horn2=0.26, lid='skin', band='brass')
+    rhino(c, 1.12, '#ffb02e', horn1=0.70, horn2=0.0, lid='skin', band='brass')
     for z in (1.02, 1.78): girdle(c, (0, 0.05, z), 0.058, 'brass', BACKB, n=24, rivets='steel', size=0.034, lift=0.05, limit=0.60)
     firebox(c, (0, -0.55, 1.42), (0, -1, 0.04), 0.27, TORSO, (0, -0.1, 1.45), bars=5)
     lamp(c, (0, -0.42, 2.98), (0, -1, 0.10), 0.16, HEAD)
@@ -640,7 +640,7 @@ def piston(c, a, b, r, bind, anchor, tube='steel', sleeve='brass'):
 
 def steamoceros(c):
     colors(c, skin='#4a5560', belly='#d2b48c', iron='#262b33', brass='#e9b13e', steel='#cdd5da', ivory='#e9edf0', mouth='#16181c', crease='#8f7560', leaf='#262b33', vein='#50565f', fire='#ff8a24', red='#cf3a2a', light='#fff0a8', cream='#f4ead2', ink='#26221f')
-    rhino(c, 1.18, '#ff9a2e', horn1=0.86, horn2=0.34, lid='skin', band='brass', muzzle=1.04)
+    rhino(c, 1.18, '#ff9a2e', horn1=0.86, horn2=0.0, lid='skin', band='brass', muzzle=1.04)
     for z in (1.02, 1.80): girdle(c, (0, 0.05, z), 0.065, 'red', BACKB, n=24, rivets='brass', size=0.038, lift=0.06, limit=0.64)
     firebox(c, (0, -0.60, 1.30), (0, -1, 0.02), 0.27, TORSO, (0, -0.1, 1.45), bars=5)
     for x in (-0.25, 0.25): dial(c, (x, -0.50, 1.72), (x * 0.8, -1, 0.25), 0.14, TORSO, (x, -0.1, 1.65), ticks=8, h=0.9, m=0.2, hands='red', seg=16)
@@ -663,7 +663,7 @@ def steamoceros(c):
 
 def colossteam(c):
     colors(c, skin='#23272f', belly='#8f2a22', iron='#14171c', brass='#f5bf42', steel='#dbe2e6', ivory='#f5bf42', mouth='#0c0d10', crease='#c23424', leaf='#c23424', vein='#f5bf42', fire='#ffa22c', red='#d23a26', light='#fff4bc', cream='#f6ecd2', ink='#26221f')
-    rhino(c, 1.26, '#ffc53a', horn1=1.05, horn2=0.44, lid='skin', band='steel', muzzle=1.08)
+    rhino(c, 1.26, '#ffc53a', horn1=1.05, horn2=0.0, lid='skin', band='steel', muzzle=1.08)
     for z in (1.02, 1.82): girdle(c, (0, 0.05, z), 0.075, 'brass', BACKB, n=26, rivets='red', size=0.045, lift=0.07, limit=0.68)
     firebox(c, (0, -0.66, 1.42), (0, -1, 0.02), 0.34, TORSO, (0, -0.1, 1.45), bars=6)
     c.add(sweep([(0, -0.62, 2.68), (0, -0.34, 3.02), (0, 0.10, 3.12), (0, 0.46, 2.90)], [0.10, 0.18, 0.19, 0.10], flat=0.35, up=(0, -0.6, 0.8), ring=10, samples=5, name='crest'), 'brass', HEAD)
@@ -679,7 +679,6 @@ def colossteam(c):
         B = 'near:UpperArm.%s,Torso' % side; an = (0.5 * s, 0.15, 1.95)
         ball_at(c, (0.64 * s, 0.15, 1.92), 0.36, 'iron', B, (1, 1, 0.9), 'socket', anchor=an, seg=16, rings=10)
         d = Vector((0.85 * s, -0.26, 0.58)); drive(c, (0.90 * s, 0.10, 2.08), d, 0.56, B, an, spokes=10, rim='brass', thick=0.12)
-        put(c.add(shell(0.62, 0.30, 0.10, 'guard', scale=(1.0, 1.0, 0.70)), 'skin', B, anchor=an), (0.74 * s, 0.24, 2.06), (0.45 * s, 0.35, 1))
         Ba = 'near:LowerArm.' + side; ana = (1.25 * s, 0.17, 1.83)
         c.add(sweep([(0.98 * s, 0.17, 1.83), (1.10 * s, 0.17, 1.83), (1.46 * s, 0.17, 1.83), (1.58 * s, 0.17, 1.83)], [0.26, 0.32, 0.32, 0.27], ring=16, samples=2, name='sleeve'), 'red', Ba, anchor=ana)
         for x in (1.04, 1.52): put(c.add(torus(0.305, 0.045, 'cuff', seg=20, ring=7), 'brass', Ba, anchor=ana), (x * s, 0.17, 1.83), X)
@@ -728,9 +727,10 @@ def tickoo(c):
     colors(c, skin='#ffd658', cream='#fff4d2', roof='#8b4a2b', edge='#e9c08a', edge2='#a35a34', orange='#f58a34', red='#d8483a', brass='#eab545', ink='#4a2d20', spark='#3f7fd8', wood='#8b4a2b', cheek='#f7a35e', leaf='#6fa845')
     chicken_ball(c, 'skin')
     eyes(c, *HEN_EYES, iris='#8a4a1c', big=0.76)
-    beak(c, (0, -0.84, 0.66), 0.34, BLOB)
-    dial(c, (0, -0.86, 0.20), (0, -1, 0.05), 0.225, 'near:Body,Head', ticks=12, h=0.92, m=0.13, bold=1.2)
-    top, f = roof(c, (0, 0.02, 1.28), (0, 0.04, 1), 0.98, 'near:Head3,Head2', (0, 0, 1.5), deep=1.02)
+    c.scale((0.84, 0.92, 1.0), (0, 0, 1.0), ids=c.pick(fn=lambda p, i: p.z > 1.16 and p.y > -0.75))
+    beak(c, (0, -0.86, 0.70), 0.32, BLOB)
+    dial(c, (0, -0.86, 0.27), (0, -1, 0.02), 0.20, 'near:Body,Head', ticks=12, h=0.92, m=0.13, bold=1.2)
+    top, f = roof(c, (0, 0.02, 1.13), (0, 0.04, 1), 1.04, 'near:Head3,Head2', (0, 0, 1.5), deep=1.02)
     heart(c, top + f * 0.98 - Z * 0.10, FRONT, 0.13, 'red', 'near:Head3,Head2', (0, 0, 1.5))
     for s in (1, -1):
         ball_at(c, c.surface((0, 0, 0.46), (0.72 * s, -0.56, 0))[0], 0.11, 'cheek', BLOB, (1.2, 0.8, 0.3), 'cheek', d=(0.72 * s, -0.56, 0))
@@ -740,8 +740,13 @@ def tickoo(c):
     pendulum(c, [(0, 0.90, 0.62), (0, 1.12, 0.54), (0.10, 1.22, 0.30)], 0.20, 'near:Body', (0, 0.8, 0.6), face=(0, 1, 0.1))
 
 
-def clock_bird(c, big=1.0):
+def clock_bird(c, big=1.0, face='back'):
     bird_body(c); quill(c)
+    for i in range(len(c.v)):   # the square root of the old bill goes back into the head
+        p = c.v[i]
+        if p.z > 1.98 and p.y < -0.26 and abs(p.x) < 0.50: c.v[i] = Vector((p.x * 0.9, -0.26 + (p.y + 0.26) * 0.08, p.z))
+    c.refresh()
+    ball_at(c, (0, -0.32, 2.27), 0.34, face, HEAD, (1.05, 0.92, 0.82), 'chin', seg=18, rings=11)
     if big != 1.0: c.scale((big, big * 0.99, 1.0 + (big - 1) * 0.5), (0, 0.2, 1.4), bones=['Torso', 'Abdomen'])
 
 
@@ -750,11 +755,11 @@ def clockoo(c):
     clock_bird(c); bird_eyes(c, '#7c3f1a')
     beak(c, (0, -0.60, 2.32), 0.36, HEAD)
     dial(c, (0, -0.37, 1.52), (0, -1, 0.04), 0.26, TORSO, (0, -0.1, 1.5), h=0.92, m=0.13)
-    top, f = roof(c, (0, 0.02, 2.74), (0, 0.05, 1), 0.66, HEAD, deep=0.95)
+    top, f = roof(c, (0, 0.02, 2.58), (0, 0.05, 1), 0.72, HEAD, deep=0.95)
     heart(c, top + f * 0.60 - Z * 0.09, FRONT, 0.10, 'red', HEAD)
     for s, side in ((1, 'L'), (-1, 'R')):
         wing(c, s, side, 7, 0.76, ('dark', 'back', 'back'), second='white')
-        cone_weight(c, (0.66 * s, -0.04, 2.40), 0.16, HEAD, None, (0.62 * s, -0.02, 2.74))
+        cone_weight(c, (0.72 * s, -0.06, 2.28), 0.16, HEAD, None, (0.70 * s, -0.04, 2.60))
     tail_fan(c, 5, 0.46, 'dark', 'back')
     pendulum(c, [(0, 0.40, 1.00), (0, 0.78, 0.86), (0.06, 1.00, 0.56)], 0.20, HIPS, (0, 0.4, 0.95), face=(0, 1, 0.35))
 
@@ -780,8 +785,8 @@ def pendulark(c):
 def bell(c, at, up, R, H, color, rim, bind, anchor=None, seg=26, cut=1.0):
     """A bell hanging from `at`, mouth down along -up."""
     d = -Vector(up).normalized()
-    turned(c, at, d, [(R * 0.16, 0), (R * 0.44, H * 0.06), (R * 0.56, H * 0.18), (R * 0.62, H * 0.40), (R * 0.72, H * 0.66), (R * 0.90, H * 0.86), (R, H * 0.97), (R * 0.97, H), (R * 0.84, H * 0.97), (R * 0.5, H * 0.80)], color, bind, anchor, seg=seg, name='bell', sharp=50)
-    for q, r in ((0.20, 0.57), (0.62, 0.71), (0.97, 1.0)): put(c.add(torus(R * r, R * 0.030, 'bell_ring', seg=seg, ring=6), rim, bind, anchor=anchor), Vector(at) + d * H * q, d)
+    turned(c, at, d, [(R * 0.16, 0), (R * 0.44, H * 0.06), (R * 0.60, H * 0.16), (R * 0.66, H * 0.40), (R * 0.75, H * 0.66), (R * 0.90, H * 0.86), (R, H * 0.97), (R * 0.97, H), (R * 0.84, H * 0.97), (R * 0.5, H * 0.80)], color, bind, anchor, seg=seg, name='bell', sharp=50)
+    for q, r in ((0.18, 0.61), (0.62, 0.74), (0.97, 1.0)): put(c.add(torus(R * r, R * 0.030, 'bell_ring', seg=seg, ring=6), rim, bind, anchor=anchor), Vector(at) + d * H * q, d)
 
 
 def belfrook(c):
@@ -790,9 +795,9 @@ def belfrook(c):
     # the grey face of a rook and its long bill
     c.add(sweep([(0, -0.46, 2.36), (0, -0.86, 2.36), (0, -1.16, 2.24), (0, -1.28, 2.14)], [0.17, 0.12, 0.06, 0.01], flat=0.8, up=Z, ring=12, samples=4, name='beak'), 'orange', HEAD)
     # it wears the bell of the tower
-    bell(c, (0, 0.06, 2.02), (0, 0, 1), 0.86, 1.18, 'brass', 'gold', 'near:Torso,Abdomen,Hips', (0, 0.1, 1.5))
+    bell(c, (0, 0.15, 2.06), (0, 0, 1), 1.0, 1.20, 'brass', 'gold', 'near:Torso,Abdomen,Hips', (0, 0.1, 1.5))
     for k in range(10):
-        a = k / 10 * TAU; d = Vector((math.cos(a), math.sin(a), 0)); at = Vector((0, 0.06, 1.13)) + d * 0.66
+        a = k / 10 * TAU; d = Vector((math.cos(a), math.sin(a), 0)); at = Vector((0, 0.15, 1.16)) + d * 0.80
         lay(c.add(bolt(0.17, 0.12, 0.05), 'spark', 'near:Torso,Abdomen,Hips', anchor=(0, 0.1, 1.5)), at, Z.cross(d) * -1, Z, d)
     dial(c, (0, -0.58, 1.60), (0, -1, 0.16), 0.24, 'near:Torso,Abdomen,Hips', (0, 0.1, 1.5), hands='red', h=0.97, m=0.03, seg=22)
     # a spire with four small ones on the head
