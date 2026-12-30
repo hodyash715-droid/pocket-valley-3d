@@ -151,6 +151,8 @@ export interface OverworldController {
   leavePlaces(walkBack: boolean): void;
   update(dt: number, elapsed: number): void;
   /** Computers: anything the world must draw off-screen before the frame (mountain shadows). */
+  /** Computers: in the caves under the ground, 0 to 1: no daylight reaches the air there. */
+  readonly buried: number;
   /** Computers: how bright the lightning is right now, 0 to 1. */
   readonly lightning: number;
   /** Computers: what the ear needs to know. Wind in metres a second, cover 0 (open sky) to 1 (roof), the last stroke of lightning. */

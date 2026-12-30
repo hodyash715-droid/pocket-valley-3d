@@ -2724,6 +2724,11 @@ export function createOverworld(
       camera.updateProjectionMatrix();
     },
 
+    /** Computers: in the caves under the ground, 0 to 1: no daylight reaches the air there. */
+    get buried(): number {
+      return inHollow ? cave : 0;
+    },
+
     /** Computers: how bright the lightning is right now, 0 to 1. */
     get lightning(): number {
       return realWeather?.bolt.power ?? 0;

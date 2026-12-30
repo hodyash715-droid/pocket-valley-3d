@@ -1489,6 +1489,12 @@ async function initGame(): Promise<void> {
         volState.ambient.b += stroke * 0.1;
       }
       volState.shafts = 1;
+      // under the ground no sun reaches the air: it stays clear, so still water is a dark mirror
+      if (overworld.buried > 0) {
+        volState.density *= 1 - 0.8 * overworld.buried;
+        volState.shafts = 1 - overworld.buried;
+        volState.ambient.multiplyScalar(1 - 0.85 * overworld.buried);
+      }
       if ((window as unknown as { __pvNoVol?: boolean }).__pvNoVol) volState.density = 0;
       // the ground soaks up rain within ~20 s and dries over ~2 minutes
       const raining = air.precipitation === 'rain' ? air.fall : 0;

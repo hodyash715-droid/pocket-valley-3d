@@ -535,7 +535,7 @@ test('Frostveil Isle: ferry only for champions on a rematch journey, every place
   const j=await load('systems/journey');
   const fv=await load('world/frostveil');
   const {CREST_COUNT}=await load('systems/fieldGuide');
-  assert.equal(CREST_COUNT,10);
+  assert.equal(CREST_COUNT,11);
   const st=reset(3);
   assert.equal(j.frostveilOpen(st),false);
   st.storyComplete=true;assert.equal(j.frostveilOpen(st),false);
@@ -579,6 +579,62 @@ test('Frostveil Isle: ferry only for champions on a rematch journey, every place
   b.advance(30);await b.finish();
   assert.equal(b.result.outcome,'win');
   assert.ok(st.badges.includes('Frost Crest'));
+});
+
+test('Umber Hollow: Dibble lets the bucket down after the Crater Crest, every place can be walked to, nobody walks on the lake, Nico is met three times in order, Barnaby gives the eleventh crest',async()=>{
+  const terrain=await load('world/terrain');
+  const j=await load('systems/journey');
+  const d=await load('data/hollow');
+  const land=await load('world/hollow/land');
+  const st=reset(3);
+  st.badges=['Stone Crest','Tide Crest','Ember Crest','Sun Crest','Pearl Crest','Jade Crest','Brass Crest'];assert.equal(j.hollowOpen(st),false);
+  st.badges=['Stone Crest','Tide Crest','Ember Crest','Sun Crest','Pearl Crest','Jade Crest','Brass Crest','Crater Crest'];assert.equal(j.hollowOpen(st),true);
+  const boxes=terrain.buildStaticAabbColliders();
+  const people=map.npcs.map(n=>({id:n.id,x:n.x,z:n.z,radius:.55}));
+  for(const p of [d.HOLLOW_ARRIVAL,d.MOLEHILL_LANDING])assert.ok(terrain.isPositionFree(p.x,p.z,.42,boxes,people),JSON.stringify(p));
+  const step=.4,key=(x,z)=>Math.round(x/step)+','+Math.round(z/step),a=d.HOLLOW_ARRIVAL;
+  const seen=new Set([key(a.x,a.z)]),queue=[[a.x,a.z]];
+  while(queue.length){
+    const [x,z]=queue.pop();
+    for(const [dx,dz] of [[step,0],[-step,0],[0,step],[0,-step]]){
+      const nx=x+dx,nz=z+dz,k=key(nx,nz);
+      if(seen.has(k)||!terrain.isPositionFree(nx,nz,.42,boxes,people))continue;
+      seen.add(k);queue.push([nx,nz]);
+    }
+  }
+  const near=(x,z,r)=>{for(let a=0;a<6.3;a+=.3)for(let d=.9;d<=r;d+=.3)if(seen.has(key(x+Math.cos(a)*d,z+Math.sin(a)*d)))return true;return false;};
+  const zones=['diggleby','toadstool-wood','stillmere','ring-hall'];
+  const folk=map.npcs.filter(n=>zones.includes(n.zone));
+  assert.ok(folk.length>=18);
+  for(const s of [...folk,...d.HOLLOW_SIGNS,...d.HOLLOW_PATCHES])assert.ok(near(s.x,s.z,2.2),s.id+' cannot be reached');
+  for(const n of folk)assert.ok(n.z<-1750,n.id);
+  // the black lake is only crossed on the planks
+  for(const k of seen){const [x,z]=k.split(',').map(v=>v*step);assert.ok(land.lakeAt(x,z)>-.3||land.awayFromPaths(x,z)<=.05,'on the lake '+x+','+z);}
+  // the moles have their bodies, and they are nobody's creatures
+  const {FOLK}=await load('data/folk');
+  for(const n of folk)if(n.folk)assert.ok(FOLK[n.folk],n.folk);
+  assert.ok(folk.filter(n=>n.folk).length>=10);
+  // no way in or out on foot
+  for(let z=-1930;z<-1640;z+=4)for(const x of [-60,0,60])assert.equal(terrain.isWithinWalkableZones(x,z),false,'walkable '+x+','+z);
+  // every family of the hollow starts in its grass
+  const kinds=new Set(d.HOLLOW_PATCHES.flatMap(p=>p.encounters.map(e=>e.speciesId)));
+  for(const id of ['pincap','badgit','plipus','lampin'])assert.ok(kinds.has(id),id);
+  // Nico: each meeting after the one before, and stronger
+  const nico=['nico-wood','nico-lake','nico-ring'].map(id=>map.npcs.find(n=>n.id===id));
+  assert.deepEqual(nico.map(n=>n.requiresDefeated),[undefined,'nico-wood','nico-lake']);
+  const top=nico.map(n=>Math.max(...n.party.map(m=>m.level)));
+  assert.ok(top[0]<top[1]&&top[1]<top[2]);
+  // the valley's own story does not wait for the moles
+  for(const n of folk)assert.ok(!j.JOURNEY_TRAINER_IDS.includes(n.id),n.id);
+  const barnaby=map.npcs.find(n=>n.id==='warden-barnaby');
+  const ctx=trainer(barnaby);
+  assert.equal(ctx.enemyParty.at(-1).speciesId,map.npcs.find(n=>n.id==='warden-barnaby').party.at(-1).speciesId);
+  for(const m of ctx.enemyParty)m.currentHp=1;
+  const b=fight(ctx);
+  b.send('all');
+  b.advance(60);await b.finish();
+  assert.equal(b.result.outcome,'win');
+  assert.ok(st.badges.includes('Truffle Crest'));
 });
 
 test('Mount Mumble: Bruna leads through the lava tube after the Brass Crest, every place can be walked to, nobody walks on lava, Vika is met three times in order, Brann gives the tenth crest',async()=>{

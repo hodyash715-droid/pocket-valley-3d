@@ -64,7 +64,7 @@ function material(fine: boolean): THREE.MeshStandardMaterial {
           float slow = slNoise(vLake * 0.35 + vec2(uHollowTime * 0.02, 0.0)) - 0.5, small = slNoise(vLake * 2.2 - vec2(0.0, uHollowTime * 0.05)) - 0.5;
           slLean = slRings(vLake) * (1.0 - smoothstep(0.05, 0.30, px)) + vec2(slow, small) * 0.030;
           // how much of the mirror is seen: little from above, nearly all of it from far off
-          slSee = mix(0.86, 0.34, smoothstep(0.02, 0.62, up)) + dot(slLean, vec2(0.55, 0.35)) + slow * 0.05;
+          slSee = mix(${fine ? '0.74' : '0.86'}, ${fine ? '0.26' : '0.34'}, smoothstep(0.02, 0.62, up)) + dot(slLean, vec2(0.55, 0.35)) + slow * 0.05;
           float shallow = 1.0 - smoothstep(0.05, 0.75, vBed);
           vec3 c = mix(vec3(0.003, 0.020, 0.024), vec3(0.020, 0.046, 0.040), shallow) * ${fine ? '1.0' : '2.2'};
           diffuseColor.rgb = c + vec3(0.05, 0.10, 0.10) * max(0.0, slLean.x + slLean.y) * 0.8;
@@ -112,7 +112,7 @@ export function createStillmere(fine: boolean, phone: boolean, twice: readonly {
     below.add(m);
   }
   // and behind all of it the dark, so that no gap in the mirror shows the sky
-  const night = new THREE.MeshBasicMaterial({ color: 0x030506, side: THREE.BackSide }), hull = new THREE.CylinderGeometry(120, 120, 60, 24, 1, false), deep = new THREE.Mesh(hull, night);
+  const night = new THREE.MeshBasicMaterial({ color: 0x030506, side: THREE.BackSide, fog: false }), hull = new THREE.CylinderGeometry(120, 120, 60, 24, 1, false), deep = new THREE.Mesh(hull, night);
   deep.name = 'StillmereMirror';
   deep.position.set(X, 29.5, Z - 65);
   deep.renderOrder = 1;

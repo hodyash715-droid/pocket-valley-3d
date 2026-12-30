@@ -185,7 +185,7 @@ void uhGround(inout vec3 albedo) {
   }
   // ---- the shore: wet, then the bed of the lake
   float line = smoothstep(${f(WATER + 0.22)}, ${f(WATER)}, vCave.y + (fine - 0.5) * 0.08) * (1.0 - vLay.w);
-  c *= mix(1.0, 0.42, line); rough = mix(rough, 0.22, line);
+  c *= mix(1.0, 0.42, line); rough = mix(rough, mix(0.34, 0.62, smoothstep(0.004, 0.03, px)), line);
   // ---- rock: walls and roof
   float k = smoothstep(0.30, 0.70, vLay.x + (fine - 0.5) * 0.35);
   uhGold = 0.0;
@@ -220,6 +220,8 @@ void uhGround(inout vec3 albedo) {
 /** `mirrored` = as seen in the lake: only what stands above the water. */
 function material(fine: boolean, mirrored = false): THREE.MeshStandardMaterial {
   const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, metalness: 0 });
+  // computers: what lies deep in the black water fades into the dark, not into the grey air of the cave
+  mat.fog = !(mirrored && fine);
   const photos = getSurfaceTextures();
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uSkyIn = hollowLight.sky;
@@ -245,6 +247,7 @@ function material(fine: boolean, mirrored = false): THREE.MeshStandardMaterial {
       .replace('#include <aomap_fragment>', `#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= uhAo; reflectedLight.indirectSpecular *= uhAo * uhAo; reflectedLight.directDiffuse *= mix(1.0, uhAo, 0.25);\n${light}`)
       // wide flat ground turns grey under the contact shadows (see spareGrass in postfx.ts)
       .replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a = 0.08;');
+    if (mirrored) shader.fragmentShader = shader.fragmentShader.replace('#include <fog_fragment>', 'gl_FragColor.rgb *= exp(-length(vViewPosition) * 0.022);');
   };
   mat.customProgramCacheKey = () => `pv-hollow-ground-${fine ? 1 : 0}-${mirrored ? 1 : 0}`;
   return mat;
