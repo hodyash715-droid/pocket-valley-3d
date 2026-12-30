@@ -37,6 +37,11 @@ CC0 means the assets may be used, modified and redistributed freely, including c
   `tools/blender/evolve/hollow.py` and `tools/blender/evolve/moles.py`.
   The caves themselves (bucket lift, burrows, giant mushrooms, the black lake, the hall of the ring) are made by the game's own code in `src/world/hollow/`,
   with their data in `src/data/hollow.ts`.
+- **The twenty creatures of Loftwhistle** (families of Crestling, Rimelet, Ermlet and Whispup) and the **goats of the castle**: bodies from the same "Ultimate Monsters" pack
+  (CC0), reshaped and dressed with feathers, wings of ice, bells, helmets, shields, crowns, collars of cloud, tusks and thunderbolts, and the clothes, armour, hats and tools of eleven trades, modelled in
+  `tools/blender/evolve/castles.py` and `tools/blender/evolve/goats.py`.
+  The castle itself (the Long Stair, the high rocks, the sea of clouds, marble bridges, the town, the ice gardens, the hall without a roof) is made by the game's own code in
+  `src/world/castles/`, with its data in `src/data/castles.ts`.
 - **The twenty creatures of the Emerald Deep** (families of Nibseed, Trumpip, Glidgit and Swivlet): bodies from the same "Ultimate Monsters" pack
   (CC0), reshaped and dressed with pods, drums, leaves, stones, gliding skins, sails and the rest modelled in `tools/blender/evolve/jungle.py`.
   The jungle itself (river, falls, bridges, village, giant trees, temple, hall) is made by the game's own code in `src/world/jungle/`.
