@@ -17,7 +17,7 @@ export type { NightLamp } from './nightLamps';
 const CELL = 0.4;
 const COLUMNS = 512;
 /** The valley in the first rows, then the island, the desert, the Coral Isles, the jungle, the vale, the volcano, the hollow, the castles, the park and the library. */
-const ROWS = { valley: 520, isle: 248, desert: 296, isles: 396, jungle: 420, vale: 440, volcano: 440, hollow: 440, castles: 440, park: 440, library: 440 };
+const ROWS = { valley: 520, isle: 248, desert: 296, isles: 396, jungle: 420, vale: 440, volcano: 440, hollow: 440, castles: 440, park: 440, library: 520 };
 export type NightArea = keyof typeof ROWS;
 const FROM = { valley: 0, isle: ROWS.valley, desert: ROWS.valley + ROWS.isle, isles: ROWS.valley + ROWS.isle + ROWS.desert, jungle: ROWS.valley + ROWS.isle + ROWS.desert + ROWS.isles, vale: ROWS.valley + ROWS.isle + ROWS.desert + ROWS.isles + ROWS.jungle, volcano: ROWS.valley + ROWS.isle + ROWS.desert + ROWS.isles + ROWS.jungle + ROWS.vale, hollow: ROWS.valley + ROWS.isle + ROWS.desert + ROWS.isles + ROWS.jungle + ROWS.vale + ROWS.volcano, castles: ROWS.valley + ROWS.isle + ROWS.desert + ROWS.isles + ROWS.jungle + ROWS.vale + ROWS.volcano + ROWS.hollow, park: ROWS.valley + ROWS.isle + ROWS.desert + ROWS.isles + ROWS.jungle + ROWS.vale + ROWS.volcano + ROWS.hollow + ROWS.castles, library: ROWS.valley + ROWS.isle + ROWS.desert + ROWS.isles + ROWS.jungle + ROWS.vale + ROWS.volcano + ROWS.hollow + ROWS.castles + ROWS.park };
 const HEIGHT = ROWS.valley + ROWS.isle + ROWS.desert + ROWS.isles + ROWS.jungle + ROWS.vale + ROWS.volcano + ROWS.hollow + ROWS.castles + ROWS.park + ROWS.library;

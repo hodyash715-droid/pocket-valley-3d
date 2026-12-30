@@ -70,7 +70,7 @@ import { createCastles, createLongStair } from './castles';
 import { BIG_WHEEL, CAROUSEL, CHAIR_SWING, isInPark, MIRROR_TENT, PARK, TEACUPS } from '../data/park';
 import { lookFromSeat, sitDown, standUp, type RideKind } from './park/seats';
 import { createMirrorTent, createPark } from './park';
-import { DOOR_BOOK, isInLibrary, LIBRARY } from '../data/library';
+import { DOOR_BOOK, INK_LAKE, isInLibrary, LIBRARY } from '../data/library';
 import { createDoorBook, createLibrary } from './library';
 import { buildFrostveil, FROSTVEIL_CENTER, isOnFrostveil } from './frostveil';
 import { isQuestGiver, questBeacon } from '../data/quests';
@@ -2556,7 +2556,7 @@ export function createOverworld(
         if (!libraryFurnished) {
           libraryFurnished = true;
           lamps.add(library.lamps);
-          if (town) bakeNightLight('library', [...library.lamps.map((p) => lantern(p)), ...library.windows], WORLD_LAYOUT.colliders.filter((c) => isInLibrary(c.z) && c.w * c.d > 14));
+          if (town) bakeNightLight('library', [...library.lamps.map((p) => lantern(p)), ...library.windows], WORLD_LAYOUT.colliders.filter((c) => isInLibrary(c.z) && c.w * c.d > 14 && c.z !== INK_LAKE.z)); // the ink lies flat and throws no shadow
         }
         if (town) showNightLight('library');
         library.update(elapsed, {

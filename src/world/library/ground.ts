@@ -39,7 +39,7 @@ vec3 lbRibbon(vec2 w) {
 vec3 lbMaple(float h) {
   return h < 0.26 ? vec3(0.330, 0.034, 0.014) : h < 0.52 ? vec3(0.430, 0.088, 0.014) : h < 0.72 ? vec3(0.500, 0.185, 0.020) : h < 0.86 ? vec3(0.500, 0.300, 0.045) : vec3(0.205, 0.075, 0.030);
 }
-/** One layer of leaves: colour, and in w how much one of them covers this place. tilt = which way it lies. */
+/** One layer of leaves: colour, and in w 0 = none here, else 1 and the lot of the leaf (0..1). tilt = which way it lies. */
 vec4 lbLeaf(vec2 w, float per, float seed, out vec2 tilt) {
   vec2 q = w * per, base = floor(q); vec4 best = vec4(0.0); tilt = vec2(0.0); float top = -1.0;
   for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
@@ -53,7 +53,7 @@ vec4 lbLeaf(vec2 w, float per, float seed, out vec2 tilt) {
     if (on > 0.5 && g > top) {
       top = g;
       float rib = 1.0 - smoothstep(0.0, 0.05, abs(abs(sin(k * 2.5)) * l));
-      best = vec4(lbMaple(lbHash(id + seed + 31.0)) * (0.62 + 0.62 * lbHash(id + seed + 3.0)) * mix(1.0, 1.30, rib) * (0.78 + 0.5 * l), 1.0);
+      best = vec4(lbMaple(lbHash(id + seed + 31.0)) * (0.62 + 0.62 * lbHash(id + seed + 3.0)) * mix(1.0, 1.30, rib) * (0.78 + 0.5 * l), 1.0 + 0.99 * lbHash(id + seed + 23.0));
       tilt = (vec2(h, lbHash(id + seed + 5.0)) - 0.5) * 0.7 + o * 0.30;
     }
   }
@@ -70,9 +70,9 @@ const PLAIN_GROUND = /* glsl */ `
   float fall = smoothstep(0.24, 0.66, vLay.z + (fine - 0.5) * 0.34 + (mid - 0.5) * 0.22);
   vec3 carpet = mix(mix(vec3(0.46, 0.095, 0.035), vec3(0.62, 0.235, 0.050), smoothstep(0.3, 0.7, mid)), vec3(0.64, 0.38, 0.09), smoothstep(0.55, 0.85, fine) * 0.38);
   vec2 t; vec4 one = lbLeaf(w, 2.6, 3.0, t);
-  carpet = mix(carpet, one.rgb * 1.75, one.a * seen * 0.85);
+  carpet = mix(carpet, one.rgb * 1.75, step(0.5, one.a) * seen * 0.85);
   c = mix(c, carpet, fall * 0.92);
-  c = mix(c, one.rgb * 1.75, one.a * seen * step(0.62, lbHash(floor(w * 1.7) + 2.0)) * (1.0 - fall));
+  c = mix(c, one.rgb * 1.75, step(1.80, one.a) * seen * (1.0 - fall));
   // trodden earth, leaves on it here and there
   float path = 1.0 - smoothstep(-0.35, 0.45, lbEarth(w) + (mid - 0.5) * 1.5);
   c = mix(c, mix(mix(vec3(0.42, 0.29, 0.18), vec3(0.54, 0.39, 0.245), broad * 0.5 + fine * 0.5), one.rgb * 1.6, one.a * seen * step(0.72, lbHash(floor(w * 1.3) + 9.0))), path);
@@ -125,10 +125,11 @@ void lbGround(inout vec3 albedo) {
   if (near > 0.0) {
     vec2 t1, t2, t3;
     vec4 a = lbLeaf(w, 3.1, 3.0, t1), b = lbLeaf(w + 0.17, 3.9, 57.0, t2), d = lbLeaf(w - 0.31, 4.7, 101.0, t3);
-    float pa = lbHash(floor(w * 0.9) + 1.0), k = 0.0; vec3 lc = c; vec2 lt = vec2(0.0);
+    // each leaf lies there or not as a whole
+    float k = 0.0; vec3 lc = c; vec2 lt = vec2(0.0);
     if (d.a > 0.5 && fall > 0.35 && trod < 0.4) { lc = d.rgb * 0.60; lt = t3; k = 1.0; }
-    if (b.a > 0.5 && lbHash(floor(w * 2.3) + 5.0) < want * 0.95) { lc = b.rgb * 0.82; lt = t2; k = 1.0; }
-    if (a.a > 0.5 && pa * 0.6 + lbHash(floor(w * 3.1) + 8.0) * 0.4 < want * 0.92) { lc = a.rgb; lt = t1; k = 1.0; }
+    if (b.a > 0.5 && fract(b.a) < want * 0.95) { lc = b.rgb * 0.82; lt = t2; k = 1.0; }
+    if (a.a > 0.5 && fract(a.a) < want * 0.92) { lc = a.rgb; lt = t1; k = 1.0; }
     vec3 leafy = mix(c, lc * (0.72 + 0.4 * fine), k), full = mix(c, mean, want * 0.75);
     c = mix(full, leafy, near); n = normalize(mix(n, normalize(vec3(lt.x, 1.0, lt.y)), k * near)); rough = mix(rough, 0.62, k * near); ao *= 1.0 - 0.26 * (1.0 - k) * fall * near;
   } else c = mix(c, mean, want * 0.75);
@@ -142,11 +143,11 @@ void lbGround(inout vec3 albedo) {
     vec3 silk = mix(vec3(0.016, 0.060, 0.165), vec3(0.030, 0.100, 0.250), 0.5 + 0.35 * fold + 0.15 * wide2) * (1.0 + 0.10 * weave) * (0.86 + 0.22 * mid);
     float gold = (smoothstep(0.795, 0.81, ax) - smoothstep(0.925, 0.94, ax)), line = smoothstep(0.735, 0.742, ax) - smoothstep(0.760, 0.768, ax), dia = step(abs(fract(rb.y * 0.9) - 0.5) + abs(ax - 0.867) * 3.4, 0.24);
     silk = mix(silk, vec3(0.42, 0.250, 0.060) * (0.85 + 0.25 * weave), max(gold * (1.0 - dia * 0.85), line));
-    silk = mix(silk, soil * 0.7, smoothstep(0.60, 0.85, lbNoise(w * 1.1 + 40.0) * 0.6 + fine * 0.4) * 0.55);
-    vec2 t1; vec4 a = lbLeaf(w, 3.1, 3.0, t1); float k = near * step(0.5, a.a) * step(0.80, lbHash(floor(w * 0.9) + 1.0));
+    silk *= 1.0 - 0.22 * smoothstep(0.55, 0.85, lbNoise(w * 1.1 + 40.0) * 0.6 + fine * 0.4); // walked on for three hundred years
+    vec2 t1; vec4 a = lbLeaf(w, 3.1, 3.0, t1); float k = near * step(1.97 - 0.22 * smoothstep(0.45, 0.65, lbNoise(w * 0.23 + 5.0)), a.a);
     silk = mix(silk, a.rgb, k);
     vec3 sn = normalize(vec3(-rb.x * abs(rb.x) * 0.10, 1.0, -cos(rb.y * 0.74 + sin(rb.x * 1.7) * 0.9) * 0.16 - cos(rb.y * 0.31 + 2.0) * 0.05));
-    c = mix(c, silk, on); n = normalize(mix(n, mix(sn, normalize(vec3(t1.x, 1.0, t1.y)), k), on)); rough = mix(rough, mix(0.46, 0.62, k), on); shine = mix(shine, 0.4, on);
+    c = mix(c, silk, on); ao = mix(ao, 1.0, on); n = normalize(mix(n, mix(sn, normalize(vec3(t1.x, 1.0, t1.y)), k), on)); rough = mix(rough, mix(0.46, 0.62, k), on); shine = mix(shine, 0.4, on);
     ao *= 1.0 - 0.5 * (1.0 - on) * exp(-rb.z * 9.0);
   }
   // ---- boulders
