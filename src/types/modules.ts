@@ -38,6 +38,8 @@ export interface ModelsAndVfxContract {
     hatColor?: number;
     hairColor: number;
   }): CharacterModelHandle;
+  /** People who are not human beings (data/folk.ts). */
+  createFolkModel(folk: string): CharacterModelHandle;
   createCaptureOrbModel(kind?: 'capture-orb' | 'super-orb'): THREE.Group;
   createGymBadgeModel(): THREE.Group;
   BattleVfxManager: new (scene: THREE.Scene) => BattleVfxController;

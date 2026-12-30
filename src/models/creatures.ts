@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { findClip, getModelAsset, instantiateModel, hasHighDetail, hasModelAsset, prepareHighDetail, requestHighDetail, highDetailPending } from '../assets/library';
 import { getSpecies } from '../data/creatures';
+import { FOLK } from '../data/folk';
 import type { CreatureAnimState, CreatureAttackStyle, CreatureModelHandle } from '../types/game';
 import { applyGlowWhite, collectGlowMaterials, createContactShadow } from './materials';
 import { addOutline, applyToonShading } from './toon';
@@ -247,6 +248,39 @@ const LOOKS: Record<string, CreatureLook> = {
   ramparock: { asset: 'mon-evo-ramparock', rig: 'big', clips: 'mon-big-frog' },
   obsidram: { asset: 'mon-evo-obsidram', rig: 'big', clips: 'mon-big-frog' },
   calderam: { asset: 'mon-evo-calderam', rig: 'big', clips: 'mon-big-frog' },
+  // Umber Hollow: hedgehogs with a wood on their backs, badgers of the ore, platypuses of the still lake, rabbits with a lamp
+  pincap: { asset: 'mon-evo-pincap', rig: 'blob', clips: 'mon-blob-ninja' },
+  sporquill: { asset: 'mon-evo-sporquill', rig: 'big', clips: 'mon-big-frog' },
+  toadbristle: { asset: 'mon-evo-toadbristle', rig: 'big', clips: 'mon-big-frog' },
+  thornmorel: { asset: 'mon-evo-thornmorel', rig: 'big', clips: 'mon-big-frog' },
+  myceliarch: { asset: 'mon-evo-myceliarch', rig: 'big', clips: 'mon-big-frog' },
+  badgit: { asset: 'mon-evo-badgit', rig: 'blob', clips: 'mon-blob-ninja' },
+  stripick: { asset: 'mon-evo-stripick', rig: 'big', clips: 'mon-big-frog' },
+  lodestripe: { asset: 'mon-evo-lodestripe', rig: 'big', clips: 'mon-big-frog' },
+  delvadger: { asset: 'mon-evo-delvadger', rig: 'big', clips: 'mon-big-frog' },
+  motherlode: { asset: 'mon-evo-motherlode', rig: 'big', clips: 'mon-big-frog' },
+  plipus: { asset: 'mon-evo-plipus', rig: 'blob', clips: 'mon-blob-ninja' },
+  paddlepus: { asset: 'mon-evo-paddlepus', rig: 'big', clips: 'mon-big-frog' },
+  plashypus: { asset: 'mon-evo-plashypus', rig: 'big', clips: 'mon-big-frog' },
+  fathompus: { asset: 'mon-evo-fathompus', rig: 'big', clips: 'mon-big-frog' },
+  tarnarch: { asset: 'mon-evo-tarnarch', rig: 'big', clips: 'mon-big-frog' },
+  lampin: { asset: 'mon-evo-lampin', rig: 'blob', clips: 'mon-blob-ninja' },
+  glimlop: { asset: 'mon-evo-glimlop', rig: 'big', clips: 'mon-big-frog' },
+  lanterlop: { asset: 'mon-evo-lanterlop', rig: 'big', clips: 'mon-big-frog' },
+  beaconhare: { asset: 'mon-evo-beaconhare', rig: 'big', clips: 'mon-big-frog' },
+  pharolop: { asset: 'mon-evo-pharolop', rig: 'big', clips: 'mon-big-frog' },
+  // the moles of Diggleby: people of the village (data/folk.ts), never met in a fight
+  'mole-digger': { asset: 'mon-evo-mole-digger', rig: 'big', clips: 'mon-big-frog' },
+  'mole-healer': { asset: 'mon-evo-mole-healer', rig: 'big', clips: 'mon-big-frog' },
+  'mole-trader': { asset: 'mon-evo-mole-trader', rig: 'big', clips: 'mon-big-frog' },
+  'mole-elder': { asset: 'mon-evo-mole-elder', rig: 'big', clips: 'mon-big-frog' },
+  'mole-cook': { asset: 'mon-evo-mole-cook', rig: 'big', clips: 'mon-big-frog' },
+  'mole-gardener': { asset: 'mon-evo-mole-gardener', rig: 'big', clips: 'mon-big-frog' },
+  'mole-kid': { asset: 'mon-evo-mole-kid', rig: 'big', clips: 'mon-big-frog' },
+  'mole-boatman': { asset: 'mon-evo-mole-boatman', rig: 'big', clips: 'mon-big-frog' },
+  'mole-carver': { asset: 'mon-evo-mole-carver', rig: 'big', clips: 'mon-big-frog' },
+  'mole-keeper': { asset: 'mon-evo-mole-keeper', rig: 'big', clips: 'mon-big-frog' },
+  'mole-warden': { asset: 'mon-evo-mole-warden', rig: 'big', clips: 'mon-big-frog' },
 };
 
 interface RigClips {
@@ -459,7 +493,7 @@ if (import.meta.env.DEV) {
 }
 
 export function createCreatureModel(speciesId: string): CreatureModelHandle {
-  const species = getSpecies(speciesId);
+  const species = FOLK[speciesId] ?? getSpecies(speciesId);
   const look = LOOKS[species.id] ?? LOOKS.emberkit;
   const fit = fitAsset(look, species.scale);
   const k = species.scale;

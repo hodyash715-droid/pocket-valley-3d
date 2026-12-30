@@ -37,7 +37,7 @@ for (const [stem, url] of byStem(realisticFiles)) people.set(stem.replace(/^hd-/
 
 const peopleByName = new Map<string, string>();
 for (const npc of WORLD_LAYOUT.npcs) {
-  const url = people.get(npc.id) ?? creatures.get(npc.id);
+  const url = people.get(npc.id) ?? creatures.get(npc.folk ?? npc.id);
   if (url && !peopleByName.has(npc.name)) peopleByName.set(npc.name, url);
 }
 const legend = creatures.get('nimbuluma');

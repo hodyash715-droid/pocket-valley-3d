@@ -71,6 +71,11 @@ function pickLook(o: CharacterModelOptions): Look {
   if (id === 'glass-walker-dunya') return { body: 'rogue-hooded', hat: false, cape: true };
   if (id === 'lava-fisher-rurik') return { body: 'barbarian', hat: true, cape: false };
   if (id.startsWith('tunnel-guide-bruna')) return { body: 'rogue-hooded', hat: false, cape: false };
+  if (id.startsWith('nico-')) return { body: 'knight', hat: false, cape: true };
+  if (id === 'mushroom-picker-wilma') return { body: 'mage', hat: true, cape: false };
+  if (id === 'echo-singer-lina') return { body: 'rogue', hat: false, cape: false };
+  if (id === 'drip-counter-edda') return { body: 'mage', hat: false, cape: true };
+  if (id === 'cave-swimmer-marlo') return { body: 'barbarian', hat: false, cape: false };
   if (id.startsWith('felix-')) return { body: 'knight', hat: false, cape: true };
   if (id.startsWith('driver-dot')) return { body: 'mage', hat: false, cape: false };
   if (id.startsWith('juno-')) return { body: 'rogue', hat: false, cape: true };
@@ -170,7 +175,7 @@ function getVariantTexture(base: THREE.Texture, body: BodyKind, o: CharacterMode
 }
 
 /** Builds a crisp double-sided 3D retro speech bubble with a glowing HDR red '!' mark */
-function createAlertBubble(): THREE.Group {
+export function createAlertBubble(): THREE.Group {
   const bubble = new THREE.Group();
   bubble.position.set(0, 2.04, 0);
 

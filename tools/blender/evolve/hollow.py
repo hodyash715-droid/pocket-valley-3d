@@ -13,6 +13,25 @@ from volcano import rnd, arm, shoulder, fib, crack, torso, torso_seam, CHEST, TO
 TAU = math.tau
 HA = (0, 0.1, 2.9)
 
+_frog_base, _torso = frog_base, torso
+
+
+def frog_base(c, skin, belly=None, wide=0.92, **k):
+    _frog_base(c, skin, belly, wide, **k); c.belly = (0.5 * wide, 0.35, 0.59)
+
+
+def torso(c, a, z, lift=0.0):
+    """The trunk with the round belly that stands in front of it."""
+    d = Vector((math.sin(a), -math.cos(a), 0)); o = Vector((0, 0.05, z)); p, n = _torso(c, a, z)
+    if (p - o).dot(d) <= 0.05: p = None
+    A, B, C = c.belly; e = Vector((0, 0.015, 1.40)); q = o - e; k = Vector((1 / A, 1 / B, 1 / C)); u, v = Vector((d.x * k.x, d.y * k.y, 0)), Vector((q.x * k.x, q.y * k.y, q.z * k.z))
+    aa, bb, cc = u.dot(u), u.dot(v), v.dot(v) - 1; disc = bb * bb - aa * cc
+    if disc > 0:
+        t = (-bb + math.sqrt(disc)) / aa
+        if t > 0 and (p is None or t > (p - o).dot(d)): p = o + d * t; r = p - e; n = Vector((r.x * k.x ** 2, r.y * k.y ** 2, r.z * k.z ** 2)).normalized()
+    if p is None: p, n = _torso(c, a, z)
+    return p + d * lift, n
+
 
 # ================================================================================================ mushrooms
 CAPS = {
@@ -237,7 +256,7 @@ def badger_head(c, iris='#5a3a22', big=1.0, ore=7, size=0.10, brow=False, fangs=
         ball_at(c, e, 0.165 * b, 'white', HEAD, (1, 1, 0.42), 'ear', seg=14, rings=8, d=d); ball_at(c, e + d * 0.032, 0.125 * b, 'stripe', HEAD, (1, 1, 0.36), 'ear_in', seg=12, rings=7, d=d)
         for k in range(3): c.add(sweep([(0.50 * s * b, -0.06 + 0.12 * k, 2.26), (0.63 * s * b, 0.02 + 0.13 * k, 2.14 - 0.04 * k), (0.64 * s * b, 0.12 + 0.14 * k, 2.02 - 0.05 * k)], horn(0.10), flat=0.6, up=(s, 0, 0.3), ring=7, samples=3, name='tuft'), 'white', HEAD)
         if fangs: c.add(sweep([(0.15 * s, -0.82 * b, 2.17), (0.165 * s, -0.86 * b, 2.17 - fangs)], horn(0.035), ring=7, samples=2, name='fang'), 'fang', HEAD)
-    new_eyes(c, (0.265 * b, -0.475 * b, 2.565), 0.120, 0.36, iris, big=0.82, lid='stripe' if brow else None)
+    new_eyes(c, (0.262 * b, -0.555 * b, 2.590), 0.142, 0.34, iris, big=0.86, lid='stripe' if brow else None)
     # the middle stripe: gold as it comes out of the mountain
     for k in range(ore):
         t = k / max(1, ore - 1); a = -0.62 + 1.85 * t; o = ce + Vector((0, rad[1] * math.sin(a), rad[2] * math.cos(a))); n = Vector((0, math.sin(a), math.cos(a)))
@@ -280,15 +299,15 @@ def badgit(c):
     ball_at(c, (0, -1.13, 0.60), 0.105, 'nose', BLOB, (1.25, 0.8, 0.8), 'nose'); mouth(c, (0, -1.02, 0.40), 0.12, 'nose', BLOB)
     for s in (1, -1):
         o = Vector((0, 0, 0.82)); way = []
-        for x, y, z in ((0.20, -0.92, 0.06), (0.42, -0.80, 0.18), (0.62, -0.62, 0.48), (0.62, -0.20, 0.90), (0.62, 0.30, 0.90), (0.62, 0.80, 0.50), (0.55, 1.0, 0.10)): p, nn = c.surface(o, (x * s, y, z)); way.append(p + nn * 0.03)
-        way[0] = Vector((0.20 * s, -0.99, 0.70)); way[1] = Vector((0.36 * s, -0.84, 0.86)); way[2] = Vector((0.50 * s, -0.60, 1.12))
-        c.add(sweep(way, [0.05, 0.17, 0.235, 0.21, 0.20, 0.17, 0.08], flat=0.34, up=(0.7 * s, -0.5, 0.8), ring=12, samples=5, name='stripe'), 'stripe', BLOB)
+        for x, y, z in ((0.50, -0.72, 0.36), (0.50, -0.55, 0.62), (0.50, -0.26, 0.86), (0.52, 0.10, 0.92), (0.54, 0.45, 0.76), (0.55, 0.80, 0.42), (0.52, 1.0, 0.05)): p, nn = c.surface(o, (x * s, y, z)); way.append(p + nn * 0.02)
+        c.add(sweep(way, [0.10, 0.20, 0.215, 0.21, 0.20, 0.17, 0.08], flat=0.40, up=(0.7 * s, -0.5, 0.8), ring=12, samples=6, name='stripe'), 'stripe', BLOB)
         e = Vector((0.66 * s, 0.10, 1.36)); d = Vector((0.75 * s, -0.40, 0.60)).normalized(); ball_at(c, e, 0.21, 'white', TOP, (1, 1, 0.42), 'ear', seg=14, rings=8, d=d); ball_at(c, e + d * 0.04, 0.155, 'stripe', TOP, (1, 1, 0.36), 'ear_in', seg=12, rings=7, d=d)
         ball_at(c, on((0, -0.36, 0.66), (0.72, 0.60, 0.64), 0.98 * s, -0.22, 1.0), 0.10, 'cheek', BLOB, (1.1, 0.8, 0.3), 'cheek', d=(0.8 * s, -0.55, -0.1))
         ball_at(c, (0.80 * s, -0.48, 0.38), 0.17, 'stripe', 'near:Head,Body', (0.9, 1.15, 0.9), 'paw', seg=14); ball_at(c, (0.42 * s, -0.44, 0.10), 0.20, 'stripe', 'near:Body', (0.95, 1.25, 0.60), 'foot', seg=14)
         for k in range(3): c.add(sweep([((0.74 + 0.07 * k) * s, -0.62, 0.40), ((0.73 + 0.08 * k) * s, -0.78, 0.36), ((0.72 + 0.08 * k) * s, -0.86, 0.28)], horn(0.040), ring=6, samples=2, name='claw'), 'claw', 'near:Head,Body')
         for k in range(3): c.add(sweep([((0.32 + 0.09 * k) * s, -0.62, 0.09), ((0.31 + 0.10 * k) * s, -0.78, 0.04)], horn(0.040), ring=6, samples=2, name='claw'), 'claw', 'near:Body')
-    for k in range(5): t = k / 4; p, nn = c.surface((0, 0, 0.82), (0, -0.62 + 1.25 * t, 0.86)); nugget(c, p + nn * 0.03, 0.125 * (1.0 if k % 2 == 0 else 0.8), nn, TOP, None, 'ore' if k % 2 else 'ore2', seed=k)
+    c.recolor('white', cells=[(0, 0)], fn=lambda p, i: p.z > 0.85 and p.y < 0.62 and abs(p.x) < 0.42)
+    for k in range(5): t = k / 4; p, nn = c.surface((0, 0, 0.82), (0, -0.62 + 1.25 * t, 0.86)); nugget(c, p + nn * 0.05, 0.125 * (1.0 if k % 2 == 0 else 0.8), nn, TOP, None, 'ore' if k % 2 else 'ore2', seed=k)
     c.add(sweep([(0, 0.86, 0.56), (0, 1.10, 0.62), (0, 1.30, 0.80)], [0.15, 0.19, 0.03], flat=0.8, up=Z, ring=11, samples=4, name='tail'), 'white', 'near:Body')
 
 
@@ -384,7 +403,7 @@ def duck_bill(c, root, L, w, bind, thick=0.20, tilt=0.0, color='bill', under='bi
     r = Vector(root); P = lambda t, z=0.0: r + Vector((0, -L * t, -tilt * L * t + lift * t * t + z))
     c.add(sweep([P(0), P(0.35), P(0.75), P(0.96), P(1.0)], [w * 0.80, w * 0.76, w, w * 0.72, w * 0.30], flat=thick, up=Z, ring=20, samples=5, name='bill'), color, bind)
     c.add(sweep([P(0.05, -w * 0.13), P(0.4, -w * 0.15), P(0.75, -w * 0.13), P(0.92, -w * 0.10)], [w * 0.66, w * 0.64, w * 0.80, w * 0.44], flat=thick * 0.75, up=Z, ring=18, samples=4, name='bill_low'), under, bind)
-    c.add(sweep([P(-0.02) + Vector((0, 0, w * 0.02)), P(0.10)], [w * 0.96, w * 0.86], flat=thick * 2.0, up=Z, ring=18, samples=2, name='frill'), under, bind)
+    c.add(sweep([P(-0.02) + Vector((0, 0, w * 0.02)), P(0.10)], [w * 0.90, w * 0.82], flat=thick * 1.7, up=Z, ring=18, samples=2, name='frill'), under, bind)
     for s in (1, -1):
         ball_at(c, P(0.80, w * thick * 0.90) + X * s * w * 0.20, w * 0.055, 'dark', bind, (1.3, 0.8, 0.5), 'nostril', seg=7, rings=5)
         if smile: c.add(sweep([P(0.72, -w * 0.03) + X * s * w * 0.99, P(0.30, 0.0) + X * s * w * 0.79, P(-0.02, w * 0.16) + X * s * w * 0.90], [0.012, 0.020, 0.007], ring=5, samples=4, name='mouth'), 'dark', bind)
@@ -424,7 +443,7 @@ def platy_head(c, iris='#2f7f8f', big=1.0, L=0.72, w=0.40, brow=None, spots=3):
     ball_at(c, (0, -0.10, 2.27), 1.0, 'belly', HEAD, (0.47 * b, 0.46 * b, 0.31 * b), 'jaw', seg=20, rings=11)
     duck_bill(c, (0, -0.36 * b, 2.36), L * b, w * b, HEAD, tilt=0.10, lift=0.03)
     for s in (1, -1):
-        ball_at(c, on(ce, rad, 0.36 * s, 0.62, 0.97), 0.115 * b, 'belly', HEAD, (1.05, 1, 0.35), 'spot', d=on((0, 0, 0), (1, 1, 1), 0.36 * s, 0.62), seg=12, rings=6)
+        ball_at(c, on(ce, rad, 0.42 * s, 0.66, 0.975), 0.080 * b, 'belly', HEAD, (1.05, 1, 0.35), 'spot', d=on((0, 0, 0), (1, 1, 1), 0.42 * s, 0.66), seg=12, rings=6)
         for k in range(spots): d = (1.45 + 0.40 * k) * s; ball_at(c, on(ce, rad, d, 0.42 - 0.16 * k, 1.0), 0.048 - 0.007 * k, 'ring', HEAD, (1, 1, 0.45), 'glow', d=on((0, 0, 0), (1, 1, 1), d, 0.42 - 0.16 * k), seg=9, rings=6)
         if brow: c.add(sweep([(0.12 * s, -0.51 * b, 2.71), (0.29 * s, -0.46 * b, 2.775), (0.45 * s, -0.27 * b, 2.74)], [0.03, 0.055, 0.015], flat=0.6, up=FRONT, ring=7, name='brow'), brow, HEAD)
     new_eyes(c, (0.275 * b, -0.440 * b, 2.595), 0.130, 0.40, iris, big=0.84)
@@ -581,7 +600,7 @@ def rabbit_head(c, iris='#d08a1e', big=1.0, brow=None, tuft=True, cheekc='cheek'
         for k in range(2): p = Vector((0.22 * s, -0.56 * b, 2.265 - 0.045 * k)); c.add(sweep([p, p + Vector((0.20 * s, -0.03, 0.02 - 0.05 * k)), p + Vector((0.40 * s, 0.04, 0.02 - 0.09 * k))], [0.010, 0.008, 0.003], ring=4, samples=2, name='whisker'), 'cream', HEAD)
         if brow: c.add(sweep([(0.12 * s, -0.505 * b, 2.70), (0.28 * s, -0.46 * b, 2.765), (0.43 * s, -0.28 * b, 2.73)], [0.025, 0.048, 0.012], flat=0.6, up=FRONT, ring=7, name='brow'), brow, HEAD)
     if tuft:
-        for k in range(5): a = (k - 2) * 0.42; c.add(sweep([(0.10 * math.sin(a), -0.30, 2.88), (0.24 * math.sin(a), -0.44, 2.97 - 0.03 * abs(k - 2)), (0.34 * math.sin(a), -0.55, 2.90)], horn(0.075), flat=0.6, up=UP, ring=7, samples=3, name='tuft'), 'cream', HEAD)
+        for k in range(5): a = (k - 2) * 0.42; c.add(sweep([(0.12 * math.sin(a), -0.20, 2.88), (0.26 * math.sin(a), -0.30, 3.02 - 0.03 * abs(k - 2)), (0.40 * math.sin(a), -0.44, 3.06 - 0.05 * abs(k - 2))], horn(0.085), flat=0.75, up=FRONT, ring=8, samples=3, name='tuft'), 'cream', HEAD)
     new_eyes(c, (0.250 * b, -0.440 * b, 2.555), 0.145, 0.34, iris, big=0.86)
     return ce, rad
 

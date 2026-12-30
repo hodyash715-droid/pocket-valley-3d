@@ -54,6 +54,7 @@ const DOT = f('coat_f', 'maren', 0x7a3a1e, 0x2a4a3c, 0x9c7430, { hat: 'captain',
 const FELIX = m('coat_m', 'boy', 0x1c1512, 0x243660, 0xb8862c, { idle: 'folded' });
 const BRUNA = f('trek_f', 'maren', 0x2a1812, 0x7a4a2c, 0xc08a34, { hat: 'knit', hatDye: 0xc8882a, idle: 'talking' });
 const VIKA = f('trek_f', 'girl_f', 0xb8461c, 0xb02822, 0x2c2628, { idle: 'folded', scale: 0.98 });
+const NICO = m('trek_m', 'asia_m', 0x2a1c14, 0x2f8a8a, 0xc08a34, { idle: 'folded', scale: 0.98 });
 const MEDIC = 0x86b89a;
 const APRON = 0xd8d2c4;
 
@@ -221,6 +222,14 @@ export const PEOPLE: Record<string, PersonSheet> = {
   'glass-walker-dunya': f('guard_f', 'asia_f', 0x14100e, 0x2c2c40, 0x5c4088, { idle: 'folded' }),
   'crater-keeper-solveig': f('guard_f', 'blond_f', 0xc8b078, 0x7c3024, 0xb8863a, { idle: 'folded' }),
   'warden-brann': m('fur_m', 'beard_m', 0x8a3f18, 0x7c281c, 0x3a2c26, { fur: 0x4a423c, idle: 'folded', scale: 1.07 }),
+  // ---- Umber Hollow (the moles of the village are in data/folk.ts)
+  'nico-wood': NICO,
+  'nico-lake': NICO,
+  'nico-ring': NICO,
+  'mushroom-picker-wilma': f('dress_f', 'old_f', 0xd8d4cc, 0x7c4e6e, 0xb8a890, { hat: 'felt', hatDye: 0xb43a2c }),
+  'echo-singer-lina': f('tunic_f', 'girl_f', 0x8a3a1c, 0xb85a78, 0xd8c8a8, { idle: 'talking' }),
+  'drip-counter-edda': f('coat_f', 'maren', 0x7a7470, 0x4a6a7a, 0xc8bca4, { hat: 'felt', hatDye: 0xc8bca4, idle: 'folded' }),
+  'cave-swimmer-marlo': m('tunic_m', 'dark_m', 0x1c1410, 0x2f72a8, 0xc8b48c, { idle: 'folded' }),
   'warden-isolde': f('fur_f', 'pale_f', 0xdcdee2, 0x7ea8c4, 0xb8c4d0, { fur: 0xe4e6ea, idle: 'folded', scale: 1.05 }),
 };
 

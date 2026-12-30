@@ -7,7 +7,7 @@ const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies(
 const [specPath, ...files] = process.argv.slice(2); const spec = JSON.parse(fs.readFileSync(specPath));
 const f4 = (x) => String(Math.round(x * 1e4) / 1e4).replace(/^-0\./, '-.');
 for (const f of files) {
-  const id = f.match(/mon-evo-(\w+)\.glb/)[1], doc = await io.read(f), colours = JSON.parse(fs.readFileSync(`evo/${id}.json`)).colors;
+  const id = f.match(/mon-evo-([\w-]+)\.glb/)[1], doc = await io.read(f), colours = JSON.parse(fs.readFileSync(`evo/${id}.json`)).colors;
   const tex = await sharp(Buffer.from(doc.getRoot().listTextures()[0].getImage())).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
   const px = (u, v) => { const o = (Math.min(tex.info.height - 1, Math.floor(v * tex.info.height)) * tex.info.width + Math.min(tex.info.width - 1, Math.floor(u * tex.info.width))) * 4; return '#' + [0, 1, 2].map((k) => tex.data[o + k].toString(16).padStart(2, '0')).join(''); };
   const nameOf = {}; for (const [n, h] of Object.entries(colours)) nameOf[h.toLowerCase()] ??= n;

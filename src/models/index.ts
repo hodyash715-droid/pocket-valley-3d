@@ -2,11 +2,13 @@ import type { ModelsAndVfxContract } from '../types/modules';
 import { BattleVfxManager } from '../vfx';
 import { createCharacterModel, type CharacterModelOptions } from './characters';
 import { createCreatureModel, creatureDetailPending, creatureUpgradeReady, warmCreatureDetail, whenCreatureDetail } from './creatures';
+import { createFolkModel } from './folk';
 import { createCaptureOrbModel, createGymBadgeModel } from './props';
 
 export {
   createCreatureModel,
   createCharacterModel,
+  createFolkModel,
   createCaptureOrbModel,
   createGymBadgeModel,
   BattleVfxManager,
@@ -20,6 +22,7 @@ export const modelsAndVfx: ModelsAndVfxContract = {
   creatureUpgradeReady,
   whenCreatureDetail,
   createCharacterModel,
+  createFolkModel,
   createCaptureOrbModel,
   createGymBadgeModel,
   BattleVfxManager,

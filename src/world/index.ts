@@ -574,14 +574,16 @@ export function createOverworld(
   const indicatorMats: THREE.Material[] = [];
 
   for (const def of WORLD_LAYOUT.npcs) {
-    const model = models.createCharacterModel({
-      isPlayer: false,
-      id: def.id,
-      role: def.role,
-      shirtColor: def.shirtColor,
-      hatColor: def.hatColor,
-      hairColor: def.hairColor,
-    });
+    const model = def.folk
+      ? models.createFolkModel(def.folk)
+      : models.createCharacterModel({
+          isPlayer: false,
+          id: def.id,
+          role: def.role,
+          shirtColor: def.shirtColor,
+          hatColor: def.hatColor,
+          hairColor: def.hairColor,
+        });
     const ny = getGroundHeight(def.x, def.z);
     model.group.position.set(def.x, ny, def.z);
     model.group.rotation.y = def.facing;
@@ -634,7 +636,7 @@ export function createOverworld(
       });
       indicatorMats.push(mat);
       indicator = new THREE.Mesh(indicatorGeo, mat);
-      indicator.position.set(0, 2.38, 0);
+      indicator.position.set(0, (model.group.userData.markHeight as number | undefined) ?? 2.38, 0);
       model.group.add(indicator);
     }
 
@@ -2441,7 +2443,7 @@ export function createOverworld(
           }
           npc.indicator.visible = showBeacon;
           if (showBeacon) {
-            npc.indicator.position.y = 2.4 + Math.sin(elapsed * 3.0 + npc.x) * 0.14;
+            npc.indicator.position.y = ((npc.model.group.userData.markHeight as number | undefined) ?? 2.4) + Math.sin(elapsed * 3.0 + npc.x) * 0.14;
             npc.indicator.rotation.y = elapsed * 2.0;
           }
         }
