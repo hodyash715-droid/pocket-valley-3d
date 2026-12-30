@@ -3,7 +3,7 @@ import { fetchAgain } from './fetchAgain';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { REALISTIC } from '../rendering/quality';
+import { DETAIL_IN_BATTLE, PHONE_HIGH, phoneLoad, REALISTIC } from '../rendering/quality';
 import { keepAsFile } from '../rendering/letGo';
 
 /**
@@ -108,6 +108,46 @@ const HD_NOTHING = Promise.resolve();
 let hdQueue: Promise<void> = HD_NOTHING;
 let hdLoader: GLTFLoader | null = null;
 
+/** Phones: pictures of a detailed creature at this many pixels a side; an eighth of the memory, and as sharp as their screens show. */
+const PHONE_PICTURE = PHONE_HIGH && Math.min(globalThis.screen?.width ?? 0, globalThis.screen?.height ?? 0) >= 700 ? 1024 : 512;
+async function shrinkPictures(scene: THREE.Object3D): Promise<void> {
+  const pictures = new Set<THREE.Texture>();
+  scene.traverse((o) => {
+    const mat = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+    for (const tex of [mat?.map, mat?.normalMap, mat?.roughnessMap, mat?.metalnessMap, mat?.emissiveMap, mat?.aoMap]) if (tex) pictures.add(tex);
+  });
+  for (const { source } of pictures) {
+    const big = source.data as ImageBitmap;
+    if (!(big instanceof ImageBitmap) || big.width <= PHONE_PICTURE) continue;
+    const small = await createImageBitmap(big, { resizeWidth: PHONE_PICTURE, resizeHeight: Math.round((big.height * PHONE_PICTURE) / big.width), resizeQuality: 'high', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+    source.data = small;
+    big.close();
+  }
+}
+
+/** Phones: whether this one should be given detailed creatures at all (a small memory or a saved data plan says no). */
+const phoneTakesDetail = ((): boolean => {
+  if (!DETAIL_IN_BATTLE) return true;
+  const { deviceMemory, connection } = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
+  return (deviceMemory ?? 4) >= 3 && !connection?.saveData;
+})();
+
+/** Phones: lets go of every detailed creature that the coming battle does not need. */
+export function keepOnlyDetail(names: readonly string[]): void {
+  for (const name of [...assets.keys()]) {
+    if (!hdByName.has(name) || names.includes(name)) continue;
+    assets.get(name)!.scene.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      mesh.geometry.dispose();
+      const mat = mesh.material as THREE.MeshStandardMaterial;
+      for (const tex of [mat.map, mat.normalMap, mat.roughnessMap, mat.metalnessMap, mat.emissiveMap, mat.aoMap]) tex?.dispose();
+      mat.dispose();
+    });
+    assets.delete(name);
+  }
+}
+
 /** What a high-detail model needs done to it before anything may wear it. */
 let beforeWorn: (name: string, scene: THREE.Object3D) => Promise<void> = () => HD_NOTHING;
 export function prepareHighDetail(work: typeof beforeWorn): void {
@@ -116,7 +156,7 @@ export function prepareHighDetail(work: typeof beforeWorn): void {
 
 /** Starts fetching a high-detail model unless it is here, on its way or unavailable; resolves when settled. */
 export function requestHighDetail(name: string): Promise<void> {
-  const url = REALISTIC ? hdByName.get(name) : undefined;
+  const url = REALISTIC || (DETAIL_IN_BATTLE && phoneTakesDetail && !phoneLoad.heavy) ? hdByName.get(name) : undefined;
   if (!url || assets.has(name) || hdFailed.has(name)) return HD_NOTHING;
   let job = hdPending.get(name);
   if (!job) {
@@ -124,7 +164,8 @@ export function requestHighDetail(name: string): Promise<void> {
       try {
         hdLoader ??= makeLoader();
         const gltf = await hdLoader.parseAsync(await fetchBuffer(url), '');
-        await keepPicturesSmall(gltf);
+        if (DETAIL_IN_BATTLE) await shrinkPictures(gltf.scene);
+        else await keepPicturesSmall(gltf);
         await beforeWorn(name, gltf.scene);
         store(name, gltf);
       } catch {

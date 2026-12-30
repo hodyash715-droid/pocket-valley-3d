@@ -30,6 +30,10 @@ export interface ModelsAndVfxContract {
   creatureDetailPending(speciesId: string): boolean;
   creatureUpgradeReady(handle: CreatureModelHandle): boolean;
   whenCreatureDetail(speciesId: string, capMs: number): Promise<void>;
+  /** Phones: detailed models for the two who fight, and only for the fight. */
+  inDetail<T>(make: () => T): T;
+  detailForFight(speciesIds: readonly string[], capMs: number): Promise<void>;
+  fightDetailReady(handle: CreatureModelHandle): boolean;
   createCharacterModel(options: {
     isPlayer?: boolean;
     id?: string;

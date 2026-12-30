@@ -20,7 +20,7 @@ import { modelsAndVfx } from './models';
 import { creatureSamples, DETAIL_SAMPLE, whenCreatureDetail } from './models/creatures';
 import { createDynamicSkyEnvironment, createSunlitEnvironmentMap } from './rendering/environment';
 import { FullPace } from './rendering/fullPace';
-import { REALISTIC, getQualityLevel, getQualitySettings, isQualityManual, lowerQualityLevel, onQualityChange, rememberRatio, setDrawScale, setQualityLevel, settledRatio } from './rendering/quality';
+import { PHONE_HIGH, PHONE_LIGHT, REALISTIC, choosePhoneLook, getQualityLevel, getQualitySettings, isQualityManual, lowerQualityLevel, onQualityChange, phoneLoad, rememberRatio, setDrawScale, setQualityLevel, settledRatio } from './rendering/quality';
 import { lensEvents } from './rendering/battleLens';
 import { installLeanLight } from './rendering/leanLight';
 import { installSunShadowRules, leanSunShadow } from './rendering/sunShadow';
@@ -150,10 +150,10 @@ async function initGame(): Promise<void> {
   if (REALISTIC) leanSunShadow(renderer);
   if (REALISTIC) drawChance(renderer);
   if (REALISTIC) beginEarly(renderer);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, phone ? 1.5 : REALISTIC ? getQualitySettings().maxPixelRatio : 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, PHONE_LIGHT ? 1.5 : REALISTIC ? getQualitySettings().maxPixelRatio : 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = phone ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = PHONE_LIGHT ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
   // AgX keeps bright colours from turning into flat neon and rolls highlights off like a camera
   renderer.toneMapping = REALISTIC ? THREE.AgXToneMapping : THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.06;
@@ -470,10 +470,10 @@ async function initGame(): Promise<void> {
     overworld.camera,
     window.innerWidth,
     window.innerHeight,
-    phone,
+    PHONE_LIGHT,
     REALISTIC
   );
-  if (phone) postFx.resize(window.innerWidth, window.innerHeight, renderer.getPixelRatio());
+  if (PHONE_LIGHT) postFx.resize(window.innerWidth, window.innerHeight, renderer.getPixelRatio());
   let ui = createUiController(uiRoot, uiCallbacks, audio, modelsAndVfx);
 
   if (import.meta.env.DEV) {
@@ -1153,11 +1153,16 @@ async function initGame(): Promise<void> {
 
     try {
       gameStore.save();
-      if (ctx.kind !== 'wild') {
+      if (ctx.kind !== 'wild' && !phone) {
         // computers: a rival's first creature should step out in full detail; never hold the fight up for long
         modelsAndVfx.warmCreatureDetail(ctx.enemyParty.map((mon) => mon.speciesId));
         const first = ctx.enemyParty[ctx.enemyActiveIndex];
         if (first) await modelsAndVfx.whenCreatureDetail(first.speciesId, 2000);
+      }
+      if (phone) {
+        // phones: the two who meet get their detailed models for this fight; the fight does not wait long for them
+        const lead = gameStore.getState().party[gameStore.getFirstHealthyPartyIndex()];
+        await modelsAndVfx.detailForFight([ctx.enemyParty[ctx.enemyActiveIndex], lead].flatMap((mon) => (mon ? [mon.speciesId] : [])), 900);
       }
       if (ctx.trainerId) await overworld.takePlaces(ctx.trainerId);
       gameStore.setMode('battle');
@@ -1283,7 +1288,7 @@ async function initGame(): Promise<void> {
   // Adaptive resolution: if the machine cannot hold a smooth frame rate the internal render
   // resolution steps down (and back up when there is headroom) instead of the game stuttering.
   // phones pack far more pixels than their graphics chips enjoy filling: cap them lower
-  const pixelCap = (): number => (phone ? 1.5 : REALISTIC ? getQualitySettings().maxPixelRatio : 2);
+  const pixelCap = (): number => (PHONE_LIGHT ? 1.5 : REALISTIC ? getQualitySettings().maxPixelRatio : 2);
   let maxPixelRatio = Math.min(window.devicePixelRatio || 1, pixelCap());
   let pixelRatio = REALISTIC ? Math.min(maxPixelRatio, settledRatio(getQualityLevel())) : maxPixelRatio;
   let frameEma = 1 / 60;
@@ -1303,6 +1308,7 @@ async function initGame(): Promise<void> {
   // saver caps it at 30) and giving up more picture would be pointless, so the ladder stops.
   let phoneStep = 0;
   let futileSteps = 0;
+  let toldHeavy = false;
   let emaAtLastStep = 0;
   const phoneStepDown = (): boolean => {
     if (futileSteps >= 2) return false;
@@ -1314,6 +1320,7 @@ async function initGame(): Promise<void> {
       applyPixelRatio();
     } else if (phoneStep === 0) {
       phoneStep = 1;
+      phoneLoad.heavy = true;
       postFx.setBloomEnabled(false);
     } else if (phoneStep === 1) {
       phoneStep = 2;
@@ -1329,7 +1336,7 @@ async function initGame(): Promise<void> {
   const governQuality = (rawDt: number): void => {
     if (rawDt > 1 || navigator.webdriver) return; // tab was in the background / automated test
     frameEma += (Math.min(rawDt, 0.25) - frameEma) * 0.08; // a very slow computer needs this most of all
-    if (phone) {
+    if (PHONE_LIGHT) {
       slowFor = frameEma > 1 / 42 ? slowFor + rawDt : 0;
       if (slowFor > 1.5) {
         slowFor = 0;
@@ -1357,6 +1364,10 @@ async function initGame(): Promise<void> {
         ui.showToast(`Graphics lowered to ${getQualitySettings().label} for smoother play`);
         return;
       }
+    }
+    if (PHONE_HIGH && !toldHeavy && pixelRatio <= 0.6 && !lowerQualityLevel() && frameEma > 1 / 24) {
+      toldHeavy = true;
+      ui.showToast('High quality is heavy for this device. The light picture will feel smoother.');
     }
     if (REALISTIC) {
       const size = fullPace.next(rawDt, frameEma, pixelRatio, maxPixelRatio, isQualityManual() || !lowerQualityLevel());
@@ -1641,7 +1652,8 @@ async function initGame(): Promise<void> {
       const percent = Math.floor((ready / of) * 100);
       if (percent === told) return;
       told = percent;
-      bootNote.innerHTML = `<div>Preparing the valley for your graphics card<small>${percent}%${been ? '' : ' · only the first visit takes this long'}</small></div>`;
+      if (PHONE_HIGH) bootNote.innerHTML = `<div>${t('Getting the valley ready')}<small>${percent}%${been ? '' : ` · ${t('Only the first time takes this long')}`}</small></div>`;
+      else bootNote.innerHTML = `<div>Preparing the valley for your graphics card<small>${percent}%${been ? '' : ' · only the first visit takes this long'}</small></div>`;
     });
     // the first picture is drawn behind the note as well: it is the longest of all
     lastTime = performance.now();

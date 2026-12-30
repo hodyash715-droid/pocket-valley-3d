@@ -27,7 +27,7 @@ import type { BattleResult, ModelsAndVfxContract, OverworldController } from '..
 import { getGroundHeight } from '../world/terrain';
 import { fitFieldModel } from '../world/wildlife';
 import { TYPE_COLORS } from '../data/typesChart';
-import { REALISTIC } from '../rendering/quality';
+import { DETAIL_IN_BATTLE, REALISTIC } from '../rendering/quality';
 import { cries } from '../audio/cries';
 import { dressEnergy, Energy, energyCard, energyMaterial } from '../vfx/realEnergy';
 import { SIGNATURE_IMPACT_TIME } from '../vfx/signature';
@@ -751,6 +751,7 @@ export function createFieldBattle(
       movesBefore: mon.moves.map((m) => m.moveId),
       ...measure(ally),
     };
+    if (species.evolvesTo) askDetail(species.evolvesTo);
     phase = 'evolve';
     cineSpin = 0;
     // The stage belongs to the evolving partner: a foe that is still around steps out of the picture
@@ -765,6 +766,31 @@ export function createFieldBattle(
     hud.evolveCaption?.(`Something is happening to ${name(mon)}!`, TYPE_COLORS[species.type]);
   }
 
+  /** Phones: the foe and one partner fight in their detailed models, as soon as those have arrived. */
+  function wearDetail() {
+    const partner = allies.find((a) => a.model.group.userData.highDetail) ?? selected;
+    const f = [foe, partner].find((f) => f && f.mon.currentHp > 0 && f.spawnAnim >= 1 && !f.cast && f.model.group.visible && models.fightDetailReady(f.model));
+    if (!f) return;
+    const old = f.model;
+    const pos = f.pos.clone();
+    f.model = models.inDetail(() => models.createCreatureModel(f.mon.speciesId));
+    f.model.group.userData.highDetail = true; // whatever came of it, one try is enough
+    fitFieldModel(f.model);
+    f.model.group.scale.multiplyScalar(BATTLE_SCALE);
+    f.baseScale = f.model.group.scale.x;
+    f.pos = f.model.group.position;
+    f.pos.copy(pos);
+    f.model.group.rotation.copy(old.group.rotation);
+    f.dyn = newDyn(f.pos, f.face, bulkOf(f.mon.speciesId));
+    scene.add(f.model.group);
+    remove(old);
+  }
+  /** Phones: someone new steps in; whoever is not fighting any more gives up their place in the memory. */
+  function askDetail(speciesId: string) {
+    if (!DETAIL_IN_BATTLE) return;
+    void models.detailForFight([speciesId, ...all().filter((f) => f.mon.currentHp > 0 && f.model.group.userData.highDetail).map((f) => f.mon.speciesId)], 0);
+  }
+
   /** The moment of change: swap the model inside the burst of light. */
   function revealEvolution() {
     const e = evo!;
@@ -772,7 +798,8 @@ export function createFieldBattle(
     const pos = f.pos.clone();
     gameStore.applyEvolution({ creatureUid: f.mon.uid, fromSpeciesId: e.from, toSpeciesId: e.to });
     remove(f.model);
-    f.model = models.createCreatureModel(e.to);
+    const changed = () => models.createCreatureModel(e.to);
+    f.model = DETAIL_IN_BATTLE ? models.inDetail(changed) : changed();
     fitFieldModel(f.model);
     f.model.group.scale.multiplyScalar(BATTLE_SCALE);
     f.baseScale = f.model.group.scale.x;
@@ -923,6 +950,7 @@ export function createFieldBattle(
       retire(foe, true);
       foe = null;
       ctx.enemyActiveIndex = next;
+      askDetail(ctx.enemyParty[next].speciesId);
       summonEnemy(ctx.enemyParty[next], null);
       bark(ctx.enemyParty.filter((m) => m.currentHp > 0).length === 1 ? 'last' : 'down', 1.2);
       say(`${reward} · Next: ${name(ctx.enemyParty[next])}`, 2.3);
@@ -939,6 +967,7 @@ export function createFieldBattle(
         return;
       }
       if (!allies.length && index >= 0) {
+        askDetail(party()[index].speciesId);
         deploy(index, true, 0);
       } else if (selected) {
         select(selected);
@@ -1845,6 +1874,7 @@ export function createFieldBattle(
 
     updateThrowsAndFlashes(dt);
     sayBark();
+    if (phase === 'fight' && !sigHold && !solo && DETAIL_IN_BATTLE) wearDetail();
 
     if (phase === 'fight') {
       if (sigHold) {

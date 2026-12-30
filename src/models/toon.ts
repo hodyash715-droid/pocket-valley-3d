@@ -12,12 +12,13 @@ export const toonRimUniform = { value: 1 };
 
 const OUTLINE_COLOR = 0x171b2e;
 
-export function applyToonShading(mat: THREE.MeshStandardMaterial, rim = 0.5): void {
+export function applyToonShading(mat: THREE.MeshStandardMaterial, rim = 0.5, bands = true): void {
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uToonRim = toonRimUniform;
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uToonRim;')
-      .replace(
+      .replace('#include <common>', '#include <common>\nuniform float uToonRim;');
+    // detailed creatures keep the real light: two flat bands would wipe out their scales, folds and fur
+    if (bands) shader.fragmentShader = shader.fragmentShader.replace(
         '#include <lights_physical_pars_fragment>',
         `#include <lights_physical_pars_fragment>
         void RE_Direct_Toon( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight ) {
@@ -29,8 +30,8 @@ export function applyToonShading(mat: THREE.MeshStandardMaterial, rim = 0.5): vo
         }
         #undef RE_Direct
         #define RE_Direct RE_Direct_Toon`
-      )
-      .replace(
+      );
+    shader.fragmentShader = shader.fragmentShader.replace(
         '#include <opaque_fragment>',
         `{
           float toonEdge = 1.0 - saturate( dot( normalize( vViewPosition ), normal ) );
@@ -40,7 +41,7 @@ export function applyToonShading(mat: THREE.MeshStandardMaterial, rim = 0.5): vo
         #include <opaque_fragment>`
       );
   };
-  mat.customProgramCacheKey = () => 'toon-' + rim.toFixed(2);
+  mat.customProgramCacheKey = () => (bands ? 'toon-' : 'rim-') + rim.toFixed(2);
   mat.needsUpdate = true;
 }
 
@@ -74,14 +75,36 @@ function getInkMaterial(): THREE.MeshBasicMaterial {
 /**
  * Ink outline: a copy of each mesh drawn inside-out and pushed out along its normals.
  * The material is shared by every model and is never disposed.
+ * A detailed creature gets the outline of its `plain` model, which has the same skeleton and a tenth of
+ * the triangles, and lets it throw the shadow as well.
  */
-export function addOutline(root: THREE.Object3D): void {
+export function addOutline(root: THREE.Object3D, plain?: THREE.Object3D): void {
   const mat = getInkMaterial();
   const sources: THREE.Mesh[] = [];
   root.traverse((o) => {
     const mesh = o as THREE.Mesh;
     if (mesh.isMesh && !mesh.userData.isContactShadow && !mesh.userData.isOutline) sources.push(mesh);
   });
+  const simple: THREE.SkinnedMesh[] = [];
+  plain?.traverse((o) => void ((o as THREE.SkinnedMesh).isSkinnedMesh && simple.push(o as THREE.SkinnedMesh)));
+  if (simple.length && simple.length === sources.length && sources.every((s) => (s as THREE.SkinnedMesh).isSkinnedMesh)) {
+    sources.forEach((src, i) => {
+      const body = src as THREE.SkinnedMesh;
+      const line = new THREE.SkinnedMesh(simple[i].geometry, mat);
+      line.bind(body.skeleton, simple[i].bindMatrix);
+      line.name = src.name + '_ink';
+      line.position.copy(simple[i].position);
+      line.quaternion.copy(simple[i].quaternion);
+      line.scale.copy(simple[i].scale);
+      line.userData.isOutline = true;
+      line.castShadow = src.castShadow;
+      line.receiveShadow = false;
+      line.frustumCulled = false;
+      src.castShadow = false;
+      src.parent?.add(line);
+    });
+    return;
+  }
   for (const src of sources) {
     const skinned = src as THREE.SkinnedMesh;
     let line: THREE.Mesh;

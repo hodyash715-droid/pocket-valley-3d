@@ -48,6 +48,19 @@ const SunlitGradeShader = {
       float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
       col = mix(vec3(luma), col, uSaturation);
 
+      #ifdef LIGHT_GRADE
+      {
+        // grass and leaves: from neon towards the green that sunlit grass has
+        float neon = max(0.0, col.g - max(col.r, col.b));
+        col += vec3(0.10, -0.20, 0.02) * neon;
+        // a little more depth: contrast round the middle, cool shade and warm light
+        vec3 deep = max(col, vec3(0.0));
+        col = deep * pow(max(luma, 0.004) / 0.30, 0.16);
+        float hi = smoothstep(0.04, 0.8, luma);
+        col *= mix(vec3(0.93, 0.98, 1.09), vec3(1.05, 1.0, 0.93), hi);
+      }
+      #endif
+
       // Subtle warm sunlight lift in midtones/highlights, crisp cool balance in shadows
       float hiMask = smoothstep(0.15, 0.85, luma);
       col += vec3(uWarmth, uWarmth * 0.55, -uWarmth * 0.45) * hiMask;
@@ -191,7 +204,7 @@ export function createPostFxPipeline(
     if (realistic) withoutClears(renderer, bloomPass);
     // the realistic picture adds its glow, grades its colours and goes to the screen in one step
     const lastPass = realistic ? new LastPass(bloomPass, FILM_GRADE, FILM_GRADE_UNIFORMS) : null;
-    const gradePass = lastPass ?? new ShaderPass(SunlitGradeShader);
+    const gradePass = lastPass ?? new ShaderPass(lite ? { ...SunlitGradeShader, defines: { LIGHT_GRADE: '' } } : SunlitGradeShader);
     if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__pvGrade = gradePass;
 
     // Realistic picture: the contact-shadow pass draws the scene itself (multisampled, with a depth

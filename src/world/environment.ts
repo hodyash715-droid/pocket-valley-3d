@@ -20,7 +20,8 @@ import { meadowState } from './meadowState';
 import { shoreSand } from './shoreSand';
 import { createStones, earthBank, type StoneSpot } from './realisticStones';
 import { chance, CHANCE_GLSL } from '../rendering/chance';
-import { REALISTIC } from '../rendering/quality';
+import { PHONE_LIGHT, REALISTIC } from '../rendering/quality';
+import { dressLeaves, dressMountains, GRAIN_NOISE, LIGHT_CLOUDS, lightGrain } from '../rendering/lightLook';
 import type { Town } from './realisticTown';
 import { fallingWater } from './town/fallingWater';
 import { notePath } from './soundscape';
@@ -120,7 +121,7 @@ function createAtmosphericSkyMaterial(sunDir: THREE.Vector3): THREE.ShaderMateri
     depthWrite: false,
     fog: false,
     // computers: a physically scattered daytime sky (Rayleigh + Mie, Preetham model)
-    defines: REALISTIC ? { PHYSICAL_SKY: '' } : {},
+    defines: REALISTIC ? { PHYSICAL_SKY: '' } : PHONE_LIGHT ? { LIGHT_SKY: '' } : {},
     uniforms: {
       uOvercast: { value: 0 },
       uCloudTop: { value: new THREE.Color(0.9, 0.9, 0.9) },
@@ -137,6 +138,7 @@ function createAtmosphericSkyMaterial(sunDir: THREE.Vector3): THREE.ShaderMateri
       uMoonGlow: { value: 0 },
       uStars: { value: 0 },
       ...(REALISTIC ? { uStorm: stormSky.cover, uFlash: stormSky.flash, uChance: chance } : {}),
+      ...(PHONE_LIGHT ? { uGrain: lightGrain() } : {}),
     },
     vertexShader: /* glsl */ `
       varying vec3 vDir;
@@ -164,6 +166,9 @@ function createAtmosphericSkyMaterial(sunDir: THREE.Vector3): THREE.ShaderMateri
       uniform vec3 uCloudTop;
       uniform vec3 uCloudUnder;
       varying vec3 vDir;
+      #ifdef LIGHT_SKY
+      uniform sampler2D uGrain;
+      #endif
 
       #ifdef PHYSICAL_SKY
       uniform float uStorm;
@@ -236,6 +241,7 @@ function createAtmosphericSkyMaterial(sunDir: THREE.Vector3): THREE.ShaderMateri
         #endif
 
         // Soft high cirrus bands, tinted by whatever light is left
+        #ifndef LIGHT_SKY
         if (h > 0.08) {
           vec2 skyUv = dir.xz / (h + 0.35);
           float wisp = sin(skyUv.x * 2.1 + uTime * 0.025) * cos(skyUv.y * 1.7 - uTime * 0.018);
@@ -244,6 +250,7 @@ function createAtmosphericSkyMaterial(sunDir: THREE.Vector3): THREE.ShaderMateri
           vec3 cirrusCol = mix(uWarm, vec3(0.92, 0.94, 0.96), 0.45) * (0.35 + 0.65 * uSunGlow) + uHorizon * 0.25;
           col = mix(col, cirrusCol, cirrus * 0.22);
         }
+        #endif
 
         // Stars: one per cell of a grid wrapped on the dome, each with its own twinkle
         if (uStars > 0.01 && h > -0.02) {
@@ -312,6 +319,9 @@ function createAtmosphericSkyMaterial(sunDir: THREE.Vector3): THREE.ShaderMateri
           col = mix(col, sc, smoothstep(0.0, 0.6, uStorm) * smoothstep(-0.05, 0.03, h));
         }
         #else
+        #ifdef LIGHT_SKY
+        ${PHONE_LIGHT ? LIGHT_CLOUDS : ''}
+        #endif
         col += sunTint * wideHalo * uSunGlow;
         col += sunTint * 1.15 * innerHalo * uSunGlow;
         col += sunTint * 2.3 * sunDisc * step(0.03, uSunGlow) * smoothstep(-0.06, 0.02, uSunDir.y);
@@ -382,7 +392,9 @@ function createStylizedWaterMaterial(
       uFogFar: { value: OVERWORLD_FOG_FAR },
       uMode: { value: mode === 'lake' ? 0 : mode === 'pond' ? 1 : 2 },
       uLight: { value: new THREE.Color(1, 1, 1) },
+      ...(PHONE_LIGHT ? { uSkyLow: { value: new THREE.Color(0.68, 0.88, 0.99) }, uSkyHigh: { value: new THREE.Color(0.2, 0.5, 0.9) } } : {}),
     },
+    defines: PHONE_LIGHT ? { LIGHT_WATER: '' } : {},
     vertexShader: /* glsl */ `
       uniform float uTime;
       uniform float uMode;
@@ -406,6 +418,10 @@ function createStylizedWaterMaterial(
       uniform float uFogFar;
       uniform float uMode;
       uniform vec3 uLight;
+      #ifdef LIGHT_WATER
+      uniform vec3 uSkyLow;
+      uniform vec3 uSkyHigh;
+      #endif
       varying vec3 vWorldPos;
       varying vec2 vUv;
 
@@ -493,6 +509,17 @@ function createStylizedWaterMaterial(
 
         // Time of day: the unlit water follows the light that is left in the sky
         col *= uLight;
+        #ifdef LIGHT_WATER
+        {
+          // the sky as it is right now lies on the water, and the far mountains as a dark band under it
+          vec3 r = reflect(-viewDir, normalize(vec3(n.x * 0.55, 1.0, n.z * 0.55)));
+          vec3 sky = mix(mix(uSkyLow, uSkyHigh, 0.35), uSkyHigh, smoothstep(0.03, 0.40, r.y)) * 0.86;
+          float hills = 1.0 - smoothstep(0.10, 0.17, r.y + wave * 0.012 + drift * 0.03);
+          sky = mix(sky, mix(uSkyLow, uSkyHigh, 0.6) * vec3(0.42, 0.56, 0.55), hills * 0.55 * step(uMode, 0.5));
+          float glance = 0.08 + 0.52 * pow(1.0 - max(viewDir.y, 0.0), 3.0);
+          col = mix(col, sky, glance * (1.0 - foamMask) * 0.85);
+        }
+        #endif
 
         // Distance atmospheric fog blend (matching scene.fog seamlessly!)
         float fogFactor = smoothstep(uFogNear, uFogFar, camDist);
@@ -797,7 +824,7 @@ export function buildWorldEnvironment(textures: WorldTextureSet, town: Town | nu
     const cloudGeo = mergeGeometries(puffParts, false);
     for (const part of puffParts) part.dispose();
     cg.add(new THREE.Mesh(cloudGeo, cloudMat));
-    cg.visible = !REALISTIC; // computers draw real cumulus in the sky itself
+    cg.visible = !REALISTIC && !PHONE_LIGHT; // both draw their clouds in the sky itself
     const baseY = 27 + rand() * 14;
     cg.position.set(-105 + rand() * 195, baseY, -145 + rand() * 215);
     root.add(cg);
@@ -935,6 +962,13 @@ export function buildWorldEnvironment(textures: WorldTextureSet, town: Town | nu
   const pineGeo = new THREE.ConeGeometry(1.15, 4.6, 6);
   pineGeo.translate(0, 2.3, 0);
   const pineMat = new THREE.MeshStandardMaterial({ color: 0x2f6c47, roughness: 0.92 });
+  if (PHONE_LIGHT) {
+    for (const mat of [mistyMountainMat, gymMountainMat]) dressMountains(mat);
+    for (const mat of [...hillMats, pineMat]) {
+      mat.onBeforeCompile = (shader) => dressLeaves(shader, 0.075, 0.35);
+      mat.customProgramCacheKey = () => 'light-woods';
+    }
+  }
   const pineInst = new THREE.InstancedMesh(pineGeo, pineMat, pinePositions.length);
   const pineDummy = new THREE.Object3D();
   for (let i = 0; i < pinePositions.length; i++) {
@@ -996,6 +1030,7 @@ export function buildWorldEnvironment(textures: WorldTextureSet, town: Town | nu
   (mainGround.material as THREE.MeshStandardMaterial).onBeforeCompile = (shader) => {
     shader.uniforms.uWindTime = windTimeUniform;
     shader.uniforms.uCloudShade = cloudShadeUniform;
+    if (PHONE_LIGHT) shader.uniforms.uGrain = lightGrain();
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec2 vMeadowPos;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMeadowPos = (modelMatrix * vec4(transformed, 1.0)).xz;');
@@ -1007,7 +1042,8 @@ export function buildWorldEnvironment(textures: WorldTextureSet, town: Town | nu
         uniform float uCloudShade;
         varying vec2 vMeadowPos;
         ${REALISTIC ? `${CHANCE_GLSL}
-        #define meadowNoise chanceNoise` : `float meadowHash(vec2 q) { return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453); }
+        #define meadowNoise chanceNoise` : PHONE_LIGHT ? `${GRAIN_NOISE}
+        #define meadowNoise grainNoise` : `float meadowHash(vec2 q) { return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453); }
         float meadowNoise(vec2 q) {
           vec2 i = floor(q); vec2 f = fract(q);
           f = f * f * (3.0 - 2.0 * f);
@@ -2235,7 +2271,9 @@ export function buildWorldEnvironment(textures: WorldTextureSet, town: Town | nu
            transformed.x += sin(swayPhase) * ${amp.toFixed(3)} * swayWeight;
            transformed.z += cos(swayPhase * 0.85) * ${(amp * 0.7).toFixed(3)} * swayWeight;`
         );
+      if (PHONE_LIGHT) dressLeaves(shader, 0.21, 0.42);
     };
+    if (PHONE_LIGHT) mat.customProgramCacheKey = () => `light-canopy-${amp}`;
   };
 
   // Cool emerald shaded lower canopy vs warm sunlit olive-green upper crown!
@@ -2426,6 +2464,8 @@ export function buildWorldEnvironment(textures: WorldTextureSet, town: Town | nu
         mat.uniforms.uFogNear.value = openAir ? -1 : a.fogNear;
         mat.uniforms.uFogFar.value = a.fogFar;
         mat.uniforms.uLight.value.copy(a.waterLight);
+        mat.uniforms.uSkyLow?.value.copy(a.horizon);
+        mat.uniforms.uSkyHigh?.value.copy(a.mid);
         // realistic water: the glitter uses the same sun (or moon) the world is lit by
         mat.uniforms.uSunColor?.value.copy(a.sunColor).multiplyScalar(a.sunIntensity * (1.1 + 1.4 * a.daylight));
       }
