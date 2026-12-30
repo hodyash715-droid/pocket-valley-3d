@@ -245,7 +245,8 @@ function enableFastTaps(): void {
     'click',
     (e) => {
       if (!e.isTrusted || performance.now() - lastFire > 500) return;
-      if (e.target instanceof Element && e.target.closest('button')) {
+      // the late click may also land on the dark edge of a window this very tap opened, and close it again
+      if (e.target instanceof Element && (e.target.closest('button') || e.target.matches('.modal-backdrop'))) {
         e.stopImmediatePropagation();
         e.preventDefault();
       }

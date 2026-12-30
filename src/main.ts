@@ -359,6 +359,7 @@ async function initGame(): Promise<void> {
       ui.dispose();
       ui = createUiController(uiRoot, uiCallbacks, audio, modelsAndVfx);
       syncAll();
+      if (gameStore.getState().mode === 'settings') ui.openSettings(); // the menu stays open, in the new language
     },
 
     onOpenParty(): void {
@@ -380,6 +381,13 @@ async function initGame(): Promise<void> {
       overworld.setInputEnabled(false);
       gameStore.setMode('dex');
       ui.openDex();
+    },
+
+    onOpenSettings(): void {
+      if (sequenceBusy || gameStore.getState().mode !== 'overworld') return;
+      overworld.setInputEnabled(false);
+      gameStore.setMode('settings');
+      ui.openSettings();
     },
 
     onTransfer(partyIndex, boxIndex): void {
@@ -426,6 +434,7 @@ async function initGame(): Promise<void> {
         mode === 'party' ||
         mode === 'dex' ||
         mode === 'quests' ||
+        mode === 'settings' ||
         mode === 'mart' ||
         mode === 'starter-select'
       ) {
@@ -1252,7 +1261,7 @@ async function initGame(): Promise<void> {
     }
   }
 
-  // --- Global Overworld Hotkeys (P: Party, X: Dex, G: Retro Filter, M: Mute) ---
+  // --- Global Overworld Hotkeys (P: Party, X: Dex, J: Quests, Esc: Settings, G: Retro Filter, M: Mute) ---
   window.addEventListener('keydown', (e: KeyboardEvent) => {
     if (e.repeat) return;
     const st = gameStore.getState();
@@ -1280,6 +1289,10 @@ async function initGame(): Promise<void> {
         e.preventDefault();
         audio.playSfx('ui-select');
         uiCallbacks.onOpenQuests();
+      } else if (e.code === 'Escape') {
+        e.preventDefault();
+        audio.playSfx('ui-select');
+        uiCallbacks.onOpenSettings();
       }
     }
   });

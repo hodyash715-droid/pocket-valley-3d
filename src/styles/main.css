@@ -689,14 +689,8 @@ body.retro-gb #retro-filter-overlay {
   color: #6b4200;
 }
 
-.hud-quick-bar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  pointer-events: none;
-}
-
 .hud-quick-btn {
+  align-self: flex-start;
   pointer-events: auto;
   padding: 6px 10px;
   font-size: 11px;
@@ -735,38 +729,7 @@ body.retro-gb #retro-filter-overlay {
   color: #7c1f1f;
 }
 
-/* 3-Mode Segmented Camera Switcher (Diorama | 3rd Person | Orbit) */
-.cam-switcher {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px 5px;
-  width: fit-content;
-  pointer-events: auto;
-}
-
-.cam-switcher-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px 7px;
-  background: var(--gb-ink);
-  color: #fff6cf;
-  border: none;
-  border-radius: 5px;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 900;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  cursor: pointer;
-  transition: background-color 0.12s ease;
-}
-
-.cam-switcher-badge:hover {
-  background: #364152;
-}
-
+/* Camera choice in the settings (Diorama | 3rd Person | Orbit) */
 .cam-seg-group {
   display: inline-flex;
   align-items: center;
@@ -2611,38 +2574,6 @@ body.retro-gb #retro-filter-overlay {
   border-color: rgba(255, 93, 85, 0.6);
   color: #ffd9d6;
 }
-.overworld-hud .cam-switcher {
-  padding: 3px;
-  border-radius: 99px;
-  opacity: 0.82;
-}
-.overworld-hud .cam-switcher:hover {
-  opacity: 1;
-}
-.overworld-hud .cam-switcher-badge {
-  background: transparent;
-  color: rgba(255, 255, 255, 0.7);
-  font-family: var(--font-display);
-}
-.overworld-hud .cam-seg-btn {
-  background: transparent;
-  border: none;
-  border-radius: 99px;
-  box-shadow: none;
-  color: rgba(255, 255, 255, 0.75);
-  font-family: var(--font-display);
-  font-size: 10px;
-}
-.overworld-hud .cam-seg-btn:hover:not(.active) {
-  background: rgba(255, 255, 255, 0.12);
-  color: #fff;
-}
-.overworld-hud .cam-seg-btn.active,
-.overworld-hud .cam-seg-btn.active:hover {
-  background: rgba(255, 255, 255, 0.92);
-  color: #162033;
-  border: none;
-}
 .overworld-hud .minimap-card {
   padding: 8px;
 }
@@ -2701,6 +2632,50 @@ body.retro-gb #retro-filter-overlay {
   color: #fff;
   font-family: var(--font-display);
   backdrop-filter: blur(7px);
+}
+
+/* The menu behind the Settings button */
+.settings-card {
+  width: min(600px, 94vw);
+}
+.settings-menu {
+  display: grid;
+  gap: 14px;
+}
+.settings-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 10px;
+}
+.settings-screens {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.settings-menu .hud-quick-btn {
+  align-self: stretch;
+  min-height: 46px;
+  font-size: 14px;
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+.settings-screens .hud-quick-btn {
+  background: #ffe384;
+}
+.settings-camera {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.settings-camera .cam-seg-group {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.settings-camera .cam-seg-btn {
+  min-height: 42px;
+  font-size: 13px;
+  text-align: center;
+  text-transform: none;
 }
 
 .modal-header.theme-green {
