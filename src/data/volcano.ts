@@ -15,7 +15,7 @@ const X = VOLCANO.x;
 const Z = VOLCANO.z;
 
 export function isInVolcano(z: number): boolean {
-  return z < -1250;
+  return z < -1250 && z > -1750;
 }
 
 export const TUBE_OUT = 'tunnel-guide-bruna';

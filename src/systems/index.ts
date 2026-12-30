@@ -26,6 +26,7 @@ export {
   jungleOpen,
   valeOpen,
   volcanoOpen,
+  hollowOpen,
   isRematchTrainer,
   isRematchJourney,
   journeyOf,

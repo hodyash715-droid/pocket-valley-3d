@@ -145,7 +145,11 @@ export type ZoneId =
   | 'scoria'
   | 'painted-springs'
   | 'blackglass-field'
-  | 'crater-hall';
+  | 'crater-hall'
+  | 'diggleby'
+  | 'toadstool-wood'
+  | 'stillmere'
+  | 'ring-hall';
 
 export interface Vec2 {
   x: number;
@@ -237,6 +241,8 @@ export interface NpcDefinition {
   requiresDefeated?: string;
   /** Frostveil Isle, the desert, the Coral Isles and the jungle: the team always grows to this many levels above the player's best creature (max 50). */
   scaleToPlayer?: number;
+  /** Not a human being: the model from data/folk.ts that is drawn instead of a person (the moles of Diggleby). */
+  folk?: string;
 }
 
 export interface SignDefinition {

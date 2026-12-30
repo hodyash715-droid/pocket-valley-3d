@@ -3,7 +3,8 @@ import { BOAT_HOME, BOAT_OUT, isInIsles } from '../data/isles';
 import { isInJungle, PATH_HOME, PATH_OUT } from '../data/jungle';
 import { isInVale, RAIL_HOME, RAIL_OUT } from '../data/clockwork';
 import { isInVolcano, TUBE_HOME, TUBE_OUT } from '../data/volcano';
-import { desertOpen, frostveilOpen, islesOpen, jungleOpen, valeOpen, volcanoOpen, isRematchJourney, journeyOf, journeyProgress, JOURNEY_TRAINER_IDS } from './journey';
+import { isInHollow, LIFT_HOME, LIFT_OUT } from '../data/hollow';
+import { desertOpen, frostveilOpen, islesOpen, jungleOpen, valeOpen, volcanoOpen, hollowOpen, isRematchJourney, journeyOf, journeyProgress, JOURNEY_TRAINER_IDS } from './journey';
 import { CREATURE_LIST, STARTER_IDS, getEvolutionFamily, getFormAtLevel, getSpecies } from '../data/creatures';
 import { CUP_ROUND_TITLES, cupOpponent, cupRound } from '../data/cup';
 import { getZoneById, WORLD_LAYOUT } from '../data/worldLayout';
@@ -12,7 +13,7 @@ import type { GameState, GrassPatchDefinition, ZoneId } from '../types/game';
 /** The optional fourth crest, won at Stormspire Hall north of Sunlit Forest. */
 export const STORM_CREST = 'Storm Crest';
 /** Every crest in the valley: three on the story's road, the fourth one optional. */
-export const CREST_COUNT = 10;
+export const CREST_COUNT = 11;
 export const FROST_CREST = 'Frost Crest';
 /** Won in the Hall of the Sun, in the desert the caravan from Crossroads Town goes to. */
 export const SUN_CREST = 'Sun Crest';
@@ -24,6 +25,8 @@ export const JADE_CREST = 'Jade Crest';
 export const BRASS_CREST = 'Brass Crest';
 /** Won in the Hall of the Crater, on Mount Mumble. */
 export const CRATER_CREST = 'Crater Crest';
+/** Won in the Hall of the Ring, deep under the valley. */
+export const TRUFFLE_CREST = 'Truffle Crest';
 
 const rare = [
   ...STARTER_IDS.map(speciesId => ({ speciesId, minLevel: 5, maxLevel: 7, weight: 20 })),
@@ -107,6 +110,11 @@ export function objective(state: GameState) {
   const volcano = () => (isInVolcano(state.playerPos.z)
     ? { label: 'Earn the Crater Crest', place: 'Hall of the Crater', point: npc('warden-brann') }
     : { label: 'Walk to the village on the volcano', place: 'Tunnel Guide Bruna, Ember Pass', point: npc(TUBE_OUT) });
+  const hollow = () => (isInHollow(state.playerPos.z)
+    ? { label: 'Earn the Truffle Crest', place: 'Hall of the Ring', point: npc('warden-barnaby') }
+    : { label: 'Ride the bucket down to the moles', place: 'Digger Dibble, Willowbrook', point: npc(LIFT_OUT) });
+  if (isInHollow(state.playerPos.z) && !state.badges.includes(TRUFFLE_CREST)) return hollow();
+  if (isInHollow(state.playerPos.z)) return { label: 'Return to the valley', place: 'Digger Dibble, Diggleby', point: npc(LIFT_HOME) };
   if (isInVolcano(state.playerPos.z) && !state.badges.includes(CRATER_CREST)) return volcano();
   if (isInVolcano(state.playerPos.z)) return { label: 'Return to the valley', place: 'Tunnel Guide Bruna, Scoria', point: npc(TUBE_HOME) };
   if (isInVale(state.playerPos.z) && !state.badges.includes(BRASS_CREST)) return vale();
@@ -123,6 +131,7 @@ export function objective(state: GameState) {
   if (jungleOpen(state) && isRematchJourney(state) && !state.badges.includes(JADE_CREST)) return jungle();
   if (valeOpen(state) && isRematchJourney(state) && !state.badges.includes(BRASS_CREST)) return vale();
   if (volcanoOpen(state) && isRematchJourney(state) && !state.badges.includes(CRATER_CREST)) return volcano();
+  if (hollowOpen(state) && isRematchJourney(state) && !state.badges.includes(TRUFFLE_CREST)) return hollow();
   if (frostveilOpen(state) && !state.badges.includes(FROST_CREST)) {
     const onIsle = state.playerPos.z > 300;
     return onIsle
@@ -146,6 +155,7 @@ export function objective(state: GameState) {
   if (jungleOpen(state) && !state.badges.includes(JADE_CREST) && !state.cupWins && cupRound(state.defeatedTrainers) === 0) return jungle();
   if (valeOpen(state) && !state.badges.includes(BRASS_CREST) && !state.cupWins && cupRound(state.defeatedTrainers) === 0) return vale();
   if (volcanoOpen(state) && !state.badges.includes(CRATER_CREST) && !state.cupWins && cupRound(state.defeatedTrainers) === 0) return volcano();
+  if (hollowOpen(state) && !state.badges.includes(TRUFFLE_CREST) && !state.cupWins && cupRound(state.defeatedTrainers) === 0) return hollow();
   if (!state.cupWins) {
     const round = cupRound(state.defeatedTrainers);
     return { label: round === 0 ? "Enter the Champions' Cup" : `Champions' Cup: ${CUP_ROUND_TITLES[round].toLowerCase()}`, place: 'Crown Arena', point: cupOpponent(round) };

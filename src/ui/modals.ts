@@ -901,7 +901,8 @@ export function createModalsController(
       'Pearl Crest': { warden: 'Warden Marisol', next: 'The Pearl Crest from under the sea! In Coralhaven they are cooking for the whole village tonight. And in Sunlit Forest, Pathfinder Wren is looking for you.' },
       'Jade Crest': { warden: 'Warden Kapok', next: 'The Jade Crest of the forest! In Lianaford the drums will not stop until morning. And on Meadow Trail, Engine Driver Dot is keeping a seat for you.' },
       'Brass Crest': { warden: 'Warden Horatia', next: 'The Brass Crest of the great clock! In Tickerby all ten thousand clocks struck at the same moment, for the first time ever. And in Ember Pass, Tunnel Guide Bruna has lit her lamp for you.' },
-      'Crater Crest': { warden: 'Warden Brann', next: 'The Crater Crest of the mountain! In Scoria they are ringing the great kettle, and Mount Mumble mumbled your name. Nearly your name.' },
+      'Crater Crest': { warden: 'Warden Brann', next: 'The Crater Crest of the mountain! In Scoria they are ringing the great kettle, and Mount Mumble mumbled your name. Nearly your name. And at home in Willowbrook, somebody has dug a very large hole in the lawn.' },
+      'Truffle Crest': { warden: 'Warden Barnaby', next: 'The Truffle Crest of the deep! In Diggleby they have opened the good pot. It is mushroom soup, but with a candle in it.' },
     };
     const info = crestText[badgeName] ?? { warden: 'the Warden', next: 'Keep exploring the valley!' };
     titleWrap.append(

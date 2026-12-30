@@ -58,6 +58,7 @@ import {
   jungleOpen,
   valeOpen,
   volcanoOpen,
+  hollowOpen,
   rematchBefore,
   rematchAfter,
   journeyProgress,
@@ -75,6 +76,7 @@ import { BOAT_HOME, BOAT_OUT, ISLES_ARRIVAL, TIDEWATER_LANDING } from './data/is
 import { FOREST_LANDING, JUNGLE_ARRIVAL, PATH_HOME, PATH_OUT } from './data/jungle';
 import { HALT_LANDING, RAIL_HOME, RAIL_OUT, VALE_ARRIVAL } from './data/clockwork';
 import { PASS_LANDING, TUBE_HOME, TUBE_OUT, VOLCANO_ARRIVAL } from './data/volcano';
+import { HOLLOW_ARRIVAL, LIFT_HOME, LIFT_OUT, MOLEHILL_LANDING } from './data/hollow';
 import { CARAVAN_HOME, CARAVAN_OUT, CROSSROADS_STOP, DESERT_ARRIVAL } from './data/desert';
 
 const FERRY_TO_ISLE = 'frost-captain';
@@ -733,6 +735,11 @@ async function initGame(): Promise<void> {
       return;
     }
 
+    if (npc.id === LIFT_OUT || npc.id === LIFT_HOME) {
+      await handleBucketLift(npc);
+      return;
+    }
+
     if (npc.id === PATH_OUT || npc.id === PATH_HOME) {
       await handleRootPath(npc);
       return;
@@ -989,6 +996,20 @@ async function initGame(): Promise<void> {
     const surfaces = scenery?.then((volcano) => prepareAhead(renderer, overworld.scene, overworld.camera, volcano, 60000)) ?? null;
     if (!(await propose(npc, out ? [...npc.dialogueBefore, 'The Brass Crest! Then in you go. Keep a hand on the wall. If the wall is warm, everything is fine. If it is hot, walk faster.'] : [...npc.dialogueBefore, 'Hand on the wall, and off we go!'], runDialogue, "Let's go!", LATER))) return;
     await sailTo(out ? VOLCANO_ARRIVAL : PASS_LANDING, scenery, surfaces, out ? '~ through the old lava tube behind Bruna ~' : '~ back through the old lava tube ~');
+  }
+
+  /** Digger Dibble's bucket, between the molehill in Willowbrook and Diggleby. */
+  async function handleBucketLift(npc: NpcDefinition): Promise<void> {
+    const st = gameStore.getState();
+    const out = npc.id === LIFT_OUT;
+    if (out && !hollowOpen(st)) {
+      await runDialogue(npc.name, [...npc.dialogueBefore, 'Down there is Diggleby, where I live, and further on it gets deep. What lives there digs through stone for breakfast. Show me the Crater Crest from Scoria, and there is a place in my bucket.']);
+      return;
+    }
+    const scenery = out ? overworld.prepareHollow() : null;
+    const surfaces = scenery?.then((hollow) => prepareAhead(renderer, overworld.scene, overworld.camera, hollow, 60000)) ?? null;
+    if (!(await propose(npc, out ? [...npc.dialogueBefore, 'The Crater Crest! Then in you get. It is a long way down, and it smells of mushrooms. That means we are nearly home.'] : [...npc.dialogueBefore, 'Hold on to the rim, and up we go!'], runDialogue, "Let's go!", LATER))) return;
+    await sailTo(out ? HOLLOW_ARRIVAL : MOLEHILL_LANDING, scenery, surfaces, out ? '~ down and down in the bucket ~' : '~ up and up, towards the light ~');
   }
 
   /** A short fade to black while the ship (or the caravan) crosses, then the player stands on the other side. */

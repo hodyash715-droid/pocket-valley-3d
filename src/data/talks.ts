@@ -466,6 +466,64 @@ export const TALKS: Record<string, readonly TalkTopic[]> = {
     { ask: "Do you never lose your temper?", answer: "I did, once. I broke a cup. It took me one minute to break it and one winter to glue it. Since then I do my sums first." },
     { ask: "What is in the tea?", answer: "Mountain herbs, honey and a little patience. The patience takes longest." },
   ],
+  "digger-dibble": [
+    { ask: "Did you dig that all by yourself?", answer: "Oh yes. I meant to be home for lunch. That was in spring." },
+    { ask: "What is down there?", answer: "Home! Mushrooms as tall as your trees, a lake, and soup. Mostly soup." },
+  ],
+  "digger-dibble-diggleby": [
+    { ask: "Is the lift safe?", answer: "The rope is new, the bucket is old, and I am somewhere in between. Nobody has ever complained on the way down." },
+  ],
+  "grandpa-loam": [
+    { ask: "How old is Diggleby?", answer: "My grandfather dug this square. His grandfather dug the hole that he fell into. So, quite old." },
+    { ask: "What do you want to know about the sky?", answer: "Who holds it up? And does he ever get a holiday?" },
+  ],
+  "soup-cook-bramble": [
+    { ask: "What is in the soup today?", answer: "Mushrooms. And a secret. The secret is also a mushroom." },
+    { ask: "May I have a bowl?", answer: "You are holding one already. Everybody is always holding one already. That is how I cook." },
+  ],
+  "lamp-gardener-fern": [
+    { ask: "How do you grow a lamp?", answer: "Good soil, a little water, and never tell it that it is only a mushroom." },
+    { ask: "Do the lamps sleep?", answer: "At noon, for an hour. Then the whole village walks about with its arms stretched out." },
+  ],
+  "hollow-kid-pip": [
+    { ask: "Are you not afraid of the dark?", answer: "Which dark? Oh, THAT! That is just the inside of the outside." },
+    { ask: "What do you want to be one day?", answer: "Tall! Or a hole. I have not decided." },
+  ],
+  "boatman-hollis": [
+    { ask: "Why did you become a boatman?", answer: "It was the only hat that fitted me." },
+    { ask: "How deep is the lake?", answer: "I let a string down once, with a stone. I ran out of string. Then I ran out of stone, I do not know how." },
+  ],
+  "nico-wood": [
+    { ask: "Why do you carry so many lamps?", answer: "One for the front, one for the back, one for each side. And one in case the others are frightened." },
+  ],
+  "nico-lake": [
+    { ask: "What did you say to the dark?", answer: "Hello, I am Nico, I am new here. You have to begin somehow." },
+  ],
+  "nico-ring": [
+    { ask: "Are you still afraid?", answer: "Yes. But now I am afraid and curious. Curious walks in front." },
+  ],
+  "mushroom-picker-wilma": [
+    { ask: "Can one eat the big red ones?", answer: "Once." },
+  ],
+  "root-carver-alder": [
+    { ask: "What are you carving now?", answer: "A tree with the roots on top. Everybody down here says it is my best work." },
+  ],
+  "echo-singer-lina": [
+    { ask: "Does the echo ever sing first?", answer: "Once. I turned round and went home, and I did not sing for a week." },
+  ],
+  "drip-counter-edda": [
+    { ask: "Is that not boring?", answer: "Boring? Drop three hundred thousand was a little bit sideways! I hardly slept." },
+  ],
+  "cave-swimmer-marlo": [
+    { ask: "Is the water cold?", answer: "Only until you are blue. After that it is lovely." },
+  ],
+  "ring-keeper-tansy": [
+    { ask: "Who was the fifteenth mushroom?", answer: "He had a hat, a suitcase and very good manners. He sends a card every winter." },
+  ],
+  "warden-barnaby": [
+    { ask: "How can you hear so well?", answer: "I do not talk so much, my dear. You would be surprised how loud everything is behind that." },
+    { ask: "Have you ever been up there?", answer: "Once, as a boy. I sat in a meadow at night and heard the grass grow. I still think of it. Such a crowd!" },
+  ],
 };
 
 /** Moments in a battle at which a trainer says something. */
@@ -536,6 +594,17 @@ export const BATTLE_LINES: Record<string, Partial<Record<BattleMoment, readonly 
     start: ["The hour has struck."],
     hurt: ["A good stroke. Right on the beat."],
     last: ["One minute to twelve."],
+  },
+  barnaby: {
+    start: ["Quietly, my dears. Listen first."],
+    hurt: ["Oh, well struck. I heard that coming, and still."],
+    last: ["Now all of the roots at once."],
+  },
+  nico: {
+    start: ["Lamps on! All of them!"],
+    hurt: ["Eek! ...That was not me. That was the echo."],
+    last: ["Lights out. We can do this in the dark!"],
+    proud: ["Did you see that? I kept my eyes OPEN!"],
   },
   brann: {
     start: ["Gently, my friends. Let it get warm."],
