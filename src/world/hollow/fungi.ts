@@ -24,7 +24,7 @@ const HUES: { skin: Tone; lit: Tone; lamp: Tone }[] = [
 export const AMBER = 3;
 
 interface Heap { pos: number[]; nrm: number[]; col: number[]; lit: number[]; pat: number[]; idx: number[] }
-export interface Growth { x: number; y: number; z: number; /** Radius of the foot of the stem. */ r: number; h: number; turn?: number; /** How far the top leans over, in metres. */ lean?: number; hue?: number; big?: boolean }
+export interface Growth { x: number; y: number; z: number; /** Radius of the foot of the stem. */ r: number; h: number; turn?: number; /** How far the top leans over, in metres. */ lean?: number; hue?: number; big?: boolean; /** Radius of the cap, where the usual one will not do (red caps). */ cap?: number }
 
 const CELL = 22;
 
@@ -86,7 +86,7 @@ export class Fungi {
     const curve = (from: readonly [number, number], fn: (t: number) => readonly [number, number], rows: number): [number, number][] => Array.from({ length: rows + 1 }, (_, j) => { const [a, b] = fn(j / rows); return [from[0] + a, from[1] + b]; });
     const glow = (l: Tone, k: number, y: number, reach: number): void => { if (big) this.lamps.push({ x: g.x + this.bend[0] * 0.8, y: g.y + y, z: g.z + this.bend[1] * 0.8, light: [l[0] * k, l[1] * k, l[2] * k], reach }); };
     if (kind === 'fly') {
-      const c = h * (0.34 + rnd() * 0.06), top = c * 0.52, neck = h - top * 0.78, red: Tone = rnd() < 0.72 ? [0.50, 0.042, 0.020] : [0.50, 0.165, 0.028];
+      const c = g.cap ?? h * (0.34 + rnd() * 0.06), top = Math.min(c * 0.52, h * 0.34), neck = h - top * 0.78, red: Tone = rnd() < 0.72 ? [0.50, 0.042, 0.020] : [0.50, 0.165, 0.028];
       this.stem(r, neck + top * 0.3, n(28), n(14, 4), (t) => 1.45 - 0.75 * Math.min(1, t * 2.6) ** 0.7 - 0.16 * t, [0.62, 0.55, 0.43], [0.30, 0.22, 0.15]);
       // the skirt under the cap
       if (big || this.fine) this.spun([[r * 1.55, neck * 0.80], [r * 1.28, neck * 0.855], [r * 0.62, neck * 0.90]], n(32), { kind: STEM, many: 26, wob: wavy(0.16), lift: (a) => 0.05 * r * Math.sin(a * 9 + ph), col: () => [0.66, 0.59, 0.46] });
@@ -125,7 +125,7 @@ export class Fungi {
       });
     } else if (kind === 'puff') {
       const w = r * 1.05, white: Tone = [0.60, 0.55, 0.47];
-      this.spun(curve([0, 0], (t) => { const a = -0.42 * Math.PI + t * 0.92 * Math.PI; return [w * Math.cos(a) ** 0.85 * (t > 0.999 ? 0 : 1), h * 0.5 + h * 0.56 * Math.sin(a) - (t > 0.93 ? h * 0.05 * ((t - 0.93) / 0.07) : 0)]; }, n(26, 7)), n(44, 9), {
+      this.spun(curve([0, 0], (t) => { const a = Math.min(0.5, -0.42 + t * 0.92) * Math.PI; return [w * Math.max(0, Math.cos(a)) ** 0.85, h * 0.5 + h * 0.56 * Math.sin(a) - (t > 0.93 ? h * 0.05 * ((t - 0.93) / 0.07) : 0)]; }, n(26, 7)), n(44, 9), {
         kind: WART, many: 40, wob: (a, t) => 1 + 0.045 * (noise(Math.sin(a) * 3 + ph, Math.cos(a) * 3 + t * 6) - 0.5) + 0.05 * (1 - t) ** 3 * Math.sin(a * 7), col: (t) => { const k = 0.62 + 0.42 * Math.min(1, t * 1.6); return t > 0.95 ? [0.22, 0.15, 0.10] : [white[0] * k, white[1] * k, white[2] * k]; }, lit: (t) => { const k = 0.035 * t; return [k, k * 0.9, k * 1.15]; },
       });
       glow([2.2, 1.9, 2.4], 1, h * 0.8, r * 3 + 3);

@@ -7,6 +7,8 @@ import { islesInland } from './isles/land';
 import { FURNACE, isInVale, VALE } from '../data/clockwork';
 import { isInJungle, JUNGLE_FALLS } from '../data/jungle';
 import { HOT_POOLS, isInVolcano, VOLCANO } from '../data/volcano';
+import { isInHollow, SOUP_POT } from '../data/hollow';
+import { onPlanks, onRoad as onClay, onStone as onPaving, toLake } from './hollow/land';
 import { onBridge as onLavaBridge, onRoad as onAshRoad, onStone as onBasalt, toLava } from './volcano/land';
 import { canalAt, onBridge as onValeBridge, onRoad as onValeRoad, onStone } from './clockwork/land';
 import { onBridge, onHewn, onRoad, ravineAt } from './jungle/land';
@@ -91,6 +93,7 @@ export function groundAt(x: number, z: number): Ground {
   if (isInJungle(z)) return onBridge(x, z) ? 'wood' : onHewn(x, z) ? 'stone' : onRoad(x, z) ? 'path' : 'grass';
   if (isInVale(z)) return onValeBridge(x, z) ? (Math.abs(x) > 5 ? 'wood' : 'stone') : onStone(x, z) || onValeRoad(x, z) ? 'stone' : 'grass';
   if (isInVolcano(z)) return onLavaBridge(x, z) || onBasalt(x, z) ? 'stone' : onAshRoad(x, z) || z < VOLCANO.z - 32 ? 'grit' : 'grass';
+  if (isInHollow(z)) return onPlanks(x, z) ? 'wood' : onPaving(x, z) ? 'stone' : onClay(x, z) ? 'path' : 'grass';
   if (z > 300) return ROADS.some(([bx, bz, w, d]) => inBox(x, z, [bx, bz, w - 0.9, d - 0.9])) ? 'grit' : 'snow';
   if (inBox(x, z, ASH)) return 'grit';
   // the sandy shore round the mill's lake crunches like a path
@@ -130,6 +133,10 @@ const VOICES: Partial<Record<ZoneId, Partial<Voices>>> = {
   'painted-springs': { birds: 0.35, crickets: 0.5, frogs: 0.45, owls: 0.4 },
   'blackglass-field': { birds: 0.06, crickets: 0.2, owls: 0.5 },
   'crater-hall': {},
+  diggleby: { crickets: 0.12 },
+  'toadstool-wood': { crickets: 0.25, frogs: 0.2 },
+  stillmere: { frogs: 0.35 },
+  'ring-hall': {},
   'stormspire-hall': { frogs: 0.3, crickets: 0.15 },
 };
 
@@ -177,6 +184,12 @@ export function soundsAt(x: number, z: number): Soundscape {
       const d = Math.max(0, Math.hypot(p.x - x, p.z - z) - p.r) * 1.3 + 4;
       if (d < lake.away) { lake.x = p.x; lake.z = p.z; lake.away = d; }
     }
+  } else if (isInHollow(z)) {
+    // the lake hardly murmurs, and the soup of Diggleby simmers
+    lake.away = toLake(x, z) + 5;
+    lake.x = x * 0.6;
+    lake.z = z + (z > -2060 ? -5 : 5);
+    at(fire, SOUP_POT.x, SOUP_POT.z, x, z, 1);
   } else if (isle) {
     // the surf is all round: it comes from where the coast is nearest
     const far = Math.hypot(x, z - 410) || 1;

@@ -112,7 +112,7 @@ vec3 uhRock(vec3 at, float along, float mid, out float vein) {
   rock = mix(rock, vec3(0.105, 0.150, 0.165), smoothstep(0.72, 0.80, bed) * 0.70);
   // threads of gold
   float line = abs(uhNoise(vec2(along * 0.33, at.y * 0.42) + 31.0) * 0.65 + uhNoise(vec2(along * 1.1, at.y * 1.3) + 9.0) * 0.35 - 0.5);
-  vein = smoothstep(0.012, 0.004, line) * smoothstep(0.55, 0.75, uhNoise(vec2(along * 0.06, at.y * 0.11) + 50.0));
+  vein = smoothstep(0.012, 0.004, line) * smoothstep(0.55, 0.75, uhNoise(vec2(along * 0.06, at.y * 0.11) + 50.0)) * (1.0 - vLay.w);
   return rock;
 }
 `;
@@ -217,7 +217,8 @@ void uhGround(inout vec3 albedo) {
   uhN = n; uhRough = rough; uhAo = ao;
 }`;
 
-function material(fine: boolean): THREE.MeshStandardMaterial {
+/** `mirrored` = as seen in the lake: only what stands above the water. */
+function material(fine: boolean, mirrored = false): THREE.MeshStandardMaterial {
   const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, metalness: 0 });
   const photos = getSurfaceTextures();
   mat.onBeforeCompile = (shader) => {
@@ -225,6 +226,7 @@ function material(fine: boolean): THREE.MeshStandardMaterial {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec4 aLay; attribute vec3 aShine; varying vec3 vCave; varying vec3 vCaveN; varying vec4 vLay; varying vec3 vShine;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>\nvCave = position - vec3(${f(X)}, 0.0, ${f(Z)}); vCaveN = objectNormal; vLay = aLay; vShine = aShine;`);
+    if (mirrored) shader.fragmentShader = shader.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\nif (vCave.y < ${f(WATER)}) discard;`);
     const light = 'reflectedLight.directDiffuse += diffuseColor.rgb * uhShaft(vCave, normalize(vCaveN)) * (1.0 - 0.65 * vLay.w);';
     if (!fine) {
       shader.fragmentShader = shader.fragmentShader
@@ -244,15 +246,15 @@ function material(fine: boolean): THREE.MeshStandardMaterial {
       // wide flat ground turns grey under the contact shadows (see spareGrass in postfx.ts)
       .replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a = 0.08;');
   };
-  mat.customProgramCacheKey = () => (fine ? 'pv-hollow-ground-1' : 'pv-hollow-ground-plain-1');
+  mat.customProgramCacheKey = () => `pv-hollow-ground-${fine ? 1 : 0}-${mirrored ? 1 : 0}`;
   return mat;
 }
 
-export interface HollowGround { group: THREE.Group; /** What is mirrored in the lake: walls and roof round it. */ shore: THREE.Mesh[]; dispose(): void }
+export interface HollowGround { group: THREE.Group; /** What is mirrored in the lake: walls and roof round it. */ shore: THREE.Mesh[]; /** How they look there. */ mirrored: THREE.Material; dispose(): void }
 
 /** `glow` = everything that shines, for looks without the map of lamplight. */
 export function createHollowGround(phone: boolean, glow: readonly NightLamp[]): HollowGround {
-  const fine = REALISTIC && townPhotosReady(), mat = material(fine), group = new THREE.Group(), geos: THREE.BufferGeometry[] = [], shore: THREE.Mesh[] = [];
+  const fine = REALISTIC && townPhotosReady(), mat = material(fine), mirrored = material(fine, true), group = new THREE.Group(), geos: THREE.BufferGeometry[] = [], shore: THREE.Mesh[] = [];
   group.name = 'HollowGround';
   const cell = fine ? 0.62 : phone ? 1.4 : 1.1;
   const xs = gridLines(LAND.minX, LAND.maxX, cell, 1.2, 1), zs = gridLines(LAND.minZ, LAND.maxZ, cell, 1.2, 1), nx = xs.length, nz = zs.length, all = nx * nz;
@@ -279,10 +281,11 @@ export function createHollowGround(phone: boolean, glow: readonly NightLamp[]): 
     for (const l of lights) {
       const d = Math.hypot(x - l.x, y - l.y, z - l.z) / l.reach;
       if (d >= 1) continue;
-      const k = (1 - d * d) ** 2 * 0.17;
+      const k = (1 - d * d) ** 2 * 0.13;
       for (let i = 0; i < 3; i++) c[i] += l.light[i] * k;
     }
-    return [Math.min(1.2, c[0]), Math.min(1.2, c[1]), Math.min(1.2, c[2])];
+    const over = Math.max(1, Math.max(...c) / 0.72) ** 0.7;
+    return [c[0] / over, c[1] / over, c[2] / over];
   };
   const small = (list: readonly (readonly [number, number])[], w: number) => list.map(([x, z]) => ({ x, z, w, d: w }));
   const blocks = [...HOLLOW_HOUSES, ...MUSHROOM_BEDS, ORE_CART, ARMCHAIR, { ...LIFT_SHAFT, w: 5, d: 2 }, ...[OLD_UMBRELLA, SOUP_POT, ...GIANTS, ...RING_CAPS].map((q) => ({ x: q.x, z: q.z, w: q.r * 1.5, d: q.r * 1.5 })), ...small(HOLLOW_LAMPS, 0.3)];
@@ -350,7 +353,7 @@ export function createHollowGround(phone: boolean, glow: readonly NightLamp[]): 
       m.renderOrder = 1;
       m.matrixAutoUpdate = false;
       group.add(m);
-      if ((z0 + z1) / 2 < Z - 36 && (z0 + z1) / 2 > Z - 98) shore.push(m);
+      if (z0 < Z - 40 && z1 > Z - 100) shore.push(m);
     }
   }
   // ---- the shafts up to the open sky
@@ -379,13 +382,16 @@ export function createHollowGround(phone: boolean, glow: readonly NightLamp[]): 
     m.name = 'HollowShafts';
     m.matrixAutoUpdate = false;
     group.add(m);
+    shore.push(m);
   }
   return {
     group,
     shore,
+    mirrored,
     dispose() {
       for (const g of geos) g.dispose();
       mat.dispose();
+      mirrored.dispose();
     },
   };
 }

@@ -11,6 +11,8 @@ import { BOILER, CLOCK_TOWER, FURNACE, HALT, HAMMER, isInVale, TRAIN, VALE, VALE
 import { valeHeight } from './clockwork/land';
 import { COLUMN_CLUMPS, GLASS_SPIRES, isInVolcano, KETTLE, PASS_MOUTH, VOLCANO_HOUSES, VOLCANO_WALKABLE } from '../data/volcano';
 import { volcanoHeight } from './volcano/land';
+import { GIANTS, HOLLOW_HOUSES, HOLLOW_WALKABLE, isInHollow, MOLEHILL, OLD_UMBRELLA, RING_CAPS } from '../data/hollow';
+import { hollowHeight, hollowRoof } from './hollow/land';
 import type { BuildingKind, LedgeDefinition, Rect2D, Vec2 } from '../types/game';
 
 export interface CircleCollider {
@@ -101,6 +103,7 @@ const WALKABLE_RECTS: readonly { minX: number; maxX: number; minZ: number; maxZ:
   ...JUNGLE_WALKABLE,
   ...VALE_WALKABLE,
   ...VOLCANO_WALKABLE,
+  ...HOLLOW_WALKABLE,
 ];
 
 /** The walkable land of Frostveil Isle, for the scenery that grows round it. */
@@ -415,6 +418,10 @@ const CAMERA_OBSTACLE_BOXES: readonly Box3Bounds[] = [
   ...VOLCANO_HOUSES.map((h) => ({ minX: h.x - h.w / 2 + 0.3, maxX: h.x + h.w / 2 - 0.3, minY: -0.5, maxY: h.h, minZ: h.z - h.d / 2 + 0.3, maxZ: h.z + h.d / 2 - 0.3 })),
   { minX: KETTLE.x - 2, maxX: KETTLE.x + 2, minY: 0.6, maxY: 4.4, minZ: KETTLE.z - 2, maxZ: KETTLE.z + 2 },
   ...[...COLUMN_CLUMPS, ...GLASS_SPIRES].map(([x, z, r, h]) => ({ minX: x - r * 0.7, maxX: x + r * 0.7, minY: -0.5, maxY: h * 0.85, minZ: z - r * 0.7, maxZ: z + r * 0.7 })),
+  // the molehill in Willowbrook, the burrows of Diggleby and the stems of the great mushrooms
+  { minX: MOLEHILL.x - 4.6, maxX: MOLEHILL.x - 0.4, minY: -0.5, maxY: 3.0, minZ: MOLEHILL.z - 2.9, maxZ: MOLEHILL.z + 2.9 },
+  ...HOLLOW_HOUSES.map((h) => ({ minX: h.x - h.w / 2 + 0.6, maxX: h.x + h.w / 2 - 0.6, minY: -0.5, maxY: h.h - 0.9, minZ: h.z - h.d / 2 + 0.8, maxZ: h.z + h.d / 2 - 0.8 })),
+  ...[OLD_UMBRELLA, ...GIANTS, ...RING_CAPS].map((g) => { const puff = 'kind' in g && g.kind === 'puff', q = g.r * (puff ? 0.85 : 0.75); return { minX: g.x - q, maxX: g.x + q, minY: -0.5, maxY: g.h * (puff ? 0.9 : 0.72), minZ: g.z - q, maxZ: g.z + q }; }),
   // Stonecrest Hall rocky canyon cliff walls
   { minX: -24, maxX: -15.4, minY: 0, maxY: 11, minZ: -106, maxZ: -67.5 },
   { minX: 15.4, maxX: 24, minY: 0, maxY: 11, minZ: -106, maxZ: -67.5 },
@@ -520,13 +527,14 @@ export function clampCameraPosition(
     const jungle = isInJungle(originZ);
     const vale = isInVale(originZ);
     const volcano = isInVolcano(originZ);
-    if (isles || jungle || vale || volcano || isInDesert(originX)) {
+    const hollow = isInHollow(originZ);
+    if (isles || jungle || vale || volcano || hollow || isInDesert(originX)) {
       const steps = Math.ceil(fullLen / 0.45);
       for (let i = 2; i <= steps; i++) {
         const t = i / steps;
         if (t >= bestT) break;
         const px = originX + dx * t, py = originY + dy * t, pz = originZ + dz * t;
-        if ((isles ? islesHeight(px, pz) : jungle ? jungleHeight(px, pz) : vale ? valeHeight(px, pz) : volcano ? volcanoHeight(px, pz) : desertHeight(px, pz)) + 0.35 > py || (isles && caveRoof(px, pz) - 0.5 < py)) {
+        if ((isles ? islesHeight(px, pz) : jungle ? jungleHeight(px, pz) : vale ? valeHeight(px, pz) : volcano ? volcanoHeight(px, pz) : hollow ? hollowHeight(px, pz) : desertHeight(px, pz)) + 0.35 > py || (isles && caveRoof(px, pz) - 0.5 < py) || (hollow && hollowRoof(px, pz) - 0.5 < py)) {
           bestT = t;
           break;
         }

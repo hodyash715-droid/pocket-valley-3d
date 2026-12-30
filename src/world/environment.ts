@@ -5,6 +5,7 @@ import { isInIsles } from '../data/isles';
 import { FOREST_ARCH, isInJungle } from '../data/jungle';
 import { HALT, isInVale } from '../data/clockwork';
 import { isInVolcano, PASS_MOUTH } from '../data/volcano';
+import { isInHollow, MOLEHILL } from '../data/hollow';
 import { WORLD_LAYOUT } from '../data/worldLayout';
 import type { WorldTextureSet } from '../textures/proceduralTextures';
 import { getKitBounds, getKitPiece } from '../assets/library';
@@ -1565,7 +1566,7 @@ export function buildWorldEnvironment(textures: WorldTextureSet, town: Town | nu
   const paintedPatch = (z: number): boolean => !realGround || z > 200;
 
   for (const patch of WORLD_LAYOUT.grassPatches) {
-    if (isInDesert(patch.x) || isInIsles(patch.x) || isInJungle(patch.z) || isInVale(patch.z) || isInVolcano(patch.z)) continue; // these grow in world/desert, world/isles, world/jungle, world/clockwork and world/volcano
+    if (isInDesert(patch.x) || isInIsles(patch.x) || isInJungle(patch.z) || isInVale(patch.z) || isInVolcano(patch.z) || isInHollow(patch.z)) continue; // these grow in world/desert, world/isles, world/jungle, world/clockwork, world/volcano and world/hollow
     const pad = new THREE.Mesh(new THREE.PlaneGeometry(patch.w + 0.4, patch.d + 0.4), grassPadMat);
     pad.rotation.x = -Math.PI / 2;
     pad.position.set(patch.x, 0.04, patch.z);
@@ -1983,7 +1984,7 @@ export function buildWorldEnvironment(textures: WorldTextureSet, town: Town | nu
   });
   const signFaceMat = new THREE.MeshStandardMaterial({ map: textures.woodSign, roughness: 0.72 });
   for (const sign of WORLD_LAYOUT.signs) {
-    if (isInDesert(sign.x) || isInIsles(sign.x) || isInJungle(sign.z) || isInVale(sign.z) || isInVolcano(sign.z)) continue; // markers of their own
+    if (isInDesert(sign.x) || isInIsles(sign.x) || isInJungle(sign.z) || isInVale(sign.z) || isInVolcano(sign.z) || isInHollow(sign.z)) continue; // markers of their own
     const sy = getGroundHeight(sign.x, sign.z);
     if (town && sign.z < 200) {
       town.craft(sign.x, sy, sign.z, 0, signpost);
@@ -2194,6 +2195,8 @@ export function buildWorldEnvironment(textures: WorldTextureSet, town: Town | nu
   for (const t of treePositions) if (t.x > HALT.x - 7.5 && t.x < HALT.x + 9.5 && Math.abs(t.z - HALT.z) < (t.x > HALT.x - 1 ? 8.4 : 3.6)) t.scale = 1e-4;
   // and for the lava tube in Ember Pass
   for (const t of treePositions) if (t.x > PASS_MOUTH.x - 8 && t.x < PASS_MOUTH.x + 10 && Math.abs(t.z - PASS_MOUTH.z) < (t.x > PASS_MOUTH.x - 1 ? 7.6 : 3.4)) t.scale = 1e-4;
+  // and for the molehill on the lawn of Willowbrook
+  for (const t of treePositions) if (t.x > MOLEHILL.x - 8.5 && t.x < MOLEHILL.x + 6 && Math.abs(t.z - MOLEHILL.z) < 6.4) t.scale = 1e-4;
   // Computers grow detailed trees in the same places; everything below then stays unbuilt.
   const realTrees = createRealisticTrees([
     ...treePositions.map((t, i) => ({ x: t.x, y: t.y, z: t.z, scale: t.scale, turn: treeTurns[i], woods: t.woods })),
