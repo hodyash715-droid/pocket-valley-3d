@@ -535,7 +535,7 @@ test('Frostveil Isle: ferry only for champions on a rematch journey, every place
   const j=await load('systems/journey');
   const fv=await load('world/frostveil');
   const {CREST_COUNT}=await load('systems/fieldGuide');
-  assert.equal(CREST_COUNT,9);
+  assert.equal(CREST_COUNT,10);
   const st=reset(3);
   assert.equal(j.frostveilOpen(st),false);
   st.storyComplete=true;assert.equal(j.frostveilOpen(st),false);
@@ -579,6 +579,58 @@ test('Frostveil Isle: ferry only for champions on a rematch journey, every place
   b.advance(30);await b.finish();
   assert.equal(b.result.outcome,'win');
   assert.ok(st.badges.includes('Frost Crest'));
+});
+
+test('Mount Mumble: Bruna leads through the lava tube after the Brass Crest, every place can be walked to, nobody walks on lava, Vika is met three times in order, Brann gives the tenth crest',async()=>{
+  const terrain=await load('world/terrain');
+  const j=await load('systems/journey');
+  const d=await load('data/volcano');
+  const land=await load('world/volcano/land');
+  const st=reset(3);
+  st.badges=['Stone Crest','Tide Crest','Ember Crest','Sun Crest','Pearl Crest','Jade Crest'];assert.equal(j.volcanoOpen(st),false);
+  st.badges=['Stone Crest','Tide Crest','Ember Crest','Sun Crest','Pearl Crest','Jade Crest','Brass Crest'];assert.equal(j.volcanoOpen(st),true);
+  const boxes=terrain.buildStaticAabbColliders();
+  const people=map.npcs.map(n=>({id:n.id,x:n.x,z:n.z,radius:.55}));
+  for(const p of [d.VOLCANO_ARRIVAL,d.PASS_LANDING])assert.ok(terrain.isPositionFree(p.x,p.z,.42,boxes,people),JSON.stringify(p));
+  const step=.4,key=(x,z)=>Math.round(x/step)+','+Math.round(z/step),a=d.VOLCANO_ARRIVAL;
+  const seen=new Set([key(a.x,a.z)]),queue=[[a.x,a.z]];
+  while(queue.length){
+    const [x,z]=queue.pop();
+    for(const [dx,dz] of [[step,0],[-step,0],[0,step],[0,-step]]){
+      const nx=x+dx,nz=z+dz,k=key(nx,nz);
+      if(seen.has(k)||!terrain.isPositionFree(nx,nz,.42,boxes,people))continue;
+      seen.add(k);queue.push([nx,nz]);
+    }
+  }
+  const near=(x,z,r)=>{for(let a=0;a<6.3;a+=.3)for(let d=.9;d<=r;d+=.3)if(seen.has(key(x+Math.cos(a)*d,z+Math.sin(a)*d)))return true;return false;};
+  const zones=['scoria','painted-springs','blackglass-field','crater-hall'];
+  const folk=map.npcs.filter(n=>zones.includes(n.zone));
+  assert.ok(folk.length>=18);
+  for(const s of [...folk,...d.VOLCANO_SIGNS,...d.VOLCANO_PATCHES])assert.ok(near(s.x,s.z,2.2),s.id+' cannot be reached');
+  for(const n of folk)assert.ok(n.z<-1250,n.id);
+  // the melt stays out of reach, except over the bridges
+  for(const k of seen){const [x,z]=k.split(',').map(v=>v*step);assert.ok(land.awayFromPaths(x,z)<=.05&&(land.riverAt(x,z).d>0||land.onBridge(x,z))&&Math.hypot(x-d.GLASS_POOL.x,z-d.GLASS_POOL.z)>d.GLASS_POOL.r,'on lava '+x+','+z);}
+  // no way in or out on foot
+  for(let z=-1420;z<-1120;z+=4)for(const x of [-60,0,60])assert.equal(terrain.isWithinWalkableZones(x,z),false,'walkable '+x+','+z);
+  // every family of the mountain starts in its grass, one of them only at night
+  const kinds=new Set(d.VOLCANO_PATCHES.flatMap(p=>p.encounters.map(e=>e.speciesId)));
+  for(const id of ['capybub','smolotl','pumiglet','pebblamb'])assert.ok(kinds.has(id),id);
+  // Vika: each meeting after the one before, and stronger
+  const vika=['vika-springs','vika-glass','vika-crater'].map(id=>map.npcs.find(n=>n.id===id));
+  assert.deepEqual(vika.map(n=>n.requiresDefeated),[undefined,'vika-springs','vika-glass']);
+  const top=vika.map(n=>Math.max(...n.party.map(m=>m.level)));
+  assert.ok(top[0]<top[1]&&top[1]<top[2]);
+  // the valley's own story does not wait for the mountain
+  for(const n of folk)assert.ok(!j.JOURNEY_TRAINER_IDS.includes(n.id),n.id);
+  const brann=map.npcs.find(n=>n.id==='warden-brann');
+  const ctx=trainer(brann);
+  assert.equal(ctx.enemyParty.at(-1).speciesId,map.npcs.find(n=>n.id==='warden-brann').party.at(-1).speciesId);
+  for(const m of ctx.enemyParty)m.currentHp=1;
+  const b=fight(ctx);
+  b.send('all');
+  b.advance(60);await b.finish();
+  assert.equal(b.result.outcome,'win');
+  assert.ok(st.badges.includes('Crater Crest'));
 });
 
 test('the Winding Vale: Dot drives the train after the Jade Crest, every place can be walked to, Felix is met three times in order, Horatia gives the ninth crest',async()=>{

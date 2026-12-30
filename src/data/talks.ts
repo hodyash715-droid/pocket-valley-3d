@@ -408,6 +408,64 @@ export const TALKS: Record<string, readonly TalkTopic[]> = {
     { ask: "What time is it?", answer: "Now. It is always now. That is the first thing that I teach." },
     { ask: "What do you do when a clock stops?", answer: "I thank it. Then I wind it up again. Everybody may rest for a moment." },
   ],
+  "tunnel-guide-bruna": [
+    { ask: "Who dug this tunnel?", answer: "Nobody. The lava ran through, the outside went hard, the inside ran on. Then it was gone, and the hole stayed. Lava never tidies up." },
+    { ask: "Is it dark in there?", answer: "Only until you put the lamp out. Then it is very dark. I do not recommend it." },
+  ],
+  "tunnel-guide-bruna-scoria": [
+    { ask: "Why do you get lost outside?", answer: "Too many directions! In a tunnel there are two. One of them is always right." },
+  ],
+  "mountain-listener-ambra": [
+    { ask: "What is the mountain saying?", answer: "Just now? Something about his back. At four hundred thousand years you may complain about your back." },
+    { ask: "Is it dangerous here?", answer: "Oh, he is polite. Before he does anything, he clears his throat for a week or two. We always had time for the washing." },
+  ],
+  "egg-cook-mette": [
+    { ask: "What happened in the orange pool?", answer: "I put an egg in and I took a spoon out. Without the egg. And later without the spoon." },
+    { ask: "May I have an egg?", answer: "Of course. Hard, soft or surprised?" },
+  ],
+  "roof-gardener-lisbet": [
+    { ask: "What grows on your roof?", answer: "Grass, daisies, a small birch. And since Tuesday a Basalamb. I do not know how it got up there either." },
+    { ask: "Does the rain come in?", answer: "Never. The roof drinks it. On hot days it gets thirsty, then I go up with the can." },
+  ],
+  "volcano-kid-timo": [
+    { ask: "What are you playing?", answer: "Volcano! I am the volcano. You have to run away now. Slowly, please, I only have short legs." },
+    { ask: "Are you afraid of the mountain?", answer: "No! He is afraid of my mum. When she calls me for dinner, he goes very quiet." },
+  ],
+  "bath-keeper-onni": [
+    { ask: "Which bath is the best?", answer: "The one that you are sitting in. That is the whole secret, and I charge nothing for it." },
+    { ask: "How long may I stay in?", answer: "Until your fingers look older than you. Then out, and a glass of water." },
+  ],
+  "vika-springs": [
+    { ask: "Why are you so angry?", answer: "I am NOT... All right. The soup was too hot. Then it was too cold. And it was the SAME soup!" },
+  ],
+  "vika-glass": [
+    { ask: "Does counting help?", answer: "One. Two. Three. You see? I am at three, and you are still standing. It works brilliantly." },
+  ],
+  "vika-crater": [
+    { ask: "How do you feel now?", answer: "Like a kettle after the tea. Still warm. Only nothing rattles any more." },
+  ],
+  "ash-sweeper-nils": [
+    { ask: "Do you never want to give up?", answer: "Every day at four. But at four there is cake." },
+  ],
+  "spring-painter-ines": [
+    { ask: "Which colour is missing?", answer: "Purple. I have asked the spring for it. It is thinking about it. Springs take their time." },
+  ],
+  "fire-walker-teo": [
+    { ask: "Why do you not wear shoes?", answer: "I had some. They stopped in the middle to think about it." },
+  ],
+  "lava-fisher-rurik": [
+    { ask: "What bait do you use?", answer: "Cheese. If nothing bites, at least there is toasted cheese. I have not gone hungry once in eleven years." },
+  ],
+  "glass-walker-dunya": [
+    { ask: "Can I see my face?", answer: "In every piece. Take the one that you like best. I took the one where I am a little taller." },
+  ],
+  "crater-keeper-solveig": [
+    { ask: "Has the crater ever been gone?", answer: "Once, for one whole morning. It was fog. I have never been so relieved in my life." },
+  ],
+  "warden-brann": [
+    { ask: "Do you never lose your temper?", answer: "I did, once. I broke a cup. It took me one minute to break it and one winter to glue it. Since then I do my sums first." },
+    { ask: "What is in the tea?", answer: "Mountain herbs, honey and a little patience. The patience takes longest." },
+  ],
 };
 
 /** Moments in a battle at which a trainer says something. */
@@ -478,6 +536,17 @@ export const BATTLE_LINES: Record<string, Partial<Record<BattleMoment, readonly 
     start: ["The hour has struck."],
     hurt: ["A good stroke. Right on the beat."],
     last: ["One minute to twelve."],
+  },
+  brann: {
+    start: ["Gently, my friends. Let it get warm."],
+    hurt: ["Good. Let it out, all of it."],
+    last: ["Now he is awake."],
+  },
+  vika: {
+    start: ["I am NOT angry! I am READY!"],
+    hurt: ["Ow! One, two, three... AAARGH!"],
+    last: ["Deep breath. Hmpf. And now BOOM!"],
+    proud: ["HA! Did you see that? Did EVERYBODY see that?"],
   },
   felix: {
     start: ["Quick, quick, quick!"],
