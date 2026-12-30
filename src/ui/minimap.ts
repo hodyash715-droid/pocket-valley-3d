@@ -5,6 +5,7 @@ import { DESERT, isInDesert } from '../data/desert';
 import { GROTTO_POOL, ISLES, ISLES_DECKS, isInIsles } from '../data/isles';
 import { JUNGLE, JUNGLE_BRIDGES, JUNGLE_LAND, JUNGLE_RAVINES, isInJungle } from '../data/jungle';
 import { ARMILLARY, CLOCK_TOWER, isInVale, RAILS_Z, VALE, VALE_BRIDGES, VALE_CANAL, VALE_LAND } from '../data/clockwork';
+import { CRATER, GLASS_POOL, HOT_POOLS, isInVolcano, LAVA_RIVER, VOLCANO, VOLCANO_BRIDGES, VOLCANO_LAND } from '../data/volcano';
 import { objective } from '../systems/fieldGuide';
 
 const ZONE_FILLS: Record<ZoneId, string> = {
@@ -41,6 +42,10 @@ const ZONE_FILLS: Record<ZoneId, string> = {
   'cogwheel-fields': '#dcb95c',
   'old-foundry': '#a3938b',
   'hall-of-hours': '#8f93b0',
+  'scoria': '#8d8782',
+  'painted-springs': '#d9cfae',
+  'blackglass-field': '#5a5a68',
+  'crater-hall': '#7a5c52',
 };
 
 export interface MinimapRenderer {
@@ -62,7 +67,9 @@ export function createMinimapRenderer(canvas: HTMLCanvasElement): MinimapRendere
   const JUNGLE_BOUNDS = { minX: JUNGLE.x - 58, maxX: JUNGLE.x + 54, minZ: JUNGLE.z - 100, maxZ: JUNGLE.z + 62 };
   const VALE_BOUNDS = { minX: VALE.x - 56, maxX: VALE.x + 56, minZ: VALE.z - 118, maxZ: VALE.z + 62 };
   let onIsland = false;
+  const VOLCANO_BOUNDS = { minX: VOLCANO.x - 58, maxX: VOLCANO.x + 58, minZ: VOLCANO.z - 126, maxZ: VOLCANO.z + 54 };
   let inVale = false;
+  let inVolcano = false;
   let inJungle = false;
   let onIsles = false;
   let inDesert = false;
@@ -103,7 +110,7 @@ export function createMinimapRenderer(canvas: HTMLCanvasElement): MinimapRendere
     sctx.scale(dpr, dpr);
 
     // Backdrop border woods
-    sctx.fillStyle = inDesert ? '#a9683f' : onIsles ? '#2f9fb4' : inJungle ? '#2f6b3c' : inVale ? '#a08a42' : '#477a48';
+    sctx.fillStyle = inDesert ? '#a9683f' : onIsles ? '#2f9fb4' : inJungle ? '#2f6b3c' : inVale ? '#a08a42' : inVolcano ? '#4b5a3a' : '#477a48';
     sctx.fillRect(0, 0, w, h);
 
     // 1. Zones
@@ -187,6 +194,40 @@ export function createMinimapRenderer(canvas: HTMLCanvasElement): MinimapRendere
       for (const p of VALE_BRIDGES) sctx.fillRect(toX(p.x - p.w / 2), toY(p.z - p.d / 2), Math.max(2, p.w * cachedScale), Math.max(2, p.d * cachedScale));
       sctx.fillStyle = '#c8892e';
       for (const [x, z, r] of [[ARMILLARY.x, ARMILLARY.z, ARMILLARY.r], [CLOCK_TOWER.x, CLOCK_TOWER.z, CLOCK_TOWER.half]]) { sctx.beginPath(); sctx.arc(toX(x), toY(z), Math.max(2, r * cachedScale), 0, Math.PI * 2); sctx.fill(); }
+    } else if (inVolcano) {
+      // old lava under moss all over; what can be walked on in the colour of its region, then springs, lava and bridges
+      sctx.fillStyle = '#4b5a3a';
+      sctx.fillRect(0, 0, w, h);
+      const disc = (x: number, z: number, r: number): void => { sctx.beginPath(); sctx.arc(toX(x), toY(z), Math.max(1.5, r * cachedScale), 0, Math.PI * 2); sctx.fill(); };
+      sctx.fillStyle = '#3a3230';
+      disc(CRATER.x, CRATER.z, CRATER.r + 9);
+      sctx.fillStyle = '#e8622a';
+      disc(CRATER.x, CRATER.z, CRATER.r);
+      for (const [name, p] of Object.entries(VOLCANO_LAND)) {
+        sctx.fillStyle = name === 'moss' ? '#b0553a' : ZONE_FILLS[name === 'hall' || name === 'cleft' ? 'crater-hall' : name === 'glass' || name === 'neck' ? 'blackglass-field' : name === 'village' ? 'scoria' : 'painted-springs'];
+        sctx.fillRect(toX(p.minX), toY(p.minZ), (p.maxX - p.minX) * cachedScale, (p.maxZ - p.minZ) * cachedScale);
+      }
+      sctx.strokeStyle = '#e8622a';
+      sctx.lineJoin = 'round';
+      sctx.lineWidth = Math.max(2, LAVA_RIVER.half * 1.9 * cachedScale);
+      sctx.beginPath();
+      LAVA_RIVER.line.forEach(([x, z], i) => (i ? sctx.lineTo(toX(x), toY(z)) : sctx.moveTo(toX(x), toY(z))));
+      sctx.stroke();
+      sctx.fillStyle = '#e8622a';
+      disc(GLASS_POOL.x, GLASS_POOL.z, GLASS_POOL.r);
+      for (const p of HOT_POOLS) {
+        sctx.fillStyle = '#e2a03a';
+        disc(p.x, p.z, p.r + 0.9);
+        sctx.fillStyle = '#35a6b8';
+        disc(p.x, p.z, p.r - 0.5);
+      }
+      sctx.fillStyle = '#e7d5a8';
+      const n = trailW * 0.7;
+      sctx.fillRect(toX(VOLCANO.x) - n / 2, toY(VOLCANO.z - 88), n, (42 + 88) * cachedScale);
+      sctx.fillRect(toX(VOLCANO.x - 26), toY(VOLCANO.z - 14.2) - n / 2, 26 * cachedScale, n);
+      sctx.fillRect(toX(VOLCANO.x), toY(VOLCANO.z - 5.2) - n / 2, 42 * cachedScale, n);
+      sctx.fillStyle = '#b9b2aa';
+      for (const p of VOLCANO_BRIDGES) sctx.fillRect(toX(p.x - p.w / 2), toY(p.z - p.d / 2), Math.max(2, p.w * cachedScale), Math.max(2, p.d * cachedScale));
     } else if (onIsland) {
       sctx.fillStyle = '#2f6f9a';
       sctx.fillRect(0, 0, w, toY(368));
@@ -307,14 +348,15 @@ export function createMinimapRenderer(canvas: HTMLCanvasElement): MinimapRendere
       state: GameState | null
     ) {
       if (!ctx || !staticCanvas) return;
-      const island = playerZ > 300, desert = isInDesert(playerX), isles = isInIsles(playerX), jungle = isInJungle(playerZ), vale = isInVale(playerZ);
-      if (island !== onIsland || desert !== inDesert || isles !== onIsles || jungle !== inJungle || vale !== inVale) {
+      const island = playerZ > 300, desert = isInDesert(playerX), isles = isInIsles(playerX), jungle = isInJungle(playerZ), vale = isInVale(playerZ), volcano = isInVolcano(playerZ);
+      if (island !== onIsland || desert !== inDesert || isles !== onIsles || jungle !== inJungle || vale !== inVale || volcano !== inVolcano) {
         onIsland = island;
         inDesert = desert;
         onIsles = isles;
         inJungle = jungle;
         inVale = vale;
-        bounds = desert ? DESERT_BOUNDS : isles ? ISLES_BOUNDS : jungle ? JUNGLE_BOUNDS : vale ? VALE_BOUNDS : island ? ISLAND_BOUNDS : WORLD_LAYOUT.worldBounds;
+        inVolcano = volcano;
+        bounds = desert ? DESERT_BOUNDS : isles ? ISLES_BOUNDS : jungle ? JUNGLE_BOUNDS : vale ? VALE_BOUNDS : volcano ? VOLCANO_BOUNDS : island ? ISLAND_BOUNDS : WORLD_LAYOUT.worldBounds;
         worldW = bounds.maxX - bounds.minX;
         worldD = bounds.maxZ - bounds.minZ;
         lastW = 0; // rebuild the static layer for the other map

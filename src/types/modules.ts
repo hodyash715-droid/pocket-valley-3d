@@ -134,6 +134,8 @@ export interface OverworldController {
   prepareJungle(): Promise<THREE.Object3D>;
   /** The vale of Tickerby, built the first time the train goes there. */
   prepareVale(): Promise<THREE.Object3D>;
+  /** The village on Mount Mumble, built the first time somebody walks through the lava tube. */
+  prepareVolcano(): Promise<THREE.Object3D>;
   getPlayerPosition(): { x: number; z: number; facing: number };
   setStarterOrbTaken(speciesId: string | null): void;
   playHealingTrayAnimation(orbCount: number): Promise<void>;

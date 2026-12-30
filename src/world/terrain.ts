@@ -9,6 +9,8 @@ import { FOREST_ARCH, isInJungle, JUNGLE_ARCH, JUNGLE_WALKABLE } from '../data/j
 import { jungleHeight } from './jungle/land';
 import { BOILER, CLOCK_TOWER, FURNACE, HALT, HAMMER, isInVale, TRAIN, VALE, VALE_HOUSES, VALE_WALKABLE, WINDMILLS } from '../data/clockwork';
 import { valeHeight } from './clockwork/land';
+import { COLUMN_CLUMPS, GLASS_SPIRES, isInVolcano, KETTLE, PASS_MOUTH, VOLCANO_HOUSES, VOLCANO_WALKABLE } from '../data/volcano';
+import { volcanoHeight } from './volcano/land';
 import type { BuildingKind, LedgeDefinition, Rect2D, Vec2 } from '../types/game';
 
 export interface CircleCollider {
@@ -98,6 +100,7 @@ const WALKABLE_RECTS: readonly { minX: number; maxX: number; minZ: number; maxZ:
   // The Emerald Deep (far south, reached only along the root path)
   ...JUNGLE_WALKABLE,
   ...VALE_WALKABLE,
+  ...VOLCANO_WALKABLE,
 ];
 
 /** The walkable land of Frostveil Isle, for the scenery that grows round it. */
@@ -407,6 +410,11 @@ const CAMERA_OBSTACLE_BOXES: readonly Box3Bounds[] = [
     { minX: VALE.x + (s < 0 ? -16.6 : 4.5), maxX: VALE.x + (s < 0 ? -4.5 : 16.6), minY: -0.5, maxY: 7, minZ: VALE.z - 97, maxZ: VALE.z - 95.3 },
   ]),
   { minX: CLOCK_TOWER.x - 7.4, maxX: CLOCK_TOWER.x + 7.4, minY: -0.5, maxY: 50, minZ: CLOCK_TOWER.z - 7.4, maxZ: CLOCK_TOWER.z + 6.0 },
+  // the lava tube in Ember Pass, and the village on Mount Mumble: houses, the kettle, clumps of columns and spires of glass
+  { minX: PASS_MOUTH.x - 0.4, maxX: PASS_MOUTH.x + 10, minY: -0.5, maxY: 6.0, minZ: PASS_MOUTH.z - 6, maxZ: PASS_MOUTH.z + 6 },
+  ...VOLCANO_HOUSES.map((h) => ({ minX: h.x - h.w / 2 + 0.3, maxX: h.x + h.w / 2 - 0.3, minY: -0.5, maxY: h.h, minZ: h.z - h.d / 2 + 0.3, maxZ: h.z + h.d / 2 - 0.3 })),
+  { minX: KETTLE.x - 2, maxX: KETTLE.x + 2, minY: 0.6, maxY: 4.4, minZ: KETTLE.z - 2, maxZ: KETTLE.z + 2 },
+  ...[...COLUMN_CLUMPS, ...GLASS_SPIRES].map(([x, z, r, h]) => ({ minX: x - r * 0.7, maxX: x + r * 0.7, minY: -0.5, maxY: h * 0.85, minZ: z - r * 0.7, maxZ: z + r * 0.7 })),
   // Stonecrest Hall rocky canyon cliff walls
   { minX: -24, maxX: -15.4, minY: 0, maxY: 11, minZ: -106, maxZ: -67.5 },
   { minX: 15.4, maxX: 24, minY: 0, maxY: 11, minZ: -106, maxZ: -67.5 },
@@ -507,17 +515,18 @@ export function clampCameraPosition(
         bestT = hitT;
       }
     }
-    // Desert, isles, jungle and vale: dunes, canyon, cave and temple walls have no boxes, so the line of sight is walked along their real shape
+    // Desert, isles, jungle, vale and volcano: dunes, canyon, cave and temple walls have no boxes, so the line of sight is walked along their real shape
     const isles = isInIsles(originX);
     const jungle = isInJungle(originZ);
     const vale = isInVale(originZ);
-    if (isles || jungle || vale || isInDesert(originX)) {
+    const volcano = isInVolcano(originZ);
+    if (isles || jungle || vale || volcano || isInDesert(originX)) {
       const steps = Math.ceil(fullLen / 0.45);
       for (let i = 2; i <= steps; i++) {
         const t = i / steps;
         if (t >= bestT) break;
         const px = originX + dx * t, py = originY + dy * t, pz = originZ + dz * t;
-        if ((isles ? islesHeight(px, pz) : jungle ? jungleHeight(px, pz) : vale ? valeHeight(px, pz) : desertHeight(px, pz)) + 0.35 > py || (isles && caveRoof(px, pz) - 0.5 < py)) {
+        if ((isles ? islesHeight(px, pz) : jungle ? jungleHeight(px, pz) : vale ? valeHeight(px, pz) : volcano ? volcanoHeight(px, pz) : desertHeight(px, pz)) + 0.35 > py || (isles && caveRoof(px, pz) - 0.5 < py)) {
           bestT = t;
           break;
         }

@@ -141,7 +141,11 @@ export type ZoneId =
   | 'tickerby'
   | 'cogwheel-fields'
   | 'old-foundry'
-  | 'hall-of-hours';
+  | 'hall-of-hours'
+  | 'scoria'
+  | 'painted-springs'
+  | 'blackglass-field'
+  | 'crater-hall';
 
 export interface Vec2 {
   x: number;

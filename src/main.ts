@@ -57,6 +57,7 @@ import {
   islesOpen,
   jungleOpen,
   valeOpen,
+  volcanoOpen,
   rematchBefore,
   rematchAfter,
   journeyProgress,
@@ -73,6 +74,7 @@ import { FROSTVEIL_ARRIVAL, TIDEWATER_DOCK } from './world/frostveil';
 import { BOAT_HOME, BOAT_OUT, ISLES_ARRIVAL, TIDEWATER_LANDING } from './data/isles';
 import { FOREST_LANDING, JUNGLE_ARRIVAL, PATH_HOME, PATH_OUT } from './data/jungle';
 import { HALT_LANDING, RAIL_HOME, RAIL_OUT, VALE_ARRIVAL } from './data/clockwork';
+import { PASS_LANDING, TUBE_HOME, TUBE_OUT, VOLCANO_ARRIVAL } from './data/volcano';
 import { CARAVAN_HOME, CARAVAN_OUT, CROSSROADS_STOP, DESERT_ARRIVAL } from './data/desert';
 
 const FERRY_TO_ISLE = 'frost-captain';
@@ -725,6 +727,12 @@ async function initGame(): Promise<void> {
       await handleRailway(npc);
       return;
     }
+
+    if (npc.id === TUBE_OUT || npc.id === TUBE_HOME) {
+      await handleLavaTube(npc);
+      return;
+    }
+
     if (npc.id === PATH_OUT || npc.id === PATH_HOME) {
       await handleRootPath(npc);
       return;
@@ -967,6 +975,20 @@ async function initGame(): Promise<void> {
     const surfaces = scenery?.then((vale) => prepareAhead(renderer, overworld.scene, overworld.camera, vale, 60000)) ?? null;
     if (!(await propose(npc, out ? [...npc.dialogueBefore, 'The Jade Crest! Hear that? She whistled. All aboard for Tickerby, and mind your head in the tunnel.'] : [...npc.dialogueBefore, 'All aboard! Four minutes, more or less.'], runDialogue, "Let's go!", LATER))) return;
     await sailTo(out ? VALE_ARRIVAL : HALT_LANDING, scenery, surfaces, out ? '~ through the mountain with Old Punctual ~' : '~ riding home with Old Punctual ~');
+  }
+
+  /** The old lava tube between Ember Pass and Scoria, on foot behind Tunnel Guide Bruna. */
+  async function handleLavaTube(npc: NpcDefinition): Promise<void> {
+    const st = gameStore.getState();
+    const out = npc.id === TUBE_OUT;
+    if (out && !volcanoOpen(st)) {
+      await runDialogue(npc.name, [...npc.dialogueBefore, 'It comes out in Scoria, half way up a volcano. What lives there bathes in fire. Bring me the Brass Crest from Tickerby, and I will take you through.']);
+      return;
+    }
+    const scenery = out ? overworld.prepareVolcano() : null;
+    const surfaces = scenery?.then((volcano) => prepareAhead(renderer, overworld.scene, overworld.camera, volcano, 60000)) ?? null;
+    if (!(await propose(npc, out ? [...npc.dialogueBefore, 'The Brass Crest! Then in you go. Keep a hand on the wall. If the wall is warm, everything is fine. If it is hot, walk faster.'] : [...npc.dialogueBefore, 'Hand on the wall, and off we go!'], runDialogue, "Let's go!", LATER))) return;
+    await sailTo(out ? VOLCANO_ARRIVAL : PASS_LANDING, scenery, surfaces, out ? '~ through the old lava tube behind Bruna ~' : '~ back through the old lava tube ~');
   }
 
   /** A short fade to black while the ship (or the caravan) crosses, then the player stands on the other side. */

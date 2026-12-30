@@ -15,7 +15,7 @@ const X = VALE.x;
 const Z = VALE.z;
 
 export function isInVale(z: number): boolean {
-  return z < -750;
+  return z < -750 && z > -1250;
 }
 
 export const RAIL_OUT = 'driver-dot';

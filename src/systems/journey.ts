@@ -24,7 +24,7 @@ export function isRematchJourney(st: Pick<GameState, 'journey'>): boolean {
 
 /**
  * Trainers who bring a new rematch team each journey. The Champions' Cup keeps its own seasons,
- * and the trainers of Frostveil Isle, the desert, the Coral Isles, the jungle and the Winding Vale always grow with the player (NpcDefinition.scaleToPlayer).
+ * and the trainers of Frostveil Isle, the desert, the Coral Isles, the jungle, the Winding Vale and Mount Mumble always grow with the player (NpcDefinition.scaleToPlayer).
  */
 export function isRematchTrainer(npc: Pick<NpcDefinition, 'id' | 'scaleToPlayer'>): boolean {
   return !isCupOpponent(npc.id) && !npc.scaleToPlayer;
@@ -59,7 +59,12 @@ export function valeOpen(st: Pick<GameState, 'badges'>): boolean {
   return st.badges.includes('Jade Crest');
 }
 
-/** Teams that grow with the player (Frostveil Isle, the desert, the Coral Isles, the jungle, the Winding Vale): as designed, but never weaker than `scaleToPlayer` levels above the player's best. */
+/** Tunnel Guide Bruna walks to Mount Mumble with everyone who holds the Brass Crest. */
+export function volcanoOpen(st: Pick<GameState, 'badges'>): boolean {
+  return st.badges.includes('Brass Crest');
+}
+
+/** Teams that grow with the player (Frostveil Isle, the desert, the Coral Isles, the jungle, the Winding Vale, Mount Mumble): as designed, but never weaker than `scaleToPlayer` levels above the player's best. */
 export function scaledParty(npc: NpcDefinition, st: Pick<GameState, 'party' | 'storage'>): RematchCreature[] {
   const specs = npc.party ?? [];
   if (!specs.length) return [];
