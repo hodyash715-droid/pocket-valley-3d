@@ -37,6 +37,11 @@ CC0 means the assets may be used, modified and redistributed freely, including c
   `tools/blender/evolve/hollow.py` and `tools/blender/evolve/moles.py`.
   The caves themselves (bucket lift, burrows, giant mushrooms, the black lake, the hall of the ring) are made by the game's own code in `src/world/hollow/`,
   with their data in `src/data/hollow.ts`.
+- **The twenty creatures of Pagewood** (families of Conkit, Fawnel, Creaslet and Leaflit) and the **owls of Hushwick**: bodies from the same "Ultimate Monsters" pack
+  (CC0), reshaped and dressed with acorns, leaves, branches, moss, folded paper, book covers, brass corners and pages, and the clothes, hats and tools of eleven trades, modelled in
+  `tools/blender/evolve/library.py` and `tools/blender/evolve/owls.py`.
+  The library itself (the door book, the village, the shelves, the books, the lake of ink, the open page, the armchair) is made by the game's own code in
+  `src/world/library/`, with its data in `src/data/library.ts`.
 - **The twenty creatures of Merrymoor** (families of Stitchpup, Whinnikin, Boinglet and Tuxlet) and the **raccoons of the park**: bodies from the same "Ultimate Monsters" pack
   (CC0), reshaped and dressed with patches, seams, buttons, rockers, carousel poles, springs, boxes, jesters' caps, tailcoats, top hats and wands, and the clothes, hats and tools of eleven trades, modelled in
   `tools/blender/evolve/park.py` and `tools/blender/evolve/coons.py`.

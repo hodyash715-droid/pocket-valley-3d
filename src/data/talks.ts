@@ -851,7 +851,8 @@ export const BATTLE_LINES: Record<string, Partial<Record<BattleMoment, readonly 
 
 /** What this trainer says at this moment, or nothing. */
 export function battleLine(trainerName: string, moment: BattleMoment, roll = Math.random()): string | null {
-  const key = trainerName.split(' ').pop()!.toLowerCase();
+  // "Warden Prudence" goes by the last word, "Penny Epilogue" by the first
+  const key = trainerName.toLowerCase().split(' ').find((word) => word in BATTLE_LINES) ?? '';
   const pool = BATTLE_LINES[key]?.[moment] ?? BATTLE_LINES.anyone[moment] ?? [];
   return pool.length ? pool[Math.min(pool.length - 1, Math.floor(roll * pool.length))] : null;
 }
