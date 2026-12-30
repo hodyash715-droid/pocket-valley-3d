@@ -39,7 +39,7 @@ const out: Lay = { h: 0, rock: 0, rime: 0 };
 /** Height and make of the ground. The answer is reused by the next call. */
 export function layAt(x: number, z: number): Lay {
   const d = away(ROCKS, x, z), n = fbm(x * 0.06 + 7, z * 0.06 + 21), mid = noise(x * 0.27 + 5, z * 0.27), fine = noise(x * 0.9 + 2, z * 0.9);
-  const town = smooth(Z + 4, Z + 9, z), edge = 1.1 + 2.0 * n + 0.8 * mid + 2.7 * town, past = d - edge;
+  const town = smooth(Z + 4, Z + 9, z), narrow = smooth(Z + 8, Z + 2, z) * smooth(Z - 40, Z - 34, z), edge = (1.1 + 2.0 * n + 0.8 * mid) * (1 - 0.52 * narrow * smooth(X + 22, X + 18, Math.abs(x - X) + X)) + 2.7 * town, past = d - edge;
   out.rime = smooth(Z - 33, Z - 43, z + (mid - 0.5) * 5);
   out.rock = smooth(-0.25, 0.45, past);
   let h: number;

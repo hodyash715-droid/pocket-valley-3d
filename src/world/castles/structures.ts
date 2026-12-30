@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { REALISTIC } from '../../rendering/quality';
 import { archStones, archWall, archWindow, deal, facing, oak, paint, spun } from '../clockwork/kit';
 import { stem, tone, type Tone } from '../desert/structures';
 import { banner, flag } from '../town/castle';
@@ -10,9 +11,10 @@ import { CASTLE, CLIFF, FLAME, GLASS, OAK, PLAIN, PLASTER, SLATE } from '../town
 /** What was built on the rocks of Loftwhistle: white walls, blue roofs, marble bridges, and what the goats left of it. */
 
 const TAU = Math.PI * 2;
-export const white = (k = 1, weather = 0.10): Look => ({ layer: CASTLE, metres: 2.6, tint: [1.62 * k, 1.66 * k, 1.80 * k], weather });
-export const dressed = (k = 1, weather = 0.14): Look => ({ layer: CLIFF, metres: 2.6, tint: [1.50 * k, 1.46 * k, 1.36 * k], weather });
-export const marble = (k = 1): Look => ({ layer: PLAIN, tint: [0.66 * k, 0.65 * k, 0.62 * k], rough: 0.38, weather: 0 });
+/** Computers lay the tint over photographs of stone, the simple picture over plain tones. */
+export const white = (k = 1, weather = REALISTIC ? 0.05 : 0.10): Look => ({ layer: CASTLE, metres: 2.6, tint: REALISTIC ? [3.45 * k, 3.80 * k, Math.max(3.05, 4.92 * k)] : [1.66 * k, 1.70 * k, 1.90 * k], weather });
+export const dressed = (k = 1, weather = REALISTIC ? 0.05 : 0.14): Look => ({ layer: CLIFF, metres: 2.6, tint: REALISTIC ? [1.56 * k, 1.54 * k, 1.52 * k] : [1.50 * k, 1.46 * k, 1.36 * k], weather });
+export const marble = (k = 1): Look => ({ layer: PLAIN, tint: [0.66 * k, 0.65 * k, 0.62 * k], rough: 0.52, weather: 0 });
 export const GOLD: Look = { layer: PLAIN, tint: [0.78, 0.48, 0.13], rough: 0.30, weather: 0 };
 export const ICE: Look = { layer: PLAIN, tint: [0.50, 0.70, 0.82], rough: 0.09, weather: 0 };
 const FROST: Look = { layer: PLAIN, tint: [0.74, 0.80, 0.85], rough: 0.85, weather: 0 };

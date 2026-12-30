@@ -114,6 +114,7 @@ export function createTownMaterial(): THREE.MeshStandardMaterial {
             vec3 photo = texture(uTownCol, at).rgb;
             townDat = texture(uTownDat, at).rgb;
             townRough = clamp(vMat.w * (0.45 + 0.7 * townDat.b), 0.05, 1.0);
+            if (layer < 0.5 && vTint.b > 3.0) photo = mix(vec3(0.157, 0.139, 0.105), photo, 0.52); // the same courses under many coats of lime: a white castle
             if (layer > 4.5 && layer < 5.5) photo *= 1.22;
             if (layer > 1.5 && layer < 2.5) {
               // lime wash: whole on the wall, flaking near the wet ground and here and there above
@@ -191,7 +192,7 @@ export function createTownMaterial(): THREE.MeshStandardMaterial {
         }`)
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += townGlowNow;');
   };
-  mat.customProgramCacheKey = () => 'pv-town-1';
+  mat.customProgramCacheKey = () => 'pv-town-2';
   return mat;
 }
 

@@ -146,7 +146,7 @@ function build(group: THREE.Group, phone: boolean): Built {
   const outside = { count: fine ? 5200 : phone ? 600 : 1600, land: { minX: X - 46, maxX: X + 46, minZ: Z - 74, maxZ: Z + 44 }, size: [0.16, 0.30] as [number, number], grows: (x: number, z: number): boolean => { const a = awayFromLand(x, z); return a > 0.2 && a < 2.4 && layAt(x, z).rock < 0.3 && layAt(x, z).rime < 0.4; } };
   const lawn = (name: string, start: string, seed: number, root: string, tip: string, plume: string, loose = { ...outside, count: 0 }) => createTufts({ name, fine, phone, patches: CASTLES_PATCHES.filter((p) => p.id.startsWith(start)), height: castlesHeight, seed, plumes: true, root, tip, plume, loose });
   const tufts = [
-    lawn('loftgrass', 'grass-ms', 251, fine ? 'vec3(0.022, 0.050, 0.014)' : 'vec3(0.12, 0.25, 0.07)', fine ? 'vec3(0.135, 0.240, 0.058)' : 'vec3(0.50, 0.70, 0.26)', fine ? 'vec3(0.62, 0.56, 0.36)' : 'vec3(0.96, 0.92, 0.74)', outside),
+    lawn('loftgrass', 'grass-ms', 251, fine ? 'vec3(0.022, 0.050, 0.014)' : 'vec3(0.12, 0.25, 0.07)', fine ? 'vec3(0.135, 0.240, 0.058)' : 'vec3(0.50, 0.70, 0.26)', fine ? 'vec3(0.40, 0.36, 0.17)' : 'vec3(0.94, 0.90, 0.66)', outside),
     lawn('rimegrass', 'grass-rg', 252, fine ? 'vec3(0.075, 0.115, 0.115)' : 'vec3(0.30, 0.44, 0.46)', fine ? 'vec3(0.42, 0.50, 0.54)' : 'vec3(0.78, 0.90, 0.94)', fine ? 'vec3(0.66, 0.70, 0.78)' : 'vec3(0.96, 0.98, 1.0)'),
   ];
   for (const t of tufts) group.add(t.group);
