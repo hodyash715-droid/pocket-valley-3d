@@ -13,6 +13,7 @@ import { createRealisticWaterMaterial, registerWaterArea } from '../rendering/re
 import { seatAudience } from './town/audienceSeats';
 import { boulder, championsGate, cupStand, fallenStar, lavaFields, ropeBarrier, shrinePillar, stands, starCrystals, starHeart, type CrystalSpot } from './town/farlands';
 import { basalt, brazier, deck, tidePillar } from './town/props';
+import { PASS_MOUTH } from '../data/volcano';
 
 /*
  * Eastern regions added for the three-crest journey:
@@ -217,6 +218,8 @@ export function buildEasternRegions(textures: WorldTextureSet, town: Town | null
     (x > 69 && x < 95 && z > -101 && z < -75) || (x > 67 && x < 97 && z > -125 && z < -99) || (x > 71 && x < 93 && z > -147 && z < -127) || (x > 77 && x < 87) ||
     // Starfall Plateau, its gate from the summit, and Crown Arena
     (x < 67.4 && z < -124.5) || (x > 65 && x < 73 && z > -142.5 && z < -131.5) || (x < 66.2 && z > -127.5 && z < -98);
+  // the mouth of Bruna's lava tube, and a few steps of open ground in front of it
+  const atTube = (x: number, z: number) => x > PASS_MOUTH.x - 4 && x < PASS_MOUTH.x + 10 && Math.abs(z - PASS_MOUTH.z) < 7.4;
   for (let i = 0; i < 160; i++) {
     const x = 60 + rand() * 46;
     const z = -150 + rand() * 76;
@@ -226,6 +229,7 @@ export function buildEasternRegions(textures: WorldTextureSet, town: Town | null
     r.position.set(x, s * 0.35, z);
     r.scale.set(s, s * (0.7 + rand() * 0.8), s);
     r.rotation.set(rand(), rand() * 3, rand());
+    if (atTube(x, z)) continue;
     r.castShadow = true;
     if (town) town.craft(x, 0, z, i * 1.7, (b) => boulder(b, s, r.scale.y / s));
     else root.add(r);
@@ -236,6 +240,7 @@ export function buildEasternRegions(textures: WorldTextureSet, town: Town | null
     const z = -76 - (i >> 1) * 3.7;
     const x = 82 + side * (13.5 + rand() * 2);
     const h = 3 + rand() * 5;
+    if (atTube(x, z)) continue;
     const col = new THREE.Mesh(track(new THREE.CylinderGeometry(0.9, 1.1, h, 6)), rockMats[i % 3]);
     col.position.set(x, h / 2, z);
     col.castShadow = true;
@@ -244,7 +249,7 @@ export function buildEasternRegions(textures: WorldTextureSet, town: Town | null
   }
   const streams = [
     [66, -90, 2.4, 18, 0.2],
-    [98, -86, 2, 14, -0.15],
+    [98.6, -101, 2, 13, -0.15],
     [66.9, -112, 1.6, 15, 0.04],
     [100, -116, 2.2, 18, -0.1],
   ] as const;

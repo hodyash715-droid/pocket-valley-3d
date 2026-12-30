@@ -51,15 +51,15 @@ export const livingFillUniform = { value: 0 };
 /** Colour of that fill (moonlit sky). */
 export const livingFillColor = { value: new THREE.Color(0.5, 0.58, 0.8) };
 
-const FUR = ['yeti', 'alpaking', 'armabee', 'birb', 'pigeon', 'goleling', 'dunekit', 'duneflit', 'mira', 'toastail', 'blazoon', 'scorchimp', 'solarilla', 'helioking', 'tickoo', 'clockoo', 'pendulark', 'belfrook', 'chronarch'];
+const FUR = ['yeti', 'alpaking', 'armabee', 'birb', 'pigeon', 'goleling', 'dunekit', 'duneflit', 'mira', 'toastail', 'blazoon', 'scorchimp', 'solarilla', 'helioking', 'tickoo', 'clockoo', 'pendulark', 'belfrook', 'chronarch', 'capybub', 'simmerbara', 'capyburn', 'geysabara', 'thermarch'];
 const VELVET = ['mush', 'cap', 'spore', 'shroom', 'hexlet', 'dusthex'];
 const CRYSTAL = ['prism', 'diamon', 'shard', 'glaci', 'frost', 'hywirl'];
 const BONE = ['skull', 'ossarok'];
 const STONE = ['monolith', 'titanolith', 'spirelith', 'thornolith', 'totem', 'golem', 'avalanch'];
-const WET = ['ohmlet', 'coilusk', 'solenail', 'dynamollusk', 'galvanaut', 'fish', 'frog', 'squidle', 'glub', 'tadbit', 'mire', 'toxileap', 'venoleap', 'tidal', 'abyss', 'deluge', 'marsh', 'maelstr', 'pincrit', 'quartzclaw', 'geodermit', 'amethyrant', 'crystaloss', 'blinkjel', 'lampelle', 'medus', 'aurorei'];
+const WET = ['olotl', 'volcaxol', 'ohmlet', 'coilusk', 'solenail', 'dynamollusk', 'galvanaut', 'fish', 'frog', 'squidle', 'glub', 'tadbit', 'mire', 'toxileap', 'venoleap', 'tidal', 'abyss', 'deluge', 'marsh', 'maelstr', 'pincrit', 'quartzclaw', 'geodermit', 'amethyrant', 'crystaloss', 'blinkjel', 'lampelle', 'medus', 'aurorei'];
 
-/** Rock by type, but in the flesh: an elephant's hide. */
-const HIDE = ['trumpip', 'elefern', 'mossodon', 'templephant', 'monumoth'];
+/** Rock by type, but in the flesh: the hide of elephants and boars. */
+const HIDE = ['trumpip', 'elefern', 'mossodon', 'templephant', 'monumoth', 'scorihog', 'hogsidian', 'warthrock', 'eruptusk'];
 
 /** What a creature's body is made of, from its model and its type. */
 export function creatureFamily(asset: string, type: string): LivingFamily {

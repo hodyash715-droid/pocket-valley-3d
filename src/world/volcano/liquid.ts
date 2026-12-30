@@ -90,7 +90,7 @@ function lavaMaterial(fine: boolean): THREE.MeshStandardMaterial {
           // at the bank the crust stands still, and what lies under it only shows in the cracks
           diffuseColor.rgb = mix(crust, vec3(0.040, 0.032, 0.029) * (0.6 + 0.8 * n), cold);
           vec3 seam = vec3(0.90, 0.17, 0.006) * smoothstep(0.10, 0.0, abs(groundNoise(p * 2.3 + 40.0) - 0.5)) * 0.5;
-          lavaLight = mix(m.rgb * 1.12, seam, cold * 0.92) * (1.0 - 0.34 * uGlow);
+          lavaLight = mix(m.rgb * vec3(0.92, 0.66, 0.5), seam, cold * 0.92) * (1.0 - 0.30 * uGlow);
         }` : /* glsl */ `
         {
           float kind = floor(vFlow.w + 0.5), bank = vFlow.z; vec2 p = vFlow.xy, q; float t = uTime;
@@ -138,7 +138,7 @@ function springs(fine: boolean): { geo: THREE.BufferGeometry; mat: THREE.MeshSta
           vec2 p = vPool.xy; float r = vPool.z, kind = floor(vPool.w + 0.5), l = length(p), h = vmSkin(p), e = 0.10;
           vmLean = vec2(vmSkin(p + vec2(e, 0.0)) - h, vmSkin(p + vec2(0.0, e)) - h);
           vec2 way = p / max(l, 0.01) * r;
-          float t = l / r + (vmNoise(way * 1.1 + 9.0) - 0.5) * 0.16 + (vmNoise(p * 2.1) - 0.5) * 0.05;
+          float t = l / r + (vmNoise(way * 1.1 + 9.0) - 0.5) * 0.17 * smoothstep(0.30, 0.95, l / r) + (vmNoise(p * 2.1) - 0.5) * 0.05;
           vec3 deep = kind < 0.5 ? vec3(0.004, 0.040, 0.165) : kind < 1.5 ? vec3(0.070, 0.330, 0.390) : kind < 2.5 ? vec3(0.006, 0.150, 0.150) : vec3(0.010, 0.110, 0.260);
           vec3 mid = kind < 0.5 ? vec3(0.010, 0.215, 0.390) : kind < 1.5 ? vec3(0.160, 0.500, 0.500) : kind < 2.5 ? vec3(0.030, 0.360, 0.270) : vec3(0.030, 0.330, 0.460);
           vec3 c = mix(deep, mid, smoothstep(0.16, 0.56, t));

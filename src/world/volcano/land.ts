@@ -111,7 +111,7 @@ export function layAt(x: number, z: number): Lay {
     if (wall < 0 && q < CRATER.r) { out.h = hall < 0.35 ? -2.4 * smooth(0.02, 0.35, hall) : -2.4; out.hot = 1; out.rock = 1; return out; }
     const top = cone(x, z, n, mid), steps = 0.40 * smooth(0, 0.9, wall) + 0.30 * smooth(2.4, 3.4, wall) + 0.30 * smooth(5.2, 6.8, wall);
     let h = LAKE + 0.3 + (top - LAKE) * steps;
-    if (hall < 7) h *= smooth(0.25, 3.6, hall + (fine - 0.5) * 0.8); // the cleft
+    h *= smooth(0.15, 3.8, d + (fine - 0.5) * 0.7 + (mid - 0.5) * 1.2); // the cleft, and the wall behind the black glass
     out.h = h; out.rock = 1;
     return out;
   }

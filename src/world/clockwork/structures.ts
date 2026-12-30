@@ -197,6 +197,12 @@ export function tunnel(b: TownBuilder, w = 4.4, h = 4.7, deep = 6): void {
   b.moved(0, h + 0.62, 0.18, 0, () => cog(b, { r: 0.62, teeth: 14, thick: 0.14, flat: true }));
   for (const s of [-1, 1]) lantern(b, s * (r + 0.95), 2.55, 0.42, 0.42);
 }
+/** The front of a heap of rock with an opening `r` wide on each side and `top` high in the middle: down to the ground beside it, down to its arch above it. */
+export function heapFront(b: TownBuilder, edge: THREE.Vector3[], r: number, top: number, out = 0.25): void {
+  const at = (x: number): number => { for (let i = 1; i < edge.length; i++) if (x <= edge[i].x) return THREE.MathUtils.lerp(edge[i - 1].y, edge[i].y, (x - edge[i - 1].x) / (edge[i].x - edge[i - 1].x)); return edge[edge.length - 1].y; };
+  const y0 = top - r, xs = [...edge.map((p) => p.x), ...Array.from({ length: b.fine ? 17 : 9 }, (_, i, l = b.fine ? 16 : 8) => (i / l * 2 - 1) * r * 0.999), -r * 1.001, r * 1.001].sort((a, c) => a - c);
+  b.skin(xs.map((x) => { const y = at(x), low = Math.abs(x) < r ? y0 + Math.sqrt(r * r - x * x) : -0.3, k = Math.min(1, Math.abs(x) / r) ** 6 * out; return [V(x, Math.min(low, y - 0.05), k), V(x, (Math.min(low, y - 0.05) + y) / 2, k * 1.4), V(x, y, 0)]; }), 1, 1);
+}
 /** Grown-over rock heaped up round a tunnel's mouth, as wide as `w` and as deep as `d` (towards -z). */
 export function bank(b: TownBuilder, w: number, d: number, h: number, gap: number): void {
   const nx = b.fine ? 34 : 13, nz = b.fine ? 18 : 7, ph = b.rnd() * 9;
@@ -206,9 +212,8 @@ export function bank(b: TownBuilder, w: number, d: number, h: number, gap: numbe
     return V(x + 0.4 * Math.sin(v * 7 + ph), Math.max(-0.3, h * k + bump * k * 0.8 - 0.2), -v * d + (j ? 0 : 0) + (j === 0 ? 0 : 0.35 * Math.sin(x * 1.7 + ph)));
   }));
   b.wear({ layer: CLIFF, metres: 5.5, tint: b.fine ? [0.98, 0.92, 0.80] : [0.62, 0.74, 0.34], weather: 0.95 });
-  b.skin([...rows].reverse(), 1, 1);
-  // the front, on both sides of the opening
-  for (const s of [-1, 1]) { const list = rows.map((r) => r[0]).filter((p) => p.x * s > gap - 0.6), base = list.map((p) => V(p.x, -0.3, p.z + 0.25)); const strip = list.map((p, i) => [base[i], base[i].clone().lerp(p, 0.5).add(V(0, 0, 0.25)), p]); b.skin(strip, 1, 1); }
+  b.skin(rows, 1, 1);
+  b.moved(0, 0, -0.35, 0, () => heapFront(b, rows.map((r) => r[0]), 2.6, 5.4, 0)); // behind the brick
   for (let i = 0; i < (b.fine ? 14 : 5); i++) { const s = i % 2 ? 1 : -1, x = s * (gap + 0.3 + b.rnd() * (w / 2 - gap - 0.4)); b.moved(x, -0.1, 0.4 + b.rnd() * 1.1, b.rnd() * 6, () => stone(b, 0.4 + b.rnd() * 0.75, 0.75, [0.98, 0.90, 0.76], 0.7)); }
 }
 /** Two beams across the end of the rails. */

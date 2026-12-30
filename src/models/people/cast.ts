@@ -52,6 +52,8 @@ const WREN = f('trek_f', 'girl_f', 0x7a3a1c, 0x4a7038, 0xb09a6c, { hat: 'felt', 
 const JUNO = f('tunic_f', 'girl_f', 0x9c3c16, 0xc8922a, 0x3e5c3a, { idle: 'folded', scale: 0.98 });
 const DOT = f('coat_f', 'maren', 0x7a3a1e, 0x2a4a3c, 0x9c7430, { hat: 'captain', hatDye: 0x1c3228, hatBand: 0xc49a44, idle: 'talking' });
 const FELIX = m('coat_m', 'boy', 0x1c1512, 0x243660, 0xb8862c, { idle: 'folded' });
+const BRUNA = f('trek_f', 'maren', 0x2a1812, 0x7a4a2c, 0xc08a34, { hat: 'knit', hatDye: 0xc8882a, idle: 'talking' });
+const VIKA = f('trek_f', 'girl_f', 0xb8461c, 0xb02822, 0x2c2628, { idle: 'folded', scale: 0.98 });
 const MEDIC = 0x86b89a;
 const APRON = 0xd8d2c4;
 
@@ -199,6 +201,26 @@ export const PEOPLE: Record<string, PersonSheet> = {
   'hammer-smith-boris': m('guard_m', 'beard_m', 0x231812, 0x4a4038, 0x8c4428, { idle: 'folded', scale: 1.08 }),
   'bell-ringer-cleo': f('tunic_f', 'asia_f', 0x18121a, 0x5c4480, 0xb8923a),
   'warden-horatia': f('robe_f', 'old_f', 0xe6e4de, 0x1e2c58, 0xb8902c, { idle: 'folded', scale: 1.05 }),
+  // ---- Mount Mumble
+  'tunnel-guide-bruna': BRUNA,
+  'tunnel-guide-bruna-scoria': BRUNA,
+  'volcano-medic': m('coat_m', 'plain_m', 0xb8904c, MEDIC, APRON),
+  'volcano-trader': f('dress_f', 'old_f', 0xb4b2ac, 0xa84a2a, 0xd0c4b0, { idle: 'talking' }),
+  'mountain-listener-ambra': f('robe_f', 'old_f', 0xe4e2de, 0x6a3a5a, 0xa08a60),
+  'egg-cook-mette': f('dress_f', 'blond_f', 0xc89a44, 0xd0b888, 0xa84a2c, { idle: 'talking', scale: 1.02 }),
+  'roof-gardener-lisbet': f('trek_f', 'blond_f', 0xa04818, 0x4a7a3c, 0xb8a478, { hat: 'felt', hatDye: 0xc0a870 }),
+  'volcano-kid-timo': m('tunic_m', 'boy', 0x3a2418, 0xc04028, 0x3a4a5a, { scale: 0.82 }),
+  'bath-keeper-onni': m('robe_m', 'old_m', 0xb4b0a8, 0x2f8296, 0xe0d8c8, { idle: 'talking' }),
+  'vika-springs': VIKA,
+  'vika-glass': VIKA,
+  'vika-crater': VIKA,
+  'ash-sweeper-nils': m('tunic_m', 'plain_m', 0x6a4a2c, 0x6e6e74, 0x3a3a40, { hat: 'knit', hatDye: 0x3a3a3e }),
+  'spring-painter-ines': f('tunic_f', 'dark_f', 0x20140f, 0x2f8c9c, 0xc8602c, { hat: 'felt', hatDye: 0xb84a28 }),
+  'fire-walker-teo': m('trek_m', 'dark_m', 0x14100e, 0xc88430, 0x6c3422, { idle: 'folded' }),
+  'lava-fisher-rurik': m('trek_m', 'beard_m', 0xa8a094, 0x46566a, 0x7c6238, { hat: 'felt', hatDye: 0x6c5430 }),
+  'glass-walker-dunya': f('guard_f', 'asia_f', 0x14100e, 0x2c2c40, 0x5c4088, { idle: 'folded' }),
+  'crater-keeper-solveig': f('guard_f', 'blond_f', 0xc8b078, 0x7c3024, 0xb8863a, { idle: 'folded' }),
+  'warden-brann': m('fur_m', 'beard_m', 0x8a3f18, 0x7c281c, 0x3a2c26, { fur: 0x4a423c, idle: 'folded', scale: 1.07 }),
   'warden-isolde': f('fur_f', 'pale_f', 0xdcdee2, 0x7ea8c4, 0xb8c4d0, { fur: 0xe4e6ea, idle: 'folded', scale: 1.05 }),
 };
 

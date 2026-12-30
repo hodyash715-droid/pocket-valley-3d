@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Tone } from '../desert/structures';
 import { stone, tone } from '../desert/structures';
 import { archFace, archStones, COPPER, DARK, deal, IRON, oak, paint, pipe } from '../clockwork/kit';
+import { heapFront } from '../clockwork/structures';
 import { leafBall } from '../jungle/structures';
 import { doorOn, lantern, V, windowOn, type Look, type TownBuilder } from '../town/craft';
 import { awning, counter, onWall, produce } from '../town/houses';
@@ -132,10 +133,10 @@ export function turfHouse(b: TownBuilder, o: TurfHouse): void {
   {
     const nz = b.fine ? 22 : 7, nx = b.fine ? 24 : 9, ph = r() * 9, deep = front + 0.16 - back, bump = (x: number, z: number): number => 0.055 * Math.sin(x * 2.1 + ph + z * 0.7) + 0.045 * Math.sin(z * 2.7 + ph * 2) - 0.12 * Math.sin((Math.PI * (z - back)) / deep);
     const top = (x: number, z: number): THREE.Vector3 => { const q = Math.min(1, Math.abs(x) / (half + 0.16)); return V(x, roofY(Math.min(half, Math.abs(x))) + 0.30 * (1 - q ** 8) + bump(x, z) * (1 - q ** 4) - 0.10 * q ** 8, z); };
-    const rows = Array.from({ length: nz + 1 }, (_, i) => { const z = back - 0.10 + (deep * i) / nz + (i === nz ? 0.02 : 0); return Array.from({ length: nx + 1 }, (_v, j) => { const u = 1 - (2 * j) / nx; return top((half + 0.16) * Math.sign(u) * Math.abs(u) ** 0.92, z); }); });
+    const rows = Array.from({ length: nz + 1 }, (_, i) => { const z = back - 0.10 + (deep * i) / nz + (i === nz ? 0.02 : 0); return Array.from({ length: nx + 1 }, (_v, j) => { const u = (2 * j) / nx - 1; return top((half + 0.16) * Math.sign(u) * Math.abs(u) ** 0.92, z); }); });
     b.wear(TURF(b)).skin(rows, 0.4, 0.4);
     // its thick edge, front and back
-    for (const [row, s] of [[rows[nz], 1], [rows[0], -1]] as const) { b.wear(b.fine ? { layer: PLAIN, tint: [0.060, 0.040, 0.022], rough: 1, weather: 0.6 } : { layer: PLAIN, tint: [0.30, 0.26, 0.12], rough: 1, weather: 0 }); const low = row.map((p) => V(p.x * 0.995, Math.min(p.y - 0.05, roofY(Math.min(half, Math.abs(p.x))) - 0.04), p.z)); b.skin(s > 0 ? [low, row] : [row, low], 0.4, 0.4); }
+    for (const [row, s] of [[rows[nz], 1], [rows[0], -1]] as const) { b.wear(b.fine ? { layer: PLAIN, tint: [0.060, 0.040, 0.022], rough: 1, weather: 0.6 } : { layer: PLAIN, tint: [0.30, 0.26, 0.12], rough: 1, weather: 0 }); const low = row.map((p) => V(p.x * 0.995, Math.min(p.y - 0.05, roofY(Math.min(half, Math.abs(p.x))) - 0.04), p.z)); b.skin(s > 0 ? [row, low] : [low, row], 0.4, 0.4); }
     const area = deep * half * 2.4;
     thatch(b, area * 26, () => { const x = (r() * 2 - 1) * (half + 0.1), z = back + r() * deep, p = top(x, z); return [p, V(Math.sign(x) * 0.45, 1, 0).normalize()]; }, area * 0.9, 1);
     // tufts hang over the front edge
@@ -243,8 +244,8 @@ export function basaltBridge(b: TownBuilder, w: number, d: number): void {
   const n = b.fine ? Math.round(d / 0.6) : 3;
   for (let i = 0; i < n; i++) for (let j = 0; j < (b.fine ? 6 : 1); j++) { const q = b.fine ? w / 6 : w; b.wear({ layer: CLIFF, metres: 2.4, tint: [0.40 * (0.8 + b.rnd() * 0.4), 0.36 * (0.8 + b.rnd() * 0.3), 0.34], weather: 0.1 }); b.box(-w / 2 + (j + 0.5) * q, -0.075, -d / 2 + ((i + 0.5) * d) / n, q - 0.014, 0.17, d / n - 0.014); }
   for (const s of [-1, 1]) {
-    const x = s * (w / 2 + 0.22), m = b.fine ? Math.round(d / 0.50) : 5;
-    for (let i = 0; i < m; i++) { const z = -d / 2 + 0.25 + ((d - 0.5) * i) / (m - 1), end = i === 0 || i === m - 1; column(b, x, z, b.fine ? 0.285 : (d / m) * 0.62, -0.62, end ? 1.35 : 0.72 + 0.12 * (i % 3), 0.85 + b.rnd() * 0.35, 0); }
+    const x = s * (w / 2 + 0.22), m = b.fine ? Math.round(d / 0.50) : 9;
+    for (let i = 0; i < m; i++) { const z = -d / 2 + 0.25 + ((d - 0.5) * i) / (m - 1), end = i === 0 || i === m - 1; column(b, x, z, b.fine ? 0.285 : 0.62, -0.62, end ? 1.35 : 0.72 + 0.12 * (i % 3), 0.85 + b.rnd() * 0.35, 0); }
     // the side of the arch, and the light of the lava under it
     const k = b.fine ? 14 : 6, side = (z: number): number => -0.30 - 1.7 * Math.min(1, Math.abs(z) / (d / 2)) ** 2.6; b.wear(block(0.85));
     for (let i = 0; i < k; i++) { const z0 = -d / 2 + (d * i) / k, z1 = z0 + d / k, p = (z: number, y: number): THREE.Vector3 => V(x + s * 0.10, y, z); if (s > 0) b.quad(p(z1, side(z1)), p(z0, side(z0)), p(z0, 0), p(z1, 0), z0, 0); else b.quad(p(z0, side(z0)), p(z1, side(z1)), p(z1, 0), p(z0, 0), z0, 0); }
@@ -257,7 +258,7 @@ export function wildArch(b: TownBuilder, w: number, d: number): void {
     const z = -d / 2 - 0.5 + ((d + 1) * i) / nz, t = Math.min(1, Math.abs(z) / (d / 2)), low = -0.42 - 1.7 * t ** 2.4, e = 0.16 * Math.sin(z * 2.1 + ph) + 0.10 * Math.sin(z * 4.7 + 1), g = 0.14 * Math.sin(z * 1.7 + 4) + 0.10 * Math.sin(z * 5.1);
     return [V(-h * 0.5 + g, low, z), V(-h - 0.30 + g, low * 0.6, z), V(-h - 0.46 + g, -0.06, z), V(-h - 0.24 + g, 0.13 + 0.05 * Math.sin(z * 3.3), z), V(-h + 0.02 + g * 0.4, 0.02, z), V(-h * 0.4, 0.0, z), V(h * 0.4, 0.0, z), V(h - 0.02 + e * 0.4, 0.02, z), V(h + 0.24 + e, 0.13 + 0.05 * Math.sin(z * 2.9 + 1), z), V(h + 0.46 + e, -0.06, z), V(h + 0.30 + e, low * 0.6, z), V(h * 0.5 + e, low, z), V(-h * 0.5 + g, low, z)];
   });
-  b.wear({ layer: CLIFF, metres: 4.4, tint: [0.46, 0.385, 0.355], weather: 0.35 }).skin([...rows].reverse(), 0.5, 0.45);
+  b.wear({ layer: CLIFF, metres: 4.4, tint: [0.46, 0.385, 0.355], weather: 0.35 }).skin(rows, 0.5, 0.45);
   for (const s of [-1, 1]) for (const q of [-1, 1]) b.moved(q * (h + 0.35), -0.15, s * (d / 2 - 0.1), b.rnd() * 6, () => lump(b, 0.42, 0.9));
   // a rope on iron pins, for guests
   for (const s of [-1, 1]) { const m = 5, x = s * (h + 0.14), p = (i: number): THREE.Vector3 => V(x, 0.92, -d / 2 + 0.5 + ((d - 1) * i) / (m - 1)); for (let i = 0; i < m; i++) { b.wear(IRON).pole(V(x, -0.1, p(i).z), p(i), 0.028, 0.024, 6); if (!i) continue; b.wear(paint([0.42, 0.30, 0.17], 0.95)); const u = 5; for (let k = 0; k < u; k++) { const f = (t: number): THREE.Vector3 => p(i - 1).lerp(p(i), t).add(V(0, -0.06 - 0.5 * t * (1 - t), 0)); b.pole(f(k / u), f((k + 1) / u), 0.024, 0.024, 5, false); } } }
@@ -345,7 +346,7 @@ export function tubeMouth(b: TownBuilder, w = 3.9, h = 3.7, deep = 6): void {
   // rings of rock, each a little smaller than the one before it
   const n = b.fine ? 15 : 8, rings = b.fine ? 7 : 3, ph = b.rnd() * 9;
   const rows = Array.from({ length: n + 1 }, (_, i) => Array.from({ length: rings + 1 }, (_v, j) => { const t = i / n, z = -deep * (j / rings) ** 1.2, q = r * (1.08 - 0.16 * (j / rings)) + 0.13 * Math.sin(i * 2.3 + j * 1.9 + ph), a = (t - 0.5) * (Math.PI + 1.05); const x = Math.sin(a) * q, y = Math.max(-0.1, y0 + Math.cos(a) * q); return V(x, y, z); }));
-  b.wear({ layer: CLIFF, metres: 3.6, tint: [0.20, 0.155, 0.14], weather: 0 }).skin(rows, 0.5, 0.8);
+  b.wear({ layer: CLIFF, metres: 3.6, tint: [0.20, 0.155, 0.14], weather: 0 }).skin([...rows].reverse(), 0.5, 0.8);
   b.moved(0, 0, -deep + 0.05, 0, () => archFace(b, w * 1.05, h, 0, DARK));
   archStones(b, w * 1.02, h + 0.02, 0.62, 0.7, (k) => ({ layer: CLIFF, metres: 3.0, tint: [0.44 * k, 0.37 * k, 0.345 * k], weather: 0.35 }));
   for (const s of [-1, 1]) { lantern(b, s * (r + 0.75), 2.35, 0.36, 0.42); b.moved(s * (r + 0.95), -0.05, 0.35, s, () => lump(b, 0.62, 1.0)); }
@@ -361,8 +362,8 @@ export function mound(b: TownBuilder, w: number, d: number, h: number, gap: numb
     return V(x + 0.4 * Math.sin(v * 7 + ph), Math.max(-0.3, h * k + bump * k * 0.8 - 0.2), -v * d + (j === 0 ? 0 : 0.35 * Math.sin(x * 1.7 + ph)));
   }));
   b.wear({ layer: CLIFF, metres: 5.5, tint, weather: moss });
-  b.skin([...rows].reverse(), 1, 1);
-  for (const s of [-1, 1]) { const list = rows.map((r) => r[0]).filter((p) => p.x * s > gap - 0.6), base = list.map((p) => V(p.x, -0.3, p.z + 0.25)), strip = list.map((p, i) => [base[i], base[i].clone().lerp(p, 0.5).add(V(0, 0, 0.25)), p]); b.skin(strip, 1, 1); }
+  b.skin(rows, 1, 1);
+  heapFront(b, rows.map((r) => r[0]), 2.2, 4.0);
   for (let i = 0; i < (b.fine ? 14 : 5); i++) { const s = i % 2 ? 1 : -1, x = s * (gap + 0.4 + b.rnd() * (w / 2 - gap - 0.4)); b.moved(x, -0.1, 0.35 + b.rnd() * 1.0, b.rnd() * 6, () => lump(b, 0.35 + b.rnd() * 0.65, 0.8)); }
 }
 

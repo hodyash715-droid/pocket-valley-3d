@@ -65,6 +65,12 @@ function pickLook(o: CharacterModelOptions): Look {
   if (id === 'warden-marisol') return { body: 'mage', hat: false, cape: true };
   if (id === 'warden-kapok') return { body: 'mage', hat: false, cape: true };
   if (id === 'warden-horatia') return { body: 'mage', hat: true, cape: true };
+  if (id === 'warden-brann') return { body: 'barbarian', hat: false, cape: true };
+  if (id.startsWith('vika-')) return { body: 'rogue', hat: false, cape: true };
+  if (id === 'volcano-kid-timo') return { body: 'rogue', hat: false, cape: false };
+  if (id === 'glass-walker-dunya') return { body: 'rogue-hooded', hat: false, cape: true };
+  if (id === 'lava-fisher-rurik') return { body: 'barbarian', hat: true, cape: false };
+  if (id.startsWith('tunnel-guide-bruna')) return { body: 'rogue-hooded', hat: false, cape: false };
   if (id.startsWith('felix-')) return { body: 'knight', hat: false, cape: true };
   if (id.startsWith('driver-dot')) return { body: 'mage', hat: false, cape: false };
   if (id.startsWith('juno-')) return { body: 'rogue', hat: false, cape: true };

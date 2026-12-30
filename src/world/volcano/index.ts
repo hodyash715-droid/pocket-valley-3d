@@ -243,7 +243,7 @@ export function createLavaTube(): { group: THREE.Group; look(eye: THREE.Vector3)
   const yard = new Yard('Volcano');
   yard.raise([{ x: PASS_MOUTH.x, y: 0, z: PASS_MOUTH.z, turn: PASS_MOUTH.turn, fn: (b) => {
     mound(b, 13, 8.5, 5.6, 2.9, b.fine ? LAVA_ROCK : [0.42, 0.33, 0.30], b.fine ? 0.35 : 0.1);
-    tubeMouth(b);
+    tubeMouth(b, 3.9, 3.7, b.fine ? 6 : 1.3); // on phones the foot of the hills begins right behind it
   } }], 95);
   yard.group.name = 'LavaTube';
   return { group: yard.group, look: (eye) => yard.look(eye), dispose: () => { yard.group.removeFromParent(); yard.dispose(); } };

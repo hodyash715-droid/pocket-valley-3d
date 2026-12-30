@@ -226,6 +226,27 @@ const LOOKS: Record<string, CreatureLook> = {
   pendulark: { asset: 'mon-evo-pendulark', rig: 'big', clips: 'mon-big-frog' },
   belfrook: { asset: 'mon-evo-belfrook', rig: 'big', clips: 'mon-big-frog' },
   chronarch: { asset: 'mon-evo-chronarch', rig: 'big', clips: 'mon-big-frog' },
+  // Mount Mumble: capybaras of the baths, axolotls out of the lava, hogs and rams of stone
+  capybub: { asset: 'mon-evo-capybub', rig: 'blob', clips: 'mon-blob-ninja' },
+  simmerbara: { asset: 'mon-evo-simmerbara', rig: 'big', clips: 'mon-big-frog' },
+  capyburn: { asset: 'mon-evo-capyburn', rig: 'big', clips: 'mon-big-frog' },
+  geysabara: { asset: 'mon-evo-geysabara', rig: 'big', clips: 'mon-big-frog' },
+  thermarch: { asset: 'mon-evo-thermarch', rig: 'big', clips: 'mon-big-frog' },
+  smolotl: { asset: 'mon-evo-smolotl', rig: 'blob', clips: 'mon-blob-ninja' },
+  kindlotl: { asset: 'mon-evo-kindlotl', rig: 'big', clips: 'mon-big-frog' },
+  blazolotl: { asset: 'mon-evo-blazolotl', rig: 'big', clips: 'mon-big-frog' },
+  magmolotl: { asset: 'mon-evo-magmolotl', rig: 'big', clips: 'mon-big-frog' },
+  volcaxol: { asset: 'mon-evo-volcaxol', rig: 'big', clips: 'mon-big-frog' },
+  pumiglet: { asset: 'mon-evo-pumiglet', rig: 'blob', clips: 'mon-blob-ninja' },
+  scorihog: { asset: 'mon-evo-scorihog', rig: 'big', clips: 'mon-big-frog' },
+  hogsidian: { asset: 'mon-evo-hogsidian', rig: 'big', clips: 'mon-big-frog' },
+  warthrock: { asset: 'mon-evo-warthrock', rig: 'big', clips: 'mon-big-frog' },
+  eruptusk: { asset: 'mon-evo-eruptusk', rig: 'big', clips: 'mon-big-frog' },
+  pebblamb: { asset: 'mon-evo-pebblamb', rig: 'blob', clips: 'mon-blob-ninja' },
+  basalamb: { asset: 'mon-evo-basalamb', rig: 'big', clips: 'mon-big-frog' },
+  ramparock: { asset: 'mon-evo-ramparock', rig: 'big', clips: 'mon-big-frog' },
+  obsidram: { asset: 'mon-evo-obsidram', rig: 'big', clips: 'mon-big-frog' },
+  calderam: { asset: 'mon-evo-calderam', rig: 'big', clips: 'mon-big-frog' },
 };
 
 interface RigClips {
@@ -292,11 +313,11 @@ function fitAsset(look: CreatureLook, speciesScale: number): AssetFit {
 /** How deep the folds of each kind of hide are (1 = a toad's). */
 const HIDE_FOLD: Record<LivingFamily, number> = { skin: 0.7, fur: 0.6, wet: 1, plant: 0.6, velvet: 0.5, stone: 1, crystal: 0.4, bone: 0.7, metal: 0.3 };
 
-/** Wet, but no toad: a snail is smooth. */
-const SMOOTH = /ohmlet|coilusk|solenail|dynamollusk|galvanaut/;
+/** Wet, but no toad: a snail is smooth, and so is an axolotl. */
+const SMOOTH = /olotl|volcaxol|ohmlet|coilusk|solenail|dynamollusk|galvanaut/;
 
 /** Models with a tail, cape or scarf that is modelled but has no bones: it swings in the shader. */
-const TRAILING = /tidal|abyss|cinder|volcan|infern|tempest|maelstr|squall|umbra|eclips|duskr|garden|eden|whorlbloom|toxi|miasma|veno|tadbit|marshking|deluge|mire|nimbray|aether|zephyrion|cyclonis|strato(?!rex)|dunek|dunef|mira|scutl|gritj|canyod|mesaur|stratarex|driftb|sprayb|tradew|typhoon|medus|aurorei|glidgit|sailynx|canopard|zephard|monsoonyx|swivlet|huelisk|chromaleon|spectrazor|kaleidrax|clockoo|pendulark/;
+const TRAILING = /tidal|abyss|cinder|volcan|infern|tempest|maelstr|squall|umbra|eclips|duskr|garden|eden|whorlbloom|toxi|miasma|veno|tadbit|marshking|deluge|mire|nimbray|aether|zephyrion|cyclonis|strato(?!rex)|dunek|dunef|mira|scutl|gritj|canyod|mesaur|stratarex|driftb|sprayb|tradew|typhoon|medus|aurorei|glidgit|sailynx|canopard|zephard|monsoonyx|swivlet|huelisk|chromaleon|spectrazor|kaleidrax|clockoo|pendulark|olotl|volcaxol/;
 
 /** Coats on computers: how long hair is (metres), and down compared with it. */
 const HAIR = 0.075;

@@ -120,7 +120,7 @@ const PLAIN_GROUND = /* glsl */ `
   c = mix(c, vec3(0.50, 0.44, 0.39) * (0.86 + 0.24 * fine), 1.0 - smoothstep(-0.35, 0.35, vmTrail(w) + (mid - 0.5) * 0.9));
   // black sand
   float sand = 1.0 - smoothstep(-0.5, 2.5, vmGlass(w) + (mid - 0.5) * 2.5);
-  vec3 black = mix(vec3(0.165, 0.160, 0.190), vec3(0.25, 0.24, 0.275), fine * 0.6 + broad * 0.4) + vec3(0.30, 0.34, 0.42) * step(0.965, vmHash(floor(o * 5.0))) * seen;
+  vec3 black = mix(vec3(0.165, 0.160, 0.190), vec3(0.25, 0.24, 0.275), fine * 0.6 + broad * 0.4) + vec3(0.12, 0.13, 0.17) * step(0.94, vmHash(floor(o * 6.0))) * (1.0 - smoothstep(0.10, 0.34, length(fract(o * 6.0) - 0.5))) * seen * step(0.9, up);
   float way = 1.0 - smoothstep(-0.4, 0.4, vmTrail(w) + (mid - 0.5) * 0.9);
   c = mix(c, mix(black, vec3(0.36, 0.33, 0.34) * (0.9 + 0.2 * fine), way), sand);
   // streets
@@ -132,7 +132,7 @@ const PLAIN_GROUND = /* glsl */ `
   // rock
   float layers = vmNoise(vec2((vVolc.x + vVolc.z) * 0.10, vVolc.y * 0.75));
   vec3 rock = mix(vec3(0.225, 0.195, 0.195), vec3(0.50, 0.255, 0.18), smoothstep(0.48, 0.66, layers) * 0.85) * (0.80 + 0.36 * vmNoise(vec2((vVolc.x - vVolc.z) * 0.9, vVolc.y * 2.0)));
-  c = mix(c, rock, smoothstep(0.35, 0.65, vLay.x) * (1.0 - smoothstep(0.86, 0.96, up) * step(0.25, vVolc.y) * step(vVolc.y, 9.0)) * step(0.03, abs(vVolc.y)));
+  c = mix(c, rock, max(smoothstep(0.35, 0.65, vLay.x), 1.0 - smoothstep(0.55, 0.72, up)) * (1.0 - smoothstep(0.86, 0.96, up) * step(0.25, vVolc.y) * step(vVolc.y, 9.0)) * step(0.03, abs(vVolc.y)));
   // the hall
   float hall = (1.0 - smoothstep(-0.02, 0.02, vmHall(w))) * step(abs(vVolc.y), 0.3), metal;
   if (hall > 0.0) {
@@ -162,10 +162,13 @@ void vmGround(inout vec3 albedo) {
   float far = smoothstep(0.02, 0.30, px), near = 1.0 - smoothstep(0.012, 0.06, px);
   vmMetal = 0.0;
   // ---- old lava: lumps and folds, gone grey, with a thick cushion of moss wherever it is left alone
-  vec3 ph = texture(uCliff, vec3(o / 3.1, 7.0)).rgb, phd = texture(uCliffDat, vec3(o / 3.1, 7.0)).rgb;
-  float pl = dot(ph, vec3(0.33)) / 0.34;
-  vec3 c = mix(vec3(0.034, 0.030, 0.029), vec3(0.092, 0.078, 0.072), clamp(fine * 0.5 + tiny * 0.3 + broad * 0.3, 0.0, 1.0)) * mix(1.0, pl, 0.7);
-  vec3 n = normalize(N + vec3(vmTilt(phd).x, 0.0, vmTilt(phd).y) * 0.8 * (1.0 - far));
+  vec3 ph = texture(uPhoto, vec3(o / 1.7, 2.0)).rgb, phd = texture(uPhotoDat, vec3(o / 1.7, 2.0)).rgb;
+  float pl = dot(ph, vec3(0.33)) / 0.17;
+  // the skin of the lava lies in ropes where it was pushed together
+  vec2 pull = o + (vec2(vmNoise(o * 0.33), vmNoise(o * 0.33 + 19.0)) - 0.5) * 7.0;
+  float rope = sin((pull.x * 0.7 + pull.y) * 4.6 + 2.0 * mid), folds = smoothstep(0.42, 0.62, vmNoise(o * 0.21 + 71.0));
+  vec3 c = mix(vec3(0.040, 0.034, 0.031), vec3(0.108, 0.090, 0.080), clamp(fine * 0.5 + tiny * 0.3 + broad * 0.3 + rope * 0.12 * folds * (1.0 - far), 0.0, 1.0)) * mix(1.0, pl, 0.6);
+  vec3 n = normalize(N + vec3(vmTilt(phd).x, 0.0, vmTilt(phd).y) * 0.7 * (1.0 - far) + vec3(0.12, 0.0, 0.17) * cos((pull.x * 0.7 + pull.y) * 4.6 + 2.0 * mid) * folds * (1.0 - far) + vmLift(o * 0.9 + 3.0, 1.2) * 0.35 * (1.0 - far));
   float rough = 0.92, ao = 1.0, shine = 0.0;
   float red = 1.0 - smoothstep(-2.0, 5.0, vmRed(w) + (mid - 0.5) * 6.0), lone = min(vmStreet(w), vmTrail(w));
   float cushion = mid * 0.42 + broad * 0.34 + fine * 0.16 + tiny * 0.10 + 0.07 * red - 0.22 * (1.0 - smoothstep(0.0, 1.6, lone));
@@ -201,7 +204,7 @@ void vmGround(inout vec3 albedo) {
   float trail = 1.0 - smoothstep(-0.30, 0.32, vmTrail(w) + (mid - 0.5) * 0.9 + (fine - 0.5) * 0.4);
   if (trail > 0.0) {
     vec3 g = texture(uPhoto, vec3(o / 2.2, 3.0)).rgb, gd = texture(uPhotoDat, vec3(o / 2.2, 3.0)).rgb, e = texture(uPhoto, vec3(o / 1.5, 2.0)).rgb;
-    vec3 tc = mix(e * vec3(0.78, 0.66, 0.60), g * vec3(0.52, 0.46, 0.44), smoothstep(0.35, 0.6, mid)) * mix(1.0, 0.62, sand);
+    vec3 tc = mix(e * vec3(0.72, 0.62, 0.57), g * vec3(0.50, 0.44, 0.42), smoothstep(0.45, 0.7, mid)) * mix(1.0, 0.50, sand);
     c = mix(c, tc, trail * 0.92);
     n = normalize(mix(n, normalize(vec3(vmTilt(gd).x * 0.7, 1.0, vmTilt(gd).y * 0.7)), trail)); rough = mix(rough, 0.90, trail); ao = mix(ao, 1.0, trail);
   }
@@ -209,15 +212,15 @@ void vmGround(inout vec3 albedo) {
   float paved = 1.0 - smoothstep(-0.10, 0.12, vmStreet(w) + (mid - 0.5) * 0.8 + (fine - 0.5) * 0.3);
   if (paved > 0.0) {
     vec4 s = vmHex(o + (vec2(vmNoise(o * 0.7), vmNoise(o * 0.7 + 9.0)) - 0.5) * 0.3, 0.72);
-    vec3 cp = texture(uCliff, vec3(o / 2.3 + s.w * 5.0, 7.0)).rgb, cd = texture(uCliffDat, vec3(o / 2.3 + s.w * 5.0, 7.0)).rgb;
-    float joint = smoothstep(0.425, 0.485, s.z + (tiny - 0.5) * 0.03);
-    vec3 st = mix(vec3(0.080, 0.072, 0.070), vec3(0.155, 0.138, 0.130), s.w) * mix(1.0, dot(cp, vec3(0.33)) / 0.34, 0.6);
+    vec3 cp = texture(uPhoto, vec3(o / 1.3 + s.w * 5.0, 2.0)).rgb, cd = texture(uPhotoDat, vec3(o / 1.3 + s.w * 5.0, 2.0)).rgb;
+    float joint = smoothstep(0.425, 0.485, s.z + (tiny - 0.5) * 0.03), grain = dot(cp, vec3(0.33)) / 0.17;
+    vec3 st = mix(vec3(0.086, 0.074, 0.068), vec3(0.168, 0.144, 0.130), s.w) * mix(1.0, grain, 0.42) * (0.88 + 0.24 * fine);
     st = mix(st, vec3(0.190, 0.080, 0.050), step(0.90, vmHash(vec2(s.w * 91.0, 3.0))) * 0.6);
     float ring = abs(length(w - vec2(${f(KETTLE.x)}, ${f(KETTLE.z)})) - 5.9);
-    st = mix(st, vec3(0.260, 0.105, 0.052) * mix(1.0, dot(cp, vec3(0.33)) / 0.34, 0.5), 1.0 - smoothstep(0.34, 0.40, ring));
+    st = mix(st, vec3(0.250, 0.100, 0.050) * mix(1.0, grain, 0.42), 1.0 - smoothstep(0.34, 0.40, ring));
     st = mix(st, mix(vec3(0.030, 0.027, 0.022), vec3(0.070, 0.092, 0.020), smoothstep(0.38, 0.62, broad + (fine - 0.5) * 0.5)), joint * near * 0.92);
     vec2 dome = s.xy * smoothstep(0.24, 0.5, s.z) * near;
-    vec3 sn = normalize(vec3(vmTilt(cd).x * 0.30 + dome.x * 0.8 + (s.w - 0.5) * 0.07, 1.0, vmTilt(cd).y * 0.30 + dome.y * 0.8));
+    vec3 sn = normalize(vec3(vmTilt(cd).x * 0.24 + dome.x * 0.8 + (s.w - 0.5) * 0.07, 1.0, vmTilt(cd).y * 0.24 + dome.y * 0.8));
     float sr = mix(0.50 + 0.18 * fine, 0.94, joint * near);
     c = mix(c, st, paved); n = normalize(mix(n, sn, paved)); rough = mix(rough, sr, paved); ao = mix(ao, 1.0, paved);
     shine = paved;
@@ -233,7 +236,7 @@ void vmGround(inout vec3 albedo) {
     shine = max(shine, crust.a * 0.6);
   }
   // ---- rock on the steep places: beds of black lava and of red ash, one on the other
-  float steep = smoothstep(0.25, 0.75, vLay.x + (fine - 0.5) * 0.3) * step(0.03, abs(vVolc.y));
+  float steep = max(smoothstep(0.25, 0.75, vLay.x + (fine - 0.5) * 0.3), smoothstep(0.74, 0.58, N.y)) * step(0.03, abs(vVolc.y));
   if (steep > 0.0) {
     float s = smoothstep(0.36, 0.64, abs(N.x) / (abs(N.x) + abs(N.z) + 1e-4)), along = mix(vVolc.x, vVolc.z, step(0.5, s)), lies = smoothstep(0.72, 0.92, N.y);
     vec2 a = vec2(o.y + 3.1, vVolc.y) / 4.8, b = vec2(o.x, vVolc.y + 1.7) / 4.8;
@@ -255,14 +258,14 @@ void vmGround(inout vec3 albedo) {
   float in_ = (1.0 - smoothstep(-0.02, 0.02, vmHall(w))) * step(abs(vVolc.y), 0.3), ember = 0.0;
   if (in_ > 0.0) {
     vec4 q = vmHex(o + 0.36, 1.12);
-    vec3 cp = texture(uCliff, vec3(o / 3.0 + q.w * 7.0, 7.0)).rgb, cd = texture(uCliffDat, vec3(o / 3.0 + q.w * 7.0, 7.0)).rgb;
-    float joint = smoothstep(0.462 - px * 0.2, 0.487, q.z + (tiny - 0.5) * 0.02), metal, pl2 = dot(cp, vec3(0.33)) / 0.34;
-    vec3 slab = mix(vec3(0.056, 0.049, 0.048), vec3(0.118, 0.102, 0.096), q.w) * mix(1.0, pl2, 0.55);
+    vec3 cp = texture(uPhoto, vec3(o / 1.6 + q.w * 7.0, 2.0)).rgb, cd = texture(uPhotoDat, vec3(o / 1.6 + q.w * 7.0, 2.0)).rgb;
+    float joint = smoothstep(0.462 - px * 0.2, 0.487, q.z + (tiny - 0.5) * 0.02), metal, pl2 = dot(cp, vec3(0.33)) / 0.17;
+    vec3 slab = mix(vec3(0.056, 0.049, 0.048), vec3(0.122, 0.104, 0.095), q.w) * mix(1.0, pl2, 0.34) * (0.86 + 0.28 * fine);
     vec4 wheel = vmWheel(w, aa, metal);
-    slab = mix(slab, wheel.rgb * 0.72 * mix(1.0, pl2, 0.35), wheel.a);
+    slab = mix(slab, wheel.rgb * 0.72 * mix(1.0, pl2, 0.24), wheel.a);
     slab = mix(slab, vec3(0.010, 0.008, 0.008), joint * (1.0 - smoothstep(0.04, 0.2, px)) * 0.9);
     vec2 dome = q.xy * smoothstep(0.40, 0.5, q.z) * near;
-    vec3 hn = normalize(vec3((cd.x - 0.5) * 0.16 + dome.x * 0.5 + (q.w - 0.5) * 0.030, 1.0, (0.5 - cd.y) * 0.16 + dome.y * 0.5 + (vmHash(vec2(q.w, 2.0)) - 0.5) * 0.030));
+    vec3 hn = normalize(vec3((cd.x - 0.5) * 0.12 + dome.x * 0.5 + (q.w - 0.5) * 0.030, 1.0, (0.5 - cd.y) * 0.12 + dome.y * 0.5 + (vmHash(vec2(q.w, 2.0)) - 0.5) * 0.030));
     c = mix(c, slab, in_); n = normalize(mix(n, hn, in_));
     rough = mix(rough, mix(0.40 + 0.22 * fine * mid + 0.3 * joint, 0.46, metal), in_);
     vmMetal = metal * 0.8 * in_;
@@ -280,7 +283,7 @@ void vmGround(inout vec3 albedo) {
   vmN = n; vmRough = rough; vmAo = ao;
   // the light of the lava on what lies beside it, and the last heat in the cracks
   float heat = vLay.w, crack = smoothstep(0.075, 0.0, abs(vmNoise(o * 1.5 + 77.0) * 0.6 + vmNoise(o * 3.7 + 5.0) * 0.4 - 0.5)) * near;
-  volcGlow = vec3(1.0, 0.245, 0.030) * (c + 0.012) * heat * (1.0 + 2.6 * uLamps) * 1.6 + vec3(0.95, 0.13, 0.004) * (crack * smoothstep(0.55, 0.98, heat) * (1.0 - in_) * 0.55 + ember * 0.16 * (0.4 + uLamps));
+  volcGlow = vec3(1.0, 0.245, 0.030) * (c + 0.012) * heat * (0.45 + 3.2 * uLamps) * 1.5 + vec3(0.95, 0.13, 0.004) * (crack * smoothstep(0.55, 0.98, heat) * (1.0 - in_) * 0.55 + ember * 0.16 * (0.4 + uLamps));
 }`;
 
 /** People and creatures: where their feet are, and how wide a shade they leave. */
