@@ -15,6 +15,8 @@ import { GIANTS, HOLLOW_HOUSES, HOLLOW_WALKABLE, isInHollow, MOLEHILL, OLD_UMBRE
 import { hollowHeight, hollowRoof } from './hollow/land';
 import { CASTLE_HOUSES, CASTLES_WALKABLE, GATE_TOWERS, GREAT_TOWERS, HALL_PILLARS, HEDGES, isInCastles, LONG_STAIR, WALL_TOWERS, WIND_HARP } from '../data/castles';
 import { castlesHeight, castlesRoof } from './castles/land';
+import { BIG_WHEEL, CAROUSEL, CHAIR_SWING, isInPark, LAUGHING_GATE, MIRROR_TENT, PARK_STALLS, PARK_WAGONS, PARK_WALKABLE, STAR_TENT, TICKET_BOOTH } from '../data/park';
+import { parkHeight, parkRoof } from './park/land';
 import type { BuildingKind, LedgeDefinition, Rect2D, Vec2 } from '../types/game';
 
 export interface CircleCollider {
@@ -107,6 +109,7 @@ const WALKABLE_RECTS: readonly { minX: number; maxX: number; minZ: number; maxZ:
   ...VOLCANO_WALKABLE,
   ...HOLLOW_WALKABLE,
   ...CASTLES_WALKABLE,
+  ...PARK_WALKABLE,
 ];
 
 /** The walkable land of Frostveil Isle, for the scenery that grows round it. */
@@ -428,6 +431,16 @@ const CAMERA_OBSTACLE_BOXES: readonly Box3Bounds[] = [
   ...HALL_PILLARS.map(([x, z]) => ({ minX: x - 0.5, maxX: x + 0.5, minY: -0.5, maxY: 6.2, minZ: z - 0.5, maxZ: z + 0.5 })),
   ...HEDGES.map((h) => ({ minX: h.x - h.w / 2 + 0.2, maxX: h.x + h.w / 2 - 0.2, minY: -0.5, maxY: 1.2, minZ: h.z - h.d / 2 + 0.2, maxZ: h.z + h.d / 2 - 0.2 })),
   { minX: WIND_HARP.x - 0.8, maxX: WIND_HARP.x + 0.8, minY: -0.5, maxY: 5.4, minZ: WIND_HARP.z - 0.8, maxZ: WIND_HARP.z + 0.8 },
+  // the mirror tent in the marsh, the wagons, rides and stalls of Merrymoor
+  { minX: MIRROR_TENT.x - 0.8, maxX: MIRROR_TENT.x + 2.2, minY: -0.5, maxY: 3.8, minZ: MIRROR_TENT.z - 1.8, maxZ: MIRROR_TENT.z + 1.8 },
+  ...PARK_WAGONS.map((h) => ({ minX: h.x - h.w / 2 + 0.3, maxX: h.x + h.w / 2 - 0.3, minY: -0.5, maxY: h.h, minZ: h.z - h.d / 2 + 0.3, maxZ: h.z + h.d / 2 - 0.3 })),
+  ...PARK_STALLS.map((h) => ({ minX: h.x - h.w / 2 + 0.3, maxX: h.x + h.w / 2 - 0.3, minY: -0.5, maxY: 3.4, minZ: h.z - h.d / 2 + 0.3, maxZ: h.z + h.d / 2 - 0.3 })),
+  { minX: CAROUSEL.x - 4.6, maxX: CAROUSEL.x + 4.6, minY: -0.5, maxY: 6.0, minZ: CAROUSEL.z - 4.6, maxZ: CAROUSEL.z + 4.6 },
+  { minX: CHAIR_SWING.x - 1.5, maxX: CHAIR_SWING.x + 1.5, minY: -0.5, maxY: 9, minZ: CHAIR_SWING.z - 1.5, maxZ: CHAIR_SWING.z + 1.5 },
+  { minX: STAR_TENT.x - 1.7, maxX: STAR_TENT.x + 1.7, minY: -0.5, maxY: 3.8, minZ: STAR_TENT.z - 1.7, maxZ: STAR_TENT.z + 1.7 },
+  { minX: TICKET_BOOTH.x - 0.8, maxX: TICKET_BOOTH.x + 0.8, minY: -0.5, maxY: 3.0, minZ: TICKET_BOOTH.z - 0.8, maxZ: TICKET_BOOTH.z + 0.8 },
+  { minX: BIG_WHEEL.x - 12.5, maxX: BIG_WHEEL.x + 12.5, minY: 1.6, maxY: 27, minZ: BIG_WHEEL.z - 1.4, maxZ: BIG_WHEEL.z + 1.4 },
+  ...[-1, 1].map((s) => ({ minX: LAUGHING_GATE.x + s * 5.4 - 1.0, maxX: LAUGHING_GATE.x + s * 5.4 + 1.0, minY: -0.5, maxY: 8, minZ: LAUGHING_GATE.z - 1.0, maxZ: LAUGHING_GATE.z + 1.0 })),
   // the molehill in Willowbrook, the burrows of Diggleby and the stems of the great mushrooms
   { minX: MOLEHILL.x - 4.6, maxX: MOLEHILL.x - 0.4, minY: -0.5, maxY: 3.0, minZ: MOLEHILL.z - 2.9, maxZ: MOLEHILL.z + 2.9 },
   ...HOLLOW_HOUSES.map((h) => ({ minX: h.x - h.w / 2 + 0.6, maxX: h.x + h.w / 2 - 0.6, minY: -0.5, maxY: h.h - 0.9, minZ: h.z - h.d / 2 + 0.8, maxZ: h.z + h.d / 2 - 0.8 })),
@@ -539,13 +552,14 @@ export function clampCameraPosition(
     const volcano = isInVolcano(originZ);
     const hollow = isInHollow(originZ);
     const castles = isInCastles(originZ);
-    if (isles || jungle || vale || volcano || hollow || castles || isInDesert(originX)) {
+    const park = isInPark(originZ);
+    if (isles || jungle || vale || volcano || hollow || castles || park || isInDesert(originX)) {
       const steps = Math.ceil(fullLen / 0.45);
       for (let i = 2; i <= steps; i++) {
         const t = i / steps;
         if (t >= bestT) break;
         const px = originX + dx * t, py = originY + dy * t, pz = originZ + dz * t;
-        if ((isles ? islesHeight(px, pz) : jungle ? jungleHeight(px, pz) : vale ? valeHeight(px, pz) : volcano ? volcanoHeight(px, pz) : hollow ? hollowHeight(px, pz) : castles ? castlesHeight(px, pz) : desertHeight(px, pz)) + 0.35 > py || (isles && caveRoof(px, pz) - 0.5 < py) || (hollow && hollowRoof(px, pz) - 0.5 < py) || (castles && castlesRoof(px, pz) - 0.35 < py)) {
+        if ((isles ? islesHeight(px, pz) : jungle ? jungleHeight(px, pz) : vale ? valeHeight(px, pz) : volcano ? volcanoHeight(px, pz) : hollow ? hollowHeight(px, pz) : castles ? castlesHeight(px, pz) : park ? parkHeight(px, pz) : desertHeight(px, pz)) + 0.35 > py || (isles && caveRoof(px, pz) - 0.5 < py) || (hollow && hollowRoof(px, pz) - 0.5 < py) || (castles && castlesRoof(px, pz) - 0.35 < py) || (park && parkRoof(px, pz) - 0.35 < py)) {
           bestT = t;
           break;
         }

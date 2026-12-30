@@ -17,7 +17,7 @@ const X = CASTLES.x;
 const Z = CASTLES.z;
 
 export function isInCastles(z: number): boolean {
-  return z < -2250;
+  return z < -2250 && z > -2750;
 }
 
 export const STAIR_OUT = 'herald-pim';

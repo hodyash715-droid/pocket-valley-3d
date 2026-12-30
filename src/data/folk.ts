@@ -2,8 +2,8 @@ import type { ElementType } from '../types/game';
 
 /**
  * People of the world who are not human beings. They are built like the creatures (same skeleton, same materials)
- * but belong to nobody and never fight themselves: the moles of Diggleby and the goats of
- * Loftwhistle, each dressed for their trade.
+ * but belong to nobody and never fight themselves: the moles of Diggleby, the goats of
+ * Loftwhistle and the raccoons of Stubtown, each dressed for their trade.
  */
 export interface Folk {
   id: string;
@@ -14,6 +14,7 @@ export interface Folk {
 
 const mole = (trade: string, scale: number): [string, Folk] => [`mole-${trade}`, { id: `mole-${trade}`, type: 'normal' as ElementType, scale }];
 const goat = (trade: string, scale: number): [string, Folk] => [`goat-${trade}`, { id: `goat-${trade}`, type: 'normal' as ElementType, scale }];
+const coon = (trade: string, scale: number): [string, Folk] => [`coon-${trade}`, { id: `coon-${trade}`, type: 'normal' as ElementType, scale }];
 
 export const FOLK: Record<string, Folk> = Object.fromEntries([
   mole('digger', 1.3),
@@ -38,4 +39,15 @@ export const FOLK: Record<string, Folk> = Object.fromEntries([
   goat('knight', 1.44),
   goat('chamberlain', 1.36),
   goat('warden', 1.60),
+  coon('usher', 1.26),
+  coon('healer', 1.24),
+  coon('trader', 1.3),
+  coon('elder', 1.22),
+  coon('popcorn', 1.36),
+  coon('kid', 0.9),
+  coon('mechanic', 1.28),
+  coon('sweeper', 1.26),
+  coon('strongman', 1.56),
+  coon('fortune', 1.3),
+  coon('warden', 1.58),
 ]);

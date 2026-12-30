@@ -60,6 +60,7 @@ import {
   volcanoOpen,
   hollowOpen,
   castlesOpen,
+  parkOpen,
   rematchBefore,
   rematchAfter,
   journeyProgress,
@@ -78,6 +79,7 @@ import { FOREST_LANDING, JUNGLE_ARRIVAL, PATH_HOME, PATH_OUT } from './data/jung
 import { HALT_LANDING, RAIL_HOME, RAIL_OUT, VALE_ARRIVAL } from './data/clockwork';
 import { PASS_LANDING, TUBE_HOME, TUBE_OUT, VOLCANO_ARRIVAL } from './data/volcano';
 import { CASTLES_ARRIVAL, STAIR_HOME, STAIR_OUT, SUMMIT_LANDING } from './data/castles';
+import { MARSH_LANDING, MIRROR_HOME, MIRROR_OUT, PARK_ARRIVAL } from './data/park';
 import { HOLLOW_ARRIVAL, LIFT_HOME, LIFT_OUT, MOLEHILL_LANDING } from './data/hollow';
 import { CARAVAN_HOME, CARAVAN_OUT, CROSSROADS_STOP, DESERT_ARRIVAL } from './data/desert';
 
@@ -742,6 +744,11 @@ async function initGame(): Promise<void> {
       return;
     }
 
+    if (npc.id === MIRROR_OUT || npc.id === MIRROR_HOME) {
+      await handleMirror(npc);
+      return;
+    }
+
     if (npc.id === LIFT_OUT || npc.id === LIFT_HOME) {
       await handleBucketLift(npc);
       return;
@@ -1031,6 +1038,20 @@ async function initGame(): Promise<void> {
     const surfaces = scenery?.then((castles) => prepareAhead(renderer, overworld.scene, overworld.camera, castles, 60000)) ?? null;
     if (!(await propose(npc, out ? [...npc.dialogueBefore, 'The Truffle Crest! Pooh. I mean: tarataa! Four hundred and twelve steps, and then we are above everything. Shall we?'] : [...npc.dialogueBefore, 'Down is easier. Down goes almost by itself. Shall we?'], runDialogue, "Let's go!", LATER))) return;
     await sailTo(out ? CASTLES_ARRIVAL : SUMMIT_LANDING, scenery, surfaces, out ? '~ up and up, through the clouds ~' : '~ down and down, through the clouds ~');
+  }
+
+  /** The crooked mirror, between Mistfen Marsh and Stubtown, with Usher Smudge holding the curtain. */
+  async function handleMirror(npc: NpcDefinition): Promise<void> {
+    const st = gameStore.getState();
+    const out = npc.id === MIRROR_OUT;
+    if (out && !parkOpen(st)) {
+      await runDialogue(npc.name, [...npc.dialogueBefore, 'In here stands a mirror, and behind the mirror stands a whole amusement park. But it only lets in people who have seen everything already. Rules of the house! Bring me the Feather Crest of the castle above the clouds, and I shall hold the curtain for you.']);
+      return;
+    }
+    const scenery = out ? overworld.preparePark() : null;
+    const surfaces = scenery?.then((park) => prepareAhead(renderer, overworld.scene, overworld.camera, park, 60000)) ?? null;
+    if (!(await propose(npc, out ? [...npc.dialogueBefore, 'The Feather Crest! That counts as a ticket. Go straight in, towards the one with the long neck and the short legs. That is you. Do not laugh, or you will get stuck half way. Shall we?'] : [...npc.dialogueBefore, 'Back through the mirror, and mind your nose. It arrives first. Shall we?'], runDialogue, "Let's go!", LATER))) return;
+    await sailTo(out ? PARK_ARRIVAL : MARSH_LANDING, scenery, surfaces, out ? '~ long, wide, upside down, and through ~' : '~ through, upside down, wide, long ~');
   }
 
   /** A short fade to black while the ship (or the caravan) crosses, then the player stands on the other side. */

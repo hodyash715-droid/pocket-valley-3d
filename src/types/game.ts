@@ -153,7 +153,11 @@ export type ZoneId =
   | 'feathergate'
   | 'marble-spans'
   | 'rime-gardens'
-  | 'loft-hall';
+  | 'loft-hall'
+  | 'stubtown'
+  | 'the-midway'
+  | 'loop-meadow'
+  | 'big-top';
 
 export interface Vec2 {
   x: number;
@@ -245,7 +249,7 @@ export interface NpcDefinition {
   requiresDefeated?: string;
   /** Frostveil Isle, the desert, the Coral Isles and the jungle: the team always grows to this many levels above the player's best creature (max 50). */
   scaleToPlayer?: number;
-  /** Not a human being: the model from data/folk.ts that is drawn instead of a person (the moles of Diggleby, the goats of Loftwhistle). */
+  /** Not a human being: the model from data/folk.ts that is drawn instead of a person (the moles of Diggleby, the goats of Loftwhistle, the raccoons of Stubtown). */
   folk?: string;
 }
 

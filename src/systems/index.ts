@@ -28,6 +28,7 @@ export {
   volcanoOpen,
   hollowOpen,
   castlesOpen,
+  parkOpen,
   isRematchTrainer,
   isRematchJourney,
   journeyOf,

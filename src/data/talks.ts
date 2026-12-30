@@ -582,6 +582,64 @@ export const TALKS: Record<string, readonly TalkTopic[]> = {
     { ask: "What are you knitting?", answer: "A scarf for the castle, dear. The big tower has a cold. You can hear it whistle at night." },
     { ask: "Would you like the king to come back?", answer: "I have kept his chair warm for three hundred years. He may have it back at once. If he brings the bread." },
   ],
+  "usher-smudge": [
+    { ask: "Why is the mirror so crooked?", answer: "It has laughed too much. You would look like that as well after sixty summers of funny faces." },
+    { ask: "Do you ever go through it yourself?", answer: "Every evening. Out I come tall and thin, and by breakfast it has worn off. The trousers suffer." },
+  ],
+  "usher-smudge-stubtown": [
+    { ask: "What do people usually forget here?", answer: "The time. And umbrellas. We have got ninety-one umbrellas and no time at all." },
+  ],
+  "old-stub": [
+    { ask: "Why did the visitors stop coming?", answer: "It rained one Sunday. The next Sunday they had got used to staying at home. That is how it goes with the important things: nobody ever decides them." },
+    { ask: "What would you do if they all came back?", answer: "First I should check their tickets. Then I should cry a little, behind the booth. Then I should check them again." },
+  ],
+  "popcorn-butters": [
+    { ask: "What is in the glass box?", answer: "The first popcorn I ever made. It is forty years old. It looks exactly like today's. Do not think about that for too long." },
+    { ask: "Why do you live in a popcorn stand?", answer: "My grandmother moved in under it for the warmth. Then for the smell. Then for the popcorn. We are a family with principles." },
+  ],
+  "park-kid-fizz": [
+    { ask: "Do you not get dizzy?", answer: "I AM dizzy! It is the best thing there is! Everything goes round, and it does not cost a thing!" },
+    { ask: "Which horse is the best?", answer: "The one that is just coming. Quick, quick! ...Missed it. But look, there is another one!" },
+  ],
+  "carousel-keeper-cosmo": [
+    { ask: "How old is the carousel?", answer: "Ninety. The left half. The right half I put on later, but do not tell the left half." },
+    { ask: "Who plays the music?", answer: "A drum with two thousand little pins. One of them is bent. I could straighten it, but then it would not be our song." },
+  ],
+  "sweeper-juniper": [
+    { ask: "What was the strangest thing you ever found?", answer: "A key, with a little note on it: this one, whatever you do, never lose. I am still looking for the door. In the evenings." },
+  ],
+  "magnus-midway": [
+    { ask: "Can you show me a trick?", answer: "Certainly! Think of a number. Seven! No? Nine! No? Do not help me! ...Is it a number I know?" },
+  ],
+  "magnus-meadow": [
+    { ask: "Why is the hat so big?", answer: "It was my grandfather's. He said: you will grow into it. He did not say whether he meant me or my ears." },
+  ],
+  "magnus-ring": [
+    { ask: "What is the secret of magic?", answer: "You have to be the one who is most surprised. The others then come along all by themselves." },
+  ],
+  "ring-tosser-greta": [
+    { ask: "What does one win here?", answer: "A spoon. With ten spoons you get a big spoon. My aunt has got the ladle. We do not talk to her any more." },
+  ],
+  "mighty-morris": [
+    { ask: "How did you become so strong?", answer: "Every morning I lift something that is one gram heavier than yesterday. Tomorrow it is the turn of a slightly fatter duck." },
+  ],
+  "floss-spinner-mirek": [
+    { ask: "How much sugar is in there?", answer: "Next to nothing! It is nearly all air. Very, very sweet air. My dentist sends me flowers." },
+  ],
+  "coaster-tester-rudi": [
+    { ask: "Are you never afraid?", answer: "Every time! That is the job. The day I am not afraid any more, there is something wrong with the coaster. Or with me." },
+  ],
+  "stilt-walker-lena": [
+    { ask: "What is it like up there?", answer: "Quiet. You see everybody's bald patch and you say nothing. That is what makes a good stilt walker." },
+  ],
+  "madame-velvet": [
+    { ask: "What does my future look like?", answer: "Long. With many corners. At the third corner there will be soup. More I may not say, otherwise the soup gets cold." },
+    { ask: "Is that crystal ball real?", answer: "It is a doorknob, darling. But a doorknob has seen so many people come and go. Whom would you rather ask?" },
+  ],
+  "warden-ottoline": [
+    { ask: "Do you miss the crowd?", answer: "I have kept a seat for every single one of them. Three hundred and twelve. I dust them on Mondays. You never know who will have time tomorrow." },
+    { ask: "What makes a good show?", answer: "That somebody at the very back forgets to eat their ice cream. Then it melts, and they do not mind." },
+  ],
 };
 
 /** Moments in a battle at which a trainer says something. */
@@ -652,6 +710,17 @@ export const BATTLE_LINES: Record<string, Partial<Record<BattleMoment, readonly 
     start: ["The hour has struck."],
     hurt: ["A good stroke. Right on the beat."],
     last: ["One minute to twelve."],
+  },
+  ottoline: {
+    start: ["Ladies and gentlemen! Lights! And: bow!"],
+    hurt: ["Ooh! And without a net!"],
+    last: ["And now, the number that you have never seen before!"],
+  },
+  magnus: {
+    start: ["Watch closely! I have to as well!"],
+    hurt: ["That was part of it! ...Was that part of it?"],
+    last: ["My last card. It is a boot."],
+    proud: ["It worked! Did you see that? IT WORKED!"],
   },
   capriola: {
     start: ["Posture, my dears. Heads up, horns level."],

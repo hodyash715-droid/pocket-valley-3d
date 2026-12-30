@@ -4,6 +4,7 @@ import { GROTTO_POOL, ISLES_COLLIDERS, ISLES_NPCS, ISLES_PATCHES, ISLES_SIGNS, I
 import { JUNGLE_COLLIDERS, JUNGLE_NPCS, JUNGLE_PATCHES, JUNGLE_SIGNS, JUNGLE_ZONES } from './jungle';
 import { VALE_COLLIDERS, VALE_NPCS, VALE_PATCHES, VALE_SIGNS, VALE_ZONES } from './clockwork';
 import { CASTLES_COLLIDERS, CASTLES_NPCS, CASTLES_PATCHES, CASTLES_SIGNS, CASTLES_ZONES, LONG_STAIR_COLLIDERS } from './castles';
+import { MIRROR_TENT_COLLIDERS, PARK_COLLIDERS, PARK_NPCS, PARK_PATCHES, PARK_SIGNS, PARK_ZONES } from './park';
 import { HOLLOW_COLLIDERS, HOLLOW_NPCS, HOLLOW_PATCHES, HOLLOW_SIGNS, HOLLOW_ZONES } from './hollow';
 import { VOLCANO_COLLIDERS, VOLCANO_NPCS, VOLCANO_PATCHES, VOLCANO_SIGNS, VOLCANO_ZONES } from './volcano';
 
@@ -193,6 +194,7 @@ export const WORLD_LAYOUT: WorldLayout = {
     ...VOLCANO_ZONES,
     ...HOLLOW_ZONES,
     ...CASTLES_ZONES,
+    ...PARK_ZONES,
   ],
   buildings: [
     {
@@ -676,6 +678,7 @@ export const WORLD_LAYOUT: WorldLayout = {
     ...VOLCANO_PATCHES,
     ...HOLLOW_PATCHES,
     ...CASTLES_PATCHES,
+    ...PARK_PATCHES,
   ],
   ledges: [
     { id: 'ledge-r1-south', x: 8, z: -10.5, width: 9, jumpDir: '+z' },
@@ -747,6 +750,8 @@ export const WORLD_LAYOUT: WorldLayout = {
     ...HOLLOW_COLLIDERS,
     ...CASTLES_COLLIDERS,
     ...LONG_STAIR_COLLIDERS,
+    ...PARK_COLLIDERS,
+    ...MIRROR_TENT_COLLIDERS,
   ],
   starterOrbs: [
     { index: 0, speciesId: 'sproutling', x: 8.3, z: 16.4 },
@@ -1701,6 +1706,7 @@ export const WORLD_LAYOUT: WorldLayout = {
     ...VOLCANO_NPCS,
     ...HOLLOW_NPCS,
     ...CASTLES_NPCS,
+    ...PARK_NPCS,
   ],
   signs: [
     {
@@ -1843,6 +1849,7 @@ export const WORLD_LAYOUT: WorldLayout = {
     ...VOLCANO_SIGNS,
     ...HOLLOW_SIGNS,
     ...CASTLES_SIGNS,
+    ...PARK_SIGNS,
   ],
 };
 

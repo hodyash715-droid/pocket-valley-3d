@@ -146,6 +146,8 @@ export interface OverworldController {
   prepareHollow(): Promise<THREE.Object3D>;
   /** The castle above the clouds, built the first time the player climbs the Long Stair. */
   prepareCastles(): Promise<THREE.Object3D>;
+  /** The old park on the moor, built the first time the player steps through the crooked mirror. */
+  preparePark(): Promise<THREE.Object3D>;
   getPlayerPosition(): { x: number; z: number; facing: number };
   setStarterOrbTaken(speciesId: string | null): void;
   playHealingTrayAnimation(orbCount: number): Promise<void>;
