@@ -42,11 +42,60 @@ function appShell(outDir: string): Plugin {
       for (const file of ['index.html', ...kept]) hash.update(file).update(readFileSync(join(outDir, file)));
       const version = hash.digest('hex').slice(0, 12);
       const list = JSON.stringify(['./', ...kept]);
+      const later = JSON.stringify(files.filter((file) => /(^|\/)hd-/.test(file)).sort());
       const worker = `// Written by the build (vite.config.ts). Keeps the whole game on the device.
 const CACHE = 'pocket-valley-${version}';
 const FILES = ${list};
+const LATER = ${later};
+// Names under assets/ carry a hash of what is in them, so a file the device already has from another
+// version, or from a download that was cut short, never comes over the network again.
+const isKept = (name) => name.startsWith('assets/');
+async function fetchFile(name) {
+  for (let go = 0; ; go++) {
+    try {
+      const response = await fetch(name, isKept(name) ? {} : { cache: 'no-cache' });
+      if (response.ok) return response;
+      throw new Error(name + ' ' + response.status);
+    } catch (error) {
+      if (go === 3) throw error;
+      await new Promise((done) => setTimeout(done, 700 * (go + 1)));
+    }
+  }
+}
+async function tell(message) {
+  for (const client of await self.clients.matchAll({ type: 'window', includeUncontrolled: true })) client.postMessage(message);
+}
+async function bringAll() {
+  const cache = await caches.open(CACHE);
+  const others = await Promise.all((await caches.keys()).filter((key) => key.startsWith('pocket-valley-') && key !== CACHE).map((key) => caches.open(key)));
+  const here = async (name) => {
+    if (await cache.match(name)) return true;
+    for (const other of others) {
+      const copy = await other.match(name);
+      if (copy) { await cache.put(name, copy); return true; }
+    }
+    return false;
+  };
+  const missing = [];
+  for (const name of FILES) if (!isKept(name) || !(await here(name))) missing.push(name);
+  // the page itself comes last: it is what makes this copy complete
+  missing.reverse();
+  let ready = 0;
+  const next = async () => {
+    for (let name = missing[ready++]; name; name = missing[ready++]) {
+      await cache.put(name, await fetchFile(name));
+      done++;
+      await tell({ update: '${version}', done, of: missing.length });
+    }
+  };
+  let done = 0;
+  await tell({ update: '${version}', done, of: missing.length });
+  await Promise.all([next(), next(), next(), next(), next(), next()]);
+  // detailed models this device has already fetched stay with it
+  for (const name of LATER) await here(name);
+}
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(FILES)));
+  event.waitUntil(bringAll());
 });
 self.addEventListener('activate', (event) => {
   event.waitUntil(
@@ -66,8 +115,8 @@ self.addEventListener('fetch', (event) => {
       const hit = await cache.match(request.mode === 'navigate' ? './' : request, { ignoreSearch: true });
       if (hit) return hit;
       const response = await fetch(request);
-      // computers fetch the high-detail models on first use; keep them for offline play
-      if (response.ok && /\\/hd-[^/]*$/.test(new URL(request.url).pathname)) cache.put(request, response.clone());
+      // the detailed models are fetched on first use; keep them for offline play
+      if (response.ok && /\\/hd-[^/]*$/.test(new URL(request.url).pathname)) event.waitUntil(cache.put(request, response.clone()));
       return response;
     })
   );
