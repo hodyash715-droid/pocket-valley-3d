@@ -118,7 +118,7 @@ const PLAIN_GROUND = /* glsl */ `
   float street = 1.0 - smoothstep(-0.25, 0.25, cwStreet(w) + (mid - 0.5) * 0.7);
   vec4 s = cwSetts(w * 0.62);
   float seen = 1.0 - smoothstep(0.05, 0.16, px);
-  vec3 pave = vec3(0.52, 0.425, 0.315) * (0.88 + 0.12 * broad + 0.20 * (cwHash(s.zw) - 0.5) * seen);
+  vec3 pave = vec3(0.62, 0.465, 0.305) * (0.88 + 0.12 * broad + 0.20 * (cwHash(s.zw) - 0.5) * seen);
   vec2 sq = cwSquare(w, aa);
   pave = mix(pave, vec3(0.29, 0.245, 0.225), sq.x * 0.85);
   pave = mix(pave, vec3(0.74, 0.52, 0.20), sq.y);
@@ -139,7 +139,7 @@ const PLAIN_GROUND = /* glsl */ `
   // the hall
   float hall = (1.0 - smoothstep(-0.05, 0.05, cwHall(w))) * step(abs(vVale.y), 0.3), metal;
   if (hall > 0.0) {
-    vec2 t = w / 1.6; vec3 h = mix(vec3(0.225, 0.235, 0.29), vec3(0.31, 0.315, 0.355), mod(floor(t.x) + floor(t.y), 2.0)) * (0.92 + 0.16 * cwHash(floor(t)));
+    vec2 t = w / 1.6; vec3 h = mix(vec3(0.245, 0.225, 0.245), vec3(0.355, 0.325, 0.315), mod(floor(t.x) + floor(t.y), 2.0)) * (0.92 + 0.16 * cwHash(floor(t)));
     vec4 dial = cwDial(w, aa, metal);
     h = mix(h, dial.rgb * 1.3, dial.a);
     c = mix(c, h, hall);
@@ -216,14 +216,14 @@ void cwGround(inout vec3 albedo) {
     vec2 d1 = fract((w + w.yx * vec2(1.0, -1.0)) * 5.2) - 0.5;
     float tread = (1.0 - smoothstep(0.05, 0.13, abs(d1.x))) * (1.0 - smoothstep(0.25, 0.36, abs(d1.y))) * (1.0 - smoothstep(0.012, 0.035, px));
     float rust = smoothstep(0.42, 0.70, tone * 0.36 + mid * 0.42 + fine * 0.24 + 0.2 * smoothstep(0.40, 0.49, max(e.x, e.y)));
-    vec3 metal = mix(vec3(0.145, 0.150, 0.158), vec3(0.205, 0.205, 0.210), tone);
-    vec3 pc = mix(metal, mix(vec3(0.145, 0.058, 0.026), vec3(0.250, 0.108, 0.045), fine), rust);
+    vec3 metal = mix(vec3(0.130, 0.128, 0.126), vec3(0.200, 0.192, 0.182), tone);
+    vec3 pc = mix(metal, mix(vec3(0.110, 0.056, 0.032), vec3(0.190, 0.096, 0.050), fine), rust);
     pc *= (1.0 - 0.85 * gap) * (0.86 + 0.28 * tread);
     c = mix(c, pc, iron);
     vec3 pn = normalize(vec3(-rv.x * sign(fract(q.x * 5.0) - 0.5) * rivet * -9.0 + (cwNoise(w * 0.9) - 0.5) * 0.05 + tread * 0.16 * sign(d1.x), 1.0, tread * 0.16 * sign(d1.x) + (cwNoise(w * 0.9 + 7.0) - 0.5) * 0.05));
     n = normalize(mix(n, pn, iron));
-    rough = mix(rough, mix(0.36 + 0.12 * fine, 0.85, rust), iron);
-    cwMetal = mix(cwMetal, 0.78 * (1.0 - rust) * (1.0 - gap), iron);
+    rough = mix(rough, mix(0.50 + 0.14 * fine, 0.88, rust), iron);
+    cwMetal = mix(cwMetal, 0.45 * (1.0 - rust) * (1.0 - gap), iron);
     shine = max(shine, iron);
   }
   // ---- rock on the steep places
@@ -247,9 +247,9 @@ void cwGround(inout vec3 albedo) {
     vec2 t = w / 1.6, e = abs(fract(t) - 0.5);
     float odd = mod(floor(t.x) + floor(t.y), 2.0), joint = smoothstep(0.488 - px * 0.3, 0.496, max(e.x, e.y)) * (1.0 - smoothstep(0.03, 0.2, px));
     vec3 ph = texture(uCliff, vec3(w / 3.4 + floor(t) * 0.37, 7.0)).rgb, dd = texture(uCliffDat, vec3(w / 3.4 + floor(t) * 0.37, 7.0)).rgb;
-    float vein = smoothstep(0.80, 0.98, 1.0 - abs(cwNoise(w * 1.3 + floor(t) * 7.0) * 0.7 + cwNoise(w * 4.1 + floor(t) * 3.0) * 0.3 - 0.5) * 2.0);
-    vec3 slab = mix(vec3(0.030, 0.034, 0.050), vec3(0.090, 0.092, 0.112), odd) * (0.80 + 0.4 * cwHash(floor(t) + 3.0)) * mix(1.0, dot(ph, vec3(0.33)) / 0.34, 0.5);
-    slab = mix(slab, vec3(0.36, 0.33, 0.27), vein * 0.30);
+    float vein = smoothstep(0.90, 1.0, 1.0 - abs(cwNoise(w * 1.3 + floor(t) * 7.0) * 0.7 + cwNoise(w * 4.1 + floor(t) * 3.0) * 0.3 - 0.5) * 2.0);
+    vec3 slab = mix(vec3(0.040, 0.040, 0.046), vec3(0.120, 0.112, 0.104), odd) * (0.80 + 0.4 * cwHash(floor(t) + 3.0)) * mix(1.0, dot(ph, vec3(0.33)) / 0.34, 0.5);
+    slab = mix(slab, vec3(0.30, 0.27, 0.22), vein * 0.16);
     float metal, border = abs(cwBox(w, vec2(${f(X)}, ${f(Z - 80.3)}), vec2(13.9, 13.6)));
     float inlay = 1.0 - smoothstep(0.05, 0.05 + aa, border);
     slab = mix(slab, vec3(0.010), joint * 0.85);
@@ -259,7 +259,7 @@ void cwGround(inout vec3 albedo) {
     metal = max(metal, inlay * (1.0 - dial.a));
     c = mix(c, slab, in_);
     n = normalize(mix(n, normalize(vec3((dd.x - 0.5) * 0.09, 1.0, (0.5 - dd.y) * 0.09)), in_));
-    rough = mix(rough, mix(0.17 + 0.20 * fine * mid + 0.25 * joint, 0.30, metal), in_);
+    rough = mix(rough, mix(0.34 + 0.20 * fine * mid + 0.25 * joint, 0.52, metal), in_);
     cwMetal = mix(cwMetal, metal * 0.8, in_);
     shine = max(shine, in_);
   }
