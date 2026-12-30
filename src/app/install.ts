@@ -6,7 +6,8 @@
  *   starts fast and works without a connection.
  * - Browsers that support it get an "Install app" button; iPhones get a one-line hint, because
  *   Safari only installs from its Share menu.
- * - A new version downloads in the background and is offered as "Update ready" on the title screen.
+ * - A new version downloads in the background: only the files that changed, and from where it stopped if the
+ *   game was closed half way. The title screen shows how far it is, then offers "Update ready".
  */
 import { t } from '../i18n';
 
@@ -19,6 +20,8 @@ interface InstallPromptEvent extends Event {
 
 let installPrompt: InstallPromptEvent | null = null;
 let waitingWorker: ServiceWorker | null = null;
+/** How much of a new version is on the device already, in percent; null when nothing is on its way. */
+let arriving: number | null = null;
 let refresh: () => void = () => {};
 
 function isInstalled(): boolean {
@@ -51,6 +54,13 @@ export function startApp(): void {
     waitingWorker = worker;
     refresh();
   };
+  const known = Boolean(navigator.serviceWorker.controller); // the very first copy comes quietly
+  navigator.serviceWorker.addEventListener('message', (event: MessageEvent<{ update?: string; done: number; of: number } | null>) => {
+    const news = event.data;
+    if (!news?.update || !known || waitingWorker) return;
+    arriving = news.of ? Math.min(99, Math.floor((news.done / news.of) * 100)) : 99;
+    refresh();
+  });
   navigator.serviceWorker
     .register('./sw.js')
     .then((registration) => {
@@ -58,9 +68,13 @@ export function startApp(): void {
       registration.addEventListener('updatefound', () => {
         const worker = registration.installing;
         worker?.addEventListener('statechange', () => {
+          if (worker.state !== 'installing') arriving = null;
           if (worker.state === 'installed') offer(worker);
+          refresh();
         });
       });
+      // browsers look for a new version in their own time, sometimes a good while after the start: ask now
+      if (known) void registration.update().catch(() => {});
     })
     .catch((error: unknown) => console.warn('Offline copy unavailable', error));
   let reloading = false;
@@ -100,16 +114,22 @@ export function createAppBar(): HTMLElement {
     update.textContent = t('Updating…');
   });
 
+  const note = 'font-size:12px;font-weight:700;padding:6px 12px;border-radius:999px;background:rgba(16,24,38,0.72);color:#fff;';
+  const coming = document.createElement('span');
+  coming.style.cssText = note;
+
   const hint = document.createElement('span');
   hint.textContent = t('Install: Share, then Add to Home Screen');
-  hint.style.cssText = 'font-size:12px;font-weight:700;padding:6px 12px;border-radius:999px;background:rgba(16,24,38,0.72);color:#fff;';
+  hint.style.cssText = note;
 
   refresh = (): void => {
     install.style.display = installPrompt && !isInstalled() ? '' : 'none';
     update.style.display = waitingWorker ? '' : 'none';
-    hint.style.display = !installPrompt && !waitingWorker && isIos() && !isInstalled() ? '' : 'none';
+    coming.style.display = !waitingWorker && arriving !== null ? '' : 'none';
+    if (arriving !== null) coming.textContent = t(`Downloading an update: ${arriving}%`);
+    hint.style.display = arriving === null && !installPrompt && !waitingWorker && isIos() && !isInstalled() ? '' : 'none';
   };
   refresh();
-  bar.append(update, install, hint);
+  bar.append(update, coming, install, hint);
   return bar;
 }
