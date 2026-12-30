@@ -70,6 +70,8 @@ import { createCastles, createLongStair } from './castles';
 import { BIG_WHEEL, CAROUSEL, CHAIR_SWING, isInPark, MIRROR_TENT, PARK, TEACUPS } from '../data/park';
 import { lookFromSeat, sitDown, standUp, type RideKind } from './park/seats';
 import { createMirrorTent, createPark } from './park';
+import { DOOR_BOOK, isInLibrary, LIBRARY } from '../data/library';
+import { createDoorBook, createLibrary } from './library';
 import { buildFrostveil, FROSTVEIL_CENTER, isOnFrostveil } from './frostveil';
 import { isQuestGiver, questBeacon } from '../data/quests';
 
@@ -353,6 +355,13 @@ export function createOverworld(
   scene.add(mirrorTent.group);
   if (isInPark(gameStore.getState().playerPos.z)) void park.prepare();
   if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__pvPark = park;
+  // Pagewood, built when Lending Owl Tuffet first opens the cover; the book stands on Lakeshore Trail
+  const library = createLibrary(isTouchDevice());
+  scene.add(library.group);
+  const doorBook = createDoorBook();
+  scene.add(doorBook.group);
+  if (isInLibrary(gameStore.getState().playerPos.z)) void library.prepare();
+  if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__pvLibrary = library;
   if (isInCastles(gameStore.getState().playerPos.z)) void castles.prepare();
   if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__pvCastles = castles;
 
@@ -365,7 +374,7 @@ export function createOverworld(
     // houses and other high things throw shadows; the stands, the fountain and the fallen star are too low for that
     const walls = [...WORLD_LAYOUT.buildings.map((b) => b.collider), ...WORLD_LAYOUT.colliders.filter((c) => c.w * c.d > 8 && c.d < 15 && !(c.x === 0 && c.z === -56) && !(c.x === 53.5 && c.z === -139.5))];
     const shining = [...[...environment.lampSpots, ...posts].map((p) => lantern(p)), ...town.glow];
-    bakeNightLight('valley', [...shining, lantern(new THREE.Vector3(MIRROR_TENT.x - 2.1, 2.2, MIRROR_TENT.z))], walls); // the last one is the row of bulbs on the mirror tent
+    bakeNightLight('valley', [...shining, lantern(new THREE.Vector3(MIRROR_TENT.x - 2.1, 2.2, MIRROR_TENT.z)), lantern(new THREE.Vector3(DOOR_BOOK.x, 1.9, DOOR_BOOK.z - 1.6))], walls); // the last two are the row of bulbs on the mirror tent and the light out of the big book
     town.group.add(lampHalos(shining, townLight.glow));
   }
   const lamps = createLamps(environment.lampSpots, isTouchDevice() ? 1 : town ? 0 : 3, !!town); // each real light costs every lit pixel
@@ -389,6 +398,7 @@ export function createOverworld(
   let inHollow = false;
   let inCastles = false;
   let inPark = false;
+  let inLibrary = false;
   /** 0 under the open sky .. 1 deep in the grotto of the Coral Isles, and everywhere in Umber Hollow. */
   let cave = 0;
   const caveSky = new THREE.Color(0.26, 0.45, 0.58);
@@ -409,6 +419,8 @@ export function createOverworld(
   // over the sea of clouds the air is thin and clear, and the clouds throw the light of the sun back up
   const highAir = new THREE.Color(0.74, 0.85, 0.98);
   const cloudBounce = new THREE.Color(0.66, 0.70, 0.78);
+  // a floor of red and golden leaves throws its colour up under everything
+  const redBounce = new THREE.Color(0.64, 0.42, 0.29);
   // heather in bloom and pale earth: the shade of the park is warm
   const heatherBounce = new THREE.Color(0.56, 0.47, 0.43);
   const strokeColor = new THREE.Color(0.74, 0.84, 1);
@@ -432,6 +444,7 @@ export function createOverworld(
     // black rock and a river of lava: little light comes back, and what does is warm
     if (onVolcano) hemiLight.groundColor.copy(a.sunColor).multiply(emberBounce).multiplyScalar(0.18 + 0.72 * a.daylight);
     if (inCastles) hemiLight.groundColor.copy(a.sunColor).multiply(cloudBounce).multiplyScalar(0.14 + 0.76 * a.daylight);
+    if (inLibrary) hemiLight.groundColor.copy(a.sunColor).multiply(redBounce).multiplyScalar(0.14 + 0.72 * a.daylight);
     if (inPark) hemiLight.groundColor.copy(a.sunColor).multiply(heatherBounce).multiplyScalar(0.14 + 0.72 * a.daylight);
     skyRimLight.color.copy(a.rimColor);
     if (REALISTIC) {
@@ -481,7 +494,7 @@ export function createOverworld(
     if (cave > 0) fog.color.lerp(inHollow ? hollowAir : caveAir, cave);
     // phones draw a shorter distance (see farCull), so their haze closes in a little sooner
     // the vale is wide and its tower is to be seen from everywhere in it, and so is the mountain
-    const wide = inVale || onVolcano || inCastles || inPark;
+    const wide = inVale || onVolcano || inCastles || inPark || inLibrary;
     fog.near = a.fogNear * (phoneView ? 0.9 : 1) * (wide ? 1.35 : 1);
     fog.far = a.fogFar * (phoneView ? 0.8 : 1) * (wide ? 1.9 : 1);
     if (inHollow) { fog.near = phoneView ? 14 : 18; fog.far = phoneView ? 78 : 128; }
@@ -489,7 +502,7 @@ export function createOverworld(
     scene.environmentIntensity = a.envIntensity * (REALISTIC ? 1.15 : 1) * (1 - (inHollow ? 0.92 : 0.70) * cave);
     // the valley's air grows hazier with distance, with no hard wall; the isle keeps the plain fog
     // that hides the edge of its sea (a negative distance is the signal, see realisticBackdrop.ts)
-    const openAir = !!backdrop?.group.visible || !!realIsle?.group.visible || (!!town && (inDesert || onIsles || inJungle || inVale || onVolcano || inCastles || inPark));
+    const openAir = !!backdrop?.group.visible || !!realIsle?.group.visible || (!!town && (inDesert || onIsles || inJungle || inVale || onVolcano || inCastles || inPark || inLibrary));
     if (openAir) fog.near = -1;
     environment.applyAtmosphere(a, openAir);
     backdrop?.applyAtmosphere(a);
@@ -502,6 +515,7 @@ export function createOverworld(
     hollow.applyAtmosphere(a);
     castles.applyAtmosphere(a);
     park.applyAtmosphere(a);
+    library.applyAtmosphere(a);
     if (!town && mirrorTent.group.visible) townLight.glow.value = a.lamps;
     town?.applyAtmosphere(a);
     regions.clouds?.applyAtmosphere(a);
@@ -571,6 +585,8 @@ export function createOverworld(
   let castlesFurnished = false;
   const parkFolk = WORLD_LAYOUT.npcs.filter((n) => isInPark(n.z));
   let parkFurnished = false;
+  const libraryFolk = WORLD_LAYOUT.npcs.filter((n) => isInLibrary(n.z));
+  let libraryFurnished = false;
   /** Everything of the valley except its sky: out of sight (but still running) while the hero is on the detailed island. */
   let valleyParts: THREE.Object3D[] | null = null;
   const showValley = (on: boolean): void => {
@@ -596,6 +612,7 @@ export function createOverworld(
     molehill.group.visible = on;
     longStair.group.visible = on;
     mirrorTent.group.visible = on;
+    doorBook.group.visible = on;
   };
 
   const playerModel = models.createCharacterModel({
@@ -1647,6 +1664,10 @@ export function createOverworld(
       return park.prepare().then(() => park.group);
     },
 
+    prepareLibrary(): Promise<THREE.Object3D> {
+      return library.prepare().then(() => library.group);
+    },
+
     prepareDesert(): Promise<THREE.Object3D> {
       return desert.prepare().then(() => desert.group);
     },
@@ -2516,6 +2537,38 @@ export function createOverworld(
           foe: field.focus ? field.lookAt ?? null : null,
         });
       }
+      // Pagewood, in the very big book
+      const reading = isInLibrary(playerZ);
+      if (reading !== inLibrary) {
+        inLibrary = reading;
+        if (reading) void library.prepare();
+        library.show(reading);
+        environment.setSkyCentre(reading ? { x: LIBRARY.x, z: LIBRARY.z, scale: town ? 1 : 0.86 } : undefined);
+        camera.far = reading ? (town ? 700 : 260) : 480;
+        camera.updateProjectionMatrix();
+        backdrop?.setVisible(!reading);
+        if (town) {
+          showValley(!reading);
+          if (!reading) showNightLight('valley');
+        }
+      }
+      if (reading && library.ready) {
+        if (!libraryFurnished) {
+          libraryFurnished = true;
+          lamps.add(library.lamps);
+          if (town) bakeNightLight('library', [...library.lamps.map((p) => lantern(p)), ...library.windows], WORLD_LAYOUT.colliders.filter((c) => isInLibrary(c.z) && c.w * c.d > 14));
+        }
+        if (town) showNightLight('library');
+        library.update(elapsed, {
+          hero: { x: playerX, z: playerZ },
+          roamers: wildlife.positions(),
+          people: libraryFolk,
+          fight: field.focus,
+          ally: field.focus ? field.target ?? null : null,
+          foe: field.focus ? field.lookAt ?? null : null,
+        });
+      }
+
       for (const npc of npcs.values()) {
         // Level of detail: people far from the camera are neither animated nor drawn,
         // and only nearby people cast real-time shadows (each character is ~60 meshes).
@@ -2900,11 +2953,13 @@ export function createOverworld(
       hollow.prepareFrame(camera, elapsed);
       castles.prepareFrame(camera);
       park.prepareFrame(camera, at, !!field.focus, elapsed);
+      library.prepareFrame(camera, at, !!field.focus, elapsed);
       if (halt.group.visible) halt.look(camera.position);
       if (lavaTube.group.visible) lavaTube.look(camera.position);
       if (molehill.group.visible) molehill.look(camera.position);
       if (longStair.group.visible) longStair.look(camera.position);
       if (mirrorTent.group.visible) mirrorTent.look(camera.position);
+      if (doorBook.group.visible) doorBook.look(camera.position);
       if (forestArch.group.visible) forestArch.look(camera.position);
       if (laniBoat.group.visible) laniBoat.look(camera.position);
       if (caravan.group.visible) caravan.look(camera.position);
@@ -2973,6 +3028,8 @@ export function createOverworld(
       molehill.dispose();
       longStair.dispose();
       park.dispose();
+      library.dispose();
+      doorBook.dispose();
       mirrorTent.dispose();
       forestArch.dispose();
       laniBoat.dispose();

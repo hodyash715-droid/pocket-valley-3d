@@ -12,6 +12,8 @@ import { CLOUD_JETTY, isInCastles, KING_FOUNTAIN } from '../data/castles';
 import { onGravel, onMarble } from './castles/land';
 import { isInPark } from '../data/park';
 import { onBoards, onSawdust, onStreet } from './park/land';
+import { isInLibrary } from '../data/library';
+import { onEarth, onPage, onRibbon, onRuler } from './library/land';
 import { onPlanks, onRoad as onClay, onStone as onPaving, toLake } from './hollow/land';
 import { onBridge as onLavaBridge, onRoad as onAshRoad, onStone as onBasalt, toLava } from './volcano/land';
 import { canalAt, onBridge as onValeBridge, onRoad as onValeRoad, onStone } from './clockwork/land';
@@ -100,6 +102,7 @@ export function groundAt(x: number, z: number): Ground {
   if (isInHollow(z)) return onPlanks(x, z) ? 'wood' : onPaving(x, z) ? 'stone' : onClay(x, z) ? 'path' : 'grass';
   if (isInCastles(z)) return inBox(x, z, [CLOUD_JETTY.x, CLOUD_JETTY.z, CLOUD_JETTY.w / 2, CLOUD_JETTY.d / 2]) ? 'wood' : onMarble(x, z) ? 'stone' : onGravel(x, z) ? 'grit' : 'grass';
   if (isInPark(z)) return onBoards(x, z) ? 'wood' : onSawdust(x, z) ? 'grit' : onStreet(x, z) ? 'path' : 'grass';
+  if (isInLibrary(z)) return onRuler(x, z) ? 'wood' : onPage(x, z) || onRibbon(x, z) ? 'path' : onEarth(x, z) ? 'path' : 'grass';
   if (z > 300) return ROADS.some(([bx, bz, w, d]) => inBox(x, z, [bx, bz, w - 0.9, d - 0.9])) ? 'grit' : 'snow';
   if (inBox(x, z, ASH)) return 'grit';
   // the sandy shore round the mill's lake crunches like a path
@@ -151,6 +154,10 @@ const VOICES: Partial<Record<ZoneId, Partial<Voices>>> = {
   'the-midway': { birds: 0.5, crickets: 0.7, owls: 0.3 },
   'loop-meadow': { birds: 0.6, crickets: 0.8, owls: 0.4, frogs: 0.1 },
   'big-top': { crickets: 0.35, owls: 0.4 },
+  hushwick: { birds: 0.4, crickets: 0.25, owls: 0.9 },
+  'redleaf-row': { birds: 0.7, crickets: 0.3, owls: 0.7 },
+  'inkwell-glade': { birds: 0.7, crickets: 0.4, owls: 0.6, frogs: 0.3 },
+  'open-page': { birds: 0.3, owls: 0.5 },
   'stormspire-hall': { frogs: 0.3, crickets: 0.15 },
 };
 

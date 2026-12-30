@@ -61,6 +61,7 @@ import {
   hollowOpen,
   castlesOpen,
   parkOpen,
+  libraryOpen,
   rematchBefore,
   rematchAfter,
   journeyProgress,
@@ -80,6 +81,7 @@ import { HALT_LANDING, RAIL_HOME, RAIL_OUT, VALE_ARRIVAL } from './data/clockwor
 import { PASS_LANDING, TUBE_HOME, TUBE_OUT, VOLCANO_ARRIVAL } from './data/volcano';
 import { CASTLES_ARRIVAL, STAIR_HOME, STAIR_OUT, SUMMIT_LANDING } from './data/castles';
 import { MARSH_LANDING, MIRROR_HOME, MIRROR_OUT, PARK_ARRIVAL, RIDE_SIGNS } from './data/park';
+import { BOOK_HOME, BOOK_OUT, LAKESHORE_LANDING, LIBRARY_ARRIVAL } from './data/library';
 import { HOLLOW_ARRIVAL, LIFT_HOME, LIFT_OUT, MOLEHILL_LANDING } from './data/hollow';
 import { CARAVAN_HOME, CARAVAN_OUT, CROSSROADS_STOP, DESERT_ARRIVAL } from './data/desert';
 
@@ -758,6 +760,11 @@ async function initGame(): Promise<void> {
       return;
     }
 
+    if (npc.id === BOOK_OUT || npc.id === BOOK_HOME) {
+      await handleBook(npc);
+      return;
+    }
+
     if (npc.id === LIFT_OUT || npc.id === LIFT_HOME) {
       await handleBucketLift(npc);
       return;
@@ -1061,6 +1068,20 @@ async function initGame(): Promise<void> {
     const surfaces = scenery?.then((park) => prepareAhead(renderer, overworld.scene, overworld.camera, park, 60000)) ?? null;
     if (!(await propose(npc, out ? [...npc.dialogueBefore, 'The Feather Crest! That counts as a ticket. Go straight in, towards the one with the long neck and the short legs. That is you. Do not laugh, or you will get stuck half way. Shall we?'] : [...npc.dialogueBefore, 'Back through the mirror, and mind your nose. It arrives first. Shall we?'], runDialogue, "Let's go!", LATER))) return;
     await sailTo(out ? PARK_ARRIVAL : MARSH_LANDING, scenery, surfaces, out ? '~ long, wide, upside down, and through ~' : '~ through, upside down, wide, long ~');
+  }
+
+  /** The very big book, between Lakeshore Trail and Hushwick, with Lending Owl Tuffet turning the cover. */
+  async function handleBook(npc: NpcDefinition): Promise<void> {
+    const st = gameStore.getState();
+    const out = npc.id === BOOK_OUT;
+    if (out && !libraryOpen(st)) {
+      await runDialogue(npc.name, [...npc.dialogueBefore, 'It is a very big book with a whole library in it. But we only let in people who know that things come round again. Bring me the Carousel Crest of the old park, and I shall open the cover for you.']);
+      return;
+    }
+    const scenery = out ? overworld.prepareLibrary() : null;
+    const surfaces = scenery?.then((library) => prepareAhead(renderer, overworld.scene, overworld.camera, library, 60000)) ?? null;
+    if (!(await propose(npc, out ? [...npc.dialogueBefore, 'The Carousel Crest! Then you know how it works: whatever you take along, you bring back. That is the entire library card. We begin with chapter one. Mind the first letter, it is a big one. Shall we?'] : [...npc.dialogueBefore, 'Hold your breath, we are turning back quickly. It tickles a little at the commas. Shall we?'], runDialogue, "Let's go!", LATER))) return;
+    await sailTo(out ? LIBRARY_ARRIVAL : LAKESHORE_LANDING, scenery, surfaces, out ? '~ once upon a time ~' : '~ and if they have not closed the book ~');
   }
 
   /** Signs are read; the ones at the rides of the old park also let people on. */

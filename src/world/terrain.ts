@@ -17,6 +17,8 @@ import { CASTLE_HOUSES, CASTLES_WALKABLE, GATE_TOWERS, GREAT_TOWERS, HALL_PILLAR
 import { castlesHeight, castlesRoof } from './castles/land';
 import { BIG_WHEEL, CAROUSEL, CHAIR_SWING, isInPark, LAUGHING_GATE, MIRROR_TENT, PARK_STALLS, PARK_WAGONS, PARK_WALKABLE, STAR_TENT, TICKET_BOOTH } from '../data/park';
 import { parkHeight, parkRoof } from './park/land';
+import { BOOK_PRESS, DESK, DOOR_BOOK, HUSH_TREE, INK_BOTTLE, isInLibrary, LEAF_PRESS, LEANING_GATE, LIBRARY_WALKABLE, OWL_HOUSES } from '../data/library';
+import { libraryHeight, libraryRoof, libraryWall } from './library/land';
 import type { BuildingKind, LedgeDefinition, Rect2D, Vec2 } from '../types/game';
 
 export interface CircleCollider {
@@ -110,6 +112,7 @@ const WALKABLE_RECTS: readonly { minX: number; maxX: number; minZ: number; maxZ:
   ...HOLLOW_WALKABLE,
   ...CASTLES_WALKABLE,
   ...PARK_WALKABLE,
+  ...LIBRARY_WALKABLE,
 ];
 
 /** The walkable land of Frostveil Isle, for the scenery that grows round it. */
@@ -441,6 +444,13 @@ const CAMERA_OBSTACLE_BOXES: readonly Box3Bounds[] = [
   { minX: TICKET_BOOTH.x - 0.8, maxX: TICKET_BOOTH.x + 0.8, minY: -0.5, maxY: 3.0, minZ: TICKET_BOOTH.z - 0.8, maxZ: TICKET_BOOTH.z + 0.8 },
   { minX: BIG_WHEEL.x - 12.5, maxX: BIG_WHEEL.x + 12.5, minY: 1.6, maxY: 27, minZ: BIG_WHEEL.z - 1.4, maxZ: BIG_WHEEL.z + 1.4 },
   ...[-1, 1].map((s) => ({ minX: LAUGHING_GATE.x + s * 5.4 - 1.0, maxX: LAUGHING_GATE.x + s * 5.4 + 1.0, minY: -0.5, maxY: 8, minZ: LAUGHING_GATE.z - 1.0, maxZ: LAUGHING_GATE.z + 1.0 })),
+  // the book on Lakeshore Trail, the houses of Hushwick, the Hush Tree and what lies about in the glade
+  { minX: DOOR_BOOK.x - 1.9, maxX: DOOR_BOOK.x + 1.9, minY: -0.5, maxY: 5.2, minZ: DOOR_BOOK.z - 0.5, maxZ: DOOR_BOOK.z + 0.7 },
+  ...OWL_HOUSES.map((h) => ({ minX: h.x - h.w / 2 + 0.4, maxX: h.x + h.w / 2 - 0.4, minY: -0.5, maxY: h.h * 0.8, minZ: h.z - h.d / 2 + 0.4, maxZ: h.z + h.d / 2 - 0.4 })),
+  { minX: HUSH_TREE.x - 2.7, maxX: HUSH_TREE.x + 2.7, minY: -0.5, maxY: 12, minZ: HUSH_TREE.z - 2.7, maxZ: HUSH_TREE.z + 2.7 },
+  ...[BOOK_PRESS, DESK, LEAF_PRESS].map((h) => ({ minX: h.x - h.w / 2 + 0.2, maxX: h.x + h.w / 2 - 0.2, minY: -0.5, maxY: 1.9, minZ: h.z - h.d / 2 + 0.2, maxZ: h.z + h.d / 2 - 0.2 })),
+  { minX: INK_BOTTLE.x - 3.2, maxX: INK_BOTTLE.x + 3.2, minY: -0.5, maxY: 5.6, minZ: INK_BOTTLE.z - 3.0, maxZ: INK_BOTTLE.z + 3.0 },
+  ...[-1, 1].map((s) => ({ minX: LEANING_GATE.x + s * (LEANING_GATE.half + 0.4) - 0.5, maxX: LEANING_GATE.x + s * (LEANING_GATE.half + 0.4) + 0.5, minY: -0.5, maxY: 3.0, minZ: LEANING_GATE.z - LEANING_GATE.long / 2, maxZ: LEANING_GATE.z + LEANING_GATE.long / 2 })),
   // the molehill in Willowbrook, the burrows of Diggleby and the stems of the great mushrooms
   { minX: MOLEHILL.x - 4.6, maxX: MOLEHILL.x - 0.4, minY: -0.5, maxY: 3.0, minZ: MOLEHILL.z - 2.9, maxZ: MOLEHILL.z + 2.9 },
   ...HOLLOW_HOUSES.map((h) => ({ minX: h.x - h.w / 2 + 0.6, maxX: h.x + h.w / 2 - 0.6, minY: -0.5, maxY: h.h - 0.9, minZ: h.z - h.d / 2 + 0.8, maxZ: h.z + h.d / 2 - 0.8 })),
@@ -553,13 +563,14 @@ export function clampCameraPosition(
     const hollow = isInHollow(originZ);
     const castles = isInCastles(originZ);
     const park = isInPark(originZ);
-    if (isles || jungle || vale || volcano || hollow || castles || park || isInDesert(originX)) {
+    const library = isInLibrary(originZ);
+    if (isles || jungle || vale || volcano || hollow || castles || park || library || isInDesert(originX)) {
       const steps = Math.ceil(fullLen / 0.45);
       for (let i = 2; i <= steps; i++) {
         const t = i / steps;
         if (t >= bestT) break;
         const px = originX + dx * t, py = originY + dy * t, pz = originZ + dz * t;
-        if ((isles ? islesHeight(px, pz) : jungle ? jungleHeight(px, pz) : vale ? valeHeight(px, pz) : volcano ? volcanoHeight(px, pz) : hollow ? hollowHeight(px, pz) : castles ? castlesHeight(px, pz) : park ? parkHeight(px, pz) : desertHeight(px, pz)) + 0.35 > py || (isles && caveRoof(px, pz) - 0.5 < py) || (hollow && hollowRoof(px, pz) - 0.5 < py) || (castles && castlesRoof(px, pz) - 0.35 < py) || (park && parkRoof(px, pz) - 0.35 < py)) {
+        if ((isles ? islesHeight(px, pz) : jungle ? jungleHeight(px, pz) : vale ? valeHeight(px, pz) : volcano ? volcanoHeight(px, pz) : hollow ? hollowHeight(px, pz) : castles ? castlesHeight(px, pz) : park ? parkHeight(px, pz) : library ? Math.max(libraryHeight(px, pz), libraryWall(px, pz)) : desertHeight(px, pz)) + 0.35 > py || (isles && caveRoof(px, pz) - 0.5 < py) || (hollow && hollowRoof(px, pz) - 0.5 < py) || (castles && castlesRoof(px, pz) - 0.35 < py) || (park && parkRoof(px, pz) - 0.35 < py) || (library && libraryRoof(px, pz) - 0.4 < py)) {
           bestT = t;
           break;
         }

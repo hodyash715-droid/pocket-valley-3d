@@ -926,7 +926,8 @@ export function createModalsController(
       'Crater Crest': { warden: 'Warden Brann', next: 'The Crater Crest of the mountain! In Scoria they are ringing the great kettle, and Mount Mumble mumbled your name. Nearly your name. And at home in Willowbrook, somebody has dug a very large hole in the lawn.' },
       'Truffle Crest': { warden: 'Warden Barnaby', next: 'The Truffle Crest of the deep! In Diggleby they have opened the good pot. It is mushroom soup, but with a candle in it. And on Cloud Summit, somebody has been blowing a trumpet since this morning.' },
       'Feather Crest': { warden: 'Warden Capriola', next: 'The Feather Crest of the four winds! In Feathergate all the hats flew off at the same moment, and for the first time every single one came back. And in Mistfen Marsh, somebody has put up a very small tent with a very crooked mirror in it.' },
-      'Carousel Crest': { warden: 'Warden Ottoline', next: 'The Carousel Crest of the big ring! In Stubtown they have clapped until the lamps shook. Then they swept up, and now it is starting all over again.' },
+      'Carousel Crest': { warden: 'Warden Ottoline', next: 'The Carousel Crest of the big ring! In Stubtown they have clapped until the lamps shook. Then they swept up, and now it is starting all over again. And on Lakeshore Trail, somebody has left a book lying about that is as big as a barn door.' },
+      'Quill Crest': { warden: 'Warden Prudence', next: 'The Quill Crest of the open page! In Hushwick they have been celebrating the whole night, so quietly that nobody woke up. And the next page is still empty. That one is yours.' },
     };
     const info = crestText[badgeName] ?? { warden: 'the Warden', next: 'Keep exploring the valley!' };
     titleWrap.append(

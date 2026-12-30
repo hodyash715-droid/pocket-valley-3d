@@ -16,7 +16,7 @@ const X = PARK.x;
 const Z = PARK.z;
 
 export function isInPark(z: number): boolean {
-  return z < -2750;
+  return z < -2750 && z > -3250;
 }
 
 export const MIRROR_OUT = 'usher-smudge';

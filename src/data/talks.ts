@@ -640,6 +640,63 @@ export const TALKS: Record<string, readonly TalkTopic[]> = {
     { ask: "Do you miss the crowd?", answer: "I have kept a seat for every single one of them. Three hundred and twelve. I dust them on Mondays. You never know who will have time tomorrow." },
     { ask: "What makes a good show?", answer: "That somebody at the very back forgets to eat their ice cream. Then it melts, and they do not mind." },
   ],
+  "lending-owl-tuffet": [
+    { ask: "How does one get into a book?", answer: "The way everybody does. You begin at the front, and suddenly it is dark outside and supper is cold." },
+    { ask: "How did you get that book here?", answer: "Nine of us carried it. It took four days. Then we saw that it opens to the other side." },
+  ],
+  "lending-owl-tuffet-hushwick": [
+    { ask: "How long may I borrow a book for?", answer: "Fourteen days. Or until you are grown up. We are not quite so strict with that rule as we look." },
+  ],
+  "old-footnote": [
+    { ask: "Who built this library?", answer: "Readers. Very big ones. They took a book, sat down, and grew.(4) ...(4) Or they were like that before. Nobody asked in time." },
+    { ask: "Why do you only talk in footnotes?", answer: "At the top of the page everybody shouts. Down at the bottom you can say what you really mean.(5) ...(5) Good to have you here." },
+  ],
+  "tea-maker-thimble": [
+    { ask: "Is it not damp, living in a teapot?", answer: "Only on Thursdays. On Thursdays I forget that I live in it, and put the kettle on." },
+    { ask: "What do owls like to drink best?", answer: "Something hot, late at night, with somebody who does not say much. The tea hardly matters." },
+  ],
+  "little-comma": [
+    { ask: "Why do you stop so often?", answer: "Because, a comma, means: breathe! If you, do not breathe, you fall over. I have, tried it!" },
+    { ask: "What do you want to be one day?", answer: "An exclamation mark! They are, taller!" },
+  ],
+  "bookbinder-gluebell": [
+    { ask: "Which book was the hardest to mend?", answer: "A small one about friendship. Somebody had torn it in two. I did not glue it. I read it to both of them, and they did it themselves." },
+    { ask: "What is stuck to your wing?", answer: "A ruler, two biscuits, and Rustle's hat. He knows. He comes to visit it on Sundays." },
+  ],
+  "leaf-raker-rustle": [
+    { ask: "Do you never finish?", answer: "I nearly did, once. In March. There was one single leaf left. I could not do it. I put it back on the tree." },
+  ],
+  "penny-row": [
+    { ask: "Why do you read the ending first?", answer: "Because otherwise something might happen! Do you know how many books have something happening in them? Almost all of them!" },
+  ],
+  "penny-glade": [
+    { ask: "What was the cat called?", answer: "Button. She had one white paw. I still remember everything about her. Only not how it went on." },
+  ],
+  "penny-page": [
+    { ask: "What is it like, not knowing?", answer: "Like jumping off the wall when somebody down there is holding out their arms. You are quite sure that they are there. You just have not looked." },
+  ],
+  "day-watchman-nod": [
+    { ask: "Do you ever see any thieves?", answer: "Every day! In my dreams. I have arrested hundreds. One of them was a very large cheese." },
+  ],
+  "bookworm-bette": [
+    { ask: "Don't you bump into things?", answer: "All the time! I have apologised to every single tree here. With one of them I have been friends ever since." },
+  ],
+  "overdue-oscar": [
+    { ask: "Is the book good, at least?", answer: "I have read it two hundred and six times. The dragon gets me every time. ...What? No, I am not crying. That is the dust behind this shelf." },
+  ],
+  "leaf-presser-linnea": [
+    { ask: "What do you do with all the leaves?", answer: "I write the day on them. This one: a Tuesday, sun, met somebody on the path. In winter I take out the Tuesday and hold it up to the lamp." },
+  ],
+  "crossword-casimir": [
+    { ask: "What is the hardest word you know?", answer: "\"Set\". Three letters, four hundred meanings. There are nights when I lie awake because of it." },
+  ],
+  "scribe-blot": [
+    { ask: "Whom do you write all those letters to?", answer: "Everybody. Last year I wrote to the moon. No answer so far. But it has been looking much friendlier since." },
+  ],
+  "warden-prudence": [
+    { ask: "Who were the big readers?", answer: "I only know what they left behind: a cup of tea, a blanket, and the lamp switched on. Nobody leaves the lamp on who is not going to come back." },
+    { ask: "Is it always this quiet here?", answer: "Listen again. The leaves, the pages, somebody turning over in their sleep. That is not quiet. That is a very long sentence, spoken very softly." },
+  ],
 };
 
 /** Moments in a battle at which a trainer says something. */
@@ -721,6 +778,17 @@ export const BATTLE_LINES: Record<string, Partial<Record<BattleMoment, readonly 
     hurt: ["That was part of it! ...Was that part of it?"],
     last: ["My last card. It is a boot."],
     proud: ["It worked! Did you see that? IT WORKED!"],
+  },
+  prudence: {
+    start: ["Quietly, now. We begin."],
+    hurt: ["A most unexpected turn!"],
+    last: ["The last page. Read it slowly."],
+  },
+  penny: {
+    start: ["I know exactly how this ends!"],
+    hurt: ["That was not in it!"],
+    last: ["This part I have not read!"],
+    proud: ["Oh! I like this chapter!"],
   },
   capriola: {
     start: ["Posture, my dears. Heads up, horns level."],
