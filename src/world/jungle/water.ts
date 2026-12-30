@@ -56,7 +56,7 @@ function surface(cell: number, beyond: number): THREE.BufferGeometry {
 
 /** Clear green water that runs: two layers of ripples carried by the stream, and foam where it breaks. */
 function riverMaterial(fine: boolean): THREE.MeshStandardMaterial {
-  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.1, metalness: 0, transparent: true });
+  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.1, metalness: 0, transparent: true, envMapIntensity: fine ? 0.34 : 0.5 });
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uFlowTime = jungleLight.time;
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aFlow; varying vec4 vFlow; varying vec2 vRiver;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFlow = aFlow; vRiver = (modelMatrix * vec4(position, 1.0)).xz;');
@@ -77,7 +77,7 @@ function riverMaterial(fine: boolean): THREE.MeshStandardMaterial {
           jwSlope = vec3(r.y, 0.0, r.z) * (1.0 + 2.6 * vFlow.w);
           float shore = 1.0 - smoothstep(0.02, 0.42, deep + (r.x - 0.5) * 0.5), rapid = smoothstep(0.66, 0.80, r.x) * 0.55;
           jwFoam = clamp(max(max(shore * 0.75, rapid), smoothstep(0.15, 0.95, vFlow.w + (r.x - 0.5) * 1.1)), 0.0, 1.0);
-          vec3 c = mix(vec3(0.115, 0.215, 0.120), vec3(0.018, 0.085, 0.070), smoothstep(0.1, 1.5, deep)) * ${fine ? '1.0' : '1.9'};
+          vec3 c = mix(vec3(0.120, 0.215, 0.105), vec3(0.016, 0.082, 0.052), smoothstep(0.1, 1.5, deep)) * ${fine ? '1.15' : '2.0'};
           c = mix(c, vec3(0.80, 0.86, 0.84), jwFoam);
           diffuseColor.rgb = c;
           diffuseColor.a = smoothstep(-0.12, 0.10, deep) * max(mix(0.62, 0.95, smoothstep(0.1, 1.2, deep)), jwFoam);

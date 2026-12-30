@@ -15,7 +15,7 @@ import { createTufts } from '../tufts';
 import { Yard } from '../yard';
 import { createJungleGround, jungleDamp, jungleFeet, jungleLight } from './ground';
 import { awayFromLand, awayFromPaths, awayFromTemple, CLIFF_TOP, jungleHeight, LAND, layAt, onRoad, ravineAt, RIVER, X, Z } from './land';
-import { deadLog, drumStand, giant, guardian, jungleLamp, liana, loom, MOSSROCK, orchid, parapet, pillar, plainTree, root, rootArch, ropeBridge, roundHouse, rubble, sign, stairs, templeGate, vine } from './structures';
+import { capstones, deadLog, drumStand, giant, guardian, jungleLamp, liana, loom, MOSSROCK, orchid, parapet, pillar, plainTree, root, rootArch, ropeBridge, roundHouse, rubble, sign, stairs, templeGate, vine } from './structures';
 import { createJungleWater } from './water';
 
 /**
@@ -76,12 +76,17 @@ function build(group: THREE.Group, phone: boolean): Built {
   yard.raise([{ x: X, z: (gate.minZ + gate.maxZ) / 2 + 0.2, fn: (b) => templeGate(b, gate.maxX - X, 5.0) }], 140);
   // a low wall along the ravine, open where the bridge arrives
   yard.raise([-1, 1].map((s) => ({ x: X + s * 10.6, z: court.maxZ + 0.02, fn: (b: TownBuilder) => parapet(b, 16.4) })), 110);
+  // the top course of the walls round court and hall, where they still stand
+  for (const box of [court, hall]) for (const s of [-1, 1]) {
+    const long = box.maxZ - box.minZ - (box === court ? 3 : 0), mz = (box.maxZ + box.minZ - (box === court ? 3 : 0)) / 2, x = (s > 0 ? box.maxX : box.minX) + s * 0.95;
+    yard.raise([{ x, z: mz, turn: -s * Math.PI / 2, fn: (b) => capstones(b, long, (q) => jungleHeight(x + s * 0.2, mz + s * q)) }], 130);
+  }
   // behind the Warden: the stair, and the tree that one seed became
   const top = jungleHeight(X, hall.minZ - 12.4), run = 10.2;
   yard.raise([{ x: X, z: hall.minZ - 0.35, fn: (b) => stairs(b, 5.4, 6 * 1.42, run, 18) }], 160);
   const seedAt = { x: X, z: hall.minZ - 15.6 };
-  yard.raise([{ x: seedAt.x, y: top - 0.4, z: seedAt.z, turn: 0.4, fn: (b) => giant(b, 3.5, 19, !grown) }], 260);
-  if (grown) for (let k = 0; k < 9; k++) { const a = k * 2.4, o = k ? 3 + k * 0.75 : 0; trees.push({ x: seedAt.x + Math.sin(a) * o, y: top + 13.5 + r() * 2.4, z: seedAt.z + Math.cos(a) * o, scale: 1.35 + r() * 0.5, turn: r() * 6, woods: true, kind: 'oak' }); }
+  yard.raise([{ x: seedAt.x, y: top - 0.4, z: seedAt.z, turn: 0.4, fn: (b) => giant(b, 3.5, 13.5, !grown) }], 260);
+  if (grown) for (let k = 0; k < 13; k++) { const a = k * 2.4, o = k ? 3 + k * 0.7 : 0; trees.push({ x: seedAt.x + Math.sin(a) * o, y: top + 9.4 - o * 0.16 + r() * 2.0, z: seedAt.z + Math.cos(a) * o * 0.8, scale: 1.3 + r() * 0.5, turn: r() * 6, woods: true, kind: 'oak' }); }
   // its roots come down the steps and over the walls
   const over = (x: number, z: number, lift: number): THREE.Vector3 => V(x, Math.max(0, jungleHeight(x, z)) + lift, z);
   yard.raise([{ x: 0, z: 0, fn: (b) => {
@@ -146,7 +151,7 @@ function build(group: THREE.Group, phone: boolean): Built {
     scatter(phone ? 60 : 110, 3.2, earth(24, 80, 3), () => { const h = 11 + r() * 7; return (b) => plainTree(b, h); }, true, { minX: X - 110, maxX: X + 110, minZ: Z - 150, maxZ: Z + 110 });
   }
   // tree ferns and palms at the edge of the clearings, broad leaves and ferns under them
-  scatter(44 * (phone ? 0.7 : 1), 1.3, earth(0.7, 9, 0.9, 3), () => { const h = 2.6 + r() * 4.4; return (b) => palm(b, h); }, true, near);
+  scatter(44 * (phone ? 0.7 : 1), 1.3, (x, z) => (z > Z + 38 && Math.abs(x - X) < 9 ? null : earth(1.3, 9, 0.9, 3)(x, z)), () => { const h = 2.6 + r() * 4.4; return (b) => palm(b, h); }, true, near);
   scatter(190 * k, 0.9, earth(0.6, 9, 0.5, 1.5), () => { const s = 0.8 + r() * 1.3; return (b) => jungle(b, s); }, true, near);
   scatter(150 * k, 0.6, earth(0.35, 8, 0.3, 1), () => { const s = 0.6 + r() * 0.9; return (b) => fern(b, s); }, true, near);
   scatter(24 * k, 1.1, earth(0.7, 9, 0.6), () => { const s = 0.4 + r() ** 2 * 1.4; return (b) => stone(b, s, 0.8, MOSSROCK, 0.6); }, true, near);
@@ -182,7 +187,7 @@ function build(group: THREE.Group, phone: boolean): Built {
   const nothing = { ...outside, count: 0 };
   const lawn = (name: string, zone: string, seed: number, root_: string, tip: string, plume: string, plumes: boolean, loose = nothing) => createTufts({ name, fine, phone, patches: JUNGLE_PATCHES.filter((p) => p.zone === zone), height: jungleHeight, seed, plumes, root: root_, tip, plume, loose });
   const tufts = [
-    lawn('jungle', 'emerald-tangle', 121, fine ? 'vec3(0.014, 0.050, 0.014)' : 'vec3(0.05, 0.17, 0.05)', fine ? 'vec3(0.075, 0.215, 0.040)' : 'vec3(0.25, 0.55, 0.13)', fine ? 'vec3(0.52, 0.11, 0.20)' : 'vec3(0.88, 0.32, 0.45)', true, outside),
+    lawn('jungle', 'emerald-tangle', 121, fine ? 'vec3(0.014, 0.050, 0.014)' : 'vec3(0.05, 0.17, 0.05)', fine ? 'vec3(0.075, 0.215, 0.040)' : 'vec3(0.25, 0.55, 0.13)', fine ? 'vec3(0.34, 0.150, 0.075)' : 'vec3(0.86, 0.56, 0.30)', true, outside),
     lawn('ruin', 'root-court', 122, fine ? 'vec3(0.022, 0.050, 0.014)' : 'vec3(0.08, 0.17, 0.05)', fine ? 'vec3(0.120, 0.200, 0.045)' : 'vec3(0.38, 0.52, 0.16)', fine ? 'vec3(0.50, 0.36, 0.08)' : 'vec3(0.90, 0.72, 0.30)', true),
   ];
   for (const t of tufts) group.add(t.group);

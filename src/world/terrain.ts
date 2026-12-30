@@ -27,7 +27,7 @@ export interface LedgeHopPlan {
 /** Smooth continuous elevation across Willowbrook up to the elevated Stonecrest Hall Summit. */
 export function getGroundHeight(x: number, z: number): number {
   // Stonecrest Hall occupies x in [-18, 18], z < -68
-  if (x >= -18.5 && x <= 18.5 && z < -68.5) {
+  if (x >= -18.5 && x <= 18.5 && z < -68.5 && z > -330) {
     // Grand stone staircase ascending from y=0 to y=1.2
     if (z >= -72.5) {
       const t = (-68.5 - z) / 4.0;

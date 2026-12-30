@@ -100,7 +100,7 @@ const PLAIN_GROUND = /* glsl */ `
   vec3 c = mix(vec3(0.17, 0.30, 0.075), vec3(0.27, 0.42, 0.11), fine * 0.5 + broad * 0.5);
   c = mix(c, vec3(0.30, 0.225, 0.115), smoothstep(0.56, 0.72, mid * 0.6 + broad * 0.5) * 0.6);
   float road = 1.0 - smoothstep(-0.5, 0.6, jgRoad(w) + (mid - 0.5) * 1.3);
-  c = mix(c, vec3(0.50, 0.375, 0.225) * (0.92 + 0.16 * fine), road * 0.92);
+  c = mix(c, vec3(0.46, 0.335, 0.185) * (0.92 + 0.16 * fine), road * 0.92);
   float up = normalize(vEarthN).y;
   vec3 s = mix(vec3(0.225, 0.235, 0.205), vec3(0.36, 0.355, 0.30), jgNoise(vec2((vEarth.x + vEarth.z) * 0.5, vEarth.y * 1.6)) * 0.7 + 0.3 * fine);
   s = mix(s, vec3(0.17, 0.32, 0.085), smoothstep(0.50, 0.78, up + (mid - 0.5) * 0.5));
@@ -163,7 +163,7 @@ void jgGround(inout vec3 albedo) {
   c = mix(c, turf * vec3(0.66, 0.92, 0.42), grow * 0.85);
   float road = 1.0 - smoothstep(-0.8, 0.8, jgRoad(w) + (mid - 0.5) * 1.6 + (fine - 0.5) * 0.7);
   float worn = road * smoothstep(0.18, 0.5, lum1 * 0.5 + mid * 0.35 + road * 0.32);
-  vec3 way = mix(dirt, vec3(dot(dirt, vec3(0.34))), 0.35) * vec3(1.30, 0.98, 0.68);
+  vec3 way = mix(dirt, vec3(dot(dirt, vec3(0.34))), 0.35) * vec3(1.02, 0.72, 0.46);
   c = mix(c, way, worn * 0.94);
   tilt = mix(tilt, dirtDat.xy * 2.0 - 1.0, worn);
   float rough = 0.93, ao = 1.0;

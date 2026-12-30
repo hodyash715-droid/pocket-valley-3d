@@ -71,10 +71,10 @@ export function layAt(x: number, z: number): Lay {
   const n = fbm(x * 0.045 + 11, z * 0.045 + 6), mid = noise(x * 0.31 + 3, z * 0.31), fine = noise(x * 1.1, z * 1.1);
   // ---- the forest floor: a low bank along the paths, then hills
   const d = solid;
-  let h = 0.55 * smooth(0.5, 3.2, d) * (0.35 + mid) + (4.5 + 10 * n) * smooth(4, 30, d) + (4 + 15 * n) * smooth(26, 76, d) + (fine - 0.5) * 0.16 * smooth(0.6, 2, d);
+  const rv = ravineAt(x, z) + (noise(x * 0.55 + 7, z * 0.55) - 0.5) * 0.7 * smooth(0.3, 1.6, d);
+  let h = 0.55 * smooth(0.5, 3.2, d) * (0.35 + mid) * smooth(0.4, 3, rv) + (4.5 + 10 * n) * smooth(4, 30, d) + (4 + 15 * n) * smooth(26, 76, d) + (fine - 0.5) * 0.16 * smooth(0.6, 2, d);
   // ---- the cliff in the west
   const edge = brink(z), wide = smooth(Z - 58, Z - 30, z) * (1 - smooth(Z + 22, Z + 46, z));
-  const rv = ravineAt(x, z) + (noise(x * 0.55 + 7, z * 0.55) - 0.5) * 0.7 * smooth(0.3, 1.6, d);
   // ---- ravines: steep walls down to the river, and nothing overhanging above them
   if (rv > 0) {
     const cap = 0.25 + 1.5 * rv + 0.035 * rv * rv + (mid - 0.5) * 1.2 * smooth(0.5, 3, rv);
@@ -104,7 +104,7 @@ export function layAt(x: number, z: number): Lay {
   // ---- the temple: hewn walls, terraces, and the steps behind the Warden
   if (temple < 26 && z < COURT.maxZ - 0.4) {
     const dc = from(COURT, x, z), dh = Math.min(from(HALL, x, z), from(GATE, x, z)), hall = smooth(Z - 56, Z - 62, z), dt = Math.min(dc, dh);
-    const cell = noise(Math.floor(x / 2.6) * 7.3, Math.floor(z / 2.6) * 3.1), whole = Math.max(hall * 0.75, smooth(0.16, 0.42, cell * 0.8 + 0.2 * mid)); // where a wall fell, a heap of blocks is left
+    const cell = noise(Math.floor(x / 2.6) * 7.3, Math.floor(z / 2.6) * 3.1), whole = Math.max(hall * 0.92, smooth(0.14, 0.26, cell * 0.85 + 0.15 * mid)); // where a wall fell, a heap of blocks is left
     const wall = 2.7 + 2.3 * hall;
     let t = wall * tier(dt, 0.25) * (0.45 + 0.55 * whole);
     t += (1.7 + 1.2 * hall) * tier(dt, 3.1) * whole + (1.6 + 1.4 * hall) * tier(dt, 6.0) * whole;

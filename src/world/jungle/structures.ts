@@ -89,8 +89,9 @@ export function liana(b: TownBuilder, a: THREE.Vector3, c: THREE.Vector3, sag: n
 function leafCone(b: TownBuilder, r: number, eave: number, top: number): void {
   const straw: Tone = [0.34, 0.235, 0.095], rows = b.fine ? 11 : 4;
   b.wear({ layer: PLAIN, tint: [0.12, 0.08, 0.035], rough: 1, weather: 0 });
-  b.lathe(0, 0, [[r - 0.16, eave + 0.02], [r * 0.5, eave + (top - eave) * 0.56], [0.02, top - 0.04]], 24);
-  b.lathe(0, 0, [[0.02, top - 0.1], [r * 0.5, eave + (top - eave) * 0.5], [r - 0.2, eave - 0.02]], 24, { inside: true });
+  const core = (t: number, down: number): [number, number] => [Math.max(0.02, r * (1 - t) - 0.1), eave + (top - eave) * (t - 0.10 * Math.sin(Math.PI * t)) - down];
+  b.lathe(0, 0, [0, 0.2, 0.4, 0.6, 0.8, 1].map((t) => core(t, 0.03)), 24);
+  b.lathe(0, 0, [0, 0.5, 1].map((t) => core(t, 0.09)), 24, { inside: true });
   // a little hollow: steep at the top, shallower at the eaves
   const at = (a: number, t: number): THREE.Vector3 => { const q = r * (1 - t), y = eave + (top - eave) * (t + 0.10 * Math.sin(Math.PI * t) * -1); return V(Math.sin(a) * q, y, Math.cos(a) * q); };
   for (let j = 0; j < rows; j++) {
@@ -437,6 +438,16 @@ export function deadLog(b: TownBuilder, long: number): void {
 export function stairs(b: TownBuilder, w: number, rise: number, run: number, n: number): void {
   for (let i = 0; i < n; i++) { const y = ((i + 1) / n) * rise, z = -(i / n) * run; hewn(b, 0.92 + (i % 2) * 0.1, 0.35); b.masonry(-w / 2, w / 2, y - rise / n - 0.5, y, z - run / n - 0.3, z); }
   for (const s of [-1, 1]) for (let k = 0; k < 4; k++) { const y0 = (k / 4) * rise, z0 = -(k / 4) * run; hewn(b, 1.0, 0.55); b.masonry(s * (w / 2 + 0.35) - 0.35, s * (w / 2 + 0.35) + 0.35, y0 - 0.6, y0 + rise / 4 + 0.35, z0 - run / 4, z0, 0.02); }
+}
+
+/** The top course of a wall: heavy blocks, some shifted, some gone. Runs along x, its foot at y = 0. */
+export function capstones(b: TownBuilder, long: number, keep: (x: number) => number): void {
+  const n = Math.max(1, Math.round(long / 1.5));
+  for (let i = 0; i < n; i++) {
+    const x = (i + 0.5) * (long / n) - long / 2, y = keep(x);
+    if (y < 0.8) continue;
+    b.moved(x, y, (b.rnd() - 0.5) * 0.12, (b.rnd() - 0.5) * 0.07, () => { hewn(b, 0.96, 0.62); b.masonry(-long / n / 2 + 0.02, long / n / 2 - 0.02, -0.72, 0.16 + b.rnd() * 0.14, -0.42, 0.5, 0.02); if (b.rnd() < 0.55) for (let k = 0; k < 3; k++) vine(b, V((b.rnd() - 0.5) * 1.3, 0.12, 0.54), 0.6 + b.rnd() * 1.3, 1.2); });
+  }
 }
 
 /** Low stones along an edge, some missing. Runs along x. */
