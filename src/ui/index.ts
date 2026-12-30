@@ -1,5 +1,5 @@
 import { IS_APP_BUILD, createAppBar } from '../app/install';
-import { REALISTIC, getQualityLevel, getQualitySettings, isQualityManual, lowerQualityLevel, onQualityChange, setQualityAuto, setQualityLevel, PHONE_HIGH, PHONE_LIGHT, choosePhoneLook } from '../rendering/quality';
+import { REALISTIC, getQualityLevel, getQualitySettings, isQualityManual, lowerQualityLevel, onQualityChange, setQualityAuto, setQualityLevel, PHONE_HIGH, PHONE_LIGHT, choosePhoneLook, phoneHighFailed } from '../rendering/quality';
 import { getLang, setLang, t, type Lang } from '../i18n';
 import { canSpeak, hush, onVoicesChanged, setVoicesOn, speak, voicesOn } from '../audio/speech';
 import { speakerPortrait } from '../assets/portraits';
@@ -141,10 +141,10 @@ export function createUiController(
       audio.playSfx('ui-select');
       const question = PHONE_HIGH
         ? 'Back to the light picture? It is faster and easier on the battery. The game opens again, and your adventure is kept.'
-        : 'High quality is for strong phones and iPads: water that mirrors, real shadows and detailed trees. The game opens again and downloads about 45 MB, so the first time takes a while. You can always go back.';
+        : 'High quality is for strong phones and iPads: water that mirrors, real shadows and detailed trees. The game opens again and may download about 25 MB, so the first time takes a while. You can always go back.';
       if (!window.confirm(t(question))) return;
       if (choosePhoneLook(!PHONE_HIGH)) window.location.reload();
-      else controller.showToast('This device could not remember the choice.');
+      else window.alert(t('This device could not remember the choice.'));
     });
     return b;
   };
@@ -153,6 +153,8 @@ export function createUiController(
     const row = el('div', 'lang-switch');
     row.append(phoneLookButton('lang-btn'));
     titleActions.append(row);
+    // the phone closed the realistic picture last time: say why it looks different again
+    if (phoneHighFailed()) titleActions.append(el('div', 'phone-look-note', 'High quality was too heavy for this device, so the light picture is back.'));
   }
 
   const controlsLegend = el('div', 'gb-panel-tight title-controls-legend');

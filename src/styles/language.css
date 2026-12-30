@@ -87,6 +87,14 @@ body.lang-he .gb-caret {
   gap: 8px;
   width: 100%;
 }
+.phone-look-note {
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: rgba(16, 32, 42, 0.82);
+  color: #fff;
+  font-size: 13px;
+  text-align: center;
+}
 .title-actions .lang-btn {
   flex: 1;
   padding: 8px 10px;

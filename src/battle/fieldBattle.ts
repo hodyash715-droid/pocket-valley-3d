@@ -27,7 +27,7 @@ import type { BattleResult, ModelsAndVfxContract, OverworldController } from '..
 import { getGroundHeight } from '../world/terrain';
 import { fitFieldModel } from '../world/wildlife';
 import { TYPE_COLORS } from '../data/typesChart';
-import { REALISTIC } from '../rendering/quality';
+import { DETAIL_IN_BATTLE, REALISTIC } from '../rendering/quality';
 import { cries } from '../audio/cries';
 import { dressEnergy, Energy, energyCard, energyMaterial } from '../vfx/realEnergy';
 import { SIGNATURE_IMPACT_TIME } from '../vfx/signature';
@@ -787,6 +787,7 @@ export function createFieldBattle(
   }
   /** Phones: someone new steps in; whoever is not fighting any more gives up their place in the memory. */
   function askDetail(speciesId: string) {
+    if (!DETAIL_IN_BATTLE) return;
     void models.detailForFight([speciesId, ...all().filter((f) => f.mon.currentHp > 0 && f.model.group.userData.highDetail).map((f) => f.mon.speciesId)], 0);
   }
 
@@ -797,7 +798,8 @@ export function createFieldBattle(
     const pos = f.pos.clone();
     gameStore.applyEvolution({ creatureUid: f.mon.uid, fromSpeciesId: e.from, toSpeciesId: e.to });
     remove(f.model);
-    f.model = models.inDetail(() => models.createCreatureModel(e.to));
+    const changed = () => models.createCreatureModel(e.to);
+    f.model = DETAIL_IN_BATTLE ? models.inDetail(changed) : changed();
     fitFieldModel(f.model);
     f.model.group.scale.multiplyScalar(BATTLE_SCALE);
     f.baseScale = f.model.group.scale.x;
@@ -1872,7 +1874,7 @@ export function createFieldBattle(
 
     updateThrowsAndFlashes(dt);
     sayBark();
-    if (phase === 'fight' && !sigHold && !solo) wearDetail();
+    if (phase === 'fight' && !sigHold && !solo && DETAIL_IN_BATTLE) wearDetail();
 
     if (phase === 'fight') {
       if (sigHold) {

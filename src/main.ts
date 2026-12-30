@@ -20,7 +20,7 @@ import { modelsAndVfx } from './models';
 import { creatureSamples, DETAIL_SAMPLE, whenCreatureDetail } from './models/creatures';
 import { createDynamicSkyEnvironment, createSunlitEnvironmentMap } from './rendering/environment';
 import { FullPace } from './rendering/fullPace';
-import { PHONE_HIGH, PHONE_LIGHT, REALISTIC, choosePhoneLook, getQualityLevel, getQualitySettings, isQualityManual, lowerQualityLevel, onQualityChange, phoneHighFailed, phoneLoad, rememberRatio, setDrawScale, setQualityLevel, settledRatio } from './rendering/quality';
+import { PHONE_HIGH, PHONE_LIGHT, REALISTIC, choosePhoneLook, getQualityLevel, getQualitySettings, isQualityManual, lowerQualityLevel, onQualityChange, phoneLoad, rememberRatio, setDrawScale, setQualityLevel, settledRatio } from './rendering/quality';
 import { lensEvents } from './rendering/battleLens';
 import { installLeanLight } from './rendering/leanLight';
 import { installSunShadowRules, leanSunShadow } from './rendering/sunShadow';
@@ -1631,7 +1631,8 @@ async function initGame(): Promise<void> {
       const percent = Math.floor((ready / of) * 100);
       if (percent === told) return;
       told = percent;
-      bootNote.innerHTML = `<div>Preparing the valley for your graphics card<small>${percent}%${been ? '' : ' · only the first visit takes this long'}</small></div>`;
+      if (PHONE_HIGH) bootNote.innerHTML = `<div>${t('Getting the valley ready')}<small>${percent}%${been ? '' : ` · ${t('Only the first time takes this long')}`}</small></div>`;
+      else bootNote.innerHTML = `<div>Preparing the valley for your graphics card<small>${percent}%${been ? '' : ' · only the first visit takes this long'}</small></div>`;
     });
     // the first picture is drawn behind the note as well: it is the longest of all
     lastTime = performance.now();
@@ -1640,7 +1641,6 @@ async function initGame(): Promise<void> {
     lastTime = performance.now();
     if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__pvWarmed = new Set(renderer.info.programs); // what a first picture still had to build
   }
-  if (phoneHighFailed()) ui.showToast('High quality was too heavy for this device, so the light picture is back.');
   requestAnimationFrame(tick);
 }
 
