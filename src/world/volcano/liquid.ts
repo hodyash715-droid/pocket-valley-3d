@@ -92,7 +92,7 @@ function lavaMaterial(fine: boolean): THREE.MeshStandardMaterial {
           vec3 seam = vec3(0.90, 0.17, 0.006) * smoothstep(0.10, 0.0, abs(groundNoise(p * 2.3 + 40.0) - 0.5)) * 0.5;
           lavaLight = mix(m.rgb * vec3(0.92, 0.66, 0.5), seam, cold * 0.92) * (1.0 - 0.10 * uGlow);
           // the brighter an orange, the more the colour grade and the film bleach it to peach: this strong and no stronger
-          lavaLight = vec3(lavaLight.r * 0.52, lavaLight.g * 0.50, 0.0) * mix(vec3(1.0), vec3(0.82, 0.62, 1.0), uGlow); // at night the grade is paler still
+          lavaLight = vec3(lavaLight.r * 0.52, lavaLight.g * 0.50, 0.0) * mix(vec3(1.0), kind > 1.5 ? vec3(1.10, 0.72, 1.0) : vec3(0.90, 0.64, 1.0), uGlow); // at night the grade is paler still
         }` : /* glsl */ `
         {
           float kind = floor(vFlow.w + 0.5), bank = vFlow.z; vec2 p = vFlow.xy, q; float t = uTime;
