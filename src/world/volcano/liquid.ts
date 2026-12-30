@@ -91,6 +91,8 @@ function lavaMaterial(fine: boolean): THREE.MeshStandardMaterial {
           diffuseColor.rgb = mix(crust, vec3(0.040, 0.032, 0.029) * (0.6 + 0.8 * n), cold);
           vec3 seam = vec3(0.90, 0.17, 0.006) * smoothstep(0.10, 0.0, abs(groundNoise(p * 2.3 + 40.0) - 0.5)) * 0.5;
           lavaLight = mix(m.rgb * vec3(0.92, 0.66, 0.5), seam, cold * 0.92) * (1.0 - 0.30 * uGlow);
+          // the film bleaches bright orange to peach: less green, and a little blue taken away, keep it orange (the picture's buffer holds numbers below 0)
+          lavaLight = vec3(lavaLight.r * 1.12, lavaLight.g * 0.58, -0.085 * lavaLight.r);
         }` : /* glsl */ `
         {
           float kind = floor(vFlow.w + 0.5), bank = vFlow.z; vec2 p = vFlow.xy, q; float t = uTime;

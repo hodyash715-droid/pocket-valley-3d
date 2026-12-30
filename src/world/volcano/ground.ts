@@ -285,6 +285,7 @@ void vmGround(inout vec3 albedo) {
   // the light of the lava on what lies beside it, and the last heat in the cracks
   float heat = vLay.w, crack = smoothstep(0.075, 0.0, abs(vmNoise(o * 1.5 + 77.0) * 0.6 + vmNoise(o * 3.7 + 5.0) * 0.4 - 0.5)) * near;
   volcGlow = vec3(1.0, 0.245, 0.030) * (c + 0.012) * heat * (0.45 + 3.2 * uLamps) * 1.5 + vec3(0.95, 0.13, 0.004) * (crack * smoothstep(0.55, 0.98, heat) * (1.0 - in_) * 0.55 + ember * 0.16 * (0.4 + uLamps));
+  volcGlow = vec3(volcGlow.r, volcGlow.g * 0.85, volcGlow.b - 0.04 * volcGlow.r); // firelight, where the film would make it pink
 }`;
 
 /** People and creatures: where their feet are, and how wide a shade they leave. */
