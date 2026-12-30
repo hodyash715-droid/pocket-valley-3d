@@ -84,8 +84,15 @@ export const WALL_TOWERS: readonly (readonly [number, number, number, number])[]
 export const WIND_HARP = { x: X, z: Z - 19, r: 1.25 };
 /** The turning dummy with the shield where knights practise, on the Kite Rock. */
 export const QUINTAIN = { x: X - 36.6, z: Z - 19.2, r: 0.7 };
-/** The cloud fisher's boat, tied to the jetty. */
-export const CLOUD_BOAT = { x: X + 47.4, z: Z - 14.6 };
+/** The cloud fisher's boat, hung from the jetty. */
+export const CLOUD_BOAT = { x: X + 48.0, z: Z - 14.98 };
+/** Tents of knights at the edge of the Kite Rock: x, z, radius. */
+export const PAVILIONS: readonly (readonly [number, number, number])[] = [[X - 41.7, Z - 24.0, 1.8], [X - 41.7, Z - 14.4, 1.8]];
+/** The shepherd's hut on wheels, and hay for creatures that eat neither. */
+export const SHEPHERD_HUT: Rect2D = { x: X + 41.4, z: Z - 10.8, w: 3.6, d: 2.5 };
+export const HAYCOCK = { x: X + 42.8, z: Z - 24.6, r: 0.75 };
+/** Benches on the square: x, z, which way they look. */
+export const BENCHES: readonly (readonly [number, number, number])[] = [[X - 7.0, Z + 21.4, 1.05], [X + 7.0, Z + 21.4, -1.05]];
 
 /** The frozen fountain of the gardens. */
 export const FROZEN_FOUNTAIN = { x: X, z: Z - 57, r: 3.3 };
@@ -136,6 +143,10 @@ export const CASTLES_COLLIDERS: readonly Rect2D[] = [
   { x: STAIR_HEAD.x, z: STAIR_HEAD.z - 0.5, w: 6, d: 0.6 },
   post(WIND_HARP.x, WIND_HARP.z, WIND_HARP.r * 1.9),
   post(QUINTAIN.x, QUINTAIN.z, QUINTAIN.r * 1.8),
+  ...PAVILIONS.map(([x, z, r]) => post(x, z, r * 1.8)),
+  SHEPHERD_HUT,
+  post(HAYCOCK.x, HAYCOCK.z, HAYCOCK.r * 1.7),
+  ...BENCHES.map(([x, z]) => post(x, z, 1.2)),
   post(FROZEN_FOUNTAIN.x, FROZEN_FOUNTAIN.z, FROZEN_FOUNTAIN.r * 1.85),
   ...HEDGES,
   ...ICE_FIGURES.map(([x, z]) => post(x, z, 1.5)),

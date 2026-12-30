@@ -582,7 +582,7 @@ export const QUESTS: readonly QuestDefinition[] = [
   },
   {
     id: 'nib-first-tournament',
-    title: 'Nib's First Tournament',
+    title: 'Nib\'s First Tournament',
     giverId: 'castles-kid-nib',
     place: 'Feathergate',
     summary: 'Beat Sir Tumbleton and Flag Seamstress Philippa.',

@@ -456,6 +456,15 @@ export function buildEasternRegions(textures: WorldTextureSet, town: Town | null
     root.add(m);
   }
 
+  // The Long Stair to Loftwhistle climbs into a cloud of its own.
+  const stairClouds: { m: THREE.Mesh; i: number }[] = [[0.4, 3.0, 0, 2.3], [-0.9, 3.4, 1.7, 1.5], [-0.8, 3.5, -1.7, 1.6], [1.6, 4.9, 0.6, 1.7], [0.6, 5.4, -0.9, 1.4], [2.2, 2.6, -1.8, 1.7]].map(([dx, y, dz, s], i) => {
+    const m = new THREE.Mesh(cloudGeo, cloudMat);
+    m.scale.set(s, s * 0.8, s);
+    m.position.set(98.6 + dx, y, -138.6 + dz);
+    root.add(m);
+    return { m, i };
+  });
+
   // Computers: volumes of cloud drift along the same ways, and a sea of larger ones lies further out.
   let cloudBank: CloudBank | null = null;
   if (town) {
@@ -475,9 +484,10 @@ export function buildEasternRegions(textures: WorldTextureSet, town: Town | null
       const u = i / 25, x = 28 + u * 84 + (far() - 0.5) * 5, z = -160 - far() * 16 + Math.max(0, u - 0.8) * 90, size = 4 + far() * 4.5, p = far() * 6;
       cloudSpots.push({ size, shape: [0, 2, 1, 3, 6, 4, 2][i % 7], at: (t, out) => { out.set(x + Math.sin(t * 0.012 + p) * 5, -1.2 + Math.sin(t * 0.07 + p) * 0.3, z); } });
     }
+    for (const { m, i } of stairClouds) { const at0 = m.position.clone(); cloudSpots.push({ size: m.scale.z * 1.25, shape: [0, 5, 2, 3, 6, 4][i % 6], at: (_t, out) => { out.copy(at0); } }); }
     cloudBank = createCloudBank(cloudSpots);
     if (cloudBank) {
-      for (const c of [...clouds, ...bankClouds]) root.remove(c.m);
+      for (const c of [...clouds, ...bankClouds, ...stairClouds]) root.remove(c.m);
       root.add(cloudBank.mesh);
     }
   }

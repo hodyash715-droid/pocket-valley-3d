@@ -65,6 +65,8 @@ import { isInVolcano, VOLCANO } from '../data/volcano';
 import { createLavaTube, createVolcano } from './volcano';
 import { HOLLOW, isInHollow } from '../data/hollow';
 import { createHollow, createMolehill } from './hollow';
+import { CASTLES, isInCastles } from '../data/castles';
+import { createCastles, createLongStair } from './castles';
 import { buildFrostveil, FROSTVEIL_CENTER, isOnFrostveil } from './frostveil';
 import { isQuestGiver, questBeacon } from '../data/quests';
 
@@ -335,6 +337,14 @@ export function createOverworld(
   if (isInHollow(gameStore.getState().playerPos.z)) void hollow.prepare();
   if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__pvHollow = hollow;
 
+  // Loftwhistle, built when Herald Pim first leads up the Long Stair; its foot stands on Cloud Summit
+  const castles = createCastles(isTouchDevice());
+  scene.add(castles.group);
+  const longStair = createLongStair();
+  scene.add(longStair.group);
+  if (isInCastles(gameStore.getState().playerPos.z)) void castles.prepare();
+  if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__pvCastles = castles;
+
   // Time of day and weather. The save keeps the hour, so the valley wakes up where it left off.
   const atmosphere: Atmosphere = createAtmosphere(gameStore.getState().timeOfDay ?? 9);
   // Computers: every lamp, window and fire lights its surroundings at once, so no real lights have to follow the player
@@ -366,6 +376,7 @@ export function createOverworld(
   let inVale = false;
   let onVolcano = false;
   let inHollow = false;
+  let inCastles = false;
   /** 0 under the open sky .. 1 deep in the grotto of the Coral Isles, and everywhere in Umber Hollow. */
   let cave = 0;
   const caveSky = new THREE.Color(0.26, 0.45, 0.58);
@@ -383,6 +394,9 @@ export function createOverworld(
   const goldBounce = new THREE.Color(0.62, 0.48, 0.24);
   const emberAir = new THREE.Color(0.80, 0.66, 0.60);
   const emberBounce = new THREE.Color(0.50, 0.33, 0.25);
+  // over the sea of clouds the air is thin and clear, and the clouds throw the light of the sun back up
+  const highAir = new THREE.Color(0.74, 0.85, 0.98);
+  const cloudBounce = new THREE.Color(0.66, 0.70, 0.78);
   const strokeColor = new THREE.Color(0.74, 0.84, 1);
   const weatherAround = { wind: 0, cover: 0, strokes: 0, away: 0, side: 0 };
   const soundsAround = { scene: soundsAt(0, 0), x: 0, z: 0, rightX: 1, rightZ: 0 };
@@ -403,6 +417,7 @@ export function createOverworld(
     if (inVale) hemiLight.groundColor.copy(a.sunColor).multiply(goldBounce).multiplyScalar(0.12 + 0.7 * a.daylight);
     // black rock and a river of lava: little light comes back, and what does is warm
     if (onVolcano) hemiLight.groundColor.copy(a.sunColor).multiply(emberBounce).multiplyScalar(0.18 + 0.72 * a.daylight);
+    if (inCastles) hemiLight.groundColor.copy(a.sunColor).multiply(cloudBounce).multiplyScalar(0.14 + 0.76 * a.daylight);
     skyRimLight.color.copy(a.rimColor);
     if (REALISTIC) {
       // real light: a strong sun and much less flat fill, so form and shadow read like daylight;
@@ -447,10 +462,11 @@ export function createOverworld(
     if (inJungle) fog.color.lerp(leafAir, 0.40 * a.daylight);
     if (inVale) fog.color.lerp(goldAir, 0.30 * a.daylight);
     if (onVolcano) fog.color.lerp(emberAir, 0.34 * a.daylight);
+    if (inCastles) fog.color.lerp(highAir, 0.30 * a.daylight);
     if (cave > 0) fog.color.lerp(inHollow ? hollowAir : caveAir, cave);
     // phones draw a shorter distance (see farCull), so their haze closes in a little sooner
     // the vale is wide and its tower is to be seen from everywhere in it, and so is the mountain
-    const wide = inVale || onVolcano;
+    const wide = inVale || onVolcano || inCastles;
     fog.near = a.fogNear * (phoneView ? 0.9 : 1) * (wide ? 1.35 : 1);
     fog.far = a.fogFar * (phoneView ? 0.8 : 1) * (wide ? 1.9 : 1);
     if (inHollow) { fog.near = phoneView ? 14 : 18; fog.far = phoneView ? 78 : 128; }
@@ -458,7 +474,7 @@ export function createOverworld(
     scene.environmentIntensity = a.envIntensity * (REALISTIC ? 1.15 : 1) * (1 - (inHollow ? 0.92 : 0.70) * cave);
     // the valley's air grows hazier with distance, with no hard wall; the isle keeps the plain fog
     // that hides the edge of its sea (a negative distance is the signal, see realisticBackdrop.ts)
-    const openAir = !!backdrop?.group.visible || !!realIsle?.group.visible || (!!town && (inDesert || onIsles || inJungle || inVale || onVolcano));
+    const openAir = !!backdrop?.group.visible || !!realIsle?.group.visible || (!!town && (inDesert || onIsles || inJungle || inVale || onVolcano || inCastles));
     if (openAir) fog.near = -1;
     environment.applyAtmosphere(a, openAir);
     backdrop?.applyAtmosphere(a);
@@ -469,6 +485,7 @@ export function createOverworld(
     vale.applyAtmosphere(a);
     volcano.applyAtmosphere(a);
     hollow.applyAtmosphere(a);
+    castles.applyAtmosphere(a);
     town?.applyAtmosphere(a);
     regions.clouds?.applyAtmosphere(a);
     toonRimUniform.value = 0.3 + a.daylight * 0.7;
@@ -533,6 +550,8 @@ export function createOverworld(
   let volcanoFurnished = false;
   const hollowFolk = WORLD_LAYOUT.npcs.filter((n) => isInHollow(n.z));
   let hollowFurnished = false;
+  const castlesFolk = WORLD_LAYOUT.npcs.filter((n) => isInCastles(n.z));
+  let castlesFurnished = false;
   /** Everything of the valley except its sky: out of sight (but still running) while the hero is on the detailed island. */
   let valleyParts: THREE.Object3D[] | null = null;
   const showValley = (on: boolean): void => {
@@ -556,6 +575,7 @@ export function createOverworld(
     halt.group.visible = on;
     lavaTube.group.visible = on;
     molehill.group.visible = on;
+    longStair.group.visible = on;
   };
 
   const playerModel = models.createCharacterModel({
@@ -1599,6 +1619,9 @@ export function createOverworld(
     prepareHollow(): Promise<THREE.Object3D> {
       return hollow.prepare().then(() => hollow.group);
     },
+    prepareCastles(): Promise<THREE.Object3D> {
+      return castles.prepare().then(() => castles.group);
+    },
 
     prepareDesert(): Promise<THREE.Object3D> {
       return desert.prepare().then(() => desert.group);
@@ -2405,6 +2428,37 @@ export function createOverworld(
           foe: field.focus ? field.lookAt ?? null : null,
         });
       }
+      // Loftwhistle, above everything
+      const aloft = isInCastles(playerZ);
+      if (aloft !== inCastles) {
+        inCastles = aloft;
+        if (aloft) void castles.prepare();
+        castles.show(aloft);
+        environment.setSkyCentre(aloft ? { x: CASTLES.x, z: CASTLES.z, scale: town ? 1 : 0.86 } : undefined);
+        camera.far = aloft ? (town ? 700 : 260) : 480;
+        camera.updateProjectionMatrix();
+        backdrop?.setVisible(!aloft);
+        if (town) {
+          showValley(!aloft);
+          if (!aloft) showNightLight('valley');
+        }
+      }
+      if (aloft && castles.ready) {
+        if (!castlesFurnished) {
+          castlesFurnished = true;
+          lamps.add(castles.lamps);
+          if (town) bakeNightLight('castles', [...castles.lamps.map((p) => lantern(p)), ...castles.windows], WORLD_LAYOUT.colliders.filter((c) => isInCastles(c.z) && c.w * c.d > 14));
+        }
+        if (town) showNightLight('castles');
+        castles.update(elapsed, {
+          hero: { x: playerX, z: playerZ },
+          roamers: wildlife.positions(),
+          people: castlesFolk,
+          fight: field.focus,
+          ally: field.focus ? field.target ?? null : null,
+          foe: field.focus ? field.lookAt ?? null : null,
+        });
+      }
       for (const npc of npcs.values()) {
         // Level of detail: people far from the camera are neither animated nor drawn,
         // and only nearby people cast real-time shadows (each character is ~60 meshes).
@@ -2776,9 +2830,11 @@ export function createOverworld(
       vale.prepareFrame(camera, at, !!field.focus, elapsed);
       volcano.prepareFrame(camera, at, !!field.focus, elapsed);
       hollow.prepareFrame(camera, elapsed);
+      castles.prepareFrame(camera);
       if (halt.group.visible) halt.look(camera.position);
       if (lavaTube.group.visible) lavaTube.look(camera.position);
       if (molehill.group.visible) molehill.look(camera.position);
+      if (longStair.group.visible) longStair.look(camera.position);
       if (forestArch.group.visible) forestArch.look(camera.position);
       if (laniBoat.group.visible) laniBoat.look(camera.position);
       if (caravan.group.visible) caravan.look(camera.position);
@@ -2841,9 +2897,11 @@ export function createOverworld(
       vale.dispose();
       volcano.dispose();
       hollow.dispose();
+      castles.dispose();
       halt.dispose();
       lavaTube.dispose();
       molehill.dispose();
+      longStair.dispose();
       forestArch.dispose();
       laniBoat.dispose();
       caravan.dispose();
