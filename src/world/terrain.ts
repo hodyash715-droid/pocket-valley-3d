@@ -5,7 +5,7 @@ import { DESERT_WALKABLE, isInDesert } from '../data/desert';
 import { desertHeight } from './desert/land';
 import { ISLES_WALKABLE, isInIsles } from '../data/isles';
 import { caveRoof, islesHeight } from './isles/land';
-import { isInJungle, JUNGLE_WALKABLE } from '../data/jungle';
+import { FOREST_ARCH, isInJungle, JUNGLE_ARCH, JUNGLE_WALKABLE } from '../data/jungle';
 import { jungleHeight } from './jungle/land';
 import type { BuildingKind, LedgeDefinition, Rect2D, Vec2 } from '../types/game';
 
@@ -386,6 +386,9 @@ const CAMERA_OBSTACLE_BOXES: readonly Box3Bounds[] = [
       maxZ: b.collider.z + b.collider.d * 0.5 + pad,
     };
   }),
+  // the two arches of roots at the ends of the old path (the one in the forest stands further out in the simple picture)
+  { minX: FOREST_ARCH.x - 8, maxX: FOREST_ARCH.x + 2.5, minY: -0.5, maxY: 4.6, minZ: FOREST_ARCH.z - 3, maxZ: FOREST_ARCH.z + 3 },
+  { minX: JUNGLE_ARCH.x - 3, maxX: JUNGLE_ARCH.x + 3, minY: -0.5, maxY: 4.6, minZ: JUNGLE_ARCH.z - 0.5, maxZ: JUNGLE_ARCH.z + 8 },
   // Stonecrest Hall rocky canyon cliff walls
   { minX: -24, maxX: -15.4, minY: 0, maxY: 11, minZ: -106, maxZ: -67.5 },
   { minX: 15.4, maxX: 24, minY: 0, maxY: 11, minZ: -106, maxZ: -67.5 },

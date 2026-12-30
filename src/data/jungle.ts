@@ -21,7 +21,7 @@ export function isInJungle(z: number): boolean {
 export const PATH_OUT = 'pathfinder-wren';
 export const PATH_HOME = 'pathfinder-wren-jungle';
 /** Where the root path lets the player out, in the jungle and back in Sunlit Forest. */
-export const JUNGLE_ARRIVAL = { x: X, z: Z + 52, facing: Math.PI };
+export const JUNGLE_ARRIVAL = { x: X, z: Z + 50, facing: Math.PI };
 /** Facing the arch: looking the other way, the camera would stand inside it. */
 export const FOREST_LANDING = { x: -46.2, z: -48.8, facing: -Math.PI / 2 };
 /** The arch of roots in Sunlit Forest: it opens to the east. */
@@ -196,7 +196,7 @@ export const JUNGLE_NPCS: NpcDefinition[] = [
     dialogueBefore: ['Under these roots runs a path that is older than the valley. It comes out in the Emerald Deep, where the rain lives.'],
   },
   {
-    id: PATH_HOME, name: 'Pathfinder Wren', role: 'villager', zone: 'lianaford', x: X - 1.3, z: Z + 54.6, facing: E,
+    id: PATH_HOME, name: 'Pathfinder Wren', role: 'villager', zone: 'lianaford', x: X + 1.7, z: Z + 47.4, facing: W,
     shirtColor: 0x4d7a3a, hatColor: 0xb8894a, hairColor: 0x7a3a1c,
     dialogueBefore: ['The path is dry today, more or less. Shall I walk you back to Sunlit Forest?'],
   },
