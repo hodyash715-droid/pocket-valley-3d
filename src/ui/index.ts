@@ -165,7 +165,7 @@ export function createUiController(
     '<span class="ctrl-sep">•</span>',
     '<span><strong>Battle</strong>: WASD steer your partner • Space dodge • 1–4 attack • 5 signature move • Tab switch • F send all • B Bond Seed</span>',
     '<span class="ctrl-sep">•</span>',
-    '<span><strong>P</strong> Party • <strong>X</strong> Field Guide • <strong>J</strong> Quests • <strong>C</strong> Camera</span>',
+    '<span><strong>P</strong> Party • <strong>X</strong> Field Guide • <strong>J</strong> Quests • <strong>C</strong> Camera • <strong>Esc</strong> Settings</span>',
   ].map(legendLine).join('');
 
   titleOverlay.append(crest, titleActions, controlsLegend);
@@ -210,8 +210,18 @@ export function createUiController(
 
   statusStrip.append(zonePillEl, skyChip, coinsChip, badgesChip, dexChip);
 
-  // Quick-access buttons
-  const quickBar = el('div', 'hud-quick-bar');
+  // One button on the screen; everything else that can be pressed waits in the menu behind it
+  const settingsBtn = el('button', 'gb-btn hud-quick-btn');
+  settingsBtn.type = 'button';
+  settingsBtn.append(el('span', '', 'Settings'), el('span', 'btn-key', '[Esc]'));
+  settingsBtn.addEventListener('click', () => {
+    audio.unlock();
+    audio.playSfx('ui-select');
+    callbacks.onOpenSettings();
+  });
+  const settingsMenu = el('div', 'settings-menu');
+  const screensRow = el('div', 'settings-row settings-screens');
+  const optionsRow = el('div', 'settings-row');
 
   const partyQuickBtn = el('button', 'gb-btn hud-quick-btn');
   partyQuickBtn.type = 'button';
@@ -219,6 +229,7 @@ export function createUiController(
   partyQuickBtn.addEventListener('click', () => {
     audio.unlock();
     audio.playSfx('ui-select');
+    callbacks.onCloseOverlay(); // out of the settings first
     callbacks.onOpenParty();
   });
 
@@ -228,6 +239,7 @@ export function createUiController(
   dexQuickBtn.addEventListener('click', () => {
     audio.unlock();
     audio.playSfx('ui-select');
+    callbacks.onCloseOverlay(); // out of the settings first
     callbacks.onOpenDex();
   });
 
@@ -237,6 +249,7 @@ export function createUiController(
   questQuickBtn.addEventListener('click', () => {
     audio.unlock();
     audio.playSfx('ui-select');
+    callbacks.onCloseOverlay(); // out of the settings first
     callbacks.onOpenQuests();
   });
 
@@ -269,7 +282,7 @@ export function createUiController(
   langQuickBtn.type = 'button';
   langQuickBtn.textContent = getLang() === 'he' ? 'English' : 'עברית';
   langQuickBtn.addEventListener('click', () => {
-    if (currentState.mode === 'overworld' && !dialogueActive) changeLanguage(getLang() === 'he' ? 'en' : 'he');
+    if (!dialogueActive) changeLanguage(getLang() === 'he' ? 'en' : 'he');
   });
 
   // People say their lines out loud where the device has a voice for the language
@@ -289,10 +302,11 @@ export function createUiController(
   refreshVoiceButton();
   const forgetVoices = onVoicesChanged(refreshVoiceButton);
 
-  quickBar.append(partyQuickBtn, dexQuickBtn, questQuickBtn, gbQuickBtn, muteQuickBtn, voiceQuickBtn, langQuickBtn);
+  screensRow.append(partyQuickBtn, dexQuickBtn, questQuickBtn);
+  optionsRow.append(muteQuickBtn, voiceQuickBtn, langQuickBtn);
 
   // Computers: picture quality switch (Ultra / High). Phones choose between two pictures.
-  if (phoneChoice) quickBar.append(phoneLookButton('hud-quick-btn'));
+  if (phoneChoice) optionsRow.append(phoneLookButton('hud-quick-btn'));
   else if (REALISTIC) {
     const gfxBtn = el('button', 'gb-btn hud-quick-btn');
     gfxBtn.type = 'button';
@@ -316,20 +330,10 @@ export function createUiController(
       refreshGfx();
     });
     onQualityChange(refreshGfx); // the automatic step-down updates the label too
-    quickBar.append(gfxBtn);
+    optionsRow.append(gfxBtn);
   }
 
-  // Prominent 3-Mode Segmented Camera Switcher (Diorama | 3rd Person | Orbit)
-  const camSwitcher = el('div', 'gb-panel-tight cam-switcher');
-  const camCycleBadge = el('button', 'cam-switcher-badge', 'CAM [C]');
-  camCycleBadge.type = 'button';
-  camCycleBadge.title = t('Cycle Camera Mode [C]');
-  camCycleBadge.addEventListener('click', () => {
-    audio.unlock();
-    audio.playSfx('ui-select');
-    callbacks.onToggleCamera();
-  });
-
+  // Camera: Diorama | 3rd Person | Orbit
   const camSegGroup = el('div', 'cam-seg-group');
   const CAMERA_MODES: Array<{ mode: CameraMode; label: string }> = [
     { mode: 'diorama', label: 'Diorama' },
@@ -351,16 +355,20 @@ export function createUiController(
     camModeButtons.set(entry.mode, segBtn);
     camSegGroup.appendChild(segBtn);
   }
-  camSwitcher.append(camCycleBadge, camSegGroup);
 
   const fullQuickBtn = el('button', 'gb-btn hud-quick-btn hud-full-btn', 'Full screen');
   fullQuickBtn.type = 'button';
   fullQuickBtn.addEventListener('click', () => {
     void toggleFullscreen();
   });
-  if (document.fullscreenEnabled) quickBar.append(fullQuickBtn);
+  if (document.fullscreenEnabled) optionsRow.append(fullQuickBtn);
+  optionsRow.append(gbQuickBtn);
 
-  topLeft.append(statusStrip, quickBar, camSwitcher);
+  const cameraLine = el('div', 'settings-camera');
+  cameraLine.append(el('strong', '', 'Camera'), camSegGroup);
+  settingsMenu.append(screensRow, optionsRow, cameraLine);
+
+  topLeft.append(statusStrip, settingsBtn);
 
   // Top-center Zone Entry Banner
   const zoneBanner = el('div', 'gb-panel zone-banner');
@@ -476,7 +484,6 @@ export function createUiController(
     touch = createTouchControls();
     root.append(touch.element);
     interactKeyEl.textContent = 'A';
-    camCycleBadge.textContent = t('Camera');
     interactHintEl.addEventListener('click', () => {
       if (currentHint?.actionText.includes('[F]')) return;
       pressKey('Space');
@@ -622,6 +629,7 @@ export function createUiController(
         (previousMode === 'party' && state.mode !== 'party' && activeModal === 'party') ||
         (previousMode === 'dex' && state.mode !== 'dex' && activeModal === 'dex') ||
         (previousMode === 'quests' && state.mode !== 'quests' && activeModal === 'quests') ||
+        (previousMode === 'settings' && state.mode !== 'settings' && activeModal === 'settings') ||
         (previousMode === 'mart' && state.mode !== 'mart' && activeModal === 'mart') ||
         (previousMode === 'starter-select' &&
           state.mode !== 'starter-select' &&
@@ -748,6 +756,11 @@ export function createUiController(
 
     openQuests() {
       modals.openQuests();
+    },
+    openSettings() {
+      refreshVoiceButton();
+      modals.openSettings(settingsMenu);
+      updateInteractHintVisibility();
     },
     openDex() {
       modals.openDex();

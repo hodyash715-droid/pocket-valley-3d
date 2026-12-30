@@ -38,6 +38,7 @@ export type ActiveModalKind =
   | 'dex'
   | 'mart'
   | 'quests'
+  | 'settings'
   | 'victory';
 
 export interface ModalsController {
@@ -48,6 +49,8 @@ export interface ModalsController {
   openParty(): void;
   openDex(): void;
   openQuests(): void;
+  /** The one menu behind the Settings button; the HUD owns the buttons in it. */
+  openSettings(content: HTMLElement): void;
   openMart(): void;
   showGymVictory(badgeName: string): void;
   closeCurrent(notifyCallback: boolean): void;
@@ -767,6 +770,25 @@ export function createModalsController(
     host.appendChild(card);
   };
 
+  const renderSettingsModal = (content: HTMLElement) => {
+    cleanup3D();
+    activeModal = 'settings';
+    host.classList.remove('hidden');
+    const card = el('div', 'gb-panel modal-card settings-card');
+    const header = el('div', 'modal-header theme-blue');
+    const closeBtn = el('button', 'gb-btn gb-close-btn', '✕');
+    closeBtn.type = 'button';
+    closeBtn.addEventListener('click', () => {
+      audio.playSfx('ui-cancel');
+      closeAndNotify(true);
+    });
+    header.append(el('h2', 'modal-title', 'Settings'), closeBtn);
+    const body = el('div', 'modal-body');
+    body.append(content);
+    card.append(header, body);
+    host.replaceChildren(card);
+  };
+
   const renderMartModal = (state: GameState) => {
     cleanup3D();
     activeModal = 'mart';
@@ -1034,6 +1056,10 @@ export function createModalsController(
 
     openQuests() {
       renderQuestsModal(getState());
+    },
+
+    openSettings(content: HTMLElement) {
+      renderSettingsModal(content);
     },
 
     openMart() {

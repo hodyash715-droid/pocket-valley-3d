@@ -224,6 +224,7 @@ export interface UiCallbacks {
   onOpenParty(): void;
   onOpenQuests(): void;
   onOpenDex(): void;
+  onOpenSettings(): void;
   onSwapParty(idxA: number, idxB: number): void;
   onTransfer(partyIndex: number | null, boxIndex: number | null): void;
   onUseFieldPotion(itemId: ItemId, partyIndex: number): void;
@@ -245,6 +246,7 @@ export interface UiController {
   openParty(): void;
   openDex(): void;
   openQuests(): void;
+  openSettings(): void;
   showGymVictory(badgeName: string): void;
   showToast(message: string): void;
   /** Clock and weather chip of the overworld HUD. */

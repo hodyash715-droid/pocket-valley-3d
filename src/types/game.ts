@@ -306,6 +306,7 @@ export type GameMode =
   | 'party'
   | 'dex'
   | 'quests'
+  | 'settings'
   | 'victory';
 
 export type CameraMode = 'diorama' | 'third-person' | 'orbit';

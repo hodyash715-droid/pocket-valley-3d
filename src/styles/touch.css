@@ -212,7 +212,6 @@ body.is-touch .dex-grid {
 body.is-touch .btn-key,
 body.is-touch .field-hud kbd,
 body.is-touch .field-hint,
-body.is-touch .cam-seg-group,
 body.is-touch .modal-footer > span:first-child:not(:only-child) {
   display: none;
 }
@@ -225,8 +224,7 @@ body.is-touch .interact-hint {
 body.is-touch .interact-hint.visible {
   pointer-events: auto;
 }
-body.is-touch .hud-quick-btn,
-body.is-touch .cam-switcher-badge {
+body.is-touch .hud-quick-btn {
   min-height: 34px;
   padding-left: 12px;
   padding-right: 12px;
@@ -400,11 +398,17 @@ body.is-touch .field-tools button {
     flex: 0 0 auto;
     padding: 5px 8px;
   }
-  .hud-top-left .hud-quick-bar {
-    flex-basis: auto;
+  .hud-top-left .hud-quick-btn {
+    align-self: center;
   }
-  .cam-switcher {
-    padding: 3px 4px;
+  .settings-menu {
+    gap: 9px;
+  }
+  .settings-row {
+    gap: 8px;
+  }
+  .settings-menu .hud-quick-btn {
+    min-height: 42px;
   }
   .minimap-card {
     top: 8px;

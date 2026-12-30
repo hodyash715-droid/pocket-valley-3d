@@ -242,6 +242,9 @@ body.lang-he .dex-cell .dex-name {
   font-size: 12px;
   white-space: normal;
 }
+body.lang-he .settings-menu .cam-seg-btn {
+  text-align: center;
+}
 body.lang-he .victory-stat-val {
   text-align: end; /* the number itself is told left to right, so its end is the Hebrew start */
 }
