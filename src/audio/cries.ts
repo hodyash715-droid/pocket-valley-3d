@@ -73,6 +73,10 @@ const FAMILIES: Record<string, FamilyVoice> = {
   beadwing: { voice: 'crow', from: 1.2, to: 0.62 },
   shardlet: { voice: 'crystal', from: 1.25, to: 0.62 },
   nimbuluma: { voice: 'elk', from: 0.52, to: 0.52 },
+  tincub: { voice: 'bear', from: 1.55, to: 0.62, growl: 3 },
+  ohmlet: { voice: 'frog', from: 1.5, to: 0.66 },
+  chugling: { voice: 'elk', from: 1.3, to: 0.6, young: ['goat', 1, 0.94], growl: 4 },
+  tickoo: { voice: 'macaw', from: 1.4, to: 0.7, young: ['hen', 1, 1.3] },
   sparkspore: { voice: 'turkey', from: 1.25, to: 0.72, young: ['hen', 1, 1.25] },
   mirelet: { voice: 'goose', from: 1.1, to: 0.6, young: ['penguin', 1, 1.25] },
 };

@@ -7,6 +7,7 @@ export const TYPE_COLORS: Record<ElementType, string> = {
   electric: '#eab928',
   rock: '#a88a5c',
   wind: '#7ac5d8',
+  metal: '#6f8597',
   normal: '#9b9687',
 };
 
@@ -17,6 +18,7 @@ export const TYPE_LABELS: Record<ElementType, string> = {
   electric: 'ELECTRIC',
   rock: 'ROCK',
   wind: 'WIND',
+  metal: 'METAL',
   normal: 'NORMAL',
 };
 
@@ -26,12 +28,14 @@ const EFFECTIVENESS_MATRIX: Record<ElementType, Partial<Record<ElementType, numb
     water: 0.5,
     rock: 0.5,
     fire: 0.5,
+    metal: 2,
   },
   water: {
     fire: 2,
     rock: 2,
     grass: 0.5,
     water: 0.5,
+    metal: 2,
   },
   grass: {
     water: 2,
@@ -39,6 +43,7 @@ const EFFECTIVENESS_MATRIX: Record<ElementType, Partial<Record<ElementType, numb
     fire: 0.5,
     wind: 0.5,
     grass: 0.5,
+    metal: 0.5,
   },
   electric: {
     water: 2,
@@ -53,14 +58,25 @@ const EFFECTIVENESS_MATRIX: Record<ElementType, Partial<Record<ElementType, numb
     electric: 1.5,
     water: 0.5,
     grass: 0.5,
+    metal: 0.5,
   },
   wind: {
     grass: 2,
     rock: 0.5,
     electric: 0.5,
+    metal: 0.5,
+  },
+  // cuts and crushes, is melted by fire and rusts in water
+  metal: {
+    grass: 2,
+    rock: 2,
+    fire: 0.5,
+    electric: 0.5,
+    metal: 0.5,
   },
   normal: {
     rock: 0.5,
+    metal: 0.5,
   },
 };
 

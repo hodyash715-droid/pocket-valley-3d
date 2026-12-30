@@ -24,6 +24,7 @@ export {
   frostveilOpen,
   islesOpen,
   jungleOpen,
+  valeOpen,
   isRematchTrainer,
   isRematchJourney,
   journeyOf,

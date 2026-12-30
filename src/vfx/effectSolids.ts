@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { dressLeaf, dressRock } from './realMatter';
 
 /**
- * Computers only: the leaves and the splinters of rock that fly about in a fight, one draw for each shape instead
+ * Computers only: the leaves, the splinters of rock and the small cogwheels that fly about in a fight, one draw for each shape instead
  * of one for each piece. They cover what is behind them, so they come before the soft things (effectCards.ts).
  */
 export interface EffectSolid {
@@ -14,14 +14,15 @@ export interface EffectSolid {
 
 const MOST = 192;
 
-type Kind = 'leaf' | 'rock';
+type Kind = 'leaf' | 'rock' | 'metal';
 
 /** The material of single pieces, with colour, cover, glow and turn taken from the piece. */
 function sharedMaterial(kind: Kind): THREE.MeshStandardMaterial {
   const mat = new THREE.MeshStandardMaterial({ metalness: 0.06, transparent: true, side: THREE.DoubleSide });
   mat.forceSinglePass = true;
   if (kind === 'leaf') dressLeaf(mat);
-  else dressRock(mat);
+  else if (kind === 'rock') dressRock(mat);
+  else Object.assign(mat, { metalness: 0.82, roughness: 0.3, side: THREE.FrontSide });
   mat.color.setHex(0xffffff);
   const dress = mat.onBeforeCompile;
   mat.onBeforeCompile = (shader, renderer) => {

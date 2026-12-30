@@ -123,6 +123,7 @@ const FALLBACK: Record<ElementType, string> = {
   electric: 'Thunder Chorus',
   rock: 'Avalanche',
   wind: 'Cyclone',
+  metal: 'Great Clockwork',
   normal: 'Nova Burst',
 };
 
@@ -134,6 +135,7 @@ const BASE_VFX: Record<ElementType, VfxType> = {
   electric: 'lightning',
   rock: 'rocksmash',
   wind: 'windslash',
+  metal: 'cogstrike',
   normal: 'windslash',
 };
 

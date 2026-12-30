@@ -15,7 +15,7 @@ const X = JUNGLE.x;
 const Z = JUNGLE.z;
 
 export function isInJungle(z: number): boolean {
-  return z < -330;
+  return z < -330 && z > -750;
 }
 
 export const PATH_OUT = 'pathfinder-wren';

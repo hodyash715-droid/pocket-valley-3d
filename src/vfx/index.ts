@@ -50,6 +50,29 @@ interface ActiveEffect {
 }
 
 /** Build a crisp 4-point 3D celebration star geometry */
+/** Radius of the cogwheel below. */
+const COG_RADIUS = 0.5;
+/** A cogwheel with twelve teeth and five spokes, looking along z. */
+function createCogGeometry(): THREE.ExtrudeGeometry {
+  const shape = new THREE.Shape(), teeth = 12, TAU = Math.PI * 2;
+  for (let i = 0; i < teeth; i++) for (const [at, r] of [[0.0, 0.41], [0.22, 0.41], [0.32, COG_RADIUS], [0.68, COG_RADIUS], [0.78, 0.41]] as const) {
+    const a = ((i + at) / teeth) * TAU, x = Math.cos(a) * r, y = Math.sin(a) * r;
+    if (i === 0 && at === 0) shape.moveTo(x, y);
+    else shape.lineTo(x, y);
+  }
+  shape.closePath();
+  for (let i = 0; i < 5; i++) {
+    const hole = new THREE.Path(), a0 = ((i + 0.12) / 5) * TAU, a1 = ((i + 0.88) / 5) * TAU;
+    hole.absarc(0, 0, 0.32, a0, a1, false);
+    hole.absarc(0, 0, 0.14, a1 - 0.12, a0 + 0.12, true);
+    hole.closePath();
+    shape.holes.push(hole);
+  }
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.11, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.01, bevelSegments: 1, curveSegments: 4 });
+  geo.translate(0, 0, -0.055);
+  return geo;
+}
+
 function createStarGeometry(outerR = 0.22, innerR = 0.08, depth = 0.05): THREE.ExtrudeGeometry {
   const shape = new THREE.Shape();
   const points = 4;
@@ -179,6 +202,7 @@ export class BattleVfxManager implements BattleVfxController {
   public readonly starGeo: THREE.ExtrudeGeometry;
   public readonly leafGeo: THREE.ExtrudeGeometry;
   public readonly crescentGeo: THREE.ExtrudeGeometry;
+  public readonly cogGeo: THREE.ExtrudeGeometry;
   public readonly chevronGeo: THREE.ExtrudeGeometry;
   /** Flat unit disc (lying on the ground) for scorch marks and puddles, and an open unit column for pillars. */
   public readonly discGeo: THREE.CircleGeometry;
@@ -213,6 +237,7 @@ export class BattleVfxManager implements BattleVfxController {
     this.starGeo = createStarGeometry();
     this.leafGeo = createRazorLeafGeometry();
     this.crescentGeo = createCrescentBladeGeometry();
+    this.cogGeo = createCogGeometry();
     this.chevronGeo = createChevronGeometry();
     this.discGeo = new THREE.CircleGeometry(1, 28);
     this.discGeo.rotateX(-Math.PI / 2);
@@ -225,6 +250,7 @@ export class BattleVfxManager implements BattleVfxController {
   private prepare(): void {
     if (this.solids) {
       this.solids.add('leaf', this.leafGeo);
+      this.solids.add('metal', this.cogGeo);
       for (const shape of [...this.stones, this.shard, this.thorn]) if (shape) this.solids.add('rock', shape);
     }
     const speck = { pos: new THREE.Vector3(0, -40, 0), lifetime: 0.4, scaleStart: 0.001, scaleEnd: 0.001 };
@@ -234,6 +260,10 @@ export class BattleVfxManager implements BattleVfxController {
     this.spawnParticle({ ...speck, geo: this.leafGeo, color: 0x4d8a3a, standard: true });
     this.spawnParticle({ ...speck, geo: this.leafGeo, color: 0x4d8a3a, standard: true, flatShading: true });
     this.spawnParticle({ ...speck, geo: this.starGeo, color: 0xffe066, standard: true });
+    this.spawnParticle({ ...speck, geo: this.cogGeo, color: 0xc89a4a, standard: true });
+    // the great cogwheels are bare metal
+    const cog = this.spawnParticle({ ...speck, geo: this.crescentGeo, color: 0xc89a4a, standard: true });
+    Object.assign(cog.mat, { transparent: false, side: THREE.FrontSide, metalness: 0.82, roughness: 0.3 });
     // the boulders of the great rock attacks are solid: another program than the splinters
     const boulder = this.spawnParticle({ ...speck, geo: this.boulderGeo, color: 0x8c8376, standard: true });
     Object.assign(boulder.mat, { transparent: false, side: THREE.FrontSide });
@@ -770,6 +800,8 @@ export class BattleVfxManager implements BattleVfxController {
         return this.playRocksmash(start, end, to);
       case 'windslash':
         return this.playWindslash(start, end);
+      case 'cogstrike':
+        return this.playCogstrike(start, end, to);
       case 'buff':
         return this.playBuff(to);
       case 'debuff':
@@ -1485,6 +1517,79 @@ export class BattleVfxManager implements BattleVfxController {
         },
       };
 
+      this.effects.push(effect);
+    });
+  }
+
+  /* =========================================================================
+   * COGSTRIKE: cogwheels roll up to the foe and close on it, teeth into teeth
+   * ========================================================================= */
+  private playCogstrike(start: THREE.Vector3, end: THREE.Vector3, rawTo: THREE.Vector3): Promise<void> {
+    return new Promise((resolve) => {
+      const group = new THREE.Group();
+      this.root.add(group);
+      const ground = this.getGroundPos(rawTo, 0.02);
+      const along = new THREE.Vector3(end.x - start.x, 0, end.z - start.z);
+      if (along.lengthSq() < 0.01) along.set(0, 0, 1);
+      along.normalize();
+      const aside = new THREE.Vector3(-along.z, 0, along.x), turn = Math.atan2(along.x, along.z);
+      const ownedMaterials: THREE.Material[] = [];
+      const cogs = [0xd09a42, 0x8f9aa4, 0xb87333].map((color, i) => {
+        const mat = new THREE.MeshStandardMaterial({ color, metalness: 0.82, roughness: 0.3 });
+        ownedMaterials.push(mat);
+        const size = [1.5, 1.5, 0.95][i], side = [1, -1, 0][i];
+        const mesh = new THREE.Mesh(this.cogGeo, mat);
+        mesh.castShadow = REALISTIC;
+        mesh.scale.setScalar(size);
+        mesh.rotation.order = 'YXZ';
+        group.add(mesh);
+        return { mesh, side, size, delay: i * 0.07, r: COG_RADIUS * size };
+      });
+      let struck = false;
+      const effect: ActiveEffect = {
+        root: group,
+        age: 0,
+        duration: 0.66,
+        resolved: false,
+        resolve,
+        lights: [],
+        ownedGeometries: [],
+        ownedMaterials,
+        onUpdate: (t) => {
+          for (const c of cogs) {
+            const go = Math.max(0, Math.min(1, (t - c.delay) / 0.62)), ease = go * go * (3 - 2 * go), far = start.distanceTo(end);
+            // two roll in from both sides, the third one comes down from above between them
+            const bow = c.side * (0.55 + 1.6 * Math.sin(Math.PI * Math.min(1, ease * 0.92)));
+            c.mesh.visible = go > 0;
+            c.mesh.position.lerpVectors(start, end, ease).addScaledVector(aside, bow);
+            c.mesh.position.y = c.side ? ground.y + c.r * 0.96 + Math.abs(Math.sin(go * 9)) * 0.12 * (1 - go) : end.y + 0.55 + 2.2 * Math.sin(Math.PI * Math.min(1, ease));
+            c.mesh.rotation.set(0, turn + Math.PI / 2 - c.side * 0.35 * (1 - ease), -(far * ease) / c.r - (go >= 1 ? c.side * (t - c.delay) * 9 : 0));
+            if (t > 0.86) c.mesh.scale.setScalar(c.size * Math.max(0.01, 1 - (t - 0.86) / 0.14));
+          }
+          if (struck || t < 0.66) return;
+          struck = true;
+          this.addRingPulse(new THREE.Vector3(ground.x, ground.y + 0.05, ground.z), 0xffc05a, 0.34, 0.3, 2.6, Math.PI / 2, true, 2.2);
+          for (let k = 0; k < 12; k++) {
+            const a = Math.random() * Math.PI * 2, v = 2.4 + Math.random() * 3.4, small = k % 4 === 0;
+            this.spawnParticle({
+              geo: small ? this.cogGeo : this.streakGeo,
+              color: small ? [0xd09a42, 0x9aa4ac, 0xb87333][k % 3] : 0xffd27a,
+              emissive: small ? undefined : 0xffb347,
+              emissiveIntensity: small ? 0 : 2.6,
+              standard: small,
+              additive: !small,
+              pos: end.clone(),
+              vel: new THREE.Vector3(Math.cos(a) * v, 1.6 + Math.random() * 3, Math.sin(a) * v),
+              rotVel: new THREE.Vector3(9, 11, 7),
+              gravity: 12,
+              bounceY: ground.y + 0.05,
+              lifetime: small ? 0.75 : 0.36,
+              scaleStart: small ? 0.3 : 0.5,
+              scaleEnd: small ? 0.2 : 0.05,
+            });
+          }
+        },
+      };
       this.effects.push(effect);
     });
   }

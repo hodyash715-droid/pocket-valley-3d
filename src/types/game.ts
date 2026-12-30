@@ -7,6 +7,7 @@ export type ElementType =
   | 'electric'
   | 'rock'
   | 'wind'
+  | 'metal'
   | 'normal';
 
 export type MoveCategory = 'physical' | 'special' | 'status';
@@ -18,6 +19,7 @@ export type VfxType =
   | 'lightning'
   | 'rocksmash'
   | 'windslash'
+  | 'cogstrike'
   | 'tackle'
   | 'buff'
   | 'debuff';
@@ -135,7 +137,11 @@ export type ZoneId =
   | 'lianaford'
   | 'emerald-tangle'
   | 'root-court'
-  | 'heartwood-hall';
+  | 'heartwood-hall'
+  | 'tickerby'
+  | 'cogwheel-fields'
+  | 'old-foundry'
+  | 'hall-of-hours';
 
 export interface Vec2 {
   x: number;

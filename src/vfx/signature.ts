@@ -24,6 +24,7 @@ export const TYPE_FX: Record<ElementType, { core: number; mid: number; dark: num
   electric: { core: 0xffffff, mid: 0xffe14d, dark: 0xffb000 },
   rock: { core: 0xf3e2c0, mid: 0xc79a5b, dark: 0x7a5a3a },
   wind: { core: 0xffffff, mid: 0xb8f2ff, dark: 0x6fd3e8 },
+  metal: { core: 0xfff4d6, mid: 0xffc05a, dark: 0xc9782a },
   normal: { core: 0xffffff, mid: 0xffe9a8, dark: 0xffb84d },
 };
 
@@ -263,6 +264,21 @@ export function playTypeImpact(m: M, type: ElementType, pos: THREE.Vector3, stro
         spin: 7,
       });
       puffs(m, ground, 0xc9b79a, n(4), 1.2);
+      break;
+    case 'metal':
+      decal(m, ground, 0x2e2a26, 0.75 * k, 2.0, 0.32);
+      sparks(m, center, n(10), [c.core, c.mid, c.dark], [3.5, 7]);
+      spray(m, center, n(5), [0xd09a42, 0x9aa4ac, 0xb87333], {
+        speed: [1.5, 3.6],
+        up: [2, 4.4],
+        gravity: 12,
+        bounceY: ground.y + 0.05,
+        life: [0.7, 1.0],
+        scale: 0.3,
+        geo: () => m.cogGeo,
+        additive: false,
+        spin: 9,
+      });
       break;
     case 'wind':
       for (let i = 0; i < n(3); i++) {
@@ -566,6 +582,63 @@ export function playSignature(m: M, type: ElementType, from: THREE.Vector3, to: 
             })
           );
         }
+      });
+      break;
+    }
+    case 'metal': {
+      // A clockwork closes round the foe: a ring of cogwheels runs in, then the greatest of them comes down flat
+      m.addRingPulse(ground, c.mid, T, 6, 0.6, Math.PI / 2, true, 1.8);
+      const alloy = [0xd09a42, 0x8f9aa4, 0xb87333, 0xe0b45a];
+      for (let i = 0; i < 6; i++) {
+        const a0 = (i / 6) * TAU, size = 1.7 + (i % 2) * 0.5, r = 0.5 * size;
+        m.spawnParticle({
+          geo: m.cogGeo,
+          color: pick(alloy, i),
+          standard: true,
+          pos: ground.clone(),
+          lifetime: T + 0.35,
+          scaleStart: size,
+          scaleEnd: size,
+          customUpdate: (p: ActiveParticle, t: number) => {
+            const go = Math.min(1, (t * (T + 0.35)) / T), away = 3.6 - 2.3 * go * go, a = a0 + p.age * 3.2;
+            p.mesh.position.set(ground.x + Math.cos(a) * away, ground.y + r * 0.95, ground.z + Math.sin(a) * away);
+            p.mesh.rotation.set(0, -a, 0);
+            p.mesh.rotateZ(-p.age * 9);
+          },
+        });
+      }
+      const top = ground.clone().add(new V3(0, 8, 0));
+      m.later(T - 0.4, () =>
+        m.spawnParticle({
+          geo: m.cogGeo,
+          color: 0xe0b45a,
+          standard: true,
+          pos: top,
+          lifetime: 0.95,
+          scaleStart: 5.2,
+          scaleEnd: 5.2,
+          customUpdate: (p: ActiveParticle) => {
+            const fall = Math.min(1, p.age / 0.4);
+            p.mesh.position.set(ground.x, ground.y + 0.3 + (top.y - ground.y - 0.3) * (1 - fall * fall), ground.z);
+            p.mesh.rotation.set(Math.PI / 2, 0, p.age * 5);
+          },
+        })
+      );
+      m.later(T, () => {
+        pillar(m, ground, c.mid, 1.2, 5.5, 0.4, 0.3);
+        decal(m, ground, 0x2e2a26, 2.7, 3.8, 0.42);
+        sparks(m, to, 46, [c.core, c.mid, c.dark], [5, 11]);
+        spray(m, to, 14, alloy, {
+          speed: [2, 6],
+          up: [4, 8],
+          gravity: 13,
+          bounceY: ground.y + 0.06,
+          life: [0.9, 1.3],
+          scale: 0.45,
+          geo: () => m.cogGeo,
+          additive: false,
+          spin: 10,
+        });
       });
       break;
     }

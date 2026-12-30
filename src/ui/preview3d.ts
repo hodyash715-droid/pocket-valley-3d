@@ -10,6 +10,7 @@ const ELEMENT_ACCENT_COLORS: Record<ElementType, number> = {
   fire: 0xff7b36,
   water: 0x45b5ff,
   electric: 0xffd93b,
+  metal: 0x9fb4c4,
   rock: 0xc9b08a,
   wind: 0x8be2f2,
   normal: 0xe6dcc8,

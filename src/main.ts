@@ -56,6 +56,7 @@ import {
   frostveilOpen,
   islesOpen,
   jungleOpen,
+  valeOpen,
   rematchBefore,
   rematchAfter,
   journeyProgress,
@@ -68,6 +69,7 @@ import { FROSTVEIL_ARRIVAL, TIDEWATER_DOCK } from './world/frostveil';
 
 import { BOAT_HOME, BOAT_OUT, ISLES_ARRIVAL, TIDEWATER_LANDING } from './data/isles';
 import { FOREST_LANDING, JUNGLE_ARRIVAL, PATH_HOME, PATH_OUT } from './data/jungle';
+import { HALT_LANDING, RAIL_HOME, RAIL_OUT, VALE_ARRIVAL } from './data/clockwork';
 import { CARAVAN_HOME, CARAVAN_OUT, CROSSROADS_STOP, DESERT_ARRIVAL } from './data/desert';
 
 const FERRY_TO_ISLE = 'frost-captain';
@@ -628,6 +630,10 @@ async function initGame(): Promise<void> {
       return;
     }
 
+    if (npc.id === RAIL_OUT || npc.id === RAIL_HOME) {
+      await handleRailway(npc);
+      return;
+    }
     if (npc.id === PATH_OUT || npc.id === PATH_HOME) {
       await handleRootPath(npc);
       return;
@@ -858,6 +864,20 @@ async function initGame(): Promise<void> {
     const surfaces = scenery?.then((jungle) => prepareAhead(renderer, overworld.scene, overworld.camera, jungle, 60000)) ?? null;
     await runDialogue(npc.name, out ? [...npc.dialogueBefore, 'The Pearl Crest! Good. Then stay close behind me, mind your head, and if something hums, hum back.'] : [...npc.dialogueBefore, 'Mind the third root. It moves.']);
     await sailTo(out ? JUNGLE_ARRIVAL : FOREST_LANDING, scenery, surfaces, out ? '~ following Wren along the old root path ~' : '~ walking home along the old root path ~');
+  }
+
+  /** Old Punctual, the little train between Meadow Trail and Tickerby. */
+  async function handleRailway(npc: NpcDefinition): Promise<void> {
+    const st = gameStore.getState();
+    const out = npc.id === RAIL_OUT;
+    if (out && !valeOpen(st)) {
+      await runDialogue(npc.name, [...npc.dialogueBefore, 'And today she does not feel like it. She only pulls for people who hold the Jade Crest from the Emerald Deep. Do not ask me why. I only drive.']);
+      return;
+    }
+    const scenery = out ? overworld.prepareVale() : null;
+    const surfaces = scenery?.then((vale) => prepareAhead(renderer, overworld.scene, overworld.camera, vale, 60000)) ?? null;
+    await runDialogue(npc.name, out ? [...npc.dialogueBefore, 'The Jade Crest! Hear that? She whistled. All aboard for Tickerby, and mind your head in the tunnel.'] : [...npc.dialogueBefore, 'All aboard! Four minutes, more or less.']);
+    await sailTo(out ? VALE_ARRIVAL : HALT_LANDING, scenery, surfaces, out ? '~ through the mountain with Old Punctual ~' : '~ riding home with Old Punctual ~');
   }
 
   /** A short fade to black while the ship (or the caravan) crosses, then the player stands on the other side. */
