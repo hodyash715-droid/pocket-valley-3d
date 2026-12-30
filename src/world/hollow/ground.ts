@@ -229,6 +229,8 @@ function material(fine: boolean, mirrored = false): THREE.MeshStandardMaterial {
       .replace('#include <common>', '#include <common>\nattribute vec4 aLay; attribute vec3 aShine; varying vec3 vCave; varying vec3 vCaveN; varying vec4 vLay; varying vec3 vShine;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>\nvCave = position - vec3(${f(X)}, 0.0, ${f(Z)}); vCaveN = objectNormal; vLay = aLay; vShine = aShine;`);
     if (mirrored) shader.fragmentShader = shader.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\nif (vCave.y < ${f(WATER)}) discard;`);
+    // the bed ends in an even line where the water gets too dark to see it
+    else if (fine) shader.fragmentShader = shader.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\nif (vCave.y < ${f(WATER - 0.3)} && vLay.w < 0.5) discard;`);
     const light = 'reflectedLight.directDiffuse += diffuseColor.rgb * uhShaft(vCave, normalize(vCaveN)) * (1.0 - 0.65 * vLay.w);';
     if (!fine) {
       shader.fragmentShader = shader.fragmentShader
@@ -332,7 +334,7 @@ export function createHollowGround(phone: boolean, glow: readonly NightLamp[]): 
         const a = j * (w + 1) + i, b = a + 1, c = a + w + 1, e = c + 1, g = (pj + j) * nx + pi + i, q = [g, g + 1, g + nx, g + nx + 1];
         if (q.every((v) => deep[v] < -3.4)) continue;
         if (!roof && q.every((v) => high[v] > over[v] + 0.8)) continue; // floor that has gone up behind the roof
-        if (!roof && q.every((v) => high[v] < WATER - 0.9)) continue; // the lake is too dark to see its bed
+        if (!roof && q.every((v) => high[v] < WATER - (fine ? 0.9 : 0.4))) continue; // the lake is too dark to see its bed
         if (roof && q.every((v) => over[v] < high[v] - 0.8)) continue;
         const tris = Math.abs(pos[a * 3 + 1] - pos[e * 3 + 1]) < Math.abs(pos[b * 3 + 1] - pos[c * 3 + 1]) ? [[a, c, e], [a, e, b]] : [[a, c, b], [b, c, e]];
         const own = new Map([[a, q[0]], [b, q[1]], [c, q[2]], [e, q[3]]]);

@@ -70,6 +70,8 @@ function material(fine: boolean): THREE.MeshStandardMaterial {
           diffuseColor.rgb = c + vec3(0.05, 0.10, 0.10) * max(0.0, slLean.x + slLean.y) * 0.8;
           diffuseColor.a = smoothstep(-0.05, 0.05, vBed) * clamp(1.0 - slSee, 0.06, 0.92) * mix(1.0, 0.72, shallow);
         }`)
+      // (the lamps are there upside down as well: their glint would only be a second picture of them, a crooked one)
+      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.directSpecular = vec3(0.0);')
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(normalize(vec3(-slLean.x * 0.5, 1.0, -slLean.y * 0.5)), 0.0)).xyz);');
   };
   mat.customProgramCacheKey = () => `pv-stillmere-${fine ? 1 : 0}`;
@@ -78,8 +80,8 @@ function material(fine: boolean): THREE.MeshStandardMaterial {
 
 export interface Stillmere { group: THREE.Group; prepare(eye: THREE.Vector3): void; dispose(): void }
 
-/** `twice` = the meshes that stand round the lake, each with the material its picture has (its own when none is given). */
-export function createStillmere(fine: boolean, phone: boolean, twice: readonly { mesh: THREE.Mesh; mat?: THREE.Material }[]): Stillmere {
+/** `twice` = the meshes that stand round the lake, each with the material its picture has (its own when none is given), `lamps` = where lamps hang. */
+export function createStillmere(fine: boolean, phone: boolean, twice: readonly { mesh: THREE.Mesh; mat?: THREE.Material }[], lamps: readonly THREE.Vector3[]): Stillmere {
   const group = new THREE.Group(), below = new THREE.Group(), geo = surface(fine ? 0.8 : phone ? 1.8 : 1.4), mat = material(fine), water = new THREE.Mesh(geo, mat);
   group.name = 'Stillmere';
   water.name = 'Stillmere';
@@ -111,8 +113,18 @@ export function createStillmere(fine: boolean, phone: boolean, twice: readonly {
     m.matrixAutoUpdate = false;
     below.add(m);
   }
+  // the lamps: only their light is seen down there
+  const wick = new THREE.MeshBasicMaterial({ color: fine ? new THREE.Color(1.9, 1.15, 0.52) : new THREE.Color(1.0, 0.82, 0.52), fog: false }), drop = new THREE.SphereGeometry(0.15, 8, 6), lit = lamps.filter((l) => l.z < Z - 34 && l.z > Z - 100);
+  const lights = new THREE.InstancedMesh(drop, wick, Math.max(1, lit.length)), spot = new THREE.Matrix4();
+  lights.name = 'StillmereMirror';
+  lights.count = lit.length;
+  lit.forEach((l, i) => lights.setMatrixAt(i, spot.makeScale(1, 1.25, 1).setPosition(l)));
+  lights.renderOrder = 1;
+  lights.matrixAutoUpdate = false;
+  lights.computeBoundingSphere();
+  below.add(lights);
   // and behind all of it the dark, so that no gap in the mirror shows the sky
-  const night = new THREE.MeshBasicMaterial({ color: 0x030506, side: THREE.BackSide, fog: false }), hull = new THREE.CylinderGeometry(120, 120, 60, 24, 1, false), deep = new THREE.Mesh(hull, night);
+  const night = new THREE.MeshBasicMaterial({ color: 0x030506, side: THREE.BackSide, fog: !fine }), hull = new THREE.CylinderGeometry(120, 120, 60, 24, 1, false), deep = new THREE.Mesh(hull, night);
   deep.name = 'StillmereMirror';
   deep.position.set(X, 29.5, Z - 65);
   deep.renderOrder = 1;
@@ -123,9 +135,11 @@ export function createStillmere(fine: boolean, phone: boolean, twice: readonly {
   return {
     group,
     prepare(eye) {
-      below.visible = water.visible = eye.z < Z - 22 && eye.z > Z - 108;
-      if (below.visible) sky.color.copy(hollowLight.sky.value).multiplyScalar(0.8);
+      // from far away the water is only dark, but it is always there: under it nothing hides the sky
+      const near = eye.z < Z - 22 && eye.z > Z - 108;
+      for (const m of below.children) m.visible = near || m === deep;
+      if (near) sky.color.copy(hollowLight.sky.value).multiplyScalar(0.8);
     },
-    dispose() { geo.dispose(); mat.dispose(); sky.dispose(); disc.dispose(); night.dispose(); hull.dispose(); },
+    dispose() { geo.dispose(); mat.dispose(); sky.dispose(); disc.dispose(); night.dispose(); hull.dispose(); wick.dispose(); drop.dispose(); lights.dispose(); },
   };
 }

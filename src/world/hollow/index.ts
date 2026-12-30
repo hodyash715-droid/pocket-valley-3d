@@ -156,7 +156,7 @@ function build(group: THREE.Group, phone: boolean): Built {
   // ---- floor, walls and roof, lit by all of that where there is no map of lamplight; the lake
   const jars: NightLamp[] = yard.lights.map((p) => ({ x: p.x, y: p.y, z: p.z, light: [6.4, 3.5, 1.3], reach: 7 }));
   const ground = createHollowGround(phone, [...fungi.lamps, ...yard.windows, ...jars]);
-  const lake = createStillmere(fine, phone, [...ground.shore.map((mesh) => ({ mesh, mat: ground.mirrored })), ...fungi.near(Z - 100, Z - 36).map((mesh) => ({ mesh }))]);
+  const lake = createStillmere(fine, phone, [...ground.shore.map((mesh) => ({ mesh, mat: ground.mirrored })), ...fungi.near(Z - 100, Z - 36).map((mesh) => ({ mesh }))], yard.lights);
   group.add(ground.group, lake.group);
 
   // ---- tall grass of the dark: blue-green in the wood, darker with pale heads at the lake

@@ -306,6 +306,14 @@ export function ringGate(b: TownBuilder, half: number, h: number, high: number):
   });
   // caps in the stones of the arch, small and shining, on both sides
   const r = w / 2, y0 = h - r;
+  // without photographs of stone the wall is one flat colour: single blocks stand out of it
+  if (!b.fine) for (const s of [1, -1]) b.within(new THREE.Matrix4().makeRotationY(s > 0 ? 0 : Math.PI), () => {
+    for (let row = 0; row < 11; row++) for (let i = 0; i < 9; i++) {
+      const y = 0.75 + row * 0.95, x = -half - 2.7 + i * 1.7 + (row % 2) * 0.8, k = b.rnd();
+      if (b.rnd() > 0.42 || x > half + 2.5 || Math.hypot(x, Math.max(0, y - y0)) < r + 1.7) continue;
+      b.wear(block(0.72 + k * 0.5)).box(x, y, 0.55, 1.15 + k * 0.35, 0.62, 0.22, 'z');
+    }
+  });
   for (const s of [1, -1]) b.within(new THREE.Matrix4().makeRotationY(s > 0 ? 0 : Math.PI), () => { for (let i = 0; i < 7; i++) { const a = (i / 6 - 0.5) * 2.5; b.moved(Math.sin(a) * (r + 0.42), y0 + Math.cos(a) * (r + 0.42) - 0.12, 0.72, 0, () => { b.wear(paint([0.50, 0.42, 0.30], 0.8)).box(0, 0.05, 0, 0.09, 0.18, 0.05); b.wear({ layer: FLAME, tint: [0.80, 0.46, 0.20], weather: 0 }).lathe(0, 0, [[0.17, 0.13], [0.15, 0.22], [0.08, 0.30], [0.001, 0.32]], 12, { from: -HIDDEN, to: HIDDEN }); }); } });
   // the inside of the arch
   { const n = b.fine ? 18 : 8, line: THREE.Vector3[] = [V(-r, -0.1, 0), ...Array.from({ length: n + 1 }, (_, i) => { const a = (i / n - 0.5) * Math.PI; return V(Math.sin(a) * r, y0 + Math.cos(a) * r, 0); }), V(r, -0.1, 0)]; b.wear(block(0.8)).skin([-0.55, 0.55].map((z) => line.map((p) => V(p.x, p.y, z))), 0.7, 0.7); }
