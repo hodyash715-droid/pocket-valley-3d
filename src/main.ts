@@ -55,6 +55,7 @@ import {
   desertOpen,
   frostveilOpen,
   islesOpen,
+  jungleOpen,
   rematchBefore,
   rematchAfter,
   journeyProgress,
@@ -66,6 +67,7 @@ import { ITEMS } from './data/items';
 import { FROSTVEIL_ARRIVAL, TIDEWATER_DOCK } from './world/frostveil';
 
 import { BOAT_HOME, BOAT_OUT, ISLES_ARRIVAL, TIDEWATER_LANDING } from './data/isles';
+import { FOREST_LANDING, JUNGLE_ARRIVAL, PATH_HOME, PATH_OUT } from './data/jungle';
 import { CARAVAN_HOME, CARAVAN_OUT, CROSSROADS_STOP, DESERT_ARRIVAL } from './data/desert';
 
 const FERRY_TO_ISLE = 'frost-captain';
@@ -626,6 +628,11 @@ async function initGame(): Promise<void> {
       return;
     }
 
+    if (npc.id === PATH_OUT || npc.id === PATH_HOME) {
+      await handleRootPath(npc);
+      return;
+    }
+
     if (npc.id === CUP_STEWARD_ID) {
       await handleCupSteward(npc);
       return;
@@ -837,6 +844,20 @@ async function initGame(): Promise<void> {
     const surfaces = scenery?.then((isles) => prepareAhead(renderer, overworld.scene, overworld.camera, isles, 60000)) ?? null;
     await runDialogue(npc.name, out ? [...npc.dialogueBefore, 'The Sun Crest! Then you will not mind a bit of sun on the way. Jump in, and keep your hands out of the water. Things nibble.'] : [...npc.dialogueBefore, 'Hold on, she jumps a little over the reef!']);
     await sailTo(out ? ISLES_ARRIVAL : TIDEWATER_LANDING, scenery, surfaces, out ? '~ sailing west to the Coral Isles ~' : '~ sailing home to Tidewater ~');
+  }
+
+  /** The old root path between Sunlit Forest and the Emerald Deep, on foot behind Pathfinder Wren. */
+  async function handleRootPath(npc: NpcDefinition): Promise<void> {
+    const st = gameStore.getState();
+    const out = npc.id === PATH_OUT;
+    if (out && !jungleOpen(st)) {
+      await runDialogue(npc.name, [...npc.dialogueBefore, 'It is a long walk, and what lives at the other end is stronger than anything here. Bring me the Pearl Crest from the Coral Isles, and I will show you the way.']);
+      return;
+    }
+    const scenery = out ? overworld.prepareJungle() : null;
+    const surfaces = scenery?.then((jungle) => prepareAhead(renderer, overworld.scene, overworld.camera, jungle, 60000)) ?? null;
+    await runDialogue(npc.name, out ? [...npc.dialogueBefore, 'The Pearl Crest! Good. Then stay close behind me, mind your head, and if something hums, hum back.'] : [...npc.dialogueBefore, 'Mind the third root. It moves.']);
+    await sailTo(out ? JUNGLE_ARRIVAL : FOREST_LANDING, scenery, surfaces, out ? '~ following Wren along the old root path ~' : '~ walking home along the old root path ~');
   }
 
   /** A short fade to black while the ship (or the caravan) crosses, then the player stands on the other side. */

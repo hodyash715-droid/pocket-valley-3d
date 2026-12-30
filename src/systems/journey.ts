@@ -24,7 +24,7 @@ export function isRematchJourney(st: Pick<GameState, 'journey'>): boolean {
 
 /**
  * Trainers who bring a new rematch team each journey. The Champions' Cup keeps its own seasons,
- * and the trainers of Frostveil Isle, the desert and the Coral Isles always grow with the player (NpcDefinition.scaleToPlayer).
+ * and the trainers of Frostveil Isle, the desert, the Coral Isles and the jungle always grow with the player (NpcDefinition.scaleToPlayer).
  */
 export function isRematchTrainer(npc: Pick<NpcDefinition, 'id' | 'scaleToPlayer'>): boolean {
   return !isCupOpponent(npc.id) && !npc.scaleToPlayer;
@@ -49,7 +49,12 @@ export function islesOpen(st: Pick<GameState, 'badges'>): boolean {
   return st.badges.includes('Sun Crest');
 }
 
-/** Teams that grow with the player (Frostveil Isle, the desert, the Coral Isles): as designed, but never weaker than `scaleToPlayer` levels above the player's best. */
+/** Pathfinder Wren walks to the Emerald Deep with everyone who holds the Pearl Crest. */
+export function jungleOpen(st: Pick<GameState, 'badges'>): boolean {
+  return st.badges.includes('Pearl Crest');
+}
+
+/** Teams that grow with the player (Frostveil Isle, the desert, the Coral Isles, the jungle): as designed, but never weaker than `scaleToPlayer` levels above the player's best. */
 export function scaledParty(npc: NpcDefinition, st: Pick<GameState, 'party' | 'storage'>): RematchCreature[] {
   const specs = npc.party ?? [];
   if (!specs.length) return [];

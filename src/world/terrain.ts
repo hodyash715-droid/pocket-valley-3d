@@ -5,6 +5,8 @@ import { DESERT_WALKABLE, isInDesert } from '../data/desert';
 import { desertHeight } from './desert/land';
 import { ISLES_WALKABLE, isInIsles } from '../data/isles';
 import { caveRoof, islesHeight } from './isles/land';
+import { isInJungle, JUNGLE_WALKABLE } from '../data/jungle';
+import { jungleHeight } from './jungle/land';
 import type { BuildingKind, LedgeDefinition, Rect2D, Vec2 } from '../types/game';
 
 export interface CircleCollider {
@@ -91,6 +93,8 @@ const WALKABLE_RECTS: readonly { minX: number; maxX: number; minZ: number; maxZ:
   ...DESERT_WALKABLE,
   // The Coral Isles (far west, reached only by boat)
   ...ISLES_WALKABLE,
+  // The Emerald Deep (far south, reached only along the root path)
+  ...JUNGLE_WALKABLE,
 ];
 
 /** The walkable land of Frostveil Isle, for the scenery that grows round it. */
@@ -482,15 +486,16 @@ export function clampCameraPosition(
         bestT = hitT;
       }
     }
-    // Desert and isles: dunes, canyon and cave walls have no boxes, so the line of sight is walked along their real shape
+    // Desert, isles and jungle: dunes, canyon, cave and temple walls have no boxes, so the line of sight is walked along their real shape
     const isles = isInIsles(originX);
-    if (isles || isInDesert(originX)) {
+    const jungle = isInJungle(originZ);
+    if (isles || jungle || isInDesert(originX)) {
       const steps = Math.ceil(fullLen / 0.45);
       for (let i = 2; i <= steps; i++) {
         const t = i / steps;
         if (t >= bestT) break;
         const px = originX + dx * t, py = originY + dy * t, pz = originZ + dz * t;
-        if ((isles ? islesHeight(px, pz) : desertHeight(px, pz)) + 0.35 > py || (isles && caveRoof(px, pz) - 0.5 < py)) {
+        if ((isles ? islesHeight(px, pz) : jungle ? jungleHeight(px, pz) : desertHeight(px, pz)) + 0.35 > py || (isles && caveRoof(px, pz) - 0.5 < py)) {
           bestT = t;
           break;
         }

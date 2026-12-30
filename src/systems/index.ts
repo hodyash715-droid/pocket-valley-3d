@@ -23,6 +23,7 @@ export {
   desertOpen,
   frostveilOpen,
   islesOpen,
+  jungleOpen,
   isRematchTrainer,
   isRematchJourney,
   journeyOf,

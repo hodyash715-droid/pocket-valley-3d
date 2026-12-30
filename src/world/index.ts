@@ -57,6 +57,8 @@ import { DESERT, isInDesert } from '../data/desert';
 import { createCaravan, createDesert } from './desert';
 import { ISLES, isInIsles, isUnderground } from '../data/isles';
 import { createIsles, createLaniBoat } from './isles';
+import { isInJungle, JUNGLE } from '../data/jungle';
+import { createForestArch, createJungle } from './jungle';
 import { buildFrostveil, FROSTVEIL_CENTER, isOnFrostveil } from './frostveil';
 import { isQuestGiver, questBeacon } from '../data/quests';
 
@@ -295,6 +297,14 @@ export function createOverworld(
   if (isInIsles(gameStore.getState().playerPos.x)) void isles.prepare();
   if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__pvIsles = isles;
 
+  // The jungle, built when Pathfinder Wren first leads there; the old path begins under an arch of roots in Sunlit Forest
+  const jungle = createJungle(isTouchDevice());
+  scene.add(jungle.group);
+  const forestArch = createForestArch();
+  scene.add(forestArch.group);
+  if (isInJungle(gameStore.getState().playerPos.z)) void jungle.prepare();
+  if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__pvJungle = jungle;
+
   // Time of day and weather. The save keeps the hour, so the valley wakes up where it left off.
   const atmosphere: Atmosphere = createAtmosphere(gameStore.getState().timeOfDay ?? 9);
   // Computers: every lamp, window and fire lights its surroundings at once, so no real lights have to follow the player
@@ -322,6 +332,7 @@ export function createOverworld(
   const lightOffset = new THREE.Vector3(18, 32, 20);
   let inDesert = false;
   let onIsles = false;
+  let inJungle = false;
   /** 0 under the open sky .. 1 deep in the grotto of the Coral Isles. */
   let cave = 0;
   const caveSky = new THREE.Color(0.26, 0.45, 0.58);
@@ -329,6 +340,8 @@ export function createOverworld(
   const caveAir = new THREE.Color(0.018, 0.040, 0.066);
   const sandAir = new THREE.Color(0.86, 0.66, 0.44);
   const sandBounce = new THREE.Color(0.78, 0.50, 0.27);
+  const leafAir = new THREE.Color(0.56, 0.72, 0.58);
+  const leafBounce = new THREE.Color(0.34, 0.46, 0.16);
   const strokeColor = new THREE.Color(0.74, 0.84, 1);
   const weatherAround = { wind: 0, cover: 0, strokes: 0, away: 0, side: 0 };
   const soundsAround = { scene: soundsAt(0, 0), x: 0, z: 0, rightX: 1, rightZ: 0 };
@@ -343,6 +356,8 @@ export function createOverworld(
     // sunlit sand throws a warm light up into the shade
     if (inDesert) hemiLight.groundColor.copy(a.sunColor).multiply(sandBounce).multiplyScalar(0.12 + 0.75 * a.daylight);
     if (onIsles && !cave) hemiLight.groundColor.copy(a.sunColor).multiply(sandBounce).multiplyScalar(0.12 + 0.7 * a.daylight);
+    // under great trees the shade is green
+    if (inJungle) hemiLight.groundColor.copy(a.sunColor).multiply(leafBounce).multiplyScalar(0.12 + 0.75 * a.daylight);
     skyRimLight.color.copy(a.rimColor);
     if (REALISTIC) {
       // real light: a strong sun and much less flat fill, so form and shadow read like daylight;
@@ -384,6 +399,7 @@ export function createOverworld(
     const fog = scene.fog as THREE.Fog;
     fog.color.copy(a.fogColor);
     if (inDesert) fog.color.lerp(sandAir, 0.42 * a.daylight);
+    if (inJungle) fog.color.lerp(leafAir, 0.40 * a.daylight);
     if (cave > 0) fog.color.lerp(caveAir, cave);
     // phones draw a shorter distance (see farCull), so their haze closes in a little sooner
     fog.near = a.fogNear * (phoneView ? 0.9 : 1);
@@ -392,13 +408,14 @@ export function createOverworld(
     scene.environmentIntensity = a.envIntensity * (REALISTIC ? 1.15 : 1) * (1 - 0.70 * cave);
     // the valley's air grows hazier with distance, with no hard wall; the isle keeps the plain fog
     // that hides the edge of its sea (a negative distance is the signal, see realisticBackdrop.ts)
-    const openAir = !!backdrop?.group.visible || !!realIsle?.group.visible || (!!town && (inDesert || onIsles));
+    const openAir = !!backdrop?.group.visible || !!realIsle?.group.visible || (!!town && (inDesert || onIsles || inJungle));
     if (openAir) fog.near = -1;
     environment.applyAtmosphere(a, openAir);
     backdrop?.applyAtmosphere(a);
     realIsle?.applyAtmosphere(a);
     desert.applyAtmosphere(a);
     isles.applyAtmosphere(a, cave);
+    jungle.applyAtmosphere(a);
     town?.applyAtmosphere(a);
     regions.clouds?.applyAtmosphere(a);
     toonRimUniform.value = 0.3 + a.daylight * 0.7;
@@ -455,6 +472,8 @@ export function createOverworld(
   let desertFurnished = false;
   const islesFolk = WORLD_LAYOUT.npcs.filter((n) => isInIsles(n.x));
   let islesFurnished = false;
+  const jungleFolk = WORLD_LAYOUT.npcs.filter((n) => isInJungle(n.z));
+  let jungleFurnished = false;
   /** Everything of the valley except its sky: out of sight (but still running) while the hero is on the detailed island. */
   let valleyParts: THREE.Object3D[] | null = null;
   const showValley = (on: boolean): void => {
@@ -474,6 +493,7 @@ export function createOverworld(
     if (town) town.group.visible = on;
     caravan.group.visible = on;
     laniBoat.group.visible = on;
+    forestArch.group.visible = on;
   };
 
   const playerModel = models.createCharacterModel({
@@ -1503,6 +1523,9 @@ export function createOverworld(
     prepareIsles(): Promise<THREE.Object3D> {
       return isles.prepare().then(() => isles.group);
     },
+    prepareJungle(): Promise<THREE.Object3D> {
+      return jungle.prepare().then(() => jungle.group);
+    },
 
     prepareDesert(): Promise<THREE.Object3D> {
       return desert.prepare().then(() => desert.group);
@@ -2184,6 +2207,37 @@ export function createOverworld(
           foe: field.focus ? field.lookAt ?? null : null,
         });
       }
+      // the Emerald Deep, far to the south
+      const deep = isInJungle(playerZ);
+      if (deep !== inJungle) {
+        inJungle = deep;
+        if (deep) void jungle.prepare();
+        jungle.show(deep);
+        environment.setSkyCentre(deep ? { x: JUNGLE.x, z: JUNGLE.z, scale: town ? 1 : 0.86 } : undefined);
+        camera.far = deep ? (town ? 620 : 240) : 480;
+        camera.updateProjectionMatrix();
+        backdrop?.setVisible(!deep);
+        if (town) {
+          showValley(!deep);
+          if (!deep) showNightLight('valley');
+        }
+      }
+      if (deep && jungle.ready) {
+        if (!jungleFurnished) {
+          jungleFurnished = true;
+          lamps.add(jungle.lamps);
+          if (town) bakeNightLight('jungle', [...jungle.lamps.map((p) => lantern(p)), ...jungle.windows], WORLD_LAYOUT.colliders.filter((c) => isInJungle(c.z) && c.w * c.d > 8));
+        }
+        if (town) showNightLight('jungle');
+        jungle.update(elapsed, {
+          hero: { x: playerX, z: playerZ },
+          roamers: wildlife.positions(),
+          people: jungleFolk,
+          fight: field.focus,
+          ally: field.focus ? field.target ?? null : null,
+          foe: field.focus ? field.lookAt ?? null : null,
+        });
+      }
       for (const npc of npcs.values()) {
         // Level of detail: people far from the camera are neither animated nor drawn,
         // and only nearby people cast real-time shadows (each character is ~60 meshes).
@@ -2546,6 +2600,8 @@ export function createOverworld(
       realIsle?.prepareFrame(renderer, camera, at, !!field.focus, elapsed, wetUniform.value);
       desert.prepareFrame(camera.position);
       isles.prepareFrame(camera.position);
+      jungle.prepareFrame(camera, at, !!field.focus, elapsed);
+      if (forestArch.group.visible) forestArch.look(camera.position);
       if (laniBoat.group.visible) laniBoat.look(camera.position);
       if (caravan.group.visible) caravan.look(camera.position);
       if (atmosphere.state.fall > 0.01) shelter?.update(renderer, scene, at);
@@ -2603,6 +2659,8 @@ export function createOverworld(
       realIsle?.dispose();
       desert.dispose();
       isles.dispose();
+      jungle.dispose();
+      forestArch.dispose();
       laniBoat.dispose();
       caravan.dispose();
       lamps.dispose();

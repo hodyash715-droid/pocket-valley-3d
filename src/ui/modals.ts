@@ -895,7 +895,8 @@ export function createModalsController(
       'Storm Crest': { warden: 'Warden Vesna', next: 'The fourth crest! Few travelers have ever carried all four.' },
       'Frost Crest': { warden: 'Warden Isolde', next: 'The fifth crest, carried off Frostveil Isle for the very first time!' },
       'Sun Crest': { warden: 'Warden Azhar', next: 'The Sun Crest of the desert! They will tell this story in Sunwell for years. And Skipper Lani in Tidewater Town has a boat ready for you.' },
-      'Pearl Crest': { warden: 'Warden Marisol', next: 'The Pearl Crest from under the sea! In Coralhaven they are cooking for the whole village tonight.' },
+      'Pearl Crest': { warden: 'Warden Marisol', next: 'The Pearl Crest from under the sea! In Coralhaven they are cooking for the whole village tonight. And in Sunlit Forest, Pathfinder Wren is looking for you.' },
+      'Jade Crest': { warden: 'Warden Kapok', next: 'The Jade Crest of the forest! In Lianaford the drums will not stop until morning.' },
     };
     const info = crestText[badgeName] ?? { warden: 'the Warden', next: 'Keep exploring the valley!' };
     titleWrap.append(

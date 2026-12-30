@@ -1,6 +1,7 @@
 import { CARAVAN_HOME, CARAVAN_OUT, isInDesert } from '../data/desert';
 import { BOAT_HOME, BOAT_OUT, isInIsles } from '../data/isles';
-import { desertOpen, frostveilOpen, islesOpen, isRematchJourney, journeyOf, journeyProgress, JOURNEY_TRAINER_IDS } from './journey';
+import { isInJungle, PATH_HOME, PATH_OUT } from '../data/jungle';
+import { desertOpen, frostveilOpen, islesOpen, jungleOpen, isRematchJourney, journeyOf, journeyProgress, JOURNEY_TRAINER_IDS } from './journey';
 import { CREATURE_LIST, STARTER_IDS, getEvolutionFamily, getFormAtLevel, getSpecies } from '../data/creatures';
 import { CUP_ROUND_TITLES, cupOpponent, cupRound } from '../data/cup';
 import { getZoneById, WORLD_LAYOUT } from '../data/worldLayout';
@@ -9,12 +10,14 @@ import type { GameState, GrassPatchDefinition, ZoneId } from '../types/game';
 /** The optional fourth crest, won at Stormspire Hall north of Sunlit Forest. */
 export const STORM_CREST = 'Storm Crest';
 /** Every crest in the valley: three on the story's road, the fourth one optional. */
-export const CREST_COUNT = 7;
+export const CREST_COUNT = 8;
 export const FROST_CREST = 'Frost Crest';
 /** Won in the Hall of the Sun, in the desert the caravan from Crossroads Town goes to. */
 export const SUN_CREST = 'Sun Crest';
 /** Won in the Hall of Pearls, under the Coral Isles. */
 export const PEARL_CREST = 'Pearl Crest';
+/** Won in Heartwood Hall, in the jungle. */
+export const JADE_CREST = 'Jade Crest';
 
 const rare = [
   ...STARTER_IDS.map(speciesId => ({ speciesId, minLevel: 5, maxLevel: 7, weight: 20 })),
@@ -28,7 +31,7 @@ export interface WildSky {
 }
 
 /** Families that sleep through the day: far more common after dark. */
-const NOCTURNAL_ROOTS = ['hushlet', 'flapkin', 'wispflame', 'cinderpup', 'hexlet', 'blinkjel'];
+const NOCTURNAL_ROOTS = ['hushlet', 'flapkin', 'wispflame', 'cinderpup', 'hexlet', 'blinkjel', 'glidgit'];
 
 export function isNocturnal(speciesId: string): boolean {
   return NOCTURNAL_ROOTS.includes(getEvolutionFamily(speciesId)[0].id);
@@ -89,6 +92,11 @@ export function objective(state: GameState) {
   const isles = () => (isInIsles(state.playerPos.x)
     ? { label: 'Earn the Pearl Crest', place: 'Hall of Pearls', point: npc('warden-marisol') }
     : { label: 'Sail to the Coral Isles', place: 'Skipper Lani, Tidewater', point: npc(BOAT_OUT) });
+  const jungle = () => (isInJungle(state.playerPos.z)
+    ? { label: 'Earn the Jade Crest', place: 'Heartwood Hall', point: npc('warden-kapok') }
+    : { label: 'Walk to the Emerald Deep', place: 'Pathfinder Wren, Sunlit Forest', point: npc(PATH_OUT) });
+  if (isInJungle(state.playerPos.z) && !state.badges.includes(JADE_CREST)) return jungle();
+  if (isInJungle(state.playerPos.z)) return { label: 'Return to the valley', place: 'Pathfinder Wren, Lianaford', point: npc(PATH_HOME) };
   if (isInIsles(state.playerPos.x) && !state.badges.includes(PEARL_CREST)) return isles();
   if (isInIsles(state.playerPos.x)) return { label: 'Return to the valley', place: 'Skipper Lani, Coralhaven', point: npc(BOAT_HOME) };
   // whoever is in the desert is shown the way there, whenever they came
@@ -96,6 +104,7 @@ export function objective(state: GameState) {
   if (isInDesert(state.playerPos.x)) return { label: 'Return to the valley', place: 'Caravaner Nima, Sunwell', point: npc(CARAVAN_HOME) };
   if (desertOpen(state) && isRematchJourney(state) && !state.badges.includes(SUN_CREST)) return desert();
   if (islesOpen(state) && isRematchJourney(state) && !state.badges.includes(PEARL_CREST)) return isles();
+  if (jungleOpen(state) && isRematchJourney(state) && !state.badges.includes(JADE_CREST)) return jungle();
   if (frostveilOpen(state) && !state.badges.includes(FROST_CREST)) {
     const onIsle = state.playerPos.z > 300;
     return onIsle
@@ -116,6 +125,7 @@ export function objective(state: GameState) {
   }
   if (!state.badges.includes(SUN_CREST) && !state.cupWins && cupRound(state.defeatedTrainers) === 0) return desert();
   if (islesOpen(state) && !state.badges.includes(PEARL_CREST) && !state.cupWins && cupRound(state.defeatedTrainers) === 0) return isles();
+  if (jungleOpen(state) && !state.badges.includes(JADE_CREST) && !state.cupWins && cupRound(state.defeatedTrainers) === 0) return jungle();
   if (!state.cupWins) {
     const round = cupRound(state.defeatedTrainers);
     return { label: round === 0 ? "Enter the Champions' Cup" : `Champions' Cup: ${CUP_ROUND_TITLES[round].toLowerCase()}`, place: 'Crown Arena', point: cupOpponent(round) };

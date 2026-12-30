@@ -3,6 +3,7 @@ import type { GameState, ZoneId } from '../types/game';
 import { hexNumToCss } from './helpers';
 import { DESERT, isInDesert } from '../data/desert';
 import { GROTTO_POOL, ISLES, ISLES_DECKS, isInIsles } from '../data/isles';
+import { JUNGLE, JUNGLE_BRIDGES, JUNGLE_LAND, JUNGLE_RAVINES, isInJungle } from '../data/jungle';
 import { objective } from '../systems/fieldGuide';
 
 const ZONE_FILLS: Record<ZoneId, string> = {
@@ -31,6 +32,10 @@ const ZONE_FILLS: Record<ZoneId, string> = {
   'palm-shallows': '#e6dda0',
   'whisper-grotto': '#7d86a8',
   'pearl-hall': '#9a8fbe',
+  'lianaford': '#a8b86a',
+  'emerald-tangle': '#5fa352',
+  'root-court': '#a9a68c',
+  'heartwood-hall': '#93a083',
 };
 
 export interface MinimapRenderer {
@@ -49,7 +54,9 @@ export function createMinimapRenderer(canvas: HTMLCanvasElement): MinimapRendere
   const ISLAND_BOUNDS = { minX: -46, maxX: 46, minZ: 362, maxZ: 458 };
   const DESERT_BOUNDS = { minX: DESERT.x - 50, maxX: DESERT.x + 56, minZ: -68, maxZ: 52 };
   const ISLES_BOUNDS = { minX: ISLES.x - 52, maxX: ISLES.x + 54, minZ: -98, maxZ: 60 };
+  const JUNGLE_BOUNDS = { minX: JUNGLE.x - 58, maxX: JUNGLE.x + 54, minZ: JUNGLE.z - 100, maxZ: JUNGLE.z + 62 };
   let onIsland = false;
+  let inJungle = false;
   let onIsles = false;
   let inDesert = false;
   let bounds = WORLD_LAYOUT.worldBounds;
@@ -89,7 +96,7 @@ export function createMinimapRenderer(canvas: HTMLCanvasElement): MinimapRendere
     sctx.scale(dpr, dpr);
 
     // Backdrop border woods
-    sctx.fillStyle = inDesert ? '#a9683f' : onIsles ? '#2f9fb4' : '#477a48';
+    sctx.fillStyle = inDesert ? '#a9683f' : onIsles ? '#2f9fb4' : inJungle ? '#2f6b3c' : '#477a48';
     sctx.fillRect(0, 0, w, h);
 
     // 1. Zones
@@ -121,6 +128,29 @@ export function createMinimapRenderer(canvas: HTMLCanvasElement): MinimapRendere
       sctx.fillStyle = '#f3dfb4';
       sctx.fillRect(toX(ISLES.x) - trailW * 0.4, toY(-90), trailW * 0.8, (7 + 90) * cachedScale);
       sctx.fillRect(toX(ISLES.x) - trailW * 0.4, toY(19), trailW * 0.8, 24 * cachedScale);
+    } else if (inJungle) {
+      // forest all over; clearings in the colour of their region, the river and the bridges over it
+      sctx.fillStyle = '#2f6b3c';
+      sctx.fillRect(0, 0, w, h);
+      for (const [name, p] of Object.entries(JUNGLE_LAND)) {
+        sctx.fillStyle = ZONE_FILLS[name === 'court' ? 'root-court' : name === 'hall' || name === 'gate' ? 'heartwood-hall' : ['tangle', 'ledge', 'hollow', 'toHollow', 'neck'].includes(name) ? 'emerald-tangle' : 'lianaford'];
+        sctx.fillRect(toX(p.minX), toY(p.minZ), (p.maxX - p.minX) * cachedScale, (p.maxZ - p.minZ) * cachedScale);
+      }
+      sctx.strokeStyle = '#48a4c8';
+      sctx.lineJoin = 'round';
+      for (const { line, half } of JUNGLE_RAVINES) {
+        sctx.lineWidth = Math.max(2, half * 1.7 * cachedScale);
+        sctx.beginPath();
+        line.forEach(([x, z], i) => (i ? sctx.lineTo(toX(x), toY(z)) : sctx.moveTo(toX(x), toY(z))));
+        sctx.stroke();
+      }
+      sctx.fillStyle = '#e7d5a8';
+      const n = trailW * 0.7;
+      sctx.fillRect(toX(JUNGLE.x) - n / 2, toY(JUNGLE.z - 91), n, (57 + 91) * cachedScale);
+      sctx.fillRect(toX(JUNGLE.x - 38), toY(JUNGLE.z - 8) - n / 2, 38 * cachedScale, n);
+      sctx.fillRect(toX(JUNGLE.x), toY(JUNGLE.z - 4) - n / 2, 36 * cachedScale, n);
+      sctx.fillStyle = '#b98a52';
+      for (const p of JUNGLE_BRIDGES) sctx.fillRect(toX(p.x - p.w / 2), toY(p.z - p.d / 2), Math.max(2, p.w * cachedScale), Math.max(2, p.d * cachedScale));
     } else if (onIsland) {
       sctx.fillStyle = '#2f6f9a';
       sctx.fillRect(0, 0, w, toY(368));
@@ -241,12 +271,13 @@ export function createMinimapRenderer(canvas: HTMLCanvasElement): MinimapRendere
       state: GameState | null
     ) {
       if (!ctx || !staticCanvas) return;
-      const island = playerZ > 300, desert = isInDesert(playerX), isles = isInIsles(playerX);
-      if (island !== onIsland || desert !== inDesert || isles !== onIsles) {
+      const island = playerZ > 300, desert = isInDesert(playerX), isles = isInIsles(playerX), jungle = isInJungle(playerZ);
+      if (island !== onIsland || desert !== inDesert || isles !== onIsles || jungle !== inJungle) {
         onIsland = island;
         inDesert = desert;
         onIsles = isles;
-        bounds = desert ? DESERT_BOUNDS : isles ? ISLES_BOUNDS : island ? ISLAND_BOUNDS : WORLD_LAYOUT.worldBounds;
+        inJungle = jungle;
+        bounds = desert ? DESERT_BOUNDS : isles ? ISLES_BOUNDS : jungle ? JUNGLE_BOUNDS : island ? ISLAND_BOUNDS : WORLD_LAYOUT.worldBounds;
         worldW = bounds.maxX - bounds.minX;
         worldD = bounds.maxZ - bounds.minZ;
         lastW = 0; // rebuild the static layer for the other map

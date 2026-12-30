@@ -556,7 +556,9 @@ export function createRealisticTrees(spots: TreeSpot[], snow = false): Realistic
           const z = matrices[o + 14];
           const d = Math.hypot(x - eye.x, z - eye.z);
           if (d < from || d > to || d > camera.far) continue;
-          ball.center.set(x, matrices[o + 13] + 3, z);
+          const size = Math.hypot(matrices[o + 4], matrices[o + 5], matrices[o + 6]);
+          ball.center.set(x, matrices[o + 13] + 3 * size, z);
+          ball.radius = Math.max(9, 8 * size);
           if (!frustum.intersectsSphere(ball)) continue;
           distance[i] = d;
           near.push(i);

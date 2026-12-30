@@ -224,7 +224,7 @@ function bakeMaps(renderer: THREE.WebGLRenderer, scene: THREE.Scene): GrassMaps 
   const info = makeTarget(MASK_RES, THREE.UnsignedByteType, THREE.LinearFilter);
   const stats = makeTarget(TILES, THREE.FloatType, THREE.NearestFilter); // (the one float type every browser can read back)
 
-  const patches = WORLD_LAYOUT.grassPatches.filter((p) => Math.abs(p.x) < 300).map((p) => new THREE.Vector4(p.x, p.z, p.w / 2, p.d / 2));
+  const patches = WORLD_LAYOUT.grassPatches.filter((p) => Math.abs(p.x) < 300 && p.z > -330).map((p) => new THREE.Vector4(p.x, p.z, p.w / 2, p.d / 2));
   const vert = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
   const pass = (frag: string, uniforms: Record<string, THREE.IUniform>, to: THREE.WebGLRenderTarget): void => {
     const mat = new THREE.ShaderMaterial({ uniforms, vertexShader: vert, fragmentShader: frag, depthTest: false, depthWrite: false });

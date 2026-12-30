@@ -130,6 +130,8 @@ export interface OverworldController {
   prepareDesert(): Promise<THREE.Object3D>;
   /** The Coral Isles, built the first time somebody sails there. */
   prepareIsles(): Promise<THREE.Object3D>;
+  /** The jungle, built the first time somebody walks there. */
+  prepareJungle(): Promise<THREE.Object3D>;
   getPlayerPosition(): { x: number; z: number; facing: number };
   setStarterOrbTaken(speciesId: string | null): void;
   playHealingTrayAnimation(orbCount: number): Promise<void>;

@@ -63,6 +63,9 @@ function pickLook(o: CharacterModelOptions): Look {
   if (id.startsWith('zuri')) return { body: 'rogue', hat: false, cape: true };
   if (id.startsWith('caravan-nima')) return { body: 'rogue-hooded', hat: false, cape: true };
   if (id === 'warden-marisol') return { body: 'mage', hat: false, cape: true };
+  if (id === 'warden-kapok') return { body: 'mage', hat: false, cape: true };
+  if (id.startsWith('juno-')) return { body: 'rogue', hat: false, cape: true };
+  if (id.startsWith('pathfinder-wren')) return { body: 'rogue-hooded', hat: false, cape: true };
   if (id.startsWith('rio-')) return { body: 'rogue', hat: false, cape: true };
   if (id.startsWith('skipper-lani')) return { body: 'rogue-hooded', hat: false, cape: false };
   if (id === 'cup-steward') return { body: 'knight', hat: true, cape: true };
