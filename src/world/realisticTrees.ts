@@ -176,6 +176,9 @@ vec3 transformed = position;
   transformed += aLeaf.y * aLeaf.y * 0.055 * gust * vec3(sin(uTreeTime * 1.9 + position.x * 1.3 + ph), 0.7 * sin(uTreeTime * 2.3 + position.z * 1.1 + ph), cos(uTreeTime * 1.7 + position.y * 0.9 + ph));
   transformed += normal * aLeaf.w * k * dot(off, off) * 0.030 * gust * sin(uTreeTime * 5.3 + aLeaf.z * 47.0 + ph);
   vTree = vec3(aLeaf.x, aLeaf.w, aLeaf.z);
+  #ifdef USE_INSTANCING_COLOR
+    if (aLeaf.w < 0.5 && vColor.r > vColor.b * 2.0) vColor.rgb = vec3(0.92); // autumn paints the leaves, not the trunk
+  #endif
   #ifdef TREE_SNOW
     vTreeTop = smoothstep(3.8, 6.2, position.y); // the slim leader is white all over
   #endif

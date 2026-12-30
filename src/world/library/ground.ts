@@ -68,7 +68,7 @@ const PLAIN_GROUND = /* glsl */ `
   vec3 c = mix(vec3(0.190, 0.265, 0.070), vec3(0.340, 0.345, 0.105), broad * 0.6 + fine * 0.4);
   // the carpet of leaves
   float fall = smoothstep(0.24, 0.66, vLay.z + (fine - 0.5) * 0.34 + (mid - 0.5) * 0.22);
-  vec3 carpet = mix(mix(vec3(0.46, 0.095, 0.035), vec3(0.62, 0.235, 0.050), smoothstep(0.3, 0.7, mid)), vec3(0.64, 0.38, 0.09), smoothstep(0.58, 0.82, fine) * 0.7);
+  vec3 carpet = mix(mix(vec3(0.46, 0.095, 0.035), vec3(0.62, 0.235, 0.050), smoothstep(0.3, 0.7, mid)), vec3(0.64, 0.38, 0.09), smoothstep(0.55, 0.85, fine) * 0.38);
   vec2 t; vec4 one = lbLeaf(w, 2.6, 3.0, t);
   carpet = mix(carpet, one.rgb * 1.75, one.a * seen * 0.85);
   c = mix(c, carpet, fall * 0.92);

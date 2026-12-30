@@ -52,7 +52,7 @@ function redTree(b: TownBuilder, high: number, hue: number): void {
   for (let k = 0; k < 4; k++) { const a = r() * 6.283 + k * 1.6, q = k ? high * 0.18 : 0; leafBall(b, V(lean + Math.sin(a) * q, high * (0.70 + 0.085 * k), Math.cos(a) * q), high * (0.27 - k * 0.035), 0.70, -1, dim(c, 0.86 + k * 0.10)); }
 }
 /** What green has to be multiplied with to turn into the reds, the orange and the gold of a maple wood. */
-const TURNED: readonly (readonly [number, number, number])[] = [[4.3, 0.40, 0.30], [4.9, 0.78, 0.30], [4.6, 1.30, 0.36], [3.9, 1.72, 0.44], [3.3, 0.28, 0.30]];
+const TURNED: readonly (readonly [number, number, number])[] = [[2.7, 0.20, 0.14], [3.5, 0.44, 0.15], [3.7, 0.86, 0.17], [3.3, 1.24, 0.22], [1.9, 0.13, 0.14]];
 
 function build(group: THREE.Group, phone: boolean): Built {
   const fine = REALISTIC && townPhotosReady(), grown = fine && treesReady();
@@ -143,13 +143,13 @@ function build(group: THREE.Group, phone: boolean): Built {
     const turned = (): [number, number, number] => { const q = r(), c = TURNED[q < 0.28 ? 0 : q < 0.52 ? 1 : q < 0.72 ? 2 : q < 0.88 ? 3 : 4], k = 0.82 + r() * 0.34; return [c[0] * k, c[1] * k * (0.9 + r() * 0.2), c[2] * k]; };
     const plant = (count: number, own: number, where: (x: number, z: number) => number | null, size: [number, number], land: typeof near, woods: boolean): void => spread(count, own, land, where, (x, y, z) => trees.push({ x, y: y - 0.1, z, scale: size[0] + r() * size[1], turn: r() * 6.283, woods, kind: r() < 0.62 ? 'oak' : 'birch', tint: turned() }));
     for (const [x, z, s] of LIBRARY_TREES) trees.push({ x, y: -0.05, z, scale: 0.80 * s, turn: r() * 6, woods: false, kind: 'oak', tint: turned() });
-    plant(96, 2.5, slope(2.2, 22), [0.8, 0.55], near, false);
-    plant(210, 2.8, slope(18, 90), [1.0, 0.85], wide, true);
+    plant(120, 2.4, slope(2.2, 24), [0.95, 0.65], near, false);
+    plant(330, 2.6, slope(17, 90), [1.25, 0.95], wide, true);
   } else {
     const plant = (count: number, own: number, where: (x: number, z: number) => number | null, lowest: number, more: number, land: typeof near): void => spread(count, own, land, where, (x, y, z) => { const h = lowest + r() * more, hue = Math.floor(r() * 5); put({ x, y, z, turn: r() * 6, fn: (b) => redTree(b, h, hue) }); });
     LIBRARY_TREES.forEach(([x, z, s], i) => put({ x, y: 0, z, turn: r() * 6, fn: (b) => redTree(b, 5.6 * s, i) }));
-    plant(phone ? 52 : 84, 2.3, slope(2.2, 22), 5.2, 4.2, near);
-    plant(phone ? 70 : 130, 3.0, slope(18, 70), 7.5, 6, wide);
+    plant(phone ? 74 : 104, 2.3, slope(2.2, 24), 6.4, 4.6, near);
+    plant(phone ? 110 : 170, 3.0, slope(17, 72), 9.5, 7, wide);
   }
   const k = phone ? 0.45 : 1;
   spread(60 * k, 1.0, near, slope(1.0, 18), (x, y, z) => { const s = 0.6 + r() * 0.7; put({ x, y, z, turn: r() * 6, fn: (b) => scrub(b, s) }); });
