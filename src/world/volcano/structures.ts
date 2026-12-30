@@ -347,7 +347,7 @@ export function tubeMouth(b: TownBuilder, w = 3.9, h = 3.7, deep = 6): void {
   const n = b.fine ? 15 : 8, rings = b.fine ? 7 : 3, ph = b.rnd() * 9;
   const rows = Array.from({ length: n + 1 }, (_, i) => Array.from({ length: rings + 1 }, (_v, j) => { const t = i / n, z = -deep * (j / rings) ** 1.2, q = r * (1.08 - 0.16 * (j / rings)) + 0.13 * Math.sin(i * 2.3 + j * 1.9 + ph), a = (t - 0.5) * (Math.PI + 1.05); const x = Math.sin(a) * q, y = Math.max(-0.1, y0 + Math.cos(a) * q); return V(x, y, z); }));
   b.wear({ layer: CLIFF, metres: 3.6, tint: [0.20, 0.155, 0.14], weather: 0 }).skin([...rows].reverse(), 0.5, 0.8);
-  b.moved(0, 0, -deep + 0.05, 0, () => archFace(b, w * 1.05, h, 0, DARK));
+  b.moved(0, 0, -deep + 0.05, 0, () => archFace(b, w * 1.4, h * 1.2, 0, DARK)); // wider than the last ring, which is not round
   archStones(b, w * 1.02, h + 0.02, 0.62, 0.7, (k) => ({ layer: CLIFF, metres: 3.0, tint: [0.44 * k, 0.37 * k, 0.345 * k], weather: 0.35 }));
   for (const s of [-1, 1]) { lantern(b, s * (r + 0.75), 2.35, 0.36, 0.42); b.moved(s * (r + 0.95), -0.05, 0.35, s, () => lump(b, 0.62, 1.0)); }
   // coils of rope, a crate, a staff leaning on the rock

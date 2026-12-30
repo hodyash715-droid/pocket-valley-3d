@@ -28,6 +28,10 @@ CC0 means the assets may be used, modified and redistributed freely, including c
   (CC0), reshaped and dressed with keys, cogwheels, coils, boilers, chimneys, clock faces, bells and the rest modelled in `tools/blender/evolve/clockwork.py`.
   The vale itself (train, town, windmills, foundry, hall, clock tower) is made by the game's own code in `src/world/clockwork/`,
   and the sound of metal moves (`src/assets/blows/hd-metal.mp3`) is worked out from nothing by `tools/audio/metal.py`.
+- **The twenty creatures of Mount Mumble** (families of Capybub, Smolotl, Pumiglet and Pebblamb): bodies from the same "Ultimate Monsters" pack
+  (CC0), reshaped and dressed with towels, hot stones, fiery gills, bristles, stone fleeces, horns, a volcano with its village and the rest modelled in `tools/blender/evolve/volcano.py`.
+  The mountain itself (lava tube, village of black stone, bridges, rivers of lava, hot springs, black glass, crater hall) is made by the game's own code in `src/world/volcano/`,
+  with its data in `src/data/volcano.ts`.
 - **The twenty creatures of the Emerald Deep** (families of Nibseed, Trumpip, Glidgit and Swivlet): bodies from the same "Ultimate Monsters" pack
   (CC0), reshaped and dressed with pods, drums, leaves, stones, gliding skins, sails and the rest modelled in `tools/blender/evolve/jungle.py`.
   The jungle itself (river, falls, bridges, village, giant trees, temple, hall) is made by the game's own code in `src/world/jungle/`.

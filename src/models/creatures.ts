@@ -327,8 +327,8 @@ const coatSpot = new THREE.Vector3();
 
 /** How long the hair is on each square of a model's paint (1 = long, 0 = none); null when it has none at all. */
 function hairOf(asset: string): ((cell: string) => number) | null {
-  const { fur, down } = CREATURE_ANATOMY[asset] ?? {};
-  return fur || down ? (cell) => (fur?.includes(cell) ? 1 : down?.includes(cell) ? DOWN : 0) : null;
+  const { fur, down, fluff = 1 } = CREATURE_ANATOMY[asset] ?? {};
+  return fur || down ? (cell) => (fur?.includes(cell) ? fluff : down?.includes(cell) ? DOWN * fluff : 0) : null;
 }
 
 /**

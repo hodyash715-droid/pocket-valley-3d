@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { COLUMN_CLUMPS, CRATER, EMBER_BOWLS, FIRE_WHEEL, GLASS_SPIRES, HOT_POOLS, KETTLE, LAVA_STALL, SUPPER_FIRE, TEA_TABLE, VOLCANO_HOUSES, VOLCANO_LAMPS, VOLCANO_LAND } from '../../data/volcano';
+import { COLUMN_CLUMPS, CRATER, EMBER_BOWLS, FIRE_WHEEL, GLASS_SPIRES, HOT_POOLS, KETTLE, LAVA_STALL, SCORIA_MOUTH, SUPPER_FIRE, TEA_TABLE, VOLCANO_HOUSES, VOLCANO_LAMPS, VOLCANO_LAND } from '../../data/volcano';
 import { getSurfaceTextures } from '../../rendering/pbrSurfaces';
 import { REALISTIC } from '../../rendering/quality';
 import { gridLines } from '../isles/ground';
@@ -193,7 +193,8 @@ void vmGround(inout vec3 albedo) {
     float sr = 0.80;
     // splinters: flat, each lying its own way, and bright only when the sun finds it
     vec2 cell = floor(o * 6.5), at = fract(o * 6.5) - 0.5, off = (vec2(vmHash(cell), vmHash(cell + 7.0)) - 0.5) * 0.5;
-    float size = 0.10 + 0.26 * vmHash(cell + 13.0), chip = step(0.80, vmHash(cell + 3.0)) * (1.0 - smoothstep(size - 0.06, size, max(abs(at.x - off.x + (at.y - off.y) * 0.7), abs(at.y - off.y) * 1.2))) * near;
+    float spin = 6.283 * vmHash(cell + 7.0); vec2 splint = mat2(cos(spin), -sin(spin), sin(spin), cos(spin)) * (at - off); // splinters with three corners, each turned its own way
+    float size = 0.10 + 0.26 * vmHash(cell + 13.0), chip = step(0.80, vmHash(cell + 3.0)) * (1.0 - smoothstep(size - 0.06, size, max(-splint.y * 1.8, abs(splint.x) * (1.3 + vmHash(cell + 9.0)) + splint.y * 0.8))) * near;
     sc = mix(sc, vec3(0.012, 0.012, 0.016), chip); sr = mix(sr, 0.10, chip);
     sn = normalize(mix(sn, normalize(vec3(vmHash(cell + 1.0) - 0.5, 1.2, vmHash(cell + 2.0) - 0.5)), chip));
     // grey ash in the hollows
@@ -327,7 +328,10 @@ export function createVolcanoGround(phone: boolean): VolcanoGround {
   const fine = REALISTIC && townPhotosReady(), mat = material(fine), group = new THREE.Group();
   group.name = 'VolcanoGround';
   const cell = fine ? 0.66 : phone ? 1.5 : 1.15, grow = fine ? 1.085 : 1.2, reach = fine ? 220 : 120;
-  const xs = gridLines(LAND.minX, LAND.maxX, cell, grow, reach), zs = gridLines(LAND.minZ, LAND.maxZ, cell, grow, reach);
+  // on a coarse grid the hill would hang into the mouth of the lava tube: lines right along its edges keep it open
+  const addTo = (lines: Float32Array, more: number[]): Float32Array => (fine ? lines : Float32Array.from([...lines, ...more]).sort());
+  const xs = addTo(gridLines(LAND.minX, LAND.maxX, cell, grow, reach), [0.22, -0.75, -6.1, -6.5].map((d) => SCORIA_MOUTH.x + d));
+  const zs = addTo(gridLines(LAND.minZ, LAND.maxZ, cell, grow, reach), [-2.55, -2.27, 2.27, 2.55].map((d) => SCORIA_MOUTH.z + d));
   const nx = xs.length, nz = zs.length, all = nx * nz;
   const high = new Float32Array(all), rock = new Float32Array(all), hot = new Float32Array(all);
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
