@@ -62,7 +62,7 @@ export function tome(b: TownBuilder, o: Tome): void {
   const sizeOf = (y0: number, y1: number): void => { const s = Math.min(0.34, (y1 - y0) * 0.20); words(b, -w / 2, (y0 + y1) / 2 + s * 0.35, w, s, zf + 0.022, GOLD); words(b, -w * 0.32, (y0 + y1) / 2 - s * 1.25, w * 0.64, s * 0.8, zf + 0.022, GOLD); };
   sizeOf(at(3), at(4));
   for (let k = 0; k < 3; k++) {
-    const y = (at(k) + at(k + 1)) / 2, r = Math.min(t * 0.20, h * 0.05), line = kind % 5 === 0 ? star(0, y, r, 8, 0.45) : kind % 5 === 1 ? oval(0, y, r * 0.55, r, 14) : kind % 5 === 2 ? star(0, y, r, 4, 0.34) : kind % 5 === 3 ? star(0, y, r, 6, 0.6) : star(0, y, r * 1.05, 5, 0.42);
+    const y = (at(k) + at(k + 1)) / 2, r = Math.min(t * 0.20, h * 0.05), line = kind % 5 === 0 ? star(0, y, r, 8, 0.45) : kind % 5 === 1 ? oval(0, y, r * 0.55, r, 14) : kind % 5 === 2 ? star(0, y, r, 4, 0.34) : kind % 5 === 3 ? star(0, y, r, 7, 0.55) : star(0, y, r * 1.05, 5, 0.42);
     cutout(b, line, 0, y, zf, zf + 0.022, GOLD);
     if (b.fine && kind % 2 === 0) { cutout(b, oval(0, y, r * 0.24, r * 0.24, 10), 0, y, zf + 0.02, zf + 0.03, leather(c)); }
   }
