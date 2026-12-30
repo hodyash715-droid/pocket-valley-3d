@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { t } from '../i18n';
 
 export interface WorldTextureSet {
   grass: THREE.CanvasTexture;
@@ -1134,9 +1135,9 @@ export function createMartSignTexture(): THREE.CanvasTexture {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = 'rgba(74, 40, 12, 0.48)';
-  ctx.fillText('SHOP', 262, 140);
+  ctx.fillText(t('SHOP'), 262, 140);
   ctx.fillStyle = '#ffffff';
-  ctx.fillText('SHOP', 256, 132);
+  ctx.fillText(t('SHOP'), 256, 132);
 
   return finalizeTexture(canvas, false, true);
 }

@@ -65,6 +65,9 @@ import {
 } from './systems';
 import { questForNpc, questProgress, questStatus, rewardText, type QuestDefinition } from './data/quests';
 import { ITEMS } from './data/items';
+import { TALKS } from './data/talks';
+import { missing as untranslated, t } from './i18n';
+import { objective } from './systems/fieldGuide';
 import { FROSTVEIL_ARRIVAL, TIDEWATER_DOCK } from './world/frostveil';
 
 import { BOAT_HOME, BOAT_OUT, ISLES_ARRIVAL, TIDEWATER_LANDING } from './data/isles';
@@ -78,6 +81,7 @@ import { CUP_FINAL_ID, CUP_NAME, CUP_ROUND_IDS, CUP_ROUND_TITLES, CUP_STEWARD_ID
 import type {
   BattleContext,
   CameraMode,
+  ElementType,
   ItemId,
   NpcDefinition,
   SignDefinition,
@@ -89,10 +93,22 @@ import { createUiController } from './ui';
 import { isTouchDevice } from './input/touch';
 import { createOverworld } from './world';
 import './styles/touch.css'; // last, so its phone rules win over the HUD stylesheets
+import './styles/language.css'; // the Hebrew layout turns the panels round after everything else
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => window.setTimeout(resolve, ms));
 }
+
+/** How people greet the partner at the player's side, by its element. */
+const MEETS_PARTNER: Record<ElementType, readonly [string, string]> = {
+  fire: ['Oh, how warm it is! Better than a campfire, and with much nicer eyes.', 'Careful, my sleeve! ...No, it is fine. It only wanted to say hello.'],
+  water: ['Ha! It splashed me! I think that means it likes me.', 'It smells like rain. I love that smell.'],
+  grass: ['There is a tiny flower behind its ear. Did you know that?', 'It leaned on my leg! That is how plants say hello.'],
+  electric: ['Ouch! ...A little spark. Now my hair is standing up, right?', 'It hums! Do you hear it? Like a kettle that is happy.'],
+  rock: ['It is heavier than it looks. No, no, it can stay on my foot. I do not mind.', 'So calm. With a friend like that, nothing can knock you over.'],
+  wind: ['There goes my hat! It is laughing. It did that on purpose!', 'It never stands still for a moment, does it? Just like you.'],
+  normal: ['What a good friend. You can see that it trusts you.', 'Look at that face! I want one too.'],
+};
 
 /** AgX sits darker than ACES at the same exposure. */
 const REALISTIC_EXPOSURE = 1.12;
@@ -332,6 +348,12 @@ async function initGame(): Promise<void> {
       ui.showToast(muted ? 'Audio Muted' : 'Audio On');
     },
 
+    onLanguageChanged(): void {
+      ui.dispose();
+      ui = createUiController(uiRoot, uiCallbacks, audio, modelsAndVfx);
+      syncAll();
+    },
+
     onOpenParty(): void {
       if (sequenceBusy || gameStore.getState().mode !== 'overworld') return;
       overworld.setInputEnabled(false);
@@ -445,12 +467,13 @@ async function initGame(): Promise<void> {
     REALISTIC
   );
   if (phone) postFx.resize(window.innerWidth, window.innerHeight, renderer.getPixelRatio());
-  const ui = createUiController(uiRoot, uiCallbacks, audio, modelsAndVfx);
+  let ui = createUiController(uiRoot, uiCallbacks, audio, modelsAndVfx);
 
   if (import.meta.env.DEV) {
     (window as unknown as Record<string, unknown>).__pv = {
       weatherSound, worldSound, creatureSound, orchestra,
-      renderer, overworld, battle, gameStore, audio, ui, postFx, grass,
+      renderer, overworld, battle, gameStore, audio, postFx, grass,
+      get ui() { return ui; }, untranslated,
       fightWild: (id: string, level: number) => runBattleSequence(createWildBattleContext(id, level)),
       setHour: (hour: number) => overworld.atmosphere.setHour(hour),
       setWet: (v: number) => { wetUniform.value = v; },
@@ -513,16 +536,84 @@ async function initGame(): Promise<void> {
     }
   }
 
-  async function runDialogue(speaker: string | null, lines: string[]): Promise<void> {
+  async function runDialogue(speaker: string | null, lines: string[], answers?: string[]): Promise<number> {
     sequenceBusy = true;
     overworld.setInputEnabled(false);
     gameStore.setMode('dialogue');
     try {
-      await ui.showDialogue(speaker, lines);
+      return await ui.showDialogue(speaker, lines, answers);
     } finally {
       sequenceBusy = false;
       gameStore.setMode('overworld');
       overworld.setInputEnabled(true);
+    }
+  }
+
+  type Say = (speaker: string | null, lines: string[], answers?: string[]) => Promise<number>;
+
+  /**
+   * The person proposes something (a battle, a journey) and the player may ask a few things first.
+   * Resolves true once the player agrees. Without `no` there is no way out: they walked up to the player.
+   */
+  async function propose(npc: NpcDefinition, lines: string[], say: Say, yes: string, no?: { answer: string; reply: string }): Promise<boolean> {
+    const topics = [...(TALKS[npc.id] ?? [])];
+    for (;;) {
+      if (!topics.length && !no) {
+        await say(npc.name, lines);
+        return true;
+      }
+      const picked = await say(npc.name, lines, [yes, ...topics.map((topic) => topic.ask), ...(no ? [no.answer] : [])]);
+      if (picked <= 0) return true;
+      if (picked > topics.length) {
+        await say(npc.name, [no!.reply]);
+        return false;
+      }
+      lines = [topics.splice(picked - 1, 1)[0].answer];
+    }
+  }
+
+  const NOT_YET = { answer: 'Not yet.', reply: 'Take your time. I will be right here.' };
+  const LATER = { answer: 'Not now.', reply: 'No hurry. You know where to find me.' };
+
+  /** Small talk: the player asks about this and that, or introduces the partner who walks along. */
+  async function chat(npc: NpcDefinition, lines: string[]): Promise<void> {
+    const topics = [...(TALKS[npc.id] ?? [])];
+    if (!topics.length) {
+      await runDialogue(npc.name, lines);
+      return;
+    }
+    let greeted = false;
+    let advised = npc.role !== 'professor';
+    for (;;) {
+      const st = gameStore.getState();
+      const partner = st.party[gameStore.getFirstHealthyPartyIndex()];
+      const answers = topics.map((topic) => ({ text: topic.ask, topic }) as { text: string; topic?: (typeof topics)[number]; kind?: 'tip' | 'hello' });
+      if (!advised) answers.push({ text: 'What should I do now?', kind: 'tip' });
+      if (partner && !greeted) answers.push({ text: `Say hello to ${getSpecies(partner.speciesId).name}!`, kind: 'hello' });
+      if (!answers.length) {
+        await runDialogue(npc.name, lines);
+        return;
+      }
+      const picked = await runDialogue(npc.name, lines, [...answers.map((a) => a.text), 'Goodbye!']);
+      const chosen = answers[picked];
+      if (!chosen) {
+        if (picked >= 0) await runDialogue(npc.name, ['See you around!']);
+        return;
+      }
+      if (chosen.topic) {
+        topics.splice(topics.indexOf(chosen.topic), 1);
+        lines = [chosen.topic.answer];
+      } else if (chosen.kind === 'tip') {
+        advised = true;
+        const goal = objective(st);
+        lines = [`Let me look at my notes... ${goal.label}. That is at: ${goal.place}.`];
+      } else {
+        greeted = true;
+        const type = getSpecies(partner!.speciesId).type;
+        lines = [MEETS_PARTNER[type][Math.floor(Math.random() * 2)]];
+        overworld.field.npcEmote?.(npc.id, 'cheer');
+        cries.on?.cry(partner!.speciesId, 'cheer', overworld.field.player, 0.1);
+      }
     }
   }
 
@@ -591,7 +682,7 @@ async function initGame(): Promise<void> {
         await runDialogue(npc.name, npc.dialogueBefore);
         openStarterSelection('emberkit');
       } else {
-        await runDialogue(npc.name, npc.dialogueAfter ?? npc.dialogueBefore);
+        await chat(npc, npc.dialogueAfter ?? npc.dialogueBefore);
       }
       return;
     }
@@ -600,12 +691,11 @@ async function initGame(): Promise<void> {
       if (!st.starterChosen) {
         await runDialogue(npc.name, npc.dialogueBefore);
       } else if (!st.rivalDefeated && st.starterSpeciesId) {
-        await runDialogue(npc.name, [
-          "Ready for our first battle? Show me what your new partner can do!",
-        ]);
+        const agreed = await propose(npc, ['Ready for our first battle? Show me what your new partner can do!'], runDialogue, "Let's battle!", NOT_YET);
+        if (!agreed) return;
         await runBattleSequence(createRivalBattleContext(st.starterSpeciesId));
       } else {
-        await runDialogue(npc.name, npc.dialogueAfter ?? npc.dialogueBefore);
+        await chat(npc, npc.dialogueAfter ?? npc.dialogueBefore);
       }
       return;
     }
@@ -668,10 +758,10 @@ async function initGame(): Promise<void> {
       }
       if (st.defeatedTrainers.includes(npc.id)) {
         const afterLines = isRematchJourney(st) && isRematchTrainer(npc) ? rematchAfter(npc) : npc.dialogueAfter;
-        await runDialogue(npc.name, afterLines ?? ['Great battle earlier!']);
+        await chat(npc, afterLines ?? ['Great battle earlier!']);
         return;
       }
-      await runDialogue(npc.name, trainerOpening(npc));
+      if (!(await propose(npc, trainerOpening(npc), runDialogue, "Let's battle!", NOT_YET))) return;
       await runBattleSequence(createTrainerBattleContext(npc));
       return;
     }
@@ -682,7 +772,7 @@ async function initGame(): Promise<void> {
       return;
     }
 
-    await runDialogue(npc.name, npc.dialogueBefore);
+    await chat(npc, npc.dialogueBefore);
   }
 
   /** Side quests: a person offers one, checks on it, or pays the reward. */
@@ -697,7 +787,7 @@ async function initGame(): Promise<void> {
       ui.showToast(`Quest added: ${quest.title}  [J] Quests`);
     } else if (status === 'active') {
       const p = questProgress(quest, st);
-      await runDialogue(npc.name, [quest.reminder, `(${quest.title}: ${p.have} / ${p.need})`]);
+      await chat(npc, [`(${quest.title}: ${p.have} / ${p.need})`, quest.reminder]);
     } else if (status === 'ready') {
       await runDialogue(npc.name, [...quest.done, `Quest complete: ${quest.title}! You received ${reward}.`]);
       gameStore.completeQuest(quest.id, quest.reward);
@@ -728,7 +818,7 @@ async function initGame(): Promise<void> {
       lines.push(`You are ${round} ${round === 1 ? 'round' : 'rounds'} into the ${CUP_NAME}. The crowd is on its feet!`);
     }
     if (next) lines.push(`${CUP_ROUND_TITLES[round]}: ${next.name} is waiting for you in the ring.`);
-    await runDialogue(npc.name, lines);
+    await chat(npc, lines);
   }
 
   /** After the cup final: trophy, prize and a fresh season. */
@@ -815,12 +905,10 @@ async function initGame(): Promise<void> {
     // built while they talk, and then its surfaces are made ready for the graphics card
     const scenery = toIsle ? overworld.prepareIsle() : null;
     const surfaces = scenery?.then((isle) => prepareAhead(renderer, overworld.scene, overworld.camera, isle, 60000)) ?? null;
-    await runDialogue(
-      npc.name,
-      toIsle
-        ? [...npc.dialogueBefore, 'Champions sail free. Hold on tight, the crossing is rough!']
-        : ['Back to Tidewater it is. Hold on!']
-    );
+    const lines = toIsle
+      ? [...npc.dialogueBefore, 'Champions sail free. Hold on tight, the crossing is rough!']
+      : [...npc.dialogueBefore, 'Back to Tidewater it is. Hold on!'];
+    if (!(await propose(npc, lines, runDialogue, "Let's go!", LATER))) return;
     await sailTo(toIsle ? FROSTVEIL_ARRIVAL : TIDEWATER_DOCK, scenery, surfaces);
   }
 
@@ -834,7 +922,7 @@ async function initGame(): Promise<void> {
     }
     const scenery = out ? overworld.prepareDesert() : null;
     const surfaces = scenery?.then((desert) => prepareAhead(renderer, overworld.scene, overworld.camera, desert, 60000)) ?? null;
-    await runDialogue(npc.name, out ? [...npc.dialogueBefore, 'You carry the Ember Crest, so the heat will not bother you. Climb up, we leave at once!'] : [...npc.dialogueBefore, 'Hold on to your hat!']);
+    if (!(await propose(npc, out ? [...npc.dialogueBefore, 'You carry the Ember Crest, so the heat will not bother you. Climb up, we leave at once!'] : [...npc.dialogueBefore, 'Hold on to your hat!'], runDialogue, "Let's go!", LATER))) return;
     await sailTo(out ? DESERT_ARRIVAL : CROSSROADS_STOP, scenery, surfaces, out ? '~ rolling east with the caravan ~' : '~ rolling home with the caravan ~');
   }
 
@@ -848,7 +936,7 @@ async function initGame(): Promise<void> {
     }
     const scenery = out ? overworld.prepareIsles() : null;
     const surfaces = scenery?.then((isles) => prepareAhead(renderer, overworld.scene, overworld.camera, isles, 60000)) ?? null;
-    await runDialogue(npc.name, out ? [...npc.dialogueBefore, 'The Sun Crest! Then you will not mind a bit of sun on the way. Jump in, and keep your hands out of the water. Things nibble.'] : [...npc.dialogueBefore, 'Hold on, she jumps a little over the reef!']);
+    if (!(await propose(npc, out ? [...npc.dialogueBefore, 'The Sun Crest! Then you will not mind a bit of sun on the way. Jump in, and keep your hands out of the water. Things nibble.'] : [...npc.dialogueBefore, 'Hold on, she jumps a little over the reef!'], runDialogue, "Let's go!", LATER))) return;
     await sailTo(out ? ISLES_ARRIVAL : TIDEWATER_LANDING, scenery, surfaces, out ? '~ sailing west to the Coral Isles ~' : '~ sailing home to Tidewater ~');
   }
 
@@ -862,7 +950,7 @@ async function initGame(): Promise<void> {
     }
     const scenery = out ? overworld.prepareJungle() : null;
     const surfaces = scenery?.then((jungle) => prepareAhead(renderer, overworld.scene, overworld.camera, jungle, 60000)) ?? null;
-    await runDialogue(npc.name, out ? [...npc.dialogueBefore, 'The Pearl Crest! Good. Then stay close behind me, mind your head, and if something hums, hum back.'] : [...npc.dialogueBefore, 'Mind the third root. It moves.']);
+    if (!(await propose(npc, out ? [...npc.dialogueBefore, 'The Pearl Crest! Good. Then stay close behind me, mind your head, and if something hums, hum back.'] : [...npc.dialogueBefore, 'Mind the third root. It moves.'], runDialogue, "Let's go!", LATER))) return;
     await sailTo(out ? JUNGLE_ARRIVAL : FOREST_LANDING, scenery, surfaces, out ? '~ following Wren along the old root path ~' : '~ walking home along the old root path ~');
   }
 
@@ -888,7 +976,7 @@ async function initGame(): Promise<void> {
     const veil = document.createElement('div');
     veil.style.cssText =
       'position:fixed;inset:0;background:#0b1622;opacity:0;transition:opacity .7s ease;z-index:60;pointer-events:none;display:flex;align-items:center;justify-content:center;color:#dfefff;font:600 20px system-ui,sans-serif;letter-spacing:.08em';
-    veil.textContent = line;
+    veil.textContent = t(line);
     document.body.appendChild(veil);
     try {
       await sleep(30);
@@ -951,7 +1039,8 @@ async function initGame(): Promise<void> {
     await sleep(650);
     await overworld.walkNpcTowardPlayer(npc.id);
     overworld.showNpcAlert(npc.id, false);
-    await ui.showDialogue(npc.name, trainerOpening(npc));
+    // they walked up to the player: there is time for a question, but no way round the battle
+    await propose(npc, trainerOpening(npc), (...said) => ui.showDialogue(...said), "Let's battle!");
 
     sequenceBusy = false;
     await runBattleSequence(createTrainerBattleContext(npc));

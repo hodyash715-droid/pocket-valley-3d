@@ -1,5 +1,6 @@
 import { getEvolutionFamily } from '../data/creatures';
 import { TYPE_COLORS, TYPE_LABELS } from '../data/typesChart';
+import { t } from '../i18n';
 import { creaturePortrait } from '../assets/portraits';
 import type {
   AudioEngineAPI,
@@ -16,7 +17,7 @@ export function el<K extends keyof HTMLElementTagNameMap>(
 ): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);
   if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
+  if (text !== undefined) node.textContent = t(text); // everything the panels say is translated here
   return node;
 }
 
@@ -82,7 +83,7 @@ export function createSpeciesMedallion(
   if (portrait) {
     const img = document.createElement('img');
     img.src = portrait;
-    img.alt = silhouette ? 'Unknown creature' : species.name;
+    img.alt = t(silhouette ? 'Unknown creature' : species.name);
     img.draggable = false;
     node.appendChild(img);
   } else {
@@ -350,7 +351,7 @@ export function createFamilyRow(
   const row = el('div', 'family-row');
   if (family.length === 1) {
     row.classList.add('is-single');
-    row.textContent = 'This creature does not evolve.';
+    row.textContent = t('This creature does not evolve.');
     return row;
   }
   family.forEach((sp, i) => {

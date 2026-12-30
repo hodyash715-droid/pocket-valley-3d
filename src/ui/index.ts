@@ -1,5 +1,7 @@
 import { IS_APP_BUILD, createAppBar } from '../app/install';
 import { REALISTIC, getQualityLevel, getQualitySettings, isQualityManual, lowerQualityLevel, onQualityChange, setQualityAuto, setQualityLevel } from '../rendering/quality';
+import { getLang, setLang, t, type Lang } from '../i18n';
+import { canSpeak, hush, onVoicesChanged, setVoicesOn, speak, voicesOn } from '../audio/speech';
 import { speakerPortrait } from '../assets/portraits';
 import { CREATURE_LIST } from '../data/creatures';
 import { getZoneById } from '../data/worldLayout';
@@ -37,6 +39,7 @@ function formatInteractHint(hint: InteractableHint): string {
   const label = hint.label.trim();
   if (!label) return action;
   if (!action) return label;
+  if (getLang() !== 'en') return t(`${label} — ${action}`);
   if (action.toLowerCase().includes(label.toLowerCase())) {
     return action;
   }
@@ -46,6 +49,9 @@ function formatInteractHint(hint: InteractableHint): string {
   }
   return `${label} — ${action}`;
 }
+
+/** The controls legend is written in HTML; the separators between its lines have nothing to translate. */
+const legendLine = (html: string): string => (html.includes('ctrl-sep') ? html : t(html));
 
 export function createUiController(
   root: HTMLElement,
@@ -60,6 +66,15 @@ export function createUiController(
   let lastPlayerCoords: { x: number; z: number; facing: number } | null = null;
   let currentHint: InteractableHint | null = null;
 
+  const changeLanguage = (next: Lang) => {
+    if (next === getLang()) return;
+    audio.unlock();
+    audio.playSfx('ui-select');
+    hush();
+    setLang(next);
+    callbacks.onLanguageChanged();
+  };
+
   /* ========================================================================
      1. TITLE SCREEN OVERLAY
      ======================================================================== */
@@ -71,7 +86,7 @@ export function createUiController(
 
   const logoHeading = el('h1', 'title-logo');
   logoHeading.append(
-    document.createTextNode('POCKET VALLEY '),
+    document.createTextNode(t('POCKET VALLEY ')),
     el('span', 'logo-3d', '3D')
   );
 
@@ -94,16 +109,28 @@ export function createUiController(
   const newGameBtn = el('button', 'gb-btn gb-btn-red', 'NEW ADVENTURE');
   newGameBtn.type = 'button';
   newGameBtn.addEventListener('click', () => {
-    if (gameStore.hasSaveData() && !window.confirm('Start over? This replaces your saved adventure, party and badges.')) return;
+    if (gameStore.hasSaveData() && !window.confirm(t('Start over? This replaces your saved adventure, party and badges.'))) return;
     audio.unlock();
     audio.playSfx('ui-confirm');
     callbacks.onNewGame();
   });
 
   const practice = el('button', 'gb-btn gb-btn-blue', 'PRACTICE · 6 PARTNERS');
-  practice.title = 'Try a live battle. Your saved adventure stays untouched.';
+  practice.title = t('Try a live battle. Your saved adventure stays untouched.');
   practice.onclick = () => callbacks.onPractice();
-  titleActions.append(continueBtn, newGameBtn, practice);
+  // English or Hebrew, each written in its own language so a child finds it either way
+  const langSwitch = el('div', 'lang-switch');
+  for (const [code, own] of [['he', 'עברית'], ['en', 'English']] as Array<[Lang, string]>) {
+    const b = el('button', 'gb-btn lang-btn');
+    b.type = 'button';
+    b.textContent = own;
+    b.lang = code;
+    b.classList.toggle('active', getLang() === code);
+    b.setAttribute('aria-pressed', String(getLang() === code));
+    b.addEventListener('click', () => changeLanguage(code));
+    langSwitch.append(b);
+  }
+  titleActions.append(continueBtn, newGameBtn, practice, langSwitch);
 
   const controlsLegend = el('div', 'gb-panel-tight title-controls-legend');
   controlsLegend.innerHTML = [
@@ -114,7 +141,7 @@ export function createUiController(
     '<span><strong>Battle</strong>: WASD steer your partner • Space dodge • 1–4 attack • 5 signature move • Tab switch • F send all • B Bond Seed</span>',
     '<span class="ctrl-sep">•</span>',
     '<span><strong>P</strong> Party • <strong>X</strong> Field Guide • <strong>J</strong> Quests • <strong>C</strong> Camera</span>',
-  ].join('');
+  ].map(legendLine).join('');
 
   titleOverlay.append(crest, titleActions, controlsLegend);
   if (IS_APP_BUILD) titleOverlay.append(createAppBar());
@@ -163,7 +190,7 @@ export function createUiController(
 
   const partyQuickBtn = el('button', 'gb-btn hud-quick-btn');
   partyQuickBtn.type = 'button';
-  partyQuickBtn.innerHTML = '<span>Party</span><span class="btn-key">[P]</span>';
+  partyQuickBtn.append(el('span', '', 'Party'), el('span', 'btn-key', '[P]'));
   partyQuickBtn.addEventListener('click', () => {
     audio.unlock();
     audio.playSfx('ui-select');
@@ -172,7 +199,7 @@ export function createUiController(
 
   const dexQuickBtn = el('button', 'gb-btn hud-quick-btn');
   dexQuickBtn.type = 'button';
-  dexQuickBtn.innerHTML = '<span>Guide</span><span class="btn-key">[X]</span>';
+  dexQuickBtn.append(el('span', '', 'Guide'), el('span', 'btn-key', '[X]'));
   dexQuickBtn.addEventListener('click', () => {
     audio.unlock();
     audio.playSfx('ui-select');
@@ -181,7 +208,7 @@ export function createUiController(
 
   const questQuickBtn = el('button', 'gb-btn hud-quick-btn');
   questQuickBtn.type = 'button';
-  questQuickBtn.innerHTML = '<span>Quests</span><span class="btn-key">[J]</span>';
+  questQuickBtn.append(el('span', '', 'Quests'), el('span', 'btn-key', '[J]'));
   questQuickBtn.addEventListener('click', () => {
     audio.unlock();
     audio.playSfx('ui-select');
@@ -190,7 +217,7 @@ export function createUiController(
 
   const gbQuickBtn = el('button', 'gb-btn hud-quick-btn');
   gbQuickBtn.type = 'button';
-  gbQuickBtn.innerHTML = '<span>Retro</span><span class="btn-key">[G]</span>';
+  gbQuickBtn.append(el('span', '', 'Retro'), el('span', 'btn-key', '[G]'));
   gbQuickBtn.addEventListener('click', () => {
     audio.unlock();
     audio.playSfx('ui-select');
@@ -203,7 +230,7 @@ export function createUiController(
   muteQuickBtn.append(muteQuickLabel, el('span', 'btn-key', '[M]'));
   const refreshMuteButton = () => {
     const muted = audio.isMuted();
-    muteQuickLabel.textContent = muted ? 'Muted' : 'Sound';
+    muteQuickLabel.textContent = t(muted ? 'Muted' : 'Sound');
     muteQuickBtn.classList.toggle('is-muted', muted);
   };
   muteQuickBtn.addEventListener('click', () => {
@@ -212,17 +239,42 @@ export function createUiController(
     refreshMuteButton();
   });
 
-  quickBar.append(partyQuickBtn, dexQuickBtn, questQuickBtn, gbQuickBtn, muteQuickBtn);
+  // The other language, one tap away
+  const langQuickBtn = el('button', 'gb-btn hud-quick-btn');
+  langQuickBtn.type = 'button';
+  langQuickBtn.textContent = getLang() === 'he' ? 'English' : 'עברית';
+  langQuickBtn.addEventListener('click', () => {
+    if (currentState.mode === 'overworld' && !dialogueActive) changeLanguage(getLang() === 'he' ? 'en' : 'he');
+  });
+
+  // People say their lines out loud where the device has a voice for the language
+  const voiceQuickBtn = el('button', 'gb-btn hud-quick-btn');
+  voiceQuickBtn.type = 'button';
+  const refreshVoiceButton = () => {
+    voiceQuickBtn.classList.toggle('hidden', !canSpeak());
+    voiceQuickBtn.textContent = t(voicesOn() ? 'Voices' : 'Voices off');
+    voiceQuickBtn.classList.toggle('is-muted', !voicesOn());
+  };
+  voiceQuickBtn.addEventListener('click', () => {
+    audio.playSfx('ui-select');
+    setVoicesOn(!voicesOn());
+    refreshVoiceButton();
+    controller.showToast(voicesOn() ? 'Voices: ON' : 'Voices: OFF');
+  });
+  refreshVoiceButton();
+  const forgetVoices = onVoicesChanged(refreshVoiceButton);
+
+  quickBar.append(partyQuickBtn, dexQuickBtn, questQuickBtn, gbQuickBtn, muteQuickBtn, voiceQuickBtn, langQuickBtn);
 
   // Computers: picture quality switch (Ultra / High). Phones keep their own light picture.
   if (REALISTIC) {
     const gfxBtn = el('button', 'gb-btn hud-quick-btn');
     gfxBtn.type = 'button';
-    gfxBtn.title = 'Picture quality: Auto starts at High and lowers itself if the game stutters. Ultra, High, Medium and Low fix the level. F8 shows the frame rate.';
+    gfxBtn.title = t('Picture quality: Auto starts at High and lowers itself if the game stutters. Ultra, High, Medium and Low fix the level. F8 shows the frame rate.');
     const gfxLabel = el('span', '', '');
     gfxBtn.append(gfxLabel);
     const refreshGfx = () => {
-      gfxLabel.textContent = `Graphics: ${isQualityManual() ? getQualitySettings().label : `Auto (${getQualitySettings().label})`}`;
+      gfxLabel.textContent = t(`Graphics: ${isQualityManual() ? getQualitySettings().label : `Auto (${getQualitySettings().label})`}`);
     };
     refreshGfx();
     gfxBtn.addEventListener('click', () => {
@@ -245,7 +297,7 @@ export function createUiController(
   const camSwitcher = el('div', 'gb-panel-tight cam-switcher');
   const camCycleBadge = el('button', 'cam-switcher-badge', 'CAM [C]');
   camCycleBadge.type = 'button';
-  camCycleBadge.title = 'Cycle Camera Mode [C]';
+  camCycleBadge.title = t('Cycle Camera Mode [C]');
   camCycleBadge.addEventListener('click', () => {
     audio.unlock();
     audio.playSfx('ui-select');
@@ -330,7 +382,44 @@ export function createUiController(
   dialoguePortraitImg.alt = '';
   dialoguePortraitImg.draggable = false;
   dialoguePortraitEl.appendChild(dialoguePortraitImg);
-  dialogueWrap.append(dialoguePortraitEl, dialogueSpeakerEl, dialogueBoxEl);
+  // What the player can answer, over the box
+  const choicesEl = el('div', 'dialogue-choices hidden');
+  dialogueWrap.append(dialoguePortraitEl, dialogueSpeakerEl, choicesEl, dialogueBoxEl);
+
+  /** Set while the player is picking an answer. */
+  let choosing: { count: number; at: number; since: number; pick: (index: number) => void } | null = null;
+  const markChoice = (index: number) => {
+    if (!choosing) return;
+    choosing.at = (index + choosing.count) % choosing.count;
+    [...choicesEl.children].forEach((n, i) => n.classList.toggle('active', i === choosing!.at));
+  };
+  const askPlayer = (answers: string[]): Promise<number> =>
+    new Promise((resolve) => {
+      const pick = (index: number) => {
+        if (!choosing) return;
+        choosing = null;
+        choicesEl.classList.add('hidden');
+        choicesEl.replaceChildren();
+        if (index >= 0) audio.playSfx('ui-confirm');
+        resolve(index);
+      };
+      choicesEl.replaceChildren(
+        ...answers.map((answer, i) => {
+          const b = el('button', 'gb-btn dialogue-choice');
+          b.type = 'button';
+          b.append(el('kbd', '', String(i + 1)), el('span', '', answer));
+          b.addEventListener('click', () => pick(i));
+          b.addEventListener('pointerenter', () => markChoice(i));
+          return b;
+        })
+      );
+      choicesEl.classList.remove('hidden');
+      choosing = { count: answers.length, at: 0, since: performance.now(), pick };
+      markChoice(0);
+      dialogueHintEl.textContent = t('Choose an answer');
+      dialogueCaretEl.classList.remove('ready');
+      refreshTouch();
+    });
 
   let activeDialogueSession: TypewriterSession | null = null;
   let dialogueActive = false;
@@ -348,7 +437,7 @@ export function createUiController(
     const mode = currentState.mode;
     const modalOpen = modals.getActiveModal() !== null;
     touch.setMode(
-      mode === 'battle' ? 'battle' : dialogueActive ? 'talk' : mode === 'overworld' && !modalOpen ? 'world' : 'hidden'
+      mode === 'battle' ? 'battle' : choosing ? 'hidden' : dialogueActive ? 'talk' : mode === 'overworld' && !modalOpen ? 'world' : 'hidden'
     );
     const seedHint = currentHint?.actionText.includes('[F]') ?? false;
     touch.setAction(dialogueActive ? 'Next' : currentHint && !seedHint ? currentHint.actionText.split(' ')[0] : null);
@@ -361,18 +450,18 @@ export function createUiController(
     touch = createTouchControls();
     root.append(touch.element);
     interactKeyEl.textContent = 'A';
-    camCycleBadge.textContent = 'Camera';
+    camCycleBadge.textContent = t('Camera');
     interactHintEl.addEventListener('click', () => {
       if (currentHint?.actionText.includes('[F]')) return;
       pressKey('Space');
       releaseKey('Space');
     });
-    dialogueHintEl.textContent = 'Tap to continue';
+    dialogueHintEl.textContent = t('Tap to continue');
     controlsLegend.innerHTML = [
       '<span><strong>Explore</strong>: left thumb moves (push far to run) • drag the view to look around • <strong>A</strong> talks and jumps • hold <strong>Seed</strong> to aim, let go to throw</span>',
       '<span class="ctrl-sep">•</span>',
       '<span><strong>Battle</strong>: left thumb steers your partner • tap an attack • <strong>Dodge</strong> rolls clear • tap a team face to switch</span>',
-    ].join('');
+    ].map(legendLine).join('');
     refreshTouch();
   };
   const updateInteractHintVisibility = () => {
@@ -384,7 +473,7 @@ export function createUiController(
     if (!currentHint || blocked) {
       interactHintEl.classList.remove('visible');
     } else {
-      interactTextEl.textContent = formatInteractHint(currentHint).replace('Hold/Tap [F] Throw', touch ? 'Hold Seed to throw a' : 'Hold/Tap [F] Throw');
+      interactTextEl.textContent = formatInteractHint(touch ? { ...currentHint, actionText: currentHint.actionText.replace('Hold/Tap [F] Throw', 'Hold Seed to throw a') } : currentHint);
       interactHintEl.classList.add('visible');
     }
     refreshTouch();
@@ -417,6 +506,25 @@ export function createUiController(
      5. GLOBAL KEYBOARD DISPATCHER (Capture Phase for Active UI Surfaces)
      ======================================================================== */
   const onKeyDown = (e: KeyboardEvent) => {
+    // 0. The player is picking an answer
+    if (choosing) {
+      const digit = /^(?:Digit|Numpad)([1-9])$/.exec(e.code);
+      const step = { ArrowUp: -1, KeyW: -1, ArrowDown: 1, KeyS: 1, Tab: 1 }[e.code];
+      const confirm = e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyE';
+      if (!digit && !step && !confirm) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (digit) {
+        if (Number(digit[1]) <= choosing.count) choosing.pick(Number(digit[1]) - 1);
+      } else if (step) {
+        markChoice(choosing.at + step);
+        audio.playSfx('ui-select');
+      } else if (!e.repeat && performance.now() - choosing.since > 250) {
+        choosing.pick(choosing.at); // not at once: the tap that hurried the last line along is no answer
+      }
+      return;
+    }
+
     // 1. Active dialogue or standalone typewriter message
     if (dialogueActive && activeDialogueSession) {
       if (e.code === 'Space' || e.code === 'Enter') {
@@ -461,7 +569,7 @@ export function createUiController(
 
       // Update status chips
       const zoneInfo = getZoneById(state.currentZone);
-      zonePillEl.textContent = zoneInfo.name.toUpperCase();
+      zonePillEl.textContent = t(zoneInfo.name.toUpperCase());
       coinsValEl.textContent = `${state.coins} G`;
 
       const hasBadge = state.badges.length > 0;
@@ -516,8 +624,8 @@ export function createUiController(
         window.clearTimeout(zoneBannerTimer);
         zoneBannerTimer = null;
       }
-      zoneBannerTitle.textContent = title.toUpperCase();
-      zoneBannerSub.textContent = subtitle;
+      zoneBannerTitle.textContent = t(title.toUpperCase());
+      zoneBannerSub.textContent = t(subtitle);
       zoneBannerSub.classList.toggle('hidden', subtitle.trim().length === 0);
 
       zoneBanner.classList.remove('visible');
@@ -540,8 +648,8 @@ export function createUiController(
       minimap.render(playerX, playerZ, playerFacing, currentState);
     },
 
-    async showDialogue(speaker: string | null, lines: string[]): Promise<void> {
-      if (lines.length === 0) return;
+    async showDialogue(speaker: string | null, lines: string[], answers?: string[]): Promise<number> {
+      if (lines.length === 0) return -1;
 
       if (activeDialogueSession) {
         activeDialogueSession.cancel();
@@ -556,22 +664,25 @@ export function createUiController(
       dialoguePortraitEl.classList.toggle('hidden', !face);
       dialogueWrap.classList.toggle('has-portrait', !!face);
       if (speaker && speaker.trim().length > 0) {
-        dialogueSpeakerEl.textContent = speaker;
+        dialogueSpeakerEl.textContent = t(speaker);
         dialogueSpeakerEl.classList.remove('hidden');
       } else {
         dialogueSpeakerEl.classList.add('hidden');
       }
-      dialogueHintEl.textContent = touch ? 'Tap to continue' : 'Space / Enter / Click to continue';
+      dialogueHintEl.textContent = t(touch ? 'Tap to continue' : 'Space / Enter / Click to continue');
       dialogueWrap.classList.remove('hidden');
 
       try {
-        for (const line of lines) {
+        for (const [i, line] of lines.entries()) {
+          speak(speaker, line);
           const session = runTypewriter({
             targetEl: dialogueTextEl,
             caretEl: dialogueCaretEl,
-            text: line,
+            text: t(line),
             audio,
             charsPerSec: 45,
+            // the answers come up as soon as the last line is written
+            autoAdvanceMs: answers?.length && i === lines.length - 1 ? 1 : undefined,
           });
           activeDialogueSession = session;
           await session.promise;
@@ -579,7 +690,9 @@ export function createUiController(
             activeDialogueSession = null;
           }
         }
+        return answers?.length ? await askPlayer(answers) : -1;
       } finally {
+        hush();
         activeDialogueSession = null;
         dialogueActive = false;
         dialogueWrap.classList.add('hidden');
@@ -628,8 +741,8 @@ export function createUiController(
       if (shown === skyShown) return;
       if (!skyShown.startsWith(icon)) {
         skyIcon.innerHTML = svgSky(icon, 15);
-        skyChip.title = label;
-        skyChip.setAttribute('aria-label', label);
+        skyChip.title = t(label);
+        skyChip.setAttribute('aria-label', t(label));
       }
       skyShown = shown;
       skyValEl.textContent = text;
@@ -673,7 +786,9 @@ export function createUiController(
         activeDialogueSession = null;
       }
       dialogueActive = false;
-
+      choosing?.pick(-1);
+      forgetVoices();
+      hush();
 
       touch?.dispose();
       modals.dispose();

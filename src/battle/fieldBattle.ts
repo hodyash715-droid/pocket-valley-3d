@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { getEvolutionFamily, getSpecies } from '../data/creatures';
 import { getMove } from '../data/moves';
+import { battleLine, type BattleMoment } from '../data/talks';
 import { ITEMS } from '../data/items';
 import { disposeObject3D } from '../models/materials';
 import { gameStore } from '../state/gameStore';
@@ -261,6 +262,24 @@ export function createFieldBattle(
   const say = (text: string, seconds = 1.6) => {
     notice = text;
     noticeUntil = clock + seconds;
+  };
+  // --- The trainer on the other side talks during the battle, now and then
+  let barkAt = 0;
+  let quietUntil = 0;
+  let barkMoment: BattleMoment | null = null;
+  const bark = (moment: BattleMoment, wait = 0) => {
+    if (ctx.kind === 'wild' || !ctx.trainerName || ctx.trainerName === 'Practice') return;
+    const matters = moment === 'start' || moment === 'last';
+    if (!matters && (barkMoment || clock < quietUntil)) return;
+    barkMoment = moment;
+    barkAt = clock + wait;
+  };
+  const sayBark = () => {
+    if (!barkMoment || clock < barkAt || phase === 'evolve') return;
+    const line = battleLine(ctx.trainerName ?? '', barkMoment);
+    barkMoment = null;
+    quietUntil = clock + 9;
+    if (line) hud.bark?.(ctx.trainerName ?? '', line);
   };
   const all = (): Fighter[] => (foe ? [...allies, foe] : [...allies]);
 
@@ -542,6 +561,7 @@ export function createFieldBattle(
       const first = ctx.enemyParty.every((m) => m.currentHp > 0 || m === foe!.mon) && clock < 1.5;
       introLength = first ? INTRO_TIME : 0.9;
       introUntil = clock + introLength;
+      if (first) bark('start', introLength);
       hud.title?.(
         ctx.kind === 'wild' ? 'A wild creature appears' : `${ctx.trainerName ?? 'Opponent'} sends out`,
         name(foe.mon),
@@ -554,6 +574,8 @@ export function createFieldBattle(
     if (finish) throw Error('Battle already active');
     ctx = context;
     clock = 0;
+    barkMoment = null;
+    quietUntil = 0;
     itemReady = 0;
     freeze = 0;
     paused = false;
@@ -874,6 +896,7 @@ export function createFieldBattle(
       thudAt = clock + 0.6;
     } else audio.playSfx('faint');
     say(`${name(f.mon)} fainted!`);
+    if (f !== foe) bark('proud', 0.7);
   }
 
   function afterFaint() {
@@ -901,6 +924,7 @@ export function createFieldBattle(
       foe = null;
       ctx.enemyActiveIndex = next;
       summonEnemy(ctx.enemyParty[next], null);
+      bark(ctx.enemyParty.filter((m) => m.currentHp > 0).length === 1 ? 'last' : 'down', 1.2);
       say(`${reward} · Next: ${name(ctx.enemyParty[next])}`, 2.3);
     } else {
       const down = allies.find((a) => !a.mon.currentHp);
@@ -1371,7 +1395,10 @@ export function createFieldBattle(
       damage = Math.round(damage * 1.5);
       f.counter = false;
     }
+    const half = target.mon.maxHp / 2;
+    const wasWell = target.mon.currentHp > half;
     target.mon.currentHp = Math.max(0, target.mon.currentHp - damage);
+    if (target === foe && wasWell && foe.mon.currentHp > 0 && foe.mon.currentHp <= half) bark('hurt', 0.5);
     target.model.triggerHit();
     const strong = signature || hit.effectiveness > 1 || hit.isCritical || countered;
     fx.spawnHitBurst(center(target.pos), strong);
@@ -1529,6 +1556,7 @@ export function createFieldBattle(
         f.counter = true;
         gainBurst(f, 34);
         say('Perfect dodge! Next hit is a counter!', 1.4);
+        bark('dodge', 0.6);
         hud.popup?.(f.pos.clone(), 'PERFECT!', 'perfect', world.camera);
         audio.playSfx('level-up');
       }
@@ -1816,6 +1844,7 @@ export function createFieldBattle(
     gameStore.getState().playTimeSeconds += dt;
 
     updateThrowsAndFlashes(dt);
+    sayBark();
 
     if (phase === 'fight') {
       if (sigHold) {
