@@ -2,20 +2,86 @@ import { isTouchDevice } from '../input/touch';
 
 /**
  * Picture profile. Computers get the realistic look (physical light, sharp shadows, contact
- * shadows, a dynamic sky reflection and a filmic grade). Phones and tablets keep the light,
- * painted picture they have always had, so their speed does not change.
+ * shadows, a dynamic sky reflection and a filmic grade). Phones and tablets start with a light,
+ * painted picture. A strong phone or an iPad can be switched to the realistic look by hand
+ * ("Graphics: High" on the title screen and in the menu), with levels of its own further down.
  * `localStorage['pv-look'] = 'classic'` brings the painted picture back on a computer.
  */
+const TOUCH = isTouchDevice();
+const PHONE_LOOK = 'pv-phone-look';
+/** Set while a phone shows the realistic picture: still there at the next visit means it did not survive. */
+const PHONE_TRYING = 'pv-phone-trying';
+
+/**
+ * A phone that runs out of memory closes the page without a word. The mark stands only while the page is open
+ * and in sight, so leaving the game, or the phone putting it to sleep, does not look like that.
+ */
+function keepWatch(store: Storage): void {
+  const mark = (on: boolean): void => {
+    try {
+      if (on) store.setItem(PHONE_TRYING, '1');
+      else store.removeItem(PHONE_TRYING);
+    } catch {
+      // private mode
+    }
+  };
+  mark(document.visibilityState === 'visible');
+  document.addEventListener('visibilitychange', () => mark(document.visibilityState === 'visible'));
+  window.addEventListener('pagehide', () => mark(false));
+  window.addEventListener('pageshow', (e) => e.persisted && mark(true));
+}
+
 function pickRealistic(): boolean {
-  if (isTouchDevice()) return false;
   try {
-    return globalThis.localStorage?.getItem('pv-look') !== 'classic';
-  } catch {
+    const store = globalThis.localStorage;
+    if (!TOUCH) return store?.getItem('pv-look') !== 'classic';
+    if (store?.getItem(PHONE_LOOK) !== 'high') return false;
+    if (store.getItem(PHONE_TRYING)) {
+      // the page was closed by the phone (out of memory): back to the light picture
+      store.removeItem(PHONE_TRYING);
+      store.setItem(PHONE_LOOK, 'failed');
+      return false;
+    }
+    keepWatch(store);
     return true;
+  } catch {
+    return !TOUCH;
   }
 }
 
 export const REALISTIC: boolean = typeof window !== 'undefined' && pickRealistic();
+/** A phone or tablet with its light, painted picture (the default there). */
+export const PHONE_LIGHT: boolean = typeof window !== 'undefined' && TOUCH && !REALISTIC;
+/** A phone or tablet whose player asked for the realistic picture. */
+export const PHONE_HIGH: boolean = TOUCH && REALISTIC;
+/** Phones and tablets wear the detailed creatures in battles only; computers wear them everywhere. */
+export const DETAIL_IN_BATTLE: boolean = TOUCH;
+/** Phones: set once the light picture had to give something up for speed; no detailed creatures from then on. */
+export const phoneLoad = { heavy: false };
+
+/** True once after the realistic picture had to be given up because the phone closed the page. */
+export function phoneHighFailed(): boolean {
+  try {
+    if (globalThis.localStorage?.getItem(PHONE_LOOK) !== 'failed') return false;
+    globalThis.localStorage.removeItem(PHONE_LOOK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Phones: choose the picture. The world is built for one or the other, so the page opens again; false when the phone cannot remember the choice. */
+export function choosePhoneLook(high: boolean): boolean {
+  try {
+    const store = globalThis.localStorage;
+    store.removeItem(PHONE_TRYING);
+    if (high) store.setItem(PHONE_LOOK, 'high');
+    else store.removeItem(PHONE_LOOK);
+    return (store.getItem(PHONE_LOOK) === 'high') === high;
+  } catch {
+    return false;
+  }
+}
 
 /** Computer picture presets, best first. High is the default, Medium on graphics built into the processor. */
 export type QualityLevel = 'ultra' | 'high' | 'medium' | 'low';
@@ -59,6 +125,13 @@ export const QUALITY_SETTINGS: Record<QualityLevel, QualitySettings> = {
   low: { label: 'Low', shadowMap: 1024, shadowExtent: 24, aoHalfRes: true, aoSamples: 4, aoDenoise: 2, msaa: 0, maxPixelRatio: 0.85, volSteps: 0, dofBlur: 0, waterReflect: 0, lampShadows: 0, coatLayers: 0, drops: 1800, splashes: 220, flakes: 1600, wetMirror: false },
 };
 
+if (PHONE_HIGH) {
+  // a phone draws many small pixels, so it can do with fewer samples; its memory is shared with everything else
+  Object.assign(QUALITY_SETTINGS.high, { shadowMap: 2048, shadowExtent: 28, aoSamples: 6, aoDenoise: 4, msaa: 0, maxPixelRatio: 1.5, volSteps: 8, dofBlur: 6, waterReflect: 0.4, lampShadows: 2, coatLayers: 8, drops: 3000, splashes: 400, flakes: 3000, wetMirror: false });
+  Object.assign(QUALITY_SETTINGS.medium, { shadowMap: 1024, shadowExtent: 24, aoSamples: 4, aoDenoise: 2, maxPixelRatio: 1.25, volSteps: 0, dofBlur: 0, waterReflect: 0.3, lampShadows: 0, coatLayers: 4, drops: 1800, splashes: 220, flakes: 1600 });
+  Object.assign(QUALITY_SETTINGS.low, { maxPixelRatio: 1 });
+}
+
 /** True for graphics that are part of the processor and share its memory (most laptops without a card of their own). */
 function builtInGraphics(): boolean {
   try {
@@ -74,7 +147,7 @@ function builtInGraphics(): boolean {
 }
 
 /** Where Auto begins: High, or Medium when the graphics would only stutter there before the game steps down. */
-const autoStart = (): QualityLevel => (REALISTIC && builtInGraphics() ? 'medium' : 'high');
+const autoStart = (): QualityLevel => (PHONE_HIGH || (REALISTIC && builtInGraphics()) ? 'medium' : 'high');
 
 function readLevel(): QualityLevel {
   try {

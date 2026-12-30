@@ -1,5 +1,5 @@
 import { IS_APP_BUILD, createAppBar } from '../app/install';
-import { REALISTIC, getQualityLevel, getQualitySettings, isQualityManual, lowerQualityLevel, onQualityChange, setQualityAuto, setQualityLevel } from '../rendering/quality';
+import { REALISTIC, getQualityLevel, getQualitySettings, isQualityManual, lowerQualityLevel, onQualityChange, setQualityAuto, setQualityLevel, PHONE_HIGH, PHONE_LIGHT, choosePhoneLook } from '../rendering/quality';
 import { getLang, setLang, t, type Lang } from '../i18n';
 import { canSpeak, hush, onVoicesChanged, setVoicesOn, speak, voicesOn } from '../audio/speech';
 import { speakerPortrait } from '../assets/portraits';
@@ -131,6 +131,29 @@ export function createUiController(
     langSwitch.append(b);
   }
   titleActions.append(continueBtn, newGameBtn, practice, langSwitch);
+
+  // Phones and tablets: the light picture, or for strong ones much of the look computers have
+  const phoneLookButton = (cls: string): HTMLButtonElement => {
+    const b = el('button', `gb-btn ${cls}`, PHONE_HIGH ? 'Graphics: High quality' : 'Graphics: Light');
+    b.type = 'button';
+    b.addEventListener('click', () => {
+      audio.unlock();
+      audio.playSfx('ui-select');
+      const question = PHONE_HIGH
+        ? 'Back to the light picture? It is faster and easier on the battery. The game opens again, and your adventure is kept.'
+        : 'High quality is for strong phones and iPads: water that mirrors, real shadows and detailed trees. The game opens again and downloads about 45 MB, so the first time takes a while. You can always go back.';
+      if (!window.confirm(t(question))) return;
+      if (choosePhoneLook(!PHONE_HIGH)) window.location.reload();
+      else controller.showToast('This device could not remember the choice.');
+    });
+    return b;
+  };
+  const phoneChoice = (PHONE_LIGHT || PHONE_HIGH) && (IS_APP_BUILD || import.meta.env.DEV);
+  if (phoneChoice) {
+    const row = el('div', 'lang-switch');
+    row.append(phoneLookButton('lang-btn'));
+    titleActions.append(row);
+  }
 
   const controlsLegend = el('div', 'gb-panel-tight title-controls-legend');
   controlsLegend.innerHTML = [
@@ -266,8 +289,9 @@ export function createUiController(
 
   quickBar.append(partyQuickBtn, dexQuickBtn, questQuickBtn, gbQuickBtn, muteQuickBtn, voiceQuickBtn, langQuickBtn);
 
-  // Computers: picture quality switch (Ultra / High). Phones keep their own light picture.
-  if (REALISTIC) {
+  // Computers: picture quality switch (Ultra / High). Phones choose between two pictures.
+  if (phoneChoice) quickBar.append(phoneLookButton('hud-quick-btn'));
+  else if (REALISTIC) {
     const gfxBtn = el('button', 'gb-btn hud-quick-btn');
     gfxBtn.type = 'button';
     gfxBtn.title = t('Picture quality: Auto starts at High and lowers itself if the game stutters. Ultra, High, Medium and Low fix the level. F8 shows the frame rate.');

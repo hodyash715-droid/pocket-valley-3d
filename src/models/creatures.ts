@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { findClip, getModelAsset, instantiateModel, hasHighDetail, hasModelAsset, prepareHighDetail, requestHighDetail, highDetailPending } from '../assets/library';
+import { keepOnlyDetail, findClip, getModelAsset, instantiateModel, hasHighDetail, hasModelAsset, prepareHighDetail, requestHighDetail, highDetailPending } from '../assets/library';
 import { getSpecies } from '../data/creatures';
 import { FOLK } from '../data/folk';
 import type { CreatureAnimState, CreatureAttackStyle, CreatureModelHandle } from '../types/game';
 import { applyGlowWhite, collectGlowMaterials, createContactShadow } from './materials';
 import { addOutline, applyToonShading } from './toon';
-import { getQualitySettings, REALISTIC } from '../rendering/quality';
+import { DETAIL_IN_BATTLE, getQualitySettings, PHONE_HIGH, phoneLoad, REALISTIC } from '../rendering/quality';
 import { creatureFamily, livingFillUniform, makeLivingMaterial, type LivingFamily } from '../rendering/livingSurfaces';
 import { throwsLampShadow, throwsNoLampShadow } from '../rendering/lampShadow';
 import { bakeCreatureOcclusion, coatSteps, makeCoatGeometry, occlusionSteps, setCoatDetail } from '../rendering/creatureDetail';
@@ -438,10 +438,41 @@ const unitBone = new THREE.Matrix4();
 
 const highDetailName = (speciesId: string): string => `hd-${(LOOKS[getSpecies(speciesId).id] ?? LOOKS.emberkit).asset}`;
 
+/** Computers wear the detailed models everywhere, phones only where a battle asks for them. */
+let wearsDetail = REALISTIC && !DETAIL_IN_BATTLE;
+
+/** Phones: builds something with the detailed models that have arrived. */
+export function inDetail<T>(make: () => T): T {
+  const before = wearsDetail;
+  wearsDetail = true;
+  try {
+    return make();
+  } finally {
+    wearsDetail = before;
+  }
+}
+
+/** Phones: fetches the two who are about to fight and lets go of everyone else; resolves when they are here, or after `capMs`. */
+export function detailForFight(speciesIds: readonly string[], capMs: number): Promise<void> {
+  if (!DETAIL_IN_BATTLE) return Promise.resolve();
+  const names = speciesIds.map(highDetailName);
+  keepOnlyDetail(names);
+  return Promise.race([Promise.all(names.map(requestHighDetail)).then(() => {}), new Promise<void>((done) => setTimeout(done, capMs))]);
+}
+
+/** Phones: a fighter in its plain model whose detailed one has arrived. */
+export function fightDetailReady(handle: CreatureModelHandle): boolean {
+  return DETAIL_IN_BATTLE && !phoneLoad.heavy && !handle.group.userData.highDetail && hasModelAsset(highDetailName(handle.speciesId));
+}
+
 /** Computers: fetch the high-detail models of these species ahead of need (and of what they evolve into). */
 export function warmCreatureDetail(speciesIds: readonly string[], withEvolution = false): void {
   if (!REALISTIC) return;
   for (const id of speciesIds) {
+    if (DETAIL_IN_BATTLE) {
+      preparePlain(highDetailName(id).slice('hd-'.length));
+      continue;
+    }
     void requestHighDetail(highDetailName(id));
     if (!hasHighDetail(highDetailName(id))) preparePlain(highDetailName(id).slice('hd-'.length));
     const next = withEvolution ? getSpecies(id).evolvesTo : undefined;
@@ -451,7 +482,7 @@ export function warmCreatureDetail(speciesIds: readonly string[], withEvolution 
 
 /** True while this species' high-detail model is on its way (a creature built now would get the plain one). */
 export function creatureDetailPending(speciesId: string): boolean {
-  return REALISTIC && highDetailPending(highDetailName(speciesId));
+  return REALISTIC && !DETAIL_IN_BATTLE && highDetailPending(highDetailName(speciesId));
 }
 
 /** Resolves when this species' high-detail model has arrived or failed, or after `capMs` at the latest. */
@@ -477,14 +508,15 @@ export function creatureSamples(): THREE.Object3D[] {
     return model;
   };
   const asset = LOOKS[DETAIL_SAMPLE].asset;
-  const samples = [createCreatureModel(DETAIL_SAMPLE).group, shining(asset, false)];
+  const samples = [inDetail(() => createCreatureModel(DETAIL_SAMPLE)).group, shining(asset, false)];
+  if (PHONE_HIGH) samples.push(createCreatureModel(DETAIL_SAMPLE).group); // there both kinds are worn
   if (hasModelAsset(`hd-${asset}`)) samples.push(shining(`hd-${asset}`, true));
   return samples;
 }
 
 /** True when a creature built with its plain model could now be rebuilt in high detail. */
 export function creatureUpgradeReady(handle: CreatureModelHandle): boolean {
-  return REALISTIC && !handle.group.userData.highDetail && hasModelAsset(highDetailName(handle.speciesId));
+  return wearsDetail && !handle.group.userData.highDetail && hasModelAsset(highDetailName(handle.speciesId));
 }
 
 if (import.meta.env.DEV) {
@@ -508,11 +540,11 @@ export function createCreatureModel(speciesId: string): CreatureModelHandle {
   group.add(rigRoot);
   // computers: the rebuilt high-detail model when there is one (same skeleton, so the same clips play)
   const hdName = `hd-${look.asset}`;
-  const hd = REALISTIC && hasModelAsset(hdName);
+  const hd = wearsDetail && hasModelAsset(hdName);
   const model = instantiateModel(hd ? hdName : look.asset);
   group.userData.highDetail = hd;
   // not here yet: ask for it, so the next time this creature is built it has its detail
-  if (REALISTIC && !hd) void requestHighDetail(hdName);
+  if (REALISTIC && wearsDetail && !hd) void requestHighDetail(hdName);
   model.scale.setScalar(fit.scale);
   model.position.y = fit.lift;
   rigRoot.add(model);
@@ -536,9 +568,12 @@ export function createCreatureModel(speciesId: string): CreatureModelHandle {
       if ((mesh as THREE.SkinnedMesh).isSkinnedMesh) bodies.push(mesh as THREE.SkinnedMesh);
     } else {
       const mat = (mesh.material as THREE.MeshStandardMaterial).clone();
-      mat.roughness = 0.78;
       mat.metalness = 0;
-      applyToonShading(mat, 0.3);
+      if (hd) {
+        mat.normalScale.setScalar(1.5);
+        mat.envMapIntensity = 0.8;
+      } else mat.roughness = 0.78;
+      applyToonShading(mat, 0.3, !hd);
       mesh.material = mat;
     }
     mesh.castShadow = true;
@@ -555,7 +590,7 @@ export function createCreatureModel(speciesId: string): CreatureModelHandle {
 
   const glowEntries = collectGlowMaterials(model);
   // Ink outline, added after the glow list so flashes only touch the real materials.
-  if (!REALISTIC) addOutline(model);
+  if (!REALISTIC) addOutline(model, hd ? getModelAsset(look.asset).scene : undefined);
 
   // ==========================
   // SKELETAL ANIMATION
