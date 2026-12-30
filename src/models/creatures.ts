@@ -301,6 +301,18 @@ const LOOKS: Record<string, CreatureLook> = {
   'mole-carver': { asset: 'mon-evo-mole-carver', rig: 'big', clips: 'mon-big-frog' },
   'mole-keeper': { asset: 'mon-evo-mole-keeper', rig: 'big', clips: 'mon-big-frog' },
   'mole-warden': { asset: 'mon-evo-mole-warden', rig: 'big', clips: 'mon-big-frog' },
+  // the people of Loftwhistle
+  'goat-herald': { asset: 'mon-evo-goat-herald', rig: 'big', clips: 'mon-big-frog' },
+  'goat-healer': { asset: 'mon-evo-goat-healer', rig: 'big', clips: 'mon-big-frog' },
+  'goat-trader': { asset: 'mon-evo-goat-trader', rig: 'big', clips: 'mon-big-frog' },
+  'goat-elder': { asset: 'mon-evo-goat-elder', rig: 'big', clips: 'mon-big-frog' },
+  'goat-baker': { asset: 'mon-evo-goat-baker', rig: 'big', clips: 'mon-big-frog' },
+  'goat-kid': { asset: 'mon-evo-goat-kid', rig: 'big', clips: 'mon-big-frog' },
+  'goat-shepherd': { asset: 'mon-evo-goat-shepherd', rig: 'big', clips: 'mon-big-frog' },
+  'goat-gardener': { asset: 'mon-evo-goat-gardener', rig: 'big', clips: 'mon-big-frog' },
+  'goat-knight': { asset: 'mon-evo-goat-knight', rig: 'big', clips: 'mon-big-frog' },
+  'goat-chamberlain': { asset: 'mon-evo-goat-chamberlain', rig: 'big', clips: 'mon-big-frog' },
+  'goat-warden': { asset: 'mon-evo-goat-warden', rig: 'big', clips: 'mon-big-frog' },
 };
 
 interface RigClips {
