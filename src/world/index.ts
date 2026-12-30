@@ -67,7 +67,7 @@ import { HOLLOW, isInHollow } from '../data/hollow';
 import { createHollow, createMolehill } from './hollow';
 import { CASTLES, isInCastles } from '../data/castles';
 import { createCastles, createLongStair } from './castles';
-import { isInPark, PARK } from '../data/park';
+import { BIG_WHEEL, CAROUSEL, CHAIR_SWING, isInPark, MIRROR_TENT, PARK, TEACUPS } from '../data/park';
 import { lookFromSeat, sitDown, standUp, type RideKind } from './park/seats';
 import { createMirrorTent, createPark } from './park';
 import { buildFrostveil, FROSTVEIL_CENTER, isOnFrostveil } from './frostveil';
@@ -365,7 +365,7 @@ export function createOverworld(
     // houses and other high things throw shadows; the stands, the fountain and the fallen star are too low for that
     const walls = [...WORLD_LAYOUT.buildings.map((b) => b.collider), ...WORLD_LAYOUT.colliders.filter((c) => c.w * c.d > 8 && c.d < 15 && !(c.x === 0 && c.z === -56) && !(c.x === 53.5 && c.z === -139.5))];
     const shining = [...[...environment.lampSpots, ...posts].map((p) => lantern(p)), ...town.glow];
-    bakeNightLight('valley', shining, walls);
+    bakeNightLight('valley', [...shining, lantern(new THREE.Vector3(MIRROR_TENT.x - 2.1, 2.2, MIRROR_TENT.z))], walls); // the last one is the row of bulbs on the mirror tent
     town.group.add(lampHalos(shining, townLight.glow));
   }
   const lamps = createLamps(environment.lampSpots, isTouchDevice() ? 1 : town ? 0 : 3, !!town); // each real light costs every lit pixel
@@ -2503,7 +2503,7 @@ export function createOverworld(
         if (!parkFurnished) {
           parkFurnished = true;
           lamps.add(park.lamps);
-          if (town) bakeNightLight('park', [...park.lamps.map((p) => lantern(p)), ...park.windows], WORLD_LAYOUT.colliders.filter((c) => isInPark(c.z) && c.w * c.d > 14));
+          if (town) bakeNightLight('park', [...park.lamps.map((p) => lantern(p)), ...park.windows], WORLD_LAYOUT.colliders.filter((c) => isInPark(c.z) && c.w * c.d > 14 && ![CAROUSEL, TEACUPS, CHAIR_SWING, BIG_WHEEL].some((r) => Math.hypot(r.x - c.x, r.z - c.z) < 4)));
         }
         if (town) showNightLight('park');
         rideClock = elapsed;

@@ -78,6 +78,15 @@ function build(group: THREE.Group, phone: boolean): Built {
   ride(CAROUSEL.x, 0, CAROUSEL.z, (b, bulbs) => carouselBody(b, CAROUSEL.r, CAROUSEL.h, bulbs), (o, t) => { o.rotation.y = carouselTurn(t); });
   for (let k = 0; k < 3; k++) ride(CAROUSEL.x, 0.42, CAROUSEL.z, (b) => carouselHorses(b, k), (o, t) => { o.rotation.y = carouselTurn(t); o.position.y = horseLift(t, k); }, phone ? 70 : 170);
 
+  // computers: the rows of bulbs on the rides throw light as well, a little of it from each side
+  const shine = (x: number, z: number, r: number, y: number, count: number, light: [number, number, number], reach: number): void => { for (let i = 0; i < count; i++) { const a = ((i + 0.5) / count) * TAU; yard.windows.push({ x: x + Math.sin(a) * r, y, z: z + Math.cos(a) * r, light, reach }); } };
+  shine(CAROUSEL.x, CAROUSEL.z, 5.6, 4.4, 8, [9, 6.0, 2.7], 8);
+  shine(CAROUSEL.x, CAROUSEL.z, 1.9, 3.9, 3, [8, 5.4, 2.5], 7);
+  shine(TEACUPS.x, TEACUPS.z, 4.1, 1.5, 5, [4.5, 3.0, 1.8], 5);
+  shine(CHAIR_SWING.x, CHAIR_SWING.z, 3.2, 5.4, 3, [10, 6.6, 3.2], 9);
+  for (const e of [-1, 0, 1]) for (const q of [-2.2, 2.2]) yard.windows.push({ x: BIG_WHEEL.x + e * 5.4, y: 4.6, z: BIG_WHEEL.z + q, light: [9, 6.0, 2.8], reach: 9 });
+  yard.windows.push({ x: X + 44.4, y: 3.4, z: Z - 58.8, light: [11, 7.0, 3.0], reach: 10 });
+
   // behind the wagons: more of them, for show, and fences that keep the heather out
   for (const [x, z, t, c, kind] of [[-31.4, 24.6, W + 0.12, 0xb05a2a, 'healer'], [31.6, 25.8, -W - 0.1, 0x3a7a6a, 'tickets'], [-15.6, 52.6, 2.86, 0x8a3a5a, 'tickets'], [16.4, 53.0, -2.9, 0x34569c, 'healer']] as const) yard.raise([{ x: X + x, y: Math.max(0, parkHeight(X + x, Z + z) - 0.25), z: Z + z, turn: t, fn: (b) => showWagon(b, { long: 7.6, deep: 3.9, h: 4.4, paint: c, kind }, fixed) }], far, 'both');
   for (const s of [-1, 1]) { one(s * 24.8, 25.0, W, (b) => ropeFence(b, 6.8), here); one(s * 15.8, 43.2, 0, (b) => ropeFence(b, 17), here); one(s * 24.8, 41.0, W, (b) => ropeFence(b, 4.4), here); one(s * 16.4, 8.8, 0, (b) => ropeFence(b, 16.6), here); one(s * 7.2, 45.8, W, (b) => ropeFence(b, 5.2), here); }

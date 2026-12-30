@@ -15,6 +15,8 @@ import { ball, BLACK, BLUE, BULBS, Bulbs, CREAM, cutout, finial, GOLD, GOLDEN, G
 // ------------------------------------------------------------------------------------------------
 
 /** What stands still: a round step and the skirt under the floor. */
+/** Cream seen from below: the light from the ground is green, so the paint leans the other way. */
+const SHADED: Tone = [0.64, 0.46, 0.90];
 export function carouselFoot(b: TownBuilder, r: number): void {
   const n = b.fine ? 48 : 20;
   b.wear(old(CREAM, 0.7)).lathe(0, 0, [[r + 0.34, 0], [r + 0.34, 0.16], [r - 0.3, 0.16]], n, { smooth: false });
@@ -38,7 +40,7 @@ export function carouselBody(b: TownBuilder, r: number, h: number, bulbs: Bulbs)
   // roof: striped, with rounding boards, mirrors in oval frames and bulbs all the way round
   const ribs = 18;
   stripedRoof(b, rim, eaves + 0.62, h - eaves - 1.0, ribs, [RED, CREAM], { sag: 0.035, curl: 0.5 });
-  b.wear(paint(CREAM, 0.7)); b.lathe(0, 0, [[rim - 0.04, eaves + 0.60], [1.5, eaves + 0.86]], n, { inside: true });
+  b.wear(paint(SHADED, 0.7)); b.lathe(0, 0, [[rim - 0.04, eaves + 0.60], [1.5, eaves + 0.86]], n, { inside: true });
   round(b, rim * Math.cos(Math.PI / ribs), ribs, (_a, i) => {
     const w = 2 * rim * Math.sin(Math.PI / ribs);
     cutout(b, [[-w / 2, eaves + 0.02], [w / 2, eaves + 0.02], [w / 2, eaves + 0.62], [w * 0.30, eaves + 0.70], [0, eaves + 0.98], [-w * 0.30, eaves + 0.70], [-w / 2, eaves + 0.62]], 0, eaves + 0.36, -0.07, 0, shiny(i % 2 ? CREAM : TEAL), true);
@@ -183,7 +185,7 @@ export function swingFoot(b: TownBuilder, h: number, bulbs: Bulbs): void {
 /** The crown with everything that flies from it. Origin at its middle, where the mast ends; turns round y. */
 export function swingCrown(b: TownBuilder, bulbs: Bulbs): void {
   const r = 3.9, n = b.fine ? 32 : 16;
-  stripedRoof(b, r + 0.15, 0.25, 1.75, 16, [BLUE, CREAM], { sag: 0.04, curl: 0.55 }); b.wear(paint(CREAM, 0.7)).lathe(0, 0, [[r, 0.22], [0.4, 0.5]], n, { inside: true });
+  stripedRoof(b, r + 0.15, 0.25, 1.75, 16, [BLUE, CREAM], { sag: 0.04, curl: 0.55 }); b.wear(paint(SHADED, 0.7)).lathe(0, 0, [[r, 0.22], [0.4, 0.5]], n, { inside: true });
   round(b, (r + 0.14) * Math.cos(Math.PI / 16), 16, (_a, i) => { const w = 2 * (r + 0.14) * Math.sin(Math.PI / 16); cutout(b, [[-w / 2, -0.30], [w / 2, -0.30], [w / 2, 0.24], [0, 0.52], [-w / 2, 0.24]], 0, 0.05, -0.06, 0, shiny(i % 2 ? GOLDEN : RED), true); cutout(b, oval(0, 0.02, w * 0.22, 0.17, b.fine ? 16 : 7), 0, 0.02, 0, 0.03, i % 2 ? MIRROR : shiny(BLUE)); for (let k = 0; k < 3; k++) bulbs.put(b, V((-0.5 + (k + 0.5) / 3) * w, -0.30, 0.05), (i * 3 + k) / 6, undefined, 0.06); });
   valance(b, r + 0.06, -0.28, 32, 0.26, [CREAM, BLUE]); finial(b, 0, 1.95, 0, 0.55);
   b.wear(IRON).lathe(0, 0, [[0.5, -0.7], [0.5, 0.2]], 14); for (let i = 0; i < 8; i++) b.wear(shiny(RED)).pole(polar((i / 8) * TAU, 0.45, -0.5), polar((i / 8) * TAU, r - 0.2, 0.05), 0.045, 0.045, 6, false);
