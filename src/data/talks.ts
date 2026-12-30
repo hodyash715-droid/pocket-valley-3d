@@ -1,0 +1,440 @@
+/*
+ * What people say when the player asks them something, and what trainers call out during a battle.
+ * English here; the Hebrew stands in src/i18n/he/talks.json (npm test tells which lines have none yet).
+ */
+
+export interface TalkTopic {
+  /** What the player says: one of the answers under the dialogue box. */
+  ask: string;
+  answer: string;
+}
+
+/** Topics by NPC id. Healers and shopkeepers have none: their counter opens right away. */
+export const TALKS: Record<string, readonly TalkTopic[]> = {
+  "prof-cedar": [
+    { ask: "What are you studying?", answer: "Why creatures choose us. A Bond Seed never catches anybody, you know. The creature decides. Every single time." },
+    { ask: "Did you have a partner too?", answer: "A Curlbud, when I was nine. It ate my homework. Then it ate the teacher's hat. Best friend I ever had." },
+  ],
+  "rival-kai": [
+    { ask: "Why do you want to win so much?", answer: "Because you are good! If my rival were bad at this, winning would be boring." },
+    { ask: "Are we still friends?", answer: "Of course! Rivals are just friends who run faster." },
+  ],
+  "villager-pip": [
+    { ask: "What did you see in the forest?", answer: "A mushroom that sneezed! Nobody believes me. You believe me, right?" },
+    { ask: "How do I find rare creatures?", answer: "Look at night, and look in the rain. The shy ones think nobody is outside then." },
+  ],
+  "villager-elder": [
+    { ask: "Any tips for a battle?", answer: "Dodge first, hit second. A partner that is still standing always gets another turn." },
+    { ask: "Were you a trainer once?", answer: "For forty years! I lost more battles than you have ever fought. That is how I got good." },
+  ],
+  "youngster-leo": [
+    { ask: "How long have you trained?", answer: "Since Tuesday! We have practised running, jumping and also falling over." },
+  ],
+  "lass-maya": [
+    { ask: "Will you paint my partner?", answer: "I already started! Tell it to hold still. No, not like a statue. Like a friend." },
+  ],
+  "bug-catcher-toby": [
+    { ask: "How many have you counted?", answer: "Two hundred and six. Or it was one of them, two hundred and six times." },
+  ],
+  "gym-scout-rex": [
+    { ask: "Is Warden Tessa scary?", answer: "She once waited three days for a rock to move. It moved first. So, yes." },
+  ],
+  "leader-brockton": [
+    { ask: "What makes a good trainer?", answer: "Listening. Stones are quiet, creatures nearly so. Those who shout all day never hear them." },
+    { ask: "How do I beat rock creatures?", answer: "A brave question to ask me! Water and grass. But you still have to get close enough." },
+  ],
+  "trail-guard": [
+    { ask: "Is it lonely at the gate?", answer: "A Mosspeb keeps me company. It is not much of a talker, but neither am I." },
+    { ask: "What is it like by the lake?", answer: "Windy, wet and wonderful. Bring an electric partner and a towel." },
+  ],
+  "angler-nell": [
+    { ask: "What was your biggest catch?", answer: "A boot. Then the other boot. Then a very annoyed Finlet who lived in them." },
+  ],
+  "hiker-bram": [
+    { ask: "Which trail is the nicest?", answer: "The one home, when there is soup at the end of it." },
+  ],
+  "painter-iri": [
+    { ask: "What colour is the lake today?", answer: "Between blue and thinking. I will need three brushes." },
+  ],
+  "ferry-ana": [
+    { ask: "Do you ever get seasick?", answer: "Only on land. The ground here does not move, and it makes me nervous." },
+    { ask: "Who is the best sailor in town?", answer: "Captain Merrow. But do not tell him, or he will tell the storm story again." },
+  ],
+  "hall-scout-pell": [
+    { ask: "Can you swim?", answer: "Can I swim! I learned to swim before I learned to walk. Walking is harder." },
+  ],
+  "warden-nilo": [
+    { ask: "Why do you like water?", answer: "It never fights a stone. It goes round it, and a thousand years later the stone is gone." },
+    { ask: "Were you ever afraid of storms?", answer: "Every time. Being brave is taking the fear along in the boat, and giving it an oar." },
+  ],
+  "pass-guard": [
+    { ask: "How hot is it up there?", answer: "I left an egg on a rock once. It came back as breakfast." },
+    { ask: "Do fire creatures bite?", answer: "Only if you are rude. Say hello from far away, and keep your sleeves short." },
+  ],
+  "ranger-kova": [
+    { ask: "What do you drink up here?", answer: "Tea. The pass boils the water for me. Very polite, for a volcano." },
+  ],
+  "climber-jun": [
+    { ask: "Are you afraid of heights?", answer: "Terribly! That is why I never look down. Is it far? Do not tell me." },
+  ],
+  "warden-sol": [
+    { ask: "How hard did you train?", answer: "Every day, and I still burn my dinner. Nobody is good at everything." },
+    { ask: "What does fire teach you?", answer: "That it needs feeding. So do dreams. Give yours a little every day." },
+  ],
+  "summit-guard": [
+    { ask: "What is on the summit?", answer: "Clouds, a shrine, and a boy with brown hair who keeps asking if you are here yet." },
+    { ask: "Have you met the guardian?", answer: "Once. It sang, and I forgot my sandwich. I have never forgotten a sandwich before." },
+  ],
+  "kai-summit": [
+    { ask: "Were you scared to come up here?", answer: "A bit. Then I thought: you will come too. So I ran." },
+  ],
+  "ranger-sable": [
+    { ask: "Where did the star fall?", answer: "Right in the middle. My grandmother made a wish on it. She wished for more stars." },
+    { ask: "How do I get ready for the Cup?", answer: "Six partners, all different. And sleep well! Nobody ever says that part." },
+  ],
+  "stargazer-lune": [
+    { ask: "What do the stars say about me?", answer: "That you ask good questions. And that you should tie your shoe." },
+  ],
+  "mountaineer-edda": [
+    { ask: "What is the hardest part of climbing?", answer: "Leaving the warm bed. After that it is only a mountain." },
+  ],
+  "cup-steward": [
+    { ask: "Who won the most Cups?", answer: "Champion Oriel, seven in a row. She polishes them on Sundays. It takes until Monday." },
+    { ask: "What happens if I lose?", answer: "You get up, you drink something, and you try again. The Cup is very patient." },
+  ],
+  "cup-kai": [
+    { ask: "Did you train without me?", answer: "Every day! I talked to a rock and pretended it was you. The rock never answered back." },
+  ],
+  "cup-oriel": [
+    { ask: "What is it like to be champion?", answer: "Loud, and then very quiet. I like the battles better than the trophy." },
+  ],
+  "fan-mira": [
+    { ask: "Who is your favourite?", answer: "Whoever is losing! Somebody has to shout for them." },
+    { ask: "Will you cheer for me?", answer: "I already painted a sign. Your name is a bit crooked, but it is very big." },
+  ],
+  "fan-tolly": [
+    { ask: "What was the best final ever?", answer: "Season four. Both teams fell asleep at the same time. It was a draw." },
+    { ask: "Any advice for the ring?", answer: "Watch the red circle on the ground. When it appears, be somewhere else." },
+  ],
+  "marsh-guard": [
+    { ask: "Is the marsh dangerous?", answer: "Only for socks. And at night, for people who follow the wrong light." },
+    { ask: "What lives in there?", answer: "Newts that wave at you, and mushrooms that buzz. You get used to it." },
+  ],
+  "marsh-guide": [
+    { ask: "Why does the marsh glow?", answer: "The mushrooms save up lightning, the way you save up coins. At night they spend it." },
+    { ask: "Do you live here alone?", answer: "Alone? With four hundred frogs? My dear, it is never quiet enough to be alone." },
+  ],
+  "lamplighter-oren": [
+    { ask: "Do the lanterns ever go out?", answer: "When a Lumicap sits on one. It means well. It thinks it is helping." },
+  ],
+  "wader-kesh": [
+    { ask: "Where are your boots?", answer: "One is on my foot. The other one belongs to the marsh now. We do not talk about it." },
+  ],
+  "storm-scout-wynn": [
+    { ask: "Why is your hair standing up?", answer: "Is it? Again? I combed it only this morning." },
+  ],
+  "warden-vesna": [
+    { ask: "Are you never afraid of lightning?", answer: "I count the seconds until the thunder. By the time I am done counting, I have forgotten to be afraid." },
+    { ask: "How do I stay calm?", answer: "Breathe out. Slowly. The storm is allowed to be wild. You do not have to be." },
+  ],
+  "frost-captain": [
+    { ask: "Tell me about the storm!", answer: "Waves as high as a house! And on top of the biggest one, a Plumpuff, fast asleep." },
+  ],
+  "frost-captain-isle": [
+    { ask: "Is your ship cold?", answer: "The ship is fine. It is the captain who is cold." },
+  ],
+  "frost-elder": [
+    { ask: "Why do you live in the cold?", answer: "Snow remembers every step you take. It is good to live where somebody remembers." },
+    { ask: "Are there more islands?", answer: "Many. I heard of some where it is warm. I do not believe it." },
+  ],
+  "diver-sela": [
+    { ask: "What is under the ice?", answer: "Blue. Just blue, and a very surprised Frostlet." },
+  ],
+  "skier-ylva": [
+    { ask: "How do you stop?", answer: "Stop? I usually wait for a tree." },
+  ],
+  "climber-tor": [
+    { ask: "How strong are you?", answer: "I once carried a Glaciape home. It had a cold. It carried me back the next day." },
+  ],
+  "hall-scout-iver": [
+    { ask: "Do you ever get warm?", answer: "In the summer. It was on a Thursday." },
+  ],
+  "warden-isolde": [
+    { ask: "Why did the crest never leave?", answer: "Nobody ever carried it out. I hoped somebody would. Do not tell them I said that." },
+    { ask: "Do you ever smile?", answer: "I am smiling now. It is a very small one. It is cold in here." },
+  ],
+  "caravan-nima": [
+    { ask: "What is the desert like?", answer: "Hot, huge and full of stars. And the camels sing. Badly." },
+  ],
+  "caravan-nima-oasis": [
+    { ask: "Do you ever get lost?", answer: "Never. Sometimes the road gets lost, and then I wait for it." },
+  ],
+  "oasis-elder": [
+    { ask: "Tell me an old story!", answer: "The first Dunekit asked the moon for a drink. The moon had no cup, so it cried a pool. You are standing next to it." },
+    { ask: "Is Azhar really that wise?", answer: "He is. But he cannot find his glasses. They are on his head." },
+  ],
+  "well-keeper-noor": [
+    { ask: "Can I drink from it?", answer: "Of course. The water belongs to everybody who says thank you." },
+    { ask: "Who drinks here at night?", answer: "Hexlets, on tiptoe. They think I am asleep. I let them think so." },
+  ],
+  "glassblower-lior": [
+    { ask: "What are you making?", answer: "A bottle. Or a vase. The glass decides, and I nod as if I knew it all along." },
+    { ask: "Do you burn your fingers?", answer: "Only when somebody asks me questions. Ouch. See?" },
+  ],
+  "mapmaker-ziv": [
+    { ask: "Where am I right now?", answer: "Here. I am quite sure of that one. Everything else may have moved." },
+    { ask: "Can I have a map?", answer: "Take last year's. It is wrong, but it is very pretty." },
+  ],
+  "potter-amal": [
+    { ask: "What is your best pot?", answer: "The one with the crack. The light comes through it in the evening." },
+    { ask: "Is there a Toastail in there?", answer: "Shh. There are three. They think I have not noticed." },
+  ],
+  "oasis-kid-remi": [
+    { ask: "Do you want to be a trainer?", answer: "I am going to be the BEST trainer! But first I have to be home before dinner." },
+    { ask: "What did the canyon say?", answer: "I told it a secret and it told EVERYBODY." },
+  ],
+  "zuri-dunes": [
+    { ask: "Have you ever lost?", answer: "Once. To a tortoise. It cheated." },
+  ],
+  "zuri-canyon": [
+    { ask: "Are you talking to yourself?", answer: "To the canyon! It is the only one here who always lets me finish." },
+  ],
+  "zuri-gate": [
+    { ask: "What is your grandfather like?", answer: "He wins at everything and then says it was the wind. Do you know how annoying that is?" },
+  ],
+  "dune-runner-sami": [
+    { ask: "Is the sand not hot?", answer: "That is the trick! If you run fast enough, your feet do not notice." },
+  ],
+  "falconer-hana": [
+    { ask: "What do your birds eat?", answer: "Seeds, dates and my hat. It was a good hat." },
+  ],
+  "digger-quill": [
+    { ask: "What is the oldest thing you found?", answer: "A footprint, two hundred million years old. And right next to it, somebody had slipped." },
+  ],
+  "climber-reza": [
+    { ask: "How do you get down again?", answer: "I am still working on that part." },
+  ],
+  "dancer-leila": [
+    { ask: "How do you do that trick?", answer: "I practise in front of a mirror. The mirror is very tired." },
+  ],
+  "hall-scout-tarek": [
+    { ask: "Why is it always noon in here?", answer: "The Warden likes short shadows. And lunch." },
+  ],
+  "warden-azhar": [
+    { ask: "Did you know I was coming?", answer: "The desert whispered it. Also, Zuri ran in and shouted it." },
+    { ask: "What is a mirage?", answer: "A wish, standing far away. Walk towards it. Sometimes it turns out to be water." },
+  ],
+  "skipper-lani": [
+    { ask: "Is the boat safe?", answer: "She has sunk only twice, and both times she came up again. That is a good boat." },
+  ],
+  "skipper-lani-isles": [
+    { ask: "Which island is your favourite?", answer: "The one that swims away at night. I have never told anybody where it goes." },
+  ],
+  "isles-elder": [
+    { ask: "Tell me about your friend!", answer: "Big, green, and slow at cards. He always let me win. I found out forty years later." },
+    { ask: "What is the sea saying?", answer: "\"Come in.\" It has been saying that for seventy years. It never gives up." },
+  ],
+  "net-mender-isa": [
+    { ask: "How many knots are in a net?", answer: "I stopped counting when I fell asleep. That happens at about nine hundred." },
+    { ask: "Are you angry at the Pipuffs?", answer: "One brought me a button yesterday. It was my own button. But it was a kind thought." },
+  ],
+  "shell-seller-miko": [
+    { ask: "Which shell is the prettiest?", answer: "The one you found yourself. I should not say that, I sell them." },
+    { ask: "Does anybody live in them?", answer: "I always knock first. Once somebody said \"come in\"." },
+  ],
+  "boatwright-hakon": [
+    { ask: "How long does a boat take?", answer: "One winter to build it, and one summer to stop being worried about it." },
+    { ask: "What is this one called?", answer: "\"Maybe\". Because when they ask if it floats, I can tell the truth." },
+  ],
+  "lamp-keeper-suri": [
+    { ask: "Is it hard to stay up all night?", answer: "Not when the sea keeps you company. It snores a little." },
+    { ask: "What do three blinks mean?", answer: "I have a theory. I think it means \"nice hat\"." },
+  ],
+  "isles-kid-pepe": [
+    { ask: "How long can YOU hold your breath?", answer: "Watch! ...... Four! Four whole seconds!" },
+    { ask: "What is your cousin Rio like?", answer: "He is the coolest person in the world. He once slept through his own birthday." },
+  ],
+  "rio-beach": [
+    { ask: "Do you ever wake up early?", answer: "I tried it once. It was dark. I do not think it was finished yet." },
+  ],
+  "rio-grotto": [
+    { ask: "What snack did you bring?", answer: "Coconut. Had. I had coconut." },
+  ],
+  "rio-gate": [
+    { ask: "Are you nervous?", answer: "Is that what this is? I thought I was hungry." },
+  ],
+  "surfer-koa": [
+    { ask: "Will you teach me to surf?", answer: "Lesson one: stand up. Lesson two: fall down. Lesson three is the same as lesson one." },
+  ],
+  "birder-elin": [
+    { ask: "Which bird is the rarest?", answer: "The one behind you. Do not turn round. ...It is gone." },
+  ],
+  "reef-warden-tia": [
+    { ask: "Does the coral feel me?", answer: "It feels everything, very slowly. It will notice you in about a week." },
+  ],
+  "caver-bram": [
+    { ask: "Are there bats in here?", answer: "Only friendly ones. They have better manners than I do." },
+  ],
+  "gem-cutter-yara": [
+    { ask: "Which gem is worth the most?", answer: "The one somebody gives you. I have cut thousands, and that is still the answer." },
+  ],
+  "hall-diver-noa": [
+    { ask: "How deep is the pool?", answer: "Yes." },
+  ],
+  "warden-marisol": [
+    { ask: "Is it dark down there?", answer: "At first. Then your eyes learn, and you see that the dark was full of lights all along." },
+    { ask: "Was Rio a good pupil?", answer: "He fell asleep under water. Nobody has ever been so calm. I was furious, and very proud." },
+  ],
+  "pathfinder-wren": [
+    { ask: "How do you find the way?", answer: "I ask the moss. It always grows on the side where I forgot to look." },
+  ],
+  "pathfinder-wren-jungle": [
+    { ask: "Does it always rain here?", answer: "No. Sometimes it is only getting ready to." },
+  ],
+  "jungle-elder": [
+    { ask: "Who built the temple?", answer: "Somebody with short legs. Look at the steps. That is all we know." },
+    { ask: "How old are you?", answer: "Younger than the bridge, older than the soup." },
+  ],
+  "drum-maker-tobo": [
+    { ask: "Can I try the drum?", answer: "Listen first. Then play. Then listen again. Two thirds of drumming is ears." },
+    { ask: "Do the neighbours complain?", answer: "The trees? They asked me to play louder." },
+  ],
+  "weaver-lio": [
+    { ask: "What is the blanket called?", answer: "I call it \"Tuesday\". It felt right." },
+    { ask: "Do you ever make a mistake?", answer: "Every day. I weave it in. Later everybody asks how I did that part." },
+  ],
+  "orchid-keeper-fenna": [
+    { ask: "Do you talk to your orchids?", answer: "No, that would be silly. I sing to them." },
+    { ask: "Which one is the oldest?", answer: "That one. It has seen three grandmothers and a flood. It prefers the flood." },
+  ],
+  "bridge-builder-maro": [
+    { ask: "Is this bridge safe?", answer: "I sleep on it. My wife says that is not an answer." },
+    { ask: "Why do they sway?", answer: "A bridge that bends does not break. Try it yourself. No, not on the bridge!" },
+  ],
+  "jungle-kid-nim": [
+    { ask: "Do you discover things too?", answer: "I discovered a stick! It is a very good stick. Do you want to hold it?" },
+    { ask: "Do you miss your sister?", answer: "No! ...A bit. She does the funny voices when she reads to me." },
+  ],
+  "juno-trail": [
+    { ask: "What else did you discover?", answer: "Juno Rock, Juno Puddle and Juno Other Puddle. The second puddle was a surprise." },
+  ],
+  "juno-court": [
+    { ask: "What names did you pick?", answer: "\"Junopolis\" was number one. Nim says it sounds like a sneeze." },
+  ],
+  "juno-gate": [
+    { ask: "Will you draw a new map?", answer: "Yes. With people on it this time. You are in the middle. Do not get a big head!" },
+  ],
+  "botanist-hale": [
+    { ask: "Which plant bit you?", answer: "The one with the innocent face. They all have innocent faces. That is the problem." },
+  ],
+  "climber-oka": [
+    { ask: "How was the view?", answer: "Green, then greener, and one Glidgit laughing at me." },
+  ],
+  "picture-hunter-mila": [
+    { ask: "Can I see your pictures?", answer: "This one is a tree. This is a tree too. And this... no, wait. That tree has eyes!" },
+  ],
+  "ruin-reader-renn": [
+    { ask: "What does this wall say?", answer: "\"Please wipe your feet.\" Nine hundred years old, and still good advice." },
+  ],
+  "vine-runner-adi": [
+    { ask: "Have you ever fallen?", answer: "I prefer to say that the ground came up to meet me." },
+  ],
+  "hall-keeper-sanna": [
+    { ask: "Do you count the leaves?", answer: "Every morning. Four thousand and twelve. Thirteen, now. That one is yours, on your shoe." },
+  ],
+  "warden-kapok": [
+    { ask: "Why do you speak so slowly?", answer: "...... Do I?" },
+    { ask: "What do trees think about?", answer: "About water. About light. And now and then, about a bird that did not come back this spring." },
+  ],
+};
+
+/** Moments in a battle at which a trainer says something. */
+export type BattleMoment = 'start' | 'hurt' | 'down' | 'last' | 'proud' | 'dodge';
+
+/** Lines for the battle, by the last word of the trainer's name; `anyone` serves everybody else. */
+export const BATTLE_LINES: Record<string, Partial<Record<BattleMoment, readonly string[]>>> = {
+  anyone: {
+    start: ["Here we go!", "Show me what you can do!", "This will be fun!"],
+    hurt: ["Ouch! That was a good one.", "Hey, not bad at all!", "Hold on, we are not done yet!"],
+    down: ["You did great. Rest now.", "That is all right, I have more!", "Wow, how did you do that?"],
+    last: ["My last partner. Now it gets serious!", "Everything depends on you, friend!"],
+    proud: ["Yes! Did you see that?", "That is what we practised!", "Keep going, you are doing well!"],
+    dodge: ["Too quick for me!", "Whoa, nice dodge!"],
+  },
+  kai: {
+    start: ["Do not go easy on me!"],
+    hurt: ["Argh! You practised that one!"],
+    last: ["This is it. For the win!"],
+    proud: ["Ha! Still think you are faster?"],
+  },
+  tessa: {
+    start: ["Stand firm, my stones."],
+    hurt: ["A crack. Only a small one."],
+    last: ["The last stone holds the whole wall."],
+  },
+  nilo: {
+    start: ["Let the water rise."],
+    hurt: ["A fine wave! Now comes mine."],
+    last: ["The tide always comes back."],
+  },
+  sol: {
+    start: ["Light the forge!"],
+    hurt: ["Good! Now you are burning too!"],
+    last: ["One spark is enough!"],
+  },
+  oriel: {
+    start: ["Let them hear us in the back row!"],
+    hurt: ["Oh, I have missed this!"],
+    last: ["Seven seasons, one last dance."],
+  },
+  vesna: {
+    start: ["Count the seconds."],
+    hurt: ["Lightning strikes twice, you know."],
+    last: ["Now the real storm begins."],
+  },
+  isolde: {
+    start: ["Do not slip."],
+    hurt: ["Hm. You are warmer than you look."],
+    last: ["The coldest hour comes last."],
+  },
+  azhar: {
+    start: ["Look closely, traveller."],
+    hurt: ["You hit the right one. Interesting."],
+    last: ["At sunset the shadows grow long."],
+  },
+  marisol: {
+    start: ["Take a deep breath."],
+    hurt: ["Good. Go deeper!"],
+    last: ["Here, at the bottom, it is decided."],
+  },
+  kapok: {
+    start: ["Slowly, now. We have time."],
+    hurt: ["A leaf fell. The tree still stands."],
+    last: ["The roots, now."],
+  },
+  zuri: {
+    start: ["Try to keep up!"],
+    hurt: ["That did not count!"],
+    last: ["I have never needed more than one!"],
+    proud: ["And the winner is... me!"],
+  },
+  rio: {
+    start: ["All right. I am awake."],
+    hurt: ["Okay, now I am really awake."],
+    last: ["No nap after this one."],
+    proud: ["Huh. That was easy. Was it?"],
+  },
+  juno: {
+    start: ["Discovered: one opponent!"],
+    hurt: ["I have to write that down!"],
+    last: ["Last page of the map!"],
+    proud: ["That one is called the Juno Strike!"],
+  },
+};
+
+/** What this trainer says at this moment, or nothing. */
+export function battleLine(trainerName: string, moment: BattleMoment, roll = Math.random()): string | null {
+  const key = trainerName.split(' ').pop()!.toLowerCase();
+  const pool = BATTLE_LINES[key]?.[moment] ?? BATTLE_LINES.anyone[moment] ?? [];
+  return pool.length ? pool[Math.min(pool.length - 1, Math.floor(roll * pool.length))] : null;
+}

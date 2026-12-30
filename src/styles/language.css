@@ -1,0 +1,239 @@
+/* Hebrew: its own letters, right to left. Imported last, after the touch rules. */
+@font-face {
+  font-family: 'Rubik';
+  src: url('../assets/fonts/rubik-hebrew-wght-normal.woff2') format('woff2');
+  font-weight: 300 900;
+  font-display: swap;
+  unicode-range: U+0307-0308, U+0590-05FF, U+200C-2010, U+20AA, U+25CC, U+FB1D-FB4F;
+}
+
+body.lang-he {
+  --font-display: 'Rubik', 'Trebuchet MS', 'Segoe UI', 'Tahoma', sans-serif;
+  --font-mono: 'Rubik', 'Segoe UI', 'Tahoma', sans-serif;
+}
+/* spaced-out capitals are an English habit: Hebrew words fall apart that way */
+body.lang-he #ui-root *,
+body.lang-he .field-hud * {
+  letter-spacing: 0 !important;
+}
+
+/* Panels made of text turn round as a whole */
+body.lang-he .title-actions,
+body.lang-he .title-controls-legend,
+body.lang-he .title-logo,
+body.lang-he .title-subtitle-ribbon,
+body.lang-he .modal-card,
+body.lang-he .dialogue-wrap,
+body.lang-he .toast-container,
+body.lang-he .interact-hint,
+body.lang-he .zone-banner,
+body.lang-he .map-goal,
+body.lang-he .field-evo,
+body.lang-he .field-bark {
+  direction: rtl;
+}
+/* The battle keeps its places (keys 1 to 4 run left to right on the keyboard); only the words turn */
+body.lang-he .field-hud :is(strong, small, span, em, b),
+body.lang-he .field-tools button,
+body.lang-he .field-top-controls button,
+body.lang-he .hud-quick-btn,
+body.lang-he .hud-stat-chip span,
+body.lang-he .touch-rotate div {
+  unicode-bidi: plaintext;
+}
+/* keys come first here ("WASD ..."), so these two are told their direction */
+body.lang-he .field-message,
+body.lang-he .field-hint {
+  direction: rtl;
+}
+body:not(.is-touch) .field-message {
+  max-width: min(430px, 34vw); /* clear of the opponent's card */
+  border-radius: 20px;
+}
+body.lang-he .modal-card :is(button, .mart-item-desc, .starter-lore, .quest-row) {
+  text-align: start;
+}
+body.lang-he .modal-card .gb-btn {
+  text-align: center;
+}
+
+body.lang-he .dialogue-speaker {
+  margin-left: 0;
+  margin-right: 16px;
+}
+body.lang-he .dialogue-portrait {
+  left: auto;
+  right: -6px;
+}
+body.lang-he .dialogue-wrap.has-portrait .dialogue-speaker {
+  margin-left: 0;
+  margin-right: 118px;
+}
+body.lang-he .dialogue-box {
+  padding-right: 22px;
+  padding-left: 42px;
+}
+body.lang-he .dialogue-hint {
+  font-size: 12px;
+}
+body.lang-he .gb-caret {
+  right: auto;
+  left: 16px;
+}
+
+/* The language switch on the title screen */
+.lang-switch {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+}
+.title-actions .lang-btn {
+  flex: 1;
+  padding: 8px 10px;
+  font-size: 14px;
+  font-family: 'Rubik', 'Trebuchet MS', 'Segoe UI', 'Tahoma', sans-serif;
+  letter-spacing: 0;
+  opacity: 0.82;
+}
+.title-actions .lang-btn.active {
+  background: #ffe384;
+  color: #232a34;
+  opacity: 1;
+}
+
+/* What the player can answer */
+.dialogue-choices {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  margin-bottom: 8px;
+  position: absolute;
+  bottom: 100%;
+  inset-inline-end: 0;
+  max-width: calc(100% - 130px);
+}
+.dialogue-choice {
+  justify-content: flex-start;
+  text-align: start;
+  padding: 9px 14px;
+  font-size: 15px;
+  text-transform: none;
+  gap: 9px;
+}
+.dialogue-choice kbd {
+  font: inherit;
+  font-size: 11px;
+  opacity: 0.6;
+}
+.dialogue-choice.active {
+  background: #ffe384;
+  color: #232a34;
+}
+body.is-touch .dialogue-choice {
+  min-height: 40px;
+}
+body.is-touch .dialogue-choice kbd {
+  display: none;
+}
+
+/* A trainer calls across the field */
+.field-bark {
+  position: absolute;
+  top: 118px;
+  left: 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(400px, 60vw);
+  padding: 8px 14px 8px 10px;
+  border-radius: 14px;
+  background: #fffaf0;
+  color: #232a34;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+  animation: bark-in 0.22s ease-out;
+  pointer-events: none;
+}
+.field-bark::before {
+  content: '';
+  position: absolute;
+  top: -8px;
+  left: 28px;
+  border: 8px solid transparent;
+  border-top: 0;
+  border-bottom-color: #fffaf0;
+}
+.field-bark img {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: #dfe9f7;
+}
+.field-bark-text small {
+  display: block;
+  font-size: 11px;
+  opacity: 0.65;
+}
+.field-bark-text span {
+  font-size: 15px;
+  font-weight: 700;
+}
+@keyframes bark-in {
+  from {
+    transform: translateY(-6px);
+    opacity: 0;
+  }
+}
+
+@media (max-height: 560px) {
+  body.lang-he .dialogue-portrait {
+    right: -6px;
+  }
+  body.lang-he .dialogue-box {
+    padding-right: 16px;
+    padding-left: 38px;
+  }
+  body.lang-he .dialogue-wrap.has-portrait .dialogue-speaker {
+    margin-left: 0;
+    margin-right: 84px;
+  }
+  .dialogue-choices {
+    flex-flow: row wrap;
+    align-items: stretch;
+    justify-content: flex-end;
+    max-width: calc(100% - 96px);
+    margin-bottom: 26px;
+  }
+  .dialogue-choice {
+    padding: 6px 12px;
+    font-size: 14px;
+  }
+  /* on a phone the team stands under the opponent's card: the bubble goes beside it */
+  .field-bark {
+    top: 46px;
+    left: 306px;
+    max-width: min(262px, 100vw - 590px);
+    padding: 5px 10px 5px 7px;
+  }
+  .field-bark::before {
+    content: none;
+  }
+  .field-bark img {
+    width: 30px;
+    height: 30px;
+  }
+  .field-bark-text span {
+    font-size: 13px;
+  }
+  .lang-switch {
+    width: auto;
+  }
+}
+body.lang-he .dex-cell .dex-name {
+  font-size: 12px;
+  white-space: normal;
+}
+body.lang-he .victory-stat-val {
+  text-align: end; /* the number itself is told left to right, so its end is the Hebrew start */
+}

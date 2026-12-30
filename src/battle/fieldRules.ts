@@ -3,13 +3,13 @@ import type { CreatureInstance, MoveDefinition } from '../types/game';
 import { getEffectiveSpeed, type StatStages } from '../systems/battleMath';
 
 // Fill empty slots with common techniques without changing learned moves or old saves.
-const pulse: MoveDefinition = {
+export const BASIC_MOVE: MoveDefinition = {
   id: 'pulse', name: 'Pulse', type: 'normal', category: 'special', power: 32,
   accuracy: 100, maxPp: 0, vfx: 'windslash', description: 'A short burst of energy.',
 };
 export function techniques(mon: CreatureInstance): MoveDefinition[] {
   const moves = mon.moves.map(m => getMove(m.moveId));
-  for (const move of [pulse, getMove('quick-attack'), getMove('defense-curl'), getMove('growl')]) {
+  for (const move of [BASIC_MOVE, getMove('quick-attack'), getMove('defense-curl'), getMove('growl')]) {
     if (!moves.some(m => m.id === move.id)) moves.push(move);
   }
   return moves.slice(0, 4);

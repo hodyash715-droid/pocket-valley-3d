@@ -201,6 +201,8 @@ export interface UiCallbacks {
   onSetCameraMode(mode: CameraMode): void;
   onToggleRetroFilter(): void;
   onToggleMute(): void;
+  /** The language was just changed: every panel is built again in the new one. */
+  onLanguageChanged(): void;
   onOpenParty(): void;
   onOpenQuests(): void;
   onOpenDex(): void;
@@ -217,7 +219,8 @@ export interface UiController {
   showZoneBanner(title: string, subtitle: string): void;
   setInteractHint(hint: InteractableHint | null): void;
   updateMinimap(playerX: number, playerZ: number, playerFacing: number): void;
-  showDialogue(speaker: string | null, lines: string[]): Promise<void>;
+  /** With `answers`, the player picks one after the last line; resolves with its index (-1 without answers). */
+  showDialogue(speaker: string | null, lines: string[], answers?: string[]): Promise<number>;
   openStarterSelector(initialSpeciesId?: string): void;
   closeStarterSelector(): void;
   openMart(): void;

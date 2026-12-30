@@ -8,6 +8,8 @@
  *   Safari only installs from its Share menu.
  * - A new version downloads in the background and is offered as "Update ready" on the title screen.
  */
+import { t } from '../i18n';
+
 export const IS_APP_BUILD = import.meta.env.MODE === 'app';
 
 interface InstallPromptEvent extends Event {
@@ -80,7 +82,7 @@ export function createAppBar(): HTMLElement {
     button.style.cssText =
       'font:800 13px/1 inherit;letter-spacing:0.02em;padding:10px 16px;border-radius:999px;cursor:pointer;' +
       'border:2px solid rgba(255,255,255,0.85);background:#2f8a5a;color:#fff;box-shadow:0 3px 0 rgba(0,0,0,0.35);';
-    button.textContent = text;
+    button.textContent = t(text);
     return button;
   };
 
@@ -95,11 +97,11 @@ export function createAppBar(): HTMLElement {
   const update = pill('Update ready · tap to refresh');
   update.addEventListener('click', () => {
     waitingWorker?.postMessage('skip-waiting');
-    update.textContent = 'Updating…';
+    update.textContent = t('Updating…');
   });
 
   const hint = document.createElement('span');
-  hint.textContent = 'Install: Share, then Add to Home Screen';
+  hint.textContent = t('Install: Share, then Add to Home Screen');
   hint.style.cssText = 'font-size:12px;font-weight:700;padding:6px 12px;border-radius:999px;background:rgba(16,24,38,0.72);color:#fff;';
 
   refresh = (): void => {

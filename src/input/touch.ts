@@ -4,6 +4,7 @@
  * The stick is read directly by the world (analog), the buttons press the same keys a keyboard
  * would, so every screen that listens for a key works with a thumb as well.
  */
+import { t } from '../i18n';
 
 /** Thumb stick, -1..1 on each axis; y grows towards the bottom of the screen (same as S). */
 export const touchStick = { x: 0, y: 0 };
@@ -71,7 +72,7 @@ export interface TouchControls {
 function div(cls: string, text = ''): HTMLDivElement {
   const node = document.createElement('div');
   node.className = cls;
-  if (text) node.textContent = text;
+  if (text) node.textContent = t(text);
   return node;
 }
 
@@ -181,7 +182,7 @@ export function createTouchControls(): TouchControls {
       if (mode === 'hidden' || mode === 'talk') resetStick();
     },
     setAction(label) {
-      const text = label ?? 'Jump';
+      const text = t(label ?? 'Jump');
       if (mainLabel.textContent !== text) mainLabel.textContent = text;
       main.classList.toggle('is-action', label !== null);
     },

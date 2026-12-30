@@ -8,6 +8,7 @@ import { QUESTS, questProgress, questStatus, type QuestStatus } from '../data/qu
 import { TYPE_COLORS } from '../data/typesChart';
 import type { AudioEngineAPI, CreatureSpecies, GameState, ItemId } from '../types/game';
 import type { ModelsAndVfxContract, UiCallbacks } from '../types/modules';
+import { t } from '../i18n';
 import {
   createFamilyRow,
   createHpBarWidget,
@@ -183,7 +184,7 @@ export function createModalsController(
     }
 
     if (starterConfirmBtn) {
-      starterConfirmBtn.textContent = `CHOOSE ${sp.name.toUpperCase()}!`;
+      starterConfirmBtn.textContent = t(`CHOOSE ${sp.name.toUpperCase()}!`);
       starterConfirmBtn.style.background = TYPE_COLORS[sp.type];
       starterConfirmBtn.style.color = '#ffffff';
     }
@@ -220,7 +221,7 @@ export function createModalsController(
 
     const closeBtn = el('button', 'gb-btn gb-close-btn', '✕');
     closeBtn.type = 'button';
-    closeBtn.title = 'Close [ESC]';
+    closeBtn.title = t('Close [ESC]');
     closeBtn.addEventListener('click', () => {
       audio.playSfx('ui-cancel');
       closeAndNotify(true);
@@ -341,10 +342,10 @@ export function createModalsController(
       const row = el('div', 'storage-row');
       row.append(createSpeciesMedallion(sp), el('strong', '', `${mon.nickname ?? sp.name} · Lv.${mon.level} · HP ${mon.currentHp}/${mon.maxHp}`));
       const slot = el('select');
-      slot.setAttribute('aria-label', `Party slot for ${sp.name}`);
-      if (state.party.length < 6) slot.add(new Option('Add to party', 'add'));
+      slot.setAttribute('aria-label', t(`Party slot for ${sp.name}`));
+      if (state.party.length < 6) slot.add(new Option(t('Add to party'), 'add'));
       state.party.forEach((other, i) => {
-        const option = new Option(`Swap with #${i + 1} ${other.nickname ?? getSpecies(other.speciesId).name}`, String(i));
+        const option = new Option(t(`Swap with #${i + 1} ${other.nickname ?? getSpecies(other.speciesId).name}`), String(i));
         option.disabled = !mon.currentHp && !state.party.some((p, j) => j !== i && p.currentHp > 0);
         slot.add(option);
       });
@@ -496,7 +497,7 @@ export function createModalsController(
         }
         const store = el('button', 'gb-btn gb-btn-sm', 'STORE');
         store.disabled = !state.party.some((p, j) => j !== idx && p.currentHp > 0);
-        store.title = store.disabled ? 'Keep one healthy partner in your party' : 'Move to the storage box';
+        store.title = t(store.disabled ? 'Keep one healthy partner in your party' : 'Move to the storage box');
         store.onclick = () => callbacks.onTransfer(idx, null);
         actions.appendChild(store);
 
@@ -595,7 +596,7 @@ export function createModalsController(
         icon.innerHTML = svgCaptureOrb('#52d68a', 12);
         statusBadge.append(icon, el('span', '', statusTxt));
       } else {
-        statusBadge.textContent = statusTxt;
+        statusBadge.textContent = t(statusTxt);
       }
 
       headInfo.append(
@@ -655,7 +656,7 @@ export function createModalsController(
       if (caught) {
         const caughtIcon = el('span', 'caught-orb-badge');
         caughtIcon.innerHTML = svgCaptureOrb('#52d68a', 16);
-        caughtIcon.title = 'Caught';
+        caughtIcon.title = t('Caught');
         cell.appendChild(caughtIcon);
       }
 
@@ -739,7 +740,9 @@ export function createModalsController(
         const fill = el('div', 'quest-bar-fill');
         fill.style.width = `${Math.round((p.have / p.need) * 100)}%`;
         bar.appendChild(fill);
-        sideCol.append(el('span', 'mart-price', `${p.have} / ${p.need}`), bar);
+        const count = el('span', 'mart-price', `${p.have} / ${p.need}`);
+        count.dir = 'ltr'; // done / needed, also between Hebrew words
+        sideCol.append(count, bar);
       } else {
         sideCol.append(el('span', 'mart-price quest-reward', status === 'done' ? '✓' : `${q.reward.coins} G`));
       }
@@ -934,6 +937,7 @@ export function createModalsController(
         el('div', 'victory-stat-label', label),
         el('div', 'victory-stat-val', val)
       );
+      (tile.lastChild as HTMLElement).dir = 'ltr'; // "2 / 8" reads the same way in every language
       statsGrid.appendChild(tile);
     };
     if (isCup) addTile('CUP WINS', String(cupWins));

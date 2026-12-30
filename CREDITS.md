@@ -154,3 +154,8 @@ released under CC0 1.0. No credit is demanded; it is given gladly:
 - **VSCO 2 Community Edition** (https://github.com/sgossner/VSCO-2-CE) by Versilian Studios and Sam Gossner, with recordings by
   Ivy Audio and Simon Dalzell: strings, woodwinds, brass, harp and percussion.
 - **Versilian Community Sample Library** (https://github.com/sgossner/VCSL) by Versilian Studios and Sam Gossner: further instruments.
+
+## Letters
+
+- **Rubik** (https://github.com/googlefonts/rubik), its Hebrew letters (`src/assets/fonts/`): Copyright 2015 The Rubik Project Authors.
+  License: SIL Open Font License 1.1 (https://openfontlicense.org).

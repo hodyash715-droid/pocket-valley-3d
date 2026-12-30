@@ -2,8 +2,10 @@ import { Vector3, type Camera } from 'three';
 import { getSpecies } from '../data/creatures';
 import { TYPE_COLORS } from '../data/typesChart';
 import type { BattleContext, CreatureInstance, Inventory, MoveDefinition } from '../types/game';
-import { creaturePortrait } from '../assets/portraits';
+import { creaturePortrait, speakerPortrait } from '../assets/portraits';
 import { el } from '../ui/helpers';
+import { t } from '../i18n';
+import { speak } from '../audio/speech';
 import '../styles/field.css';
 import { bindKeyButton } from '../input/touch';
 import { REALISTIC } from '../rendering/quality';
@@ -47,7 +49,8 @@ interface View {
 
 const title = (m: CreatureInstance) => m.nickname ?? getSpecies(m.speciesId).name;
 const KEY_HINT = / \[[^\]]+\]/g;
-function label(node: HTMLElement, value: string) {
+function label(node: HTMLElement, english: string) {
+  const value = t(english);
   // on a touch screen the keyboard hints ("[F]") only take up room
   const text = document.body.classList.contains('is-touch') ? value.replace(KEY_HINT, '') : value;
   if (node.textContent !== text) node.textContent = text;
@@ -70,7 +73,7 @@ export interface EvolutionCard {
 
 export function createCommandBar(root: HTMLElement, command: (key: string) => void) {
   const panel = el('section', 'field-hud hidden');
-  panel.setAttribute('aria-label', 'Live field battle');
+  panel.setAttribute('aria-label', t('Live field battle'));
 
   // Slim overhead health bars projected from the 3D scene
   const tagsLayer = el('div', 'field-tags-layer');
@@ -161,7 +164,8 @@ export function createCommandBar(root: HTMLElement, command: (key: string) => vo
   const burstName = el('strong');
   const burstInfo = el('small');
   burst.append(burstFill, burstKey, burstName, burstInfo);
-  const hint = el('div', 'field-hint', 'WASD move  ·  Space dodge  ·  1–4 attack  ·  5 signature  ·  Tab switch');
+  const HINT = 'WASD move  ·  Space dodge  ·  1–4 attack  ·  5 signature  ·  Tab switch';
+  const hint = el('div', 'field-hint', HINT);
   dock.append(dodge, moves, burst);
 
   // Full-screen layers for the dramatic beats
@@ -264,6 +268,9 @@ export function createCommandBar(root: HTMLElement, command: (key: string) => vo
       if (!panel.isConnected) root.append(panel);
       panel.classList.remove('hidden');
       const locked = v.paused || v.locked;
+      // these two never change, except when the player changed the language since the last battle
+      label(hint, HINT);
+      label(dodgeKey, 'Space');
 
       label(pause, v.paused ? 'Resume [Esc]' : 'Pause [Esc]');
       if (v.enemy) {
@@ -299,9 +306,9 @@ export function createCommandBar(root: HTMLElement, command: (key: string) => vo
         b.classList.toggle('auto', active && !manual);
         b.classList.toggle('fainted', !m.currentHp);
         b.setAttribute('aria-pressed', String(manual));
-        b.title = active
-          ? 'Take direct control (Tab cycles partners on the field)'
-          : 'Send this partner into the battle (Shift + number)';
+        b.title = t(
+          active ? 'Take direct control (Tab cycles partners on the field)' : 'Send this partner into the battle (Shift + number)'
+        );
         label(status, !m.currentHp ? 'OUT' : manual ? 'YOU' : active ? 'AUTO' : 'SEND');
         label(nameEl, title(m));
         setBar(fill, m.currentHp, m.maxHp);
@@ -322,7 +329,7 @@ export function createCommandBar(root: HTMLElement, command: (key: string) => vo
         b.disabled = locked || time > 0;
         b.classList.toggle('is-queued', v.queued === i);
         b.style.setProperty('--element', TYPE_COLORS[move.type]);
-        b.title = move.description;
+        b.title = t(move.description);
         cdOverlay.style.height = time > 0 ? `${Math.min(100, (time / maxCd) * 100)}%` : '0%';
         label(nameEl, move.name);
         label(
@@ -403,6 +410,25 @@ export function createCommandBar(root: HTMLElement, command: (key: string) => vo
       banner.append(text);
       panel.append(banner);
       window.setTimeout(() => banner.remove(), 1500);
+    },
+
+    /** The trainer calls something across the field: a bubble with their face, under the opponent's plate. */
+    bark(trainerName: string, text: string) {
+      panel.querySelectorAll('.field-bark').forEach((n) => n.remove());
+      const bubble = el('div', 'field-bark');
+      const url = speakerPortrait(trainerName);
+      if (url) {
+        const img = document.createElement('img');
+        img.src = url;
+        img.alt = '';
+        bubble.append(img);
+      }
+      const words = el('div', 'field-bark-text');
+      words.append(el('small', '', trainerName), el('span', '', text));
+      bubble.append(words);
+      panel.append(bubble);
+      speak(trainerName, text);
+      window.setTimeout(() => bubble.remove(), 3400);
     },
 
     /** Title card when an opponent steps in. */
@@ -489,7 +515,7 @@ export function createCommandBar(root: HTMLElement, command: (key: string) => vo
       bars.classList.remove('on');
       panel.classList.remove('is-cinema', 'is-evolving');
       flashLayer.classList.remove('on');
-      panel.querySelectorAll('.field-cutin, .field-title, .field-evo, .field-evo-caption').forEach((n) => n.remove());
+      panel.querySelectorAll('.field-cutin, .field-title, .field-evo, .field-evo-caption, .field-bark').forEach((n) => n.remove());
       for (const entry of tagPool.values()) {
         entry.wrap.remove();
       }

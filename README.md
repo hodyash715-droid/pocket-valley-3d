@@ -15,6 +15,11 @@ The page is published from the `gh-pages` branch, which holds the output of `npm
 
 **Android app:** https://hodyash715-droid.github.io/pocket-valley-3d/PocketValley.apk (a small full-screen shell around the same page, built from `android/`; the signing key is kept outside this repository).
 
+## Languages
+Hebrew (right to left) and English. The game starts in Hebrew where the device speaks Hebrew; the switch is on the title screen and in the bar at the top.
+The English text in the code is the key: `src/i18n/he/*.json` holds the Hebrew, `{0}` stands for a part that changes. After adding text run `node tools/i18n/dump.mjs`, it prints what has no Hebrew yet (the tests check it too).
+What people answer to the player's questions and what trainers call out in battle is in `src/data/talks.ts`. Lines are read aloud with the device's own voices, where it has one for the language.
+
 ## Stack
 Vite + TypeScript + three.js
 
