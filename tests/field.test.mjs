@@ -13,6 +13,7 @@ const {CREATURE_LIST,STARTER_IDS,getEvolutionFamily:family,getFormAtLevel:formAt
 const {encountersFor} = await load('systems/fieldGuide');
 const {techniques} = await load('battle/fieldRules');
 const {treeOf} = await load('systems/skills');
+const {SKILL_CARDS} = await load('data/skills');
 const originalRandom = Math.random;
 after(async()=>{Math.random=originalRandom;await server.close()});
 const noop=()=>{};
@@ -25,6 +26,14 @@ function reset(n=1) {
   store.chooseStarter('emberkit');
   for(const id of ['aquashell','sproutling','acornip','sparkmouse','pebblor'].slice(0,n-1)) store.addCreature(mon(id,6));
   return store.getState();
+}
+
+/** Opponents that fall at the first hit: one point left, and no card that lets them get up again. */
+function oneHitLeft(party) {
+  for(const m of party){
+    m.currentHp=1;
+    if(m.skills)m.skills.picks=m.skills.picks.map(id=>SKILL_CARDS[id]?.always?.phoenix?null:id);
+  }
 }
 
 // Exercise the real simulation, with deterministic time, a flat field and silent graphics.
@@ -102,7 +111,7 @@ test('capture with full party goes to storage and preserves the pre-fight save',
 test('a trainer cannot be caught or fled from, all opponents and gym rewards resolve once',async()=>{
   const st=reset(6);
   const ctx=trainer(map.npcs.find(n=>n.role==='gym-leader'));
-  for(const m of ctx.enemyParty)m.currentHp=1;
+  oneHitLeft(ctx.enemyParty);
   const b=fight(ctx);
   b.send('item:super-orb');b.send('run');b.send('all');
   b.advance(40);await b.done;
@@ -418,7 +427,7 @@ test('Mistfen Marsh opens with the Ember Crest, every place in it and Stormspire
   assert.equal(vesna.role,'gym-leader');
   const ctx=trainer(vesna);
   assert.equal(ctx.enemyParty.at(-1).speciesId,'stormcap');
-  for(const m of ctx.enemyParty)m.currentHp=1;
+  oneHitLeft(ctx.enemyParty);
   const b=fight(ctx);
   b.send('all');
   b.advance(60);await b.done;
@@ -576,7 +585,7 @@ test('Frostveil Isle: ferry only for champions on a rematch journey, every place
   assert.equal(trainer(isolde).enemyParty.at(-1).level,50);
   assert.ok(!j.JOURNEY_TRAINER_IDS.includes('warden-isolde'));
   const ctx=trainer(isolde);
-  for(const m of ctx.enemyParty)m.currentHp=1;
+  oneHitLeft(ctx.enemyParty);
   const b=fight(ctx);
   b.send('all');
   b.advance(30);await b.finish();
@@ -632,7 +641,7 @@ test('Yesterdale: Scoop leads through the stone shell after the Quill Crest, eve
   const dodora=map.npcs.find(n=>n.id==='warden-dodora');
   const ctx=trainer(dodora);
   assert.equal(ctx.enemyParty.at(-1).speciesId,map.npcs.find(n=>n.id==='warden-dodora').party.at(-1).speciesId);
-  for(const m of ctx.enemyParty)m.currentHp=1;
+  oneHitLeft(ctx.enemyParty);
   const b=fight(ctx);
   b.send('all');
   b.advance(60);await b.finish();
@@ -688,7 +697,7 @@ test('Pagewood: Tuffet opens the big book after the Carousel Crest, every place 
   const prudence=map.npcs.find(n=>n.id==='warden-prudence');
   const ctx=trainer(prudence);
   assert.equal(ctx.enemyParty.at(-1).speciesId,map.npcs.find(n=>n.id==='warden-prudence').party.at(-1).speciesId);
-  for(const m of ctx.enemyParty)m.currentHp=1;
+  oneHitLeft(ctx.enemyParty);
   const b=fight(ctx);
   b.send('all');
   b.advance(60);await b.finish();
@@ -744,7 +753,7 @@ test('Merrymoor: Smudge holds the curtain after the Feather Crest, every place c
   const ottoline=map.npcs.find(n=>n.id==='warden-ottoline');
   const ctx=trainer(ottoline);
   assert.equal(ctx.enemyParty.at(-1).speciesId,map.npcs.find(n=>n.id==='warden-ottoline').party.at(-1).speciesId);
-  for(const m of ctx.enemyParty)m.currentHp=1;
+  oneHitLeft(ctx.enemyParty);
   const b=fight(ctx);
   b.send('all');
   b.advance(60);await b.finish();
@@ -800,7 +809,7 @@ test('Loftwhistle: Pim announces the player after the Truffle Crest, every place
   const capriola=map.npcs.find(n=>n.id==='warden-capriola');
   const ctx=trainer(capriola);
   assert.equal(ctx.enemyParty.at(-1).speciesId,map.npcs.find(n=>n.id==='warden-capriola').party.at(-1).speciesId);
-  for(const m of ctx.enemyParty)m.currentHp=1;
+  oneHitLeft(ctx.enemyParty);
   const b=fight(ctx);
   b.send('all');
   b.advance(60);await b.finish();
@@ -856,7 +865,7 @@ test('Umber Hollow: Dibble lets the bucket down after the Crater Crest, every pl
   const barnaby=map.npcs.find(n=>n.id==='warden-barnaby');
   const ctx=trainer(barnaby);
   assert.equal(ctx.enemyParty.at(-1).speciesId,map.npcs.find(n=>n.id==='warden-barnaby').party.at(-1).speciesId);
-  for(const m of ctx.enemyParty)m.currentHp=1;
+  oneHitLeft(ctx.enemyParty);
   const b=fight(ctx);
   b.send('all');
   b.advance(60);await b.finish();
@@ -908,7 +917,7 @@ test('Mount Mumble: Bruna leads through the lava tube after the Brass Crest, eve
   const brann=map.npcs.find(n=>n.id==='warden-brann');
   const ctx=trainer(brann);
   assert.equal(ctx.enemyParty.at(-1).speciesId,map.npcs.find(n=>n.id==='warden-brann').party.at(-1).speciesId);
-  for(const m of ctx.enemyParty)m.currentHp=1;
+  oneHitLeft(ctx.enemyParty);
   const b=fight(ctx);
   b.send('all');
   b.advance(60);await b.finish();
@@ -957,7 +966,7 @@ test('the Winding Vale: Dot drives the train after the Jade Crest, every place c
   const horatia=map.npcs.find(n=>n.id==='warden-horatia');
   const ctx=trainer(horatia);
   assert.equal(ctx.enemyParty.at(-1).speciesId,map.npcs.find(n=>n.id==='warden-horatia').party.at(-1).speciesId);
-  for(const m of ctx.enemyParty)m.currentHp=1;
+  oneHitLeft(ctx.enemyParty);
   const b=fight(ctx);
   b.send('all');
   b.advance(60);await b.finish();
@@ -1006,7 +1015,7 @@ test('the Emerald Deep: Wren leads the way after the Pearl Crest, every place ca
   const kapok=map.npcs.find(n=>n.id==='warden-kapok');
   const ctx=trainer(kapok);
   assert.equal(ctx.enemyParty.at(-1).speciesId,map.npcs.find(n=>n.id==='warden-kapok').party.at(-1).speciesId);
-  for(const m of ctx.enemyParty)m.currentHp=1;
+  oneHitLeft(ctx.enemyParty);
   const b=fight(ctx);
   b.send('all');
   b.advance(60);await b.finish();
@@ -1055,7 +1064,7 @@ test('the Coral Isles: Lani sails after the Sun Crest, every place can be walked
   const marisol=map.npcs.find(n=>n.id==='warden-marisol');
   const ctx=trainer(marisol);
   assert.equal(ctx.enemyParty.at(-1).speciesId,map.npcs.find(n=>n.id==='warden-marisol').party.at(-1).speciesId);
-  for(const m of ctx.enemyParty)m.currentHp=1;
+  oneHitLeft(ctx.enemyParty);
   const b=fight(ctx);
   b.send('all');
   b.advance(60);await b.finish();
@@ -1104,7 +1113,7 @@ test('the desert: the caravan rolls after the Ember Crest, every place can be wa
   const azhar=map.npcs.find(n=>n.id==='warden-azhar');
   const ctx=trainer(azhar);
   assert.equal(ctx.enemyParty.at(-1).speciesId,'mirathane');
-  for(const m of ctx.enemyParty)m.currentHp=1;
+  oneHitLeft(ctx.enemyParty);
   const b=fight(ctx);
   b.send('all');
   b.advance(60);await b.finish();
