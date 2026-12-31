@@ -21,6 +21,7 @@ import type {
   VfxType,
   ZoneBounds,
 } from './game';
+import type { TrainerStyle } from './game';
 
 /** Contract for `src/models/` and `src/vfx/` (creature-artist) */
 export interface ModelsAndVfxContract {
@@ -250,6 +251,8 @@ export interface UiController {
   setInteractHint(hint: InteractableHint | null): void;
   updateMinimap(playerX: number, playerZ: number, playerFacing: number): void;
   /** With `answers`, the player picks one after the last line; resolves with its index (-1 without answers). */
+  /** A sign beside the speaker's name: how this trainer's team fights. Null takes it away. */
+  showTeamSign(sign: { style: TrainerStyle; atOnce: number } | null): void;
   showDialogue(speaker: string | null, lines: string[], answers?: string[]): Promise<number>;
   openStarterSelector(initialSpeciesId?: string): void;
   closeStarterSelector(): void;

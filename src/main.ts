@@ -614,6 +614,16 @@ async function initGame(): Promise<void> {
     }
   }
 
+  /** While a trainer talks before a battle, a sign tells how many creatures will come at once and how they fight. */
+  async function challenge<T>(ctx: BattleContext, talk: () => Promise<T>): Promise<T> {
+    ui.showTeamSign(ctx.style ? { style: ctx.style, atOnce: ctx.onField ?? 1 } : null);
+    try {
+      return await talk();
+    } finally {
+      ui.showTeamSign(null);
+    }
+  }
+
   const NOT_YET = { answer: 'Not yet.', reply: 'Take your time. I will be right here.' };
   const LATER = { answer: 'Not now.', reply: 'No hurry. You know where to find me.' };
 
@@ -834,8 +844,9 @@ async function initGame(): Promise<void> {
         await chat(npc, afterLines ?? ['Great battle earlier!']);
         return;
       }
-      if (!(await propose(npc, trainerOpening(npc), runDialogue, "Let's battle!", NOT_YET))) return;
-      await runBattleSequence(createTrainerBattleContext(npc));
+      const ctx = createTrainerBattleContext(npc);
+      if (!(await challenge(ctx, () => propose(npc, trainerOpening(npc), runDialogue, "Let's battle!", NOT_YET)))) return;
+      await runBattleSequence(ctx);
       return;
     }
 
@@ -1269,10 +1280,11 @@ async function initGame(): Promise<void> {
     await overworld.walkNpcTowardPlayer(npc.id);
     overworld.showNpcAlert(npc.id, false);
     // they walked up to the player: there is time for a question, but no way round the battle
-    await propose(npc, trainerOpening(npc), (...said) => ui.showDialogue(...said), "Let's battle!");
+    const ctx = createTrainerBattleContext(npc);
+    await challenge(ctx, () => propose(npc, trainerOpening(npc), (...said) => ui.showDialogue(...said), "Let's battle!"));
 
     sequenceBusy = false;
-    await runBattleSequence(createTrainerBattleContext(npc));
+    await runBattleSequence(ctx);
   }
 
   async function handleHealingSequence(carer?: NpcDefinition): Promise<void> {

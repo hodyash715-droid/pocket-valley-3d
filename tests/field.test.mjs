@@ -45,7 +45,7 @@ function fight(ctx) {
   const done=battle.start(ctx).then(r=>{result=r});
   // Let the opening orb throws land before the test starts issuing commands.
   for(let i=0;i<24;i++)battle.update(.05,i*.05);
-  return {get v(){return view},send,field,done,cards,get result(){return result},
+  return {scene,get v(){return view},send,field,done,cards,get result(){return result},
     // Plays out the end of a battle, pressing "continue" on every evolution card.
     async finish(){for(let i=0;i<200&&!result;i++){this.advance(.5);send('confirm');await Promise.resolve()}await done},
     advance(seconds){for(let i=0;i<Math.round(seconds*20);i++)battle.update(.05,i*.05)}};
@@ -105,7 +105,7 @@ test('a trainer cannot be caught or fled from, all opponents and gym rewards res
   for(const m of ctx.enemyParty)m.currentHp=1;
   const b=fight(ctx);
   b.send('item:super-orb');b.send('run');b.send('all');
-  b.advance(40);await b.done;
+  b.advance(40);await b.finish();
   assert.equal(b.result.outcome,'win');assert.equal(st.inventory['super-orb'],1);
   assert.equal(st.coins,1500);assert.deepEqual(st.badges,['Stone Crest']);
   assert.ok(ctx.enemyParty.every(m=>!m.currentHp));
@@ -421,7 +421,7 @@ test('Mistfen Marsh opens with the Ember Crest, every place in it and Stormspire
   for(const m of ctx.enemyParty)m.currentHp=1;
   const b=fight(ctx);
   b.send('all');
-  b.advance(60);await b.done;
+  b.advance(60);await b.finish();
   assert.equal(b.result.outcome,'win');
   assert.ok(st.badges.includes('Storm Crest'));
 });
@@ -1110,4 +1110,42 @@ test('the desert: the caravan rolls after the Ember Crest, every place can be wa
   b.advance(60);await b.finish();
   assert.equal(b.result.outcome,'win');
   assert.ok(st.badges.includes('Sun Crest'));
+});
+
+test('trainers send one, then two, then three creatures at once; the player has three on the field at most, picks a target, and only two attack together',async()=>{
+  const {styleOf,sizeOnField,STYLE_MOVES}=await load('systems/trainerTeams');
+  const npc=id=>map.npcs.find(n=>n.id===id);
+  let st=reset(6);
+  assert.equal(trainer(npc('youngster-leo')).onField,1);
+  assert.equal(trainer(npc('hiker-bram')).onField,2);
+  const ctx=trainer(npc('warden-vesna'));
+  assert.equal(ctx.onField,3);
+  assert.ok(STYLE_MOVES[ctx.style]);
+  assert.notEqual(styleOf('warden-vesna',1),styleOf('warden-vesna',2)); // a rematch is fought in another manner
+  assert.equal(sizeOnField(ctx.enemyParty,true,1),1); // never more than the player can answer with
+  // strong enough to stand for a while
+  for(const m of [...st.party,...ctx.enemyParty]){m.maxHp=m.currentHp=1e6}
+  const b=fight(ctx);b.advance(1.5);
+  const rivals=()=>b.v.tags.filter(t=>t.role==='trainer');
+  assert.equal(rivals().length,3);assert.equal(b.v.others.length,2);
+  assert.equal(b.v.active.length,3); // partners answer by themselves
+  b.send('all');b.advance(1);assert.equal(b.v.active.length,3);
+  // sending a fourth one brings the one in command back
+  const back=b.v.selected;
+  b.send('party:4');b.advance(1);
+  assert.equal(b.v.active.length,3);assert.ok(!b.v.active.includes(back));
+  // choosing whom to attack
+  const first=b.v.enemy;
+  b.send('target');b.advance(.05);assert.notEqual(b.v.enemy,first);
+  b.send('target:'+first.uid);b.advance(.05);assert.equal(b.v.enemy,first);
+  // turns: never more than two wind up a blow at the same time, and yet everybody gets to act
+  let peak=0,helped=false;
+  const marks=()=>b.scene.children.filter(g=>g.visible&&g.rotation.x===-Math.PI/2&&g.children.length===2).length;
+  for(let i=0;i<1200;i++){b.advance(.05);peak=Math.max(peak,marks());helped||=rivals().filter(t=>t.effects.some(e=>!e.bad)).length===3}
+  assert.equal(peak,2);
+  assert.ok(helped,'their support reaches the whole team');
+  // a fallen one is replaced from the bench until nobody is left
+  for(const m of ctx.enemyParty)m.currentHp=1;
+  b.advance(60);await b.finish();
+  assert.equal(b.result.outcome,'win');assert.ok(ctx.enemyParty.every(m=>!m.currentHp));
 });
