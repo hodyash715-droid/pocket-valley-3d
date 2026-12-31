@@ -139,7 +139,7 @@ function createScene(mon: CreatureInstance, title: string, tap: (tier: number, r
         b.style.top = `${at.y / 4.2}%`;
         b.style.setProperty('--element', colorOf(card, mon));
         const medal = el('span', 'skill-medal');
-        medal.append(cardArt(card, species.type, row === 'strategy'));
+        medal.append(cardArt(card, species.type));
         b.append(medal, el('strong', '', card.name));
         b.onclick = () => tap(i, row, card);
         b.onpointerenter = (e) => { if (e.pointerType === 'mouse') read(card); };

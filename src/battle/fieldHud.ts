@@ -4,7 +4,7 @@ import { TYPE_COLORS } from '../data/typesChart';
 import { isForSelf } from './fieldRules';
 import { createSkillChooser, skillIcon, styleSign, type SkillPick } from '../ui/skills';
 import type { BattleContext, CreatureInstance, EffectKind, Inventory, MoveDefinition } from '../types/game';
-import { moveArtUrl, signatureArtUrl } from '../ui/moveArt';
+import { moveArtName, showArt, signatureArtName } from '../ui/moveArt';
 import { creaturePortrait, speakerPortrait } from '../assets/portraits';
 import { el } from '../ui/helpers';
 import { t } from '../i18n';
@@ -192,9 +192,7 @@ export function createCommandBar(root: HTMLElement, command: (key: string) => vo
     const nameEl = el('strong');
     const info = el('small');
     const art = el('span', 'field-art');
-    const img = document.createElement('img');
-    img.alt = '';
-    img.draggable = false;
+    const img = el('span', 'move-art');
     art.append(img, cdOverlay);
     b.append(art, key, nameEl, info);
     return { b, img, cdOverlay, name: nameEl, info };
@@ -206,9 +204,7 @@ export function createCommandBar(root: HTMLElement, command: (key: string) => vo
   const burstName = el('strong');
   const burstInfo = el('small');
   const burstArt = el('span', 'field-art');
-  const burstImg = document.createElement('img');
-  burstImg.alt = '';
-  burstImg.draggable = false;
+  const burstImg = el('span', 'move-art');
   burstArt.append(burstImg);
   burst.append(burstFill, burstArt, burstKey, burstName, burstInfo);
   const HINT = 'WASD move  ·  Space dodge  ·  1–4 attack  ·  5 signature  ·  Tab switch';
@@ -425,10 +421,7 @@ export function createCommandBar(root: HTMLElement, command: (key: string) => vo
         b.style.setProperty('--element', TYPE_COLORS[move.type]);
         b.title = t(move.description);
         cdOverlay.style.height = time > 0 ? `${Math.min(100, (time / maxCd) * 100)}%` : '0%';
-        if (img.dataset.move !== move.id + move.power) {
-          img.dataset.move = move.id + move.power;
-          img.src = moveArtUrl(move);
-        }
+        showArt(img, moveArtName(move));
         label(nameEl, move.name);
         label(
           info,
@@ -451,10 +444,7 @@ export function createCommandBar(root: HTMLElement, command: (key: string) => vo
       burst.disabled = locked || !ready;
       burst.classList.toggle('is-ready', ready);
       burst.style.setProperty('--element', (v.burstType && TYPE_COLORS[v.burstType as keyof typeof TYPE_COLORS]) || '#ffd84d');
-      if (v.burstType && burstImg.dataset.type !== v.burstType) {
-        burstImg.dataset.type = v.burstType;
-        burstImg.src = signatureArtUrl(v.burstType as keyof typeof TYPE_COLORS);
-      }
+      if (v.burstType) showArt(burstImg, signatureArtName(v.burstType as keyof typeof TYPE_COLORS));
       burstFill.style.height = `${charge * 100}%`;
       label(burstName, v.burstName ?? 'Signature');
       label(burstInfo, ready ? 'Ready!' : `${Math.round(charge * 100)}%`);

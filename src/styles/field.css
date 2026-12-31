@@ -1128,8 +1128,8 @@ body.is-touch .field-hud.has-others .field-message { max-width: 20vw; }
   overflow: hidden;
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--element, #8894a8) 75%, #fff);
 }
-.field-art img { display: block; width: 100%; height: 100%; }
-.field-moves button:disabled .field-art img { filter: saturate(0.5) brightness(0.75); }
+.field-art .move-art { width: 100%; height: 100%; }
+.field-moves button:disabled .field-art .move-art { filter: saturate(0.5) brightness(0.75); }
 .field-moves button, .field-burst { padding: 8px 10px 9px 9px; column-gap: 10px; }
 .field-moves button .field-art + kbd, .field-burst .field-art + kbd {
   position: absolute;
@@ -1145,7 +1145,7 @@ body.is-touch .field-hud.has-others .field-message { max-width: 20vw; }
 .field-moves strong { align-self: end; }
 .field-moves small { align-self: start; }
 .field-burst { width: 158px; }
-.field-burst:disabled .field-art img { filter: saturate(0.4) brightness(0.7); }
+.field-burst:disabled .field-art .move-art { filter: saturate(0.4) brightness(0.7); }
 /* long names take two lines beside the picture instead of being cut */
 .field-hud .field-moves strong, .field-hud .field-burst strong {
   display: -webkit-box;

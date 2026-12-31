@@ -1,14 +1,13 @@
-import type { Core } from'./moveCores';
 
 /** The thing each skill or move is painted with. Whatever is missing here shows its element, or what it does. */
-const NAMES: Partial<Record<Core, string>> = {
+const NAMES = {
   flame: 'ring-of-fire furnace-door',
   wave: 'whirlpool returning-wave thunder-tide endless-wave high-tide cold-current spring-tide hydro-surge abyss-tide tidal-crush rising-tide tail-slap-tide great-deluge island-drop',
   bubbles: 'bubble-wall bubble-beam the-tub-is-full just-a-drizzle thousand-springs boiling-point backstroke',
   drop: 'thirsty-thorns cold-shower leaky-tap not-a-drop water-and-a-tickle sea-sip soaking-splash still-no-bottom',
   leaf: 'leaf-whirl razor-leaf autumn-cleaning autumn-again bonfire-of-leaves regrowth moss-blanket enough-grey',
   bolt: 'thunderbolt stuttering-bolt forgetful-bolt crackling-circle live-wire',
-  crystal: 'geode-heart prism-storm diamond-dawn crystal-ruin violet-vice real-gold-by-the-way fine-crack grotto-chorus',
+  crystal: 'geode-heart prism-storm diamond-dawn crystal-ruin violet-vice fine-crack grotto-chorus',
   boulder: 'pebble-pair skipping-stone rock-throw stone-crash boulder-thorn rock-paper-rock chalk-mark thousand-year-stone',
   mountain: 'gravel-slope the-mountain-stays oops-avalanche avalanche mesa-drop canyon-maker mountain-mover moving-house the-hill-is-snoring quake-slam the-island-woke-up it-was-an-earthquake a-bit-to-the-left hello-again column-crash stubborn-as-ever sinkhole',
   volcano: 'lava-river the-floor-is-lava magma-crown caldera-burst heart-of-the-crater once-round-the-crater the-mountain-hums-along',
@@ -28,7 +27,7 @@ const NAMES: Partial<Record<Core, string>> = {
   hourglass: 'no-hurry-at-all time-out nap-in-between very-long-story thirty-one-days nine-century-fall slow-to-anger',
   key: 'just-one-turn the-door-is-locked what-is-the-password where-is-the-exit',
   door: 'done-with-that door-slam born-in-a-barn banging-shutter home-but-whose the-way-home open-here',
-  coin: 'bank-fees clearance-sale one-coin-please you-break-it-you-pay fine-on-tuesday pay-in-berries',
+  coin: 'real-gold-by-the-way bank-fees clearance-sale one-coin-please you-break-it-you-pay fine-on-tuesday pay-in-berries',
   gift: 'free-delivery surprise-party garden-gift was-that-yours lost-and-found order-order',
   letter: 'little-tattletale letter-from-the-dentist news-travels-fast long-distance-call paper-cut two-opinions wait-for-us',
   book: 'once-upon-a-time hardcover-slam the-complete-works cliffhanger did-its-homework pop-quiz spoiler-alert the-last-word a-small-correction what-do-we-say all-on-the-list do-not-forget-the-eggs three-out-of-forty',
@@ -92,6 +91,10 @@ const NAMES: Partial<Record<Core, string>> = {
   burst: 'blaze-pop flame-burst pressure-jet nothing-to-see-here',
   sunrise: 'phoenix',
 };
+
+/** Things nothing is named after, but that stand for an effect. */
+type More = 'battery' | 'claw' | 'paw';
+export type Core = keyof typeof NAMES | More;
 
 export const CORE_OF: Record<string, Core> = {};
 for (const [core, ids] of Object.entries(NAMES)) for (const id of ids.split(' ')) if (id) CORE_OF[id] = core as Core;

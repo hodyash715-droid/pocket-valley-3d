@@ -409,6 +409,19 @@ body.lang-he .field-hud .skill-panel :is(strong, small, span, b, em) {
   }
 }
 
+/* one square out of a sheet of five by five; pictures with room round the thing are shown a little closer */
+.move-art {
+  --zoom: 1;
+  --cut: calc((var(--zoom) - 1) / 2 / var(--zoom));
+  display: block;
+  background-size: calc(500% * var(--zoom)) auto;
+  background-position:
+    calc((var(--col) + var(--cut)) / (5 - 1 / var(--zoom)) * 100%)
+    calc((var(--row) + var(--cut)) / (5 - 1 / var(--zoom)) * 100%);
+}
+.move-art.is-airy { --zoom: 1.24; }
+.skill-medal .move-art { --zoom: 1; }
+
 /* the painted pictures: they fill the medallion, and rest in the dark until they are within reach */
 .skill-medal { overflow: hidden; }
 .skill-medal .move-art { display: block; width: 100%; height: 100%; filter: saturate(0.65) brightness(0.78); }

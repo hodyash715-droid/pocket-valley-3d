@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
@@ -256,30 +257,28 @@ test('every family that evolves has a tree, only Nimbuluma stays as it was', () 
 });
 
 test('skill pictures: every one is painted with something that exists, and no tree shows the same picture twice',async()=>{
-  const {cardArt}=await load('ui/moveArt');
-  const {CORES}=await load('ui/moveCores');
+  const {cardArtName}=await load('ui/moveArt');
+  const {artNames}=await load('ui/moveArtNames');
+  const {default:places}=await Promise.resolve({default:JSON.parse(readFileSync(new URL('../src/assets/icons/places.json',import.meta.url)))});
+  for(const name of artNames())assert.ok(name in places,`${name} is not painted: run tools/icons`);
   const {CORE_OF}=await load('ui/moveCoreNames');
   const {SKILL_CARDS}=await load('data/skills');
   const {MOVES}=await load('data/moves');
-  for(const [id,core] of Object.entries(CORE_OF)){assert.ok(SKILL_CARDS[id]||MOVES[id],id);assert.ok(CORES[core],core)}
-  const before=globalThis.document;
-  globalThis.document={createElement:()=>({})};
-  try{
-    const {CREATURE_LIST}=await load('data/creatures');
-    const {treeOf}=await load('systems/skills');
-    const done=new Set();
-    for(const c of CREATURE_LIST){
-      const tree=treeOf(c.id);
-      if(!tree||done.has(tree))continue;
-      done.add(tree);
-      const seen=new Map();
-      for(const tier of tree.tiers)for(const row of ['attack','strategy'])for(const card of tier[row]){
-        const {src}=cardArt(card,c.type,row==='strategy');
-        assert.ok(!src.includes('undefined')&&!src.includes('NaN'),card.id);
-        assert.ok(!seen.has(src),`${c.id}: ${card.id} looks like ${seen.get(src)}`);
-        seen.set(src,card.id);
-      }
+  for(const [id,core] of Object.entries(CORE_OF)){assert.ok(SKILL_CARDS[id]||MOVES[id],id);assert.ok(core)}
+  const {CREATURE_LIST}=await load('data/creatures');
+  const {treeOf}=await load('systems/skills');
+  const done=new Set();
+  for(const c of CREATURE_LIST){
+    const tree=treeOf(c.id);
+    if(!tree||done.has(tree))continue;
+    done.add(tree);
+    const seen=new Map();
+    for(const tier of tree.tiers)for(const row of ['attack','strategy'])for(const card of tier[row]){
+      const src=cardArtName(card,c.type);
+      assert.ok(!src.includes('undefined')&&!src.includes('NaN'),card.id);
+      assert.ok(!seen.has(src),`${c.id}: ${card.id} looks like ${seen.get(src)}`);
+      seen.set(src,card.id);
     }
-    assert.ok(done.size>50);
-  }finally{globalThis.document=before}
+  }
+  assert.ok(done.size>50);
 });
