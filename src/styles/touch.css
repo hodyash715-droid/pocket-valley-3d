@@ -254,7 +254,7 @@ body.is-touch .field-message {
 /* team: a row of faces under the opponent plate */
 body.is-touch .field-team {
   left: calc(10px + env(safe-area-inset-left, 0px));
-  top: 84px;
+  top: 101px;
   bottom: auto;
   width: auto;
   flex-direction: row;
@@ -566,7 +566,7 @@ body.is-touch .field-tools button {
     min-height: 48px;
   }
   body.is-touch .field-team {
-    top: 76px;
+    top: 99px;
   }
   body.is-touch .field-team button {
     width: 42px;

@@ -13,6 +13,7 @@ import type {
   GameState,
   InteractableHint,
 } from '../types/game';
+import { styleSign } from './skills';
 import type {
   ModelsAndVfxContract,
   UiCallbacks,
@@ -406,6 +407,7 @@ export function createUiController(
      ======================================================================== */
   const dialogueWrap = el('div', 'dialogue-wrap hidden');
   const dialogueSpeakerEl = el('div', 'dialogue-speaker hidden', '');
+  const teamSignEl = el('div', 'dialogue-team hidden');
   const dialogueBoxEl = el('div', 'gb-panel dialogue-box');
   const dialogueTextEl = el('p', 'dialogue-text', '');
   const dialogueHintEl = el('div', 'dialogue-hint', 'Space / Enter / Click to continue');
@@ -418,7 +420,7 @@ export function createUiController(
   dialoguePortraitEl.appendChild(dialoguePortraitImg);
   // What the player can answer, over the box
   const choicesEl = el('div', 'dialogue-choices hidden');
-  dialogueWrap.append(dialoguePortraitEl, dialogueSpeakerEl, choicesEl, dialogueBoxEl);
+  dialogueWrap.append(dialoguePortraitEl, dialogueSpeakerEl, teamSignEl, choicesEl, dialogueBoxEl);
 
   /** Set while the player is picking an answer. */
   let choosing: { count: number; at: number; since: number; pick: (index: number) => void } | null = null;
@@ -680,6 +682,11 @@ export function createUiController(
     updateMinimap(playerX: number, playerZ: number, playerFacing: number) {
       lastPlayerCoords = { x: playerX, z: playerZ, facing: playerFacing };
       minimap.render(playerX, playerZ, playerFacing, currentState);
+    },
+
+    showTeamSign(sign): void {
+      teamSignEl.classList.toggle('hidden', !sign);
+      teamSignEl.replaceChildren(...(sign ? [styleSign(sign.style, sign.atOnce)] : []));
     },
 
     async showDialogue(speaker: string | null, lines: string[], answers?: string[]): Promise<number> {

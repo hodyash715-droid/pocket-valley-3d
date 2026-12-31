@@ -566,5 +566,13 @@
  "Bone Finder Scoop, Starfall Plateau": "מוצא העצמות סקופ, רמת הכוכב הנופל",
  "Bone Finder Scoop, Stillhere": "מוצא העצמות סקופ, כפר עדיין כאן",
  "The Quill Crest of the open page! In Hushwick they have been celebrating the whole night, so quietly that nobody woke up. And the next page is still empty. That one is yours. On Starfall Plateau, somebody was only looking for a potato, and has dug up a shell as big as a house.": "סמל הנוצה הכותבת של הדף הפתוח! בכפר הס חגגו כל הלילה, כל כך בשקט שאף אחד לא התעורר. והדף הבא עדיין ריק. הוא שלך. ברמת הכוכב הנופל מישהו רק חיפש תפוח אדמה, וחפר החוצה קונכייה בגודל של בית.",
- "The Fossil Crest of the big step! In Stillhere they are celebrating as if it were yesterday. It has been yesterday there for three hundred years, so nobody has to go home early.": "סמל המאובן של הצעד הגדול! בכפר עדיין כאן חוגגים כאילו זה היה אתמול. אצלם זה אתמול כבר שלוש מאות שנה, אז אף אחד לא צריך ללכת הביתה מוקדם."
+ "The Fossil Crest of the big step! In Stillhere they are celebrating as if it were yesterday. It has been yesterday there for three hundred years, so nobody has to go home early.": "סמל המאובן של הצעד הגדול! בכפר עדיין כאן חוגגים כאילו זה היה אתמול. אצלם זה אתמול כבר שלוש מאות שנה, אז אף אחד לא צריך ללכת הביתה מוקדם.",
+ "Attacking team": "קבוצה תוקפת",
+ "Protecting team": "קבוצה מגינה",
+ "Weakening team": "קבוצה מחלישה",
+ "Healing team": "קבוצה מרפאת",
+ "{0} at once": "{0} בבת אחת",
+ "SWAP": "החלף",
+ "Aim at this one (T)": "לכוון אל היריב הזה (T)",
+ "WASD move · Space dodge · 1–4 attack · 5 signature · Tab switch partner · T switch target": "WASD תזוזה · רווח התחמקות · 1–4 התקפה · 5 חתימה · Tab החלפת שותף · T החלפת מטרה"
 }

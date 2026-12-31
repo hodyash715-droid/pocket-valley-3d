@@ -940,5 +940,13 @@
  "Burning": "בוער",
  "Poisoned": "מורעל",
  "Marked": "מסומן",
- "Stunned": "משותק"
+ "Stunned": "משותק",
+ "Battle Drums": "תופי קרב",
+ "Its whole team hits 25% harder for 12 seconds.": "כל הקבוצה שלו מכה חזק יותר ב-25% למשך 12 שניות.",
+ "Shoulder to Shoulder": "כתף אל כתף",
+ "Its whole team takes 25% less damage for 12 seconds.": "כל הקבוצה שלו סופגת 25% פחות נזק למשך 12 שניות.",
+ "Rude Remarks": "הערות עוקצניות",
+ "All opponents hit 20% weaker for 8 seconds.": "כל היריבים מכים חלש יותר ב-20% למשך 8 שניות.",
+ "Soup for Everyone": "מרק לכולם",
+ "Its whole team wins back 15% of its HP over 6 seconds.": "כל הקבוצה שלו מקבלת בחזרה 15% מהחיים במשך 6 שניות."
 }

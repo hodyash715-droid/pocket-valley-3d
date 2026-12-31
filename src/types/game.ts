@@ -57,6 +57,8 @@ export interface MoveFx {
   push?: number;
   /** Share of the damage that comes back as HP. */
   drain?: number;
+  /** It works on the whole side: all partners, or all opponents. */
+  team?: boolean;
   /** Fixed wait before it can be used again (seconds). */
   wait?: number;
 }
@@ -460,6 +462,9 @@ export interface CharacterModelHandle {
   dispose(): void;
 }
 
+/** How a trainer's team fights together. */
+export type TrainerStyle = 'attacker' | 'defender' | 'weakener' | 'healer';
+
 export interface BattleContext {
   kind: 'wild' | 'rival' | 'trainer' | 'gym-leader';
   trainerId?: string;
@@ -469,6 +474,9 @@ export interface BattleContext {
   badgeReward?: string;
   enemyParty: CreatureInstance[];
   enemyActiveIndex: number;
+  /** So many opponents stand on the field at the same time (1 when missing). */
+  onField?: number;
+  style?: TrainerStyle;
   playerActiveIndex: number;
   canRun: boolean;
   canCatch: boolean;

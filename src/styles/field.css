@@ -1030,3 +1030,89 @@
     text-align: center;
   }
 }
+
+/* ---------- a trainer's team: how it fights, and the opponents beside the one aimed at ---------- */
+.style-sign {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding-block: 2px;
+  padding-inline: 3px 9px;
+  border-radius: 99px;
+  background: var(--sign, #b9402f);
+  color: #fff;
+  font: 800 12px/1.2 'Trebuchet MS', 'Segoe UI', sans-serif;
+  white-space: nowrap;
+}
+.style-sign[data-style='defender'] { --sign: #2c66ad; }
+.style-sign[data-style='weakener'] { --sign: #75429e; }
+.style-sign[data-style='healer'] { --sign: #23794a; }
+.style-sign .skill-icon {
+  width: 18px;
+  height: 18px;
+  background: rgba(0, 0, 0, 0.35);
+  color: #fff;
+}
+.style-sign svg { width: 11px; height: 11px; }
+.style-sign em {
+  font-style: normal;
+  padding-inline-start: 7px;
+  border-inline-start: 1px solid rgba(255, 255, 255, 0.4);
+}
+.field-enemy-style:empty { display: none; }
+.field-enemy-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 2px; }
+.field-enemy-head .field-enemy-owner { margin-bottom: 0; }
+.field-enemy-style .style-sign { font-size: 11px; padding-block: 1px; }
+body.is-touch .field-enemy-style .style-sign { font-size: 10px; padding-block: 0; }
+body.is-touch .field-enemy-style .skill-icon { width: 14px; height: 14px; }
+.dialogue-team {
+  display: inline-block;
+  margin-inline-start: 10px;
+  margin-bottom: 5px;
+  vertical-align: bottom;
+}
+.field-others {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+.field-other {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 172px;
+  padding: 5px 10px 5px 6px;
+  border-radius: 12px;
+  background: var(--night);
+  border: 1px solid var(--line);
+  text-align: start;
+}
+.field-other:hover:not(:disabled) { border-color: var(--red); }
+.field-other .field-face { width: 32px; height: 32px; border-color: rgba(255, 150, 140, 0.7); }
+.field-other-body { flex: 1; min-width: 0; }
+.field-other strong {
+  display: block;
+  font-size: 13px;
+  margin-bottom: 3px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* the ones not aimed at stay smaller, and can be tapped */
+.field-hud .field-unit-tag.is-other {
+  width: 88px;
+  pointer-events: auto;
+  cursor: pointer;
+  opacity: 0.85;
+}
+.field-hud .field-unit-tag.is-other .field-unit-name { font-size: 11px; }
+.field-hud .field-unit-tag.is-other .field-hp { height: 5px; }
+body:not(.is-touch) .field-hud.has-others .field-bark { top: 206px; }
+body.is-touch .field-hud.has-others .field-bark { left: 348px; }
+body.is-touch .field-enemy-side { display: flex; gap: 6px; align-items: flex-start; }
+body.is-touch .field-others { flex-direction: column; gap: 4px; margin-top: 0; }
+body.is-touch .field-other { width: auto; padding: 0; border: 0; border-radius: 50%; background: none; position: relative; }
+body.is-touch .field-other .field-face { width: 36px; height: 36px; }
+body.is-touch .field-other strong { display: none; }
+body.is-touch .field-other-body { position: absolute; left: 2px; right: 2px; bottom: 0; }
+body.is-touch .field-hud.has-others .field-message { max-width: 20vw; }

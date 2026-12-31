@@ -2,7 +2,7 @@ import { Vector3, type Camera } from 'three';
 import { getSpecies } from '../data/creatures';
 import { TYPE_COLORS } from '../data/typesChart';
 import { isForSelf } from './fieldRules';
-import { createSkillChooser, skillIcon, type SkillPick } from '../ui/skills';
+import { createSkillChooser, skillIcon, styleSign, type SkillPick } from '../ui/skills';
 import type { BattleContext, CreatureInstance, EffectKind, Inventory, MoveDefinition } from '../types/game';
 import { creaturePortrait, speakerPortrait } from '../assets/portraits';
 import { el } from '../ui/helpers';
@@ -17,6 +17,8 @@ export interface FieldTagView {
   label: string;
   level: number;
   role: 'you' | 'auto' | 'wild' | 'trainer';
+  /** An opponent the player is not aiming at. A tap on it changes that. */
+  other?: boolean;
   hp: number;
   maxHp: number;
   pos: Vector3;
@@ -30,6 +32,10 @@ interface View {
   active: CreatureInstance[];
   selected: CreatureInstance;
   enemy: CreatureInstance;
+  /** The opponents on the field that the player is not aiming at. */
+  others: CreatureInstance[];
+  /** So many partners may stand on the field. */
+  mayField: number;
   moves: MoveDefinition[];
   remaining: number[];
   maxCooldowns: number[];
@@ -96,6 +102,7 @@ export function createCommandBar(root: HTMLElement, command: (key: string) => vo
   const top = el('div', 'field-top');
   const enemy = el('div', 'field-enemy');
   const enemyOwner = el('small', 'field-enemy-owner');
+  const enemyStyle = el('div', 'field-enemy-style');
   const enemyRow = el('div', 'field-enemy-row');
   const enemyName = el('strong');
   const enemyLevel = el('span', 'field-enemy-level');
@@ -113,12 +120,37 @@ export function createCommandBar(root: HTMLElement, command: (key: string) => vo
   enemyFaceImg.draggable = false;
   enemyFace.append(enemyFaceImg);
   const enemyInfo = el('div', 'field-enemy-info');
-  enemyInfo.append(enemyOwner, enemyRow, hp, enemyFoot);
+  const enemyHead = el('div', 'field-enemy-head');
+  enemyHead.append(enemyOwner, enemyStyle);
+  enemyInfo.append(enemyHead, enemyRow, hp, enemyFoot);
   enemy.append(enemyFace, enemyInfo);
 
   const topControls = el('div', 'field-top-controls');
   const pause = button(topControls, 'pause', 'Pause [Esc]');
-  top.append(enemy, topControls);
+  // the other opponents on the field: a tap aims at them
+  const others = el('div', 'field-others');
+  const otherSlots = Array.from({ length: 2 }, () => {
+    const b = el('button', 'field-other');
+    b.type = 'button';
+    b.onclick = () => command('target:' + b.dataset.uid);
+    const face = el('span', 'field-face');
+    const faceImg = document.createElement('img');
+    faceImg.alt = '';
+    faceImg.draggable = false;
+    face.append(faceImg);
+    const nameEl = el('strong');
+    const bar = el('div', 'field-hp');
+    const fill = el('i');
+    bar.append(fill);
+    const body = el('span', 'field-other-body');
+    body.append(nameEl, bar);
+    b.append(face, body);
+    others.append(b);
+    return { b, faceImg, name: nameEl, fill };
+  });
+  const enemySide = el('div', 'field-enemy-side');
+  enemySide.append(enemy, others);
+  top.append(enemySide, topControls);
 
   const message = el('div', 'field-message');
 
@@ -219,6 +251,8 @@ export function createCommandBar(root: HTMLElement, command: (key: string) => vo
         barWrap.append(fill);
         const effects = el('div', 'field-effects');
         wrap.append(effects, nameEl, barWrap);
+        const id = t.id;
+        wrap.onclick = () => command('target:' + id);
         tagsLayer.append(wrap);
         entry = { wrap, name: nameEl, fill, effects, shown: '' };
         tagPool.set(t.id, entry);
@@ -244,6 +278,7 @@ export function createCommandBar(root: HTMLElement, command: (key: string) => vo
         entry.wrap.style.top = `${(-proj.y * 0.5 + 0.5) * 100}%`;
       }
       entry.wrap.dataset.role = t.role;
+      entry.wrap.classList.toggle('is-other', !!t.other);
       label(entry.name, t.role === 'you' ? `▼ ${t.label}` : t.role === 'auto' ? t.label : `${t.label} · Lv ${t.level}`);
       setBar(entry.fill, t.hp, t.maxHp);
       syncEffects(entry, t.effects);
@@ -311,6 +346,23 @@ export function createCommandBar(root: HTMLElement, command: (key: string) => vo
         label(enemyLevel, `Lv ${v.enemy.level}`);
         label(enemyHpText, `${v.enemy.currentHp} / ${v.enemy.maxHp}`);
         setBar(hpFill, v.enemy.currentHp, v.enemy.maxHp);
+        const styled = v.ctx.style ?? '';
+        if (enemyStyle.dataset.style !== styled) {
+          enemyStyle.dataset.style = styled;
+          enemyStyle.replaceChildren(...(v.ctx.style ? [styleSign(v.ctx.style)] : []));
+        }
+        panel.classList.toggle('has-others', (v.ctx.onField ?? 1) > 1);
+        otherSlots.forEach(({ b, faceImg, name: nameEl, fill }, i) => {
+          const m = v.others[i];
+          b.hidden = !m;
+          if (!m) return;
+          b.dataset.uid = m.uid;
+          b.disabled = locked;
+          b.title = t('Aim at this one (T)');
+          setFace(faceImg, m.speciesId);
+          label(nameEl, title(m));
+          setBar(fill, m.currentHp, m.maxHp);
+        });
         const pipKey = v.ctx.enemyParty.map((m) => (m.currentHp > 0 ? '1' : '0')).join('');
         if (enemyPips.dataset.key !== pipKey) {
           enemyPips.dataset.key = pipKey;
@@ -340,7 +392,7 @@ export function createCommandBar(root: HTMLElement, command: (key: string) => vo
         b.title = t(
           active ? 'Take direct control (Tab cycles partners on the field)' : 'Send this partner into the battle (Shift + number)'
         );
-        label(status, !m.currentHp ? 'OUT' : manual ? 'YOU' : active ? 'AUTO' : 'SEND');
+        label(status, !m.currentHp ? 'OUT' : manual ? 'YOU' : active ? 'AUTO' : v.active.length >= v.mayField ? 'SWAP' : 'SEND');
         label(nameEl, title(m));
         setBar(fill, m.currentHp, m.maxHp);
       });
@@ -390,7 +442,7 @@ export function createCommandBar(root: HTMLElement, command: (key: string) => vo
 
       label(send, 'Send all [F]');
       label(recall, 'Recall [R]');
-      send.disabled = locked || !v.party.some((m) => m.currentHp > 0 && !v.active.includes(m));
+      send.disabled = locked || v.active.length >= v.mayField || !v.party.some((m) => m.currentHp > 0 && !v.active.includes(m));
       send.hidden = v.party.length < 2;
       recall.disabled = locked || v.active.length < 2;
       recall.hidden = v.party.length < 2;

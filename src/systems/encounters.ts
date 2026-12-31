@@ -1,3 +1,4 @@
+import { sizeOnField, styleOf } from './trainerTeams';
 import { getFormAtLevel, getRivalStarterId, getSpecies } from '../data/creatures';
 import { cupLevelBonus, isCupOpponent } from '../data/cup';
 import { getMove } from '../data/moves';
@@ -86,6 +87,7 @@ export function createTrainerBattleContext(npc: NpcDefinition): BattleContext {
         return createCreatureInstance(id, level);
       });
   const isGymLeader = npc.role === 'gym-leader';
+  const onField = sizeOnField(enemyParty, isGymLeader, st.party.filter((m) => m.currentHp > 0).length);
   const firstHealthy = gameStore.getFirstHealthyPartyIndex();
   const baseCoins = npc.rewardCoins ?? (isGymLeader ? 1000 : 200);
 
@@ -99,6 +101,8 @@ export function createTrainerBattleContext(npc: NpcDefinition): BattleContext {
     badgeReward: rematch && st.badges.includes(npc.badgeReward ?? '') ? undefined : npc.badgeReward,
     enemyParty,
     enemyActiveIndex: 0,
+    onField,
+    style: onField > 1 ? styleOf(npc.id, (st.journey ?? 1) + (isCupOpponent(npc.id) ? st.cupWins ?? 0 : 0)) : undefined,
     playerActiveIndex: firstHealthy >= 0 ? firstHealthy : 0,
     canRun: false,
     canCatch: false,

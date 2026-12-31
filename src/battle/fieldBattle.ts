@@ -33,6 +33,7 @@ import { SIGNATURE_IMPACT_TIME } from '../vfx/signature';
 import { canEvolve, cooldown, effectsOf, isForSelf, range, techniques } from './fieldRules';
 import type { Passive } from '../data/skills';
 import { openPicks, passiveOf } from '../systems/skills';
+import { ATTACKERS_AT_ONCE, STYLE_MOVES, TEAM_ON_FIELD } from '../systems/trainerTeams';
 import { createCommandBar, type FieldTagView } from './fieldHud';
 import { BURST_MAX, SIGNATURE_RADIUS, SIGNATURE_RANGE, signatureMove, signatureName } from './signature';
 
@@ -94,6 +95,9 @@ interface Fighter {
   burst: number;
   /** Body language: smoothed velocity and the springs that lean, roll and squash the body. */
   dyn: BodyDyn;
+  /** Fighters that decide for themselves: the one they are after, for a few seconds at a time. */
+  quarry: Fighter | null;
+  quarryUntil: number;
 }
 
 interface Lasting {
@@ -239,42 +243,52 @@ export function createFieldBattle(
   const burstGeo = REALISTIC ? energyCard : new THREE.SphereGeometry(0.65, 16, 12);
   /** Computers: the marks are drawn as light on the ground; their line stands at 0.86 of the card. */
   const markLook = (radius: number, shape?: { value: number }) => ({ kind: Energy.Mark, size: radius / 0.86, power: 1.15, light: false, lift: 0.16, shape });
-  const warnFilled = { value: 0 };
+  const warnRingGeo = REALISTIC ? energyCard : new THREE.RingGeometry(HIT_RADIUS - 0.09, HIT_RADIUS, 56);
+  const warnFillGeo = new THREE.CircleGeometry(HIT_RADIUS, 40);
 
   // Enemy attack telegraph: the outer ring is the real blast radius, the disc fills up until impact.
-  const warning = new THREE.Group();
-  const warnMat = new THREE.MeshBasicMaterial({
-    color: 0xff9a3c,
-    transparent: true,
-    opacity: 0.95,
-    depthTest: REALISTIC, // on computers it lies on the ground, under whoever stands in it
-    depthWrite: false,
+  // One for each opponent that may attack at the same time, and one more for a move that only weakens.
+  const warnings = Array.from({ length: TEAM_ON_FIELD }, () => {
+    const filled = { value: 0 };
+    const group = new THREE.Group();
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: 0xff9a3c,
+      transparent: true,
+      opacity: 0.95,
+      depthTest: REALISTIC, // on computers it lies on the ground, under whoever stands in it
+      depthWrite: false,
+    });
+    const fillMat = new THREE.MeshBasicMaterial({
+      color: 0xff5a3c,
+      transparent: true,
+      opacity: 0.3,
+      depthTest: false,
+      depthWrite: false,
+    });
+    if (REALISTIC) dressEnergy(ringMat, markLook(HIT_RADIUS, filled));
+    const ring = new THREE.Mesh(warnRingGeo, ringMat);
+    const fill = new THREE.Mesh(warnFillGeo, fillMat);
+    ring.renderOrder = 10;
+    fill.renderOrder = 9;
+    fill.visible = !REALISTIC; // there the ring card fills itself
+    group.add(fill, ring);
+    group.rotation.x = -Math.PI / 2;
+    group.visible = false;
+    scene.add(group);
+    return { group, ringMat, fill, fillMat, filled };
   });
-  const warnFillMat = new THREE.MeshBasicMaterial({
-    color: 0xff5a3c,
-    transparent: true,
-    opacity: 0.3,
-    depthTest: false,
-    depthWrite: false,
-  });
-  if (REALISTIC) dressEnergy(warnMat, markLook(HIT_RADIUS, warnFilled));
-  const warnRing = new THREE.Mesh(REALISTIC ? energyCard : new THREE.RingGeometry(HIT_RADIUS - 0.09, HIT_RADIUS, 56), warnMat);
-  const warnFill = new THREE.Mesh(new THREE.CircleGeometry(HIT_RADIUS, 40), warnFillMat);
-  warnRing.renderOrder = 10;
-  warnFill.renderOrder = 9;
-  warnFill.visible = !REALISTIC; // there the ring card fills itself
-  warning.add(warnFill, warnRing);
-  warning.rotation.x = -Math.PI / 2;
-  warning.visible = false;
-  scene.add(warning);
+  const hideWarnings = () => warnings.forEach((w) => (w.group.visible = false));
 
   let ctx: BattleContext;
   let finish: ((result: BattleResult) => void) | null = null;
   let allies: Fighter[] = [];
   let selected: Fighter | null = null;
+  /** Everybody on the other side, and the one the player is aiming at. */
+  let foes: Fighter[] = [];
   let foe: Fighter | null = null;
   const pendingThrows: SummonThrow[] = [];
   const pendingDeployUids = new Set<string>();
+  const pendingFoes = new Set<string>();
   const burstFlashes: BurstFlash[] = [];
 
   let clock = 0;
@@ -336,7 +350,18 @@ export function createFieldBattle(
     quietUntil = clock + 9;
     if (line) hud.bark?.(ctx.trainerName ?? '', line);
   };
-  const all = (): Fighter[] => (foe ? [...allies, foe] : [...allies]);
+  const all = (): Fighter[] => [...allies, ...foes];
+  const isFoe = (f: Fighter) => foes.includes(f);
+  const onField = () => ctx.onField ?? 1;
+  const isPractice = () => ctx.trainerName === 'Practice';
+  /** Battles between trainers are fair: no side has more than three on the field. */
+  const mayField = () => (ctx.kind === 'wild' ? 6 : TEAM_ON_FIELD);
+  const reserves = () => ctx.enemyParty.filter((m) => m.currentHp > 0 && !pendingFoes.has(m.uid) && !foes.some((f) => f.mon === m));
+  const aimAt = (f: Fighter | null) => {
+    foe = f;
+    if (f) ctx.enemyActiveIndex = ctx.enemyParty.indexOf(f.mon);
+  };
+  const nearestFoe = (from: THREE.Vector3) => foes.filter((f) => f.mon.currentHp > 0).sort((a, b) => a.pos.distanceTo(from) - b.pos.distanceTo(from))[0] ?? null;
 
   function spawnFlash(pos: THREE.Vector3, colorHex = 0xfff3cc) {
     const mat = new THREE.MeshBasicMaterial({
@@ -361,6 +386,7 @@ export function createFieldBattle(
       disposeObject3D(t.orb);
     }
     pendingDeployUids.clear();
+    pendingFoes.clear();
     while (burstFlashes.length) {
       const b = burstFlashes.pop()!;
       b.mesh.removeFromParent();
@@ -500,6 +526,8 @@ export function createFieldBattle(
       chase: 0,
       burst: old?.burst ?? 0,
       dyn: newDyn(pos, model.group.rotation.y, bulkOf(mon.speciesId)),
+      quarry: null,
+      quarryUntil: 0,
     };
   }
 
@@ -584,17 +612,33 @@ export function createFieldBattle(
     });
   }
 
+  const freeHands = () => mayField() - allies.length - pendingDeployUids.size;
+
+  /** The player meets a team with a team: as many partners step in as there are opponents. */
+  function answer(delay = 0) {
+    party().forEach((mon, i) => {
+      if (allies.length + pendingDeployUids.size >= onField() || mon.currentHp <= 0) return;
+      if (allies.some((a) => a.mon === mon) || pendingDeployUids.has(mon.uid)) return;
+      deploy(i, false, delay);
+      delay += 0.2;
+    });
+  }
+
   /** Computers: its voice and the sounds of its attacks are fetched while the seed is still in the air. */
   function getReady(mon: CreatureInstance) {
     cries.on?.ready(mon.speciesId, [...techniques(mon), signatureMove(mon, false)]);
   }
 
-  function summonEnemy(enemyMon: CreatureInstance, wildModel: CreatureModelHandle | null) {
+  /** Where the next opponent lands: in front of its trainer, or a few steps to a side that is still free. */
+  const foeSpots: THREE.Vector3[] = [];
+  function summonEnemy(enemyMon: CreatureInstance, wildModel: CreatureModelHandle | null, delay = 0) {
     getReady(enemyMon);
     if (wildModel) {
       // Wild monster is ALREADY standing right there live in the 3D overworld!
-      foe = spawn(enemyMon, wildModel, allies, undefined, false);
-      announceEnemy();
+      const wildOne = spawn(enemyMon, wildModel, allies, undefined, false);
+      foes.push(wildOne);
+      aimAt(wildOne);
+      announceEnemy(wildOne);
       return;
     }
 
@@ -606,43 +650,66 @@ export function createFieldBattle(
     const dz = field.player.z - trainerOrigin.z;
     const dist = Math.hypot(dx, dz) || 1;
     const landDist = Math.min(2.8, Math.max(1.8, dist * 0.45));
-    const enemyLand = vacant(
-      ground(trainerOrigin.x + (dx / dist) * landDist, trainerOrigin.z + (dz / dist) * landDist),
-      allies
-    );
-
-    if (ctx.trainerId) field.npcEmote?.(ctx.trainerId, 'throw');
-    queueBallThrow(trainerOrigin, enemyLand, field.npcEmote ? 0.42 : 0.05, () => {
-      if (!finish) return;
-      foe = spawn(enemyMon, null, allies, enemyLand, true);
-      foe.model.group.rotation.y = Math.atan2(
-        field.player.x - foe.pos.x,
-        field.player.z - foe.pos.z
+    const spot = (side: number) =>
+      ground(
+        trainerOrigin.x + (dx / dist) * (landDist - Math.abs(side) * 0.35) + (dz / dist) * side,
+        trainerOrigin.z + (dz / dist) * (landDist - Math.abs(side) * 0.35) - (dx / dist) * side
       );
-      spawnFlash(foe.pos, 0xff8a70);
-      field.dust?.(foe.pos.x, foe.pos.z, 5, 1.3);
+    const taken = [...foes.map((f) => f.pos), ...foeSpots];
+    const side = [0, -2.5, 2.5].find((x) => taken.every((p) => p.distanceTo(spot(x)) > 1.6)) ?? 0;
+    const enemyLand = vacant(spot(side), all());
+    foeSpots.push(enemyLand);
+    pendingFoes.add(enemyMon.uid);
+
+    if (ctx.trainerId && !delay) field.npcEmote?.(ctx.trainerId, 'throw');
+    queueBallThrow(trainerOrigin, enemyLand, (field.npcEmote ? 0.42 : 0.05) + delay, () => {
+      pendingFoes.delete(enemyMon.uid);
+      foeSpots.splice(foeSpots.indexOf(enemyLand), 1);
+      if (!finish) return;
+      const came = spawn(enemyMon, null, all(), enemyLand, true);
+      came.model.group.rotation.y = Math.atan2(field.player.x - came.pos.x, field.player.z - came.pos.z);
+      if (ctx.style) {
+        // the manner of its trainer: one more move, in the place of a common one
+        const at = came.moves.length < 4 ? came.moves.length : came.moves.reduce((low, m, i) => (m.power < came.moves[low].power ? i : low), 0);
+        came.moves[at] = STYLE_MOVES[ctx.style];
+      }
+      foes.push(came);
+      if (!foe) aimAt(came);
+      spawnFlash(came.pos, 0xff8a70);
+      field.dust?.(came.pos.x, came.pos.z, 5, 1.3);
       audio.playSfx('orb-absorb');
-      announceEnemy();
+      announceEnemy(came);
       paint();
     });
   }
 
-  function announceEnemy() {
-    if (!foe) return;
-    gameStore.registerSeen(foe.mon.speciesId);
-    foe.next = clock + 2.2;
-    cries.on?.cry(foe.mon.speciesId, 'war', foe.pos, 0.25);
-    say((ctx.trainerName ?? 'Wild') + ' · ' + name(foe.mon) + ' joined the battle!', 2);
-    if (ctx.trainerName !== 'Practice') {
+  /** Fills the other side up to the number its trainer fights with. */
+  function summonReserves() {
+    let delay = 0;
+    let coming = 0;
+    for (const mon of reserves().slice(0, Math.max(0, onField() - foes.length - pendingFoes.size))) {
+      summonEnemy(mon, null, delay);
+      delay += 0.3;
+      coming++;
+    }
+    return coming;
+  }
+
+  function announceEnemy(f: Fighter) {
+    gameStore.registerSeen(f.mon.speciesId);
+    f.next = clock + 2.2 + (foes.length - 1) * 0.7;
+    cries.on?.cry(f.mon.speciesId, 'war', f.pos, 0.25);
+    say((ctx.trainerName ?? 'Wild') + ' · ' + name(f.mon) + ' joined the battle!', 2);
+    if (!isPractice() && f === foe) {
       // Opening beat: the camera swings in on the opponent under a title card
-      const first = ctx.enemyParty.every((m) => m.currentHp > 0 || m === foe!.mon) && clock < 1.5;
+      const first = ctx.enemyParty.every((m) => m.currentHp > 0) && clock < 1.5;
       introLength = first ? INTRO_TIME : 0.9;
       introUntil = clock + introLength;
       if (first) bark('start', introLength);
       hud.title?.(
         ctx.kind === 'wild' ? 'A wild creature appears' : `${ctx.trainerName ?? 'Opponent'} sends out`,
-        name(foe.mon),
-        TYPE_COLORS[getSpecies(foe.mon.speciesId).type]
+        name(f.mon),
+        TYPE_COLORS[getSpecies(f.mon.speciesId).type]
       );
     }
   }
@@ -675,15 +742,17 @@ export function createFieldBattle(
     field.focus = field.player.clone();
     allies = [];
     selected = null;
+    foes = [];
     foe = null;
+    foeSpots.length = 0;
 
     // Recall walking buddy silently if it happened to be outside, so it bursts fresh from the thrown Bond Seed!
     const existingLead = field.takeLead();
     if (existingLead) remove(existingLead);
 
     const wildModel = ctx.kind === 'wild' ? field.takeWild() : null;
-    const enemyMon = ctx.enemyParty[ctx.enemyActiveIndex];
-    summonEnemy(enemyMon, wildModel);
+    if (ctx.kind === 'wild') summonEnemy(ctx.enemyParty[ctx.enemyActiveIndex], wildModel);
+    else summonReserves();
 
     // Ensure valid starting healthy partner index
     if (!party()[ctx.playerActiveIndex]?.currentHp) {
@@ -704,6 +773,7 @@ export function createFieldBattle(
     audio.playMusic(ctx.kind === 'wild' ? 'wild-battle' : 'trainer-battle');
 
     deploy(ctx.playerActiveIndex, true, field.npcEmote ? 0.42 : 0);
+    answer((field.npcEmote ? 0.42 : 0) + 0.25);
 
     if (ctx.trainerName === 'Practice') {
       let stagger = 0.14;
@@ -739,7 +809,7 @@ export function createFieldBattle(
       f.cast = null;
       f.order = null;
     }
-    warning.visible = false;
+    hideWarnings();
     if (result === 'win' && selected?.mon.currentHp) cries.on?.cry(selected.mon.speciesId, 'cheer', selected.pos, 0.5);
     if (result === 'win') {
       gameStore.addCoins(ctx.rewardCoins);
@@ -765,9 +835,10 @@ export function createFieldBattle(
     for (const f of all()) retire(f, false);
     allies = [];
     selected = null;
+    foes = [];
     foe = null;
     fx.clear();
-    warning.visible = false;
+    hideWarnings();
     field.focus = null;
     field.target = null;
     field.lookAt = null;
@@ -834,7 +905,7 @@ export function createFieldBattle(
     phase = 'evolve';
     cineSpin = 0;
     // The stage belongs to the evolving partner: a foe that is still around steps out of the picture
-    if (foe) foe.model.group.visible = false;
+    for (const f of foes) f.model.group.visible = false;
     ally.cast = null;
     ally.order = null;
     ally.model.setAnim('evolve');
@@ -848,7 +919,8 @@ export function createFieldBattle(
   /** Phones: the foe and one partner fight in their detailed models, as soon as those have arrived. */
   function wearDetail() {
     const partner = allies.find((a) => a.model.group.userData.highDetail) ?? selected;
-    const f = [foe, partner].find((f) => f && f.mon.currentHp > 0 && f.spawnAnim >= 1 && !f.cast && f.model.group.visible && models.fightDetailReady(f.model));
+    const rival = foes.find((a) => a.model.group.userData.highDetail) ?? foe;
+    const f = [rival, partner].find((f) => f && f.mon.currentHp > 0 && f.spawnAnim >= 1 && !f.cast && f.model.group.visible && models.fightDetailReady(f.model));
     if (!f) return;
     const old = f.model;
     const pos = f.pos.clone();
@@ -998,7 +1070,8 @@ export function createFieldBattle(
 
   function faint(f: Fighter) {
     phase = 'faint';
-    until = clock + (REALISTIC ? 1.6 : 0.85); // there it falls, lies still and goes to dust
+    const lastOne = teamOf(f).length < 2;
+    until = clock + (REALISTIC ? (lastOne ? 1.6 : 1.1) : 0.85); // there it falls, lies still and goes to dust
     // Finishing blow: a beat of slow motion while the camera closes in on the fallen creature
     fainting = f;
     volleys = [];
@@ -1011,24 +1084,24 @@ export function createFieldBattle(
       actor.cast = null;
       actor.order = null;
     }
-    warning.visible = false;
+    hideWarnings();
     f.model.setAnim('faint');
-    if (f !== foe) field.heroEmote?.('flinch');
+    if (!isFoe(f)) field.heroEmote?.('flinch');
     else if (ctx.trainerId) field.npcEmote?.(ctx.trainerId, ctx.enemyParty.some((m) => m.currentHp > 0) ? 'flinch' : 'slump');
     if (cries.on) {
       cries.on.cry(f.mon.speciesId, 'faint', f.pos, 0.06);
       thudAt = clock + 0.6;
     } else audio.playSfx('faint');
     say(`${name(f.mon)} fainted!`);
-    if (f !== foe) bark('proud', 0.7);
+    if (!isFoe(f)) bark('proud', 0.7);
   }
 
   function afterFaint() {
-    if (foe && !foe.mon.currentHp) {
-      const xp = Math.max(
-        1,
-        Math.round(calculateXpReward(foe.mon, ctx.kind) / Math.max(1, allies.length))
-      );
+    const beaten = foes.find((f) => !f.mon.currentHp);
+    if (beaten) {
+      // a team shares, but fighting side by side is worth more than taking turns
+      const shares = ctx.kind === 'wild' ? allies.length : 1 + (allies.length - 1) * 0.5;
+      const xp = Math.max(1, Math.round(calculateXpReward(beaten.mon, ctx.kind) / Math.max(1, shares)));
       const levels: string[] = [];
       for (const f of allies) {
         const { gains } = gameStore.grantXp(f.mon, xp);
@@ -1039,18 +1112,22 @@ export function createFieldBattle(
         `+${xp} XP` +
         (allies.length > 1 ? ' each' : '') +
         (levels.length ? ` · ${levels.join(', ')}` : '');
-      const next = ctx.enemyParty.findIndex((m) => m.currentHp > 0);
-      if (next < 0) {
+      if (!ctx.enemyParty.some((m) => m.currentHp > 0)) {
         end('win', `Victory · ${reward} · +${ctx.rewardCoins} G`);
         return;
       }
-      retire(foe, true);
-      foe = null;
-      ctx.enemyActiveIndex = next;
-      askDetail(ctx.enemyParty[next].speciesId);
-      summonEnemy(ctx.enemyParty[next], null);
-      bark(ctx.enemyParty.filter((m) => m.currentHp > 0).length === 1 ? 'last' : 'down', 1.2);
-      say(`${reward} · Next: ${name(ctx.enemyParty[next])}`, 2.3);
+      retire(beaten, true);
+      foes = foes.filter((f) => f !== beaten);
+      if (foe === beaten) aimAt(nearestFoe((selected ?? beaten).pos));
+      const next = reserves()[0];
+      if (summonReserves()) {
+        if (!foe) askDetail(next.speciesId);
+        bark(ctx.enemyParty.filter((m) => m.currentHp > 0).length === 1 ? 'last' : 'down', 1.2);
+        say(`${reward} · Next: ${name(next)}`, 2.3);
+      } else {
+        if (foes.length === 1 && !pendingFoes.size) bark('last', 0.8);
+        say(reward, 2);
+      }
     } else {
       const down = allies.find((a) => !a.mon.currentHp);
       if (down) {
@@ -1069,7 +1146,8 @@ export function createFieldBattle(
       } else if (selected) {
         select(selected);
       }
-      if (foe) foe.next = clock + 1.5;
+      answer(0.15);
+      for (const f of foes) f.next = Math.max(f.next, clock + 1.5);
     }
     phase = 'fight';
   }
@@ -1086,7 +1164,7 @@ export function createFieldBattle(
       f.cast = null;
       f.order = null;
     }
-    warning.visible = false;
+    hideWarnings();
     field.facePlayerToward(foe.pos.x, foe.pos.z);
     orb = models.createCaptureOrbModel(item);
     orb.scale.setScalar(0.36);
@@ -1202,12 +1280,29 @@ export function createFieldBattle(
       if (allies.length > 1 && selected) {
         select(allies[(allies.indexOf(selected) + 1) % allies.length]);
       }
+    } else if (key === 'target' || key.startsWith('target:')) {
+      const standing = foes.filter((f) => f.mon.currentHp > 0);
+      const wanted = key === 'target' ? standing[(standing.indexOf(foe!) + 1) % standing.length] : standing.find((f) => f.mon.uid === key.slice(7));
+      if (wanted && wanted !== foe) {
+        aimAt(wanted);
+        audio.playSfx('ui-select');
+      }
     } else if (key.startsWith('party:')) {
+      const mon = party()[Number(key.slice(6))];
+      const fresh = !!mon?.currentHp && !allies.some((a) => a.mon === mon) && !pendingDeployUids.has(mon.uid);
+      if (fresh && freeHands() <= 0) {
+        // three is the limit here: the one in command makes room
+        if (!selected || pendingDeployUids.size) return;
+        const back = selected;
+        allies = allies.filter((f) => f !== back);
+        selected = null;
+        retire(back, true);
+      }
       deploy(Number(key.slice(6)), true, 0);
     } else if (key === 'all') {
       let stagger = 0;
       party().forEach((mon, i) => {
-        if (mon.currentHp > 0 && !allies.some((a) => a.mon === mon) && !pendingDeployUids.has(mon.uid)) {
+        if (freeHands() > 0 && mon.currentHp > 0 && !allies.some((a) => a.mon === mon) && !pendingDeployUids.has(mon.uid)) {
           deploy(i, false, stagger);
           stagger += 0.13;
         }
@@ -1278,6 +1373,7 @@ export function createFieldBattle(
         Digit5: 'burst',
         KeyR: 'recall',
         KeyF: 'all',
+        KeyT: 'target',
         KeyB: 'item:capture-orb',
         KeyH: 'item:potion',
       } as Record<string, string>
@@ -1287,6 +1383,7 @@ export function createFieldBattle(
     if (!e.repeat) command(key);
   });
 
+  const isAim = (f: Fighter) => f === foe;
   function paint() {
     const enemyMon = foe?.mon ?? ctx.enemyParty[ctx.enemyActiveIndex];
     const selectedMon = selected?.mon ?? party()[ctx.playerActiveIndex] ?? party()[0];
@@ -1297,9 +1394,11 @@ export function createFieldBattle(
       : [1, 1, 1, 1];
 
     const tags: FieldTagView[] = [];
-    if (foe && foe.model.group.visible && foe.mon.currentHp > 0) {
+    for (const foe of foes) {
+      if (!foe.model.group.visible || foe.mon.currentHp <= 0) continue;
       tags.push({
-        id: 'foe',
+        id: isAim(foe) ? 'foe' : foe.mon.uid,
+        other: !isAim(foe),
         label: name(foe.mon),
         level: foe.mon.level,
         role: ctx.kind === 'wild' ? 'wild' : 'trainer',
@@ -1330,6 +1429,8 @@ export function createFieldBattle(
       active: allies.map((a) => a.mon),
       selected: selectedMon,
       enemy: enemyMon,
+      others: foes.filter((f) => f !== foe && f.mon.currentHp > 0).map((f) => f.mon),
+      mayField: mayField(),
       moves: activeMoves,
       remaining,
       maxCooldowns,
@@ -1342,7 +1443,9 @@ export function createFieldBattle(
         ? 'Paused · Esc to resume'
         : clock < noticeUntil
           ? notice
-          : 'WASD move · Space dodge · 1–4 attack · 5 signature · Tab switch partner · F send everyone',
+          : foes.length > 1
+            ? 'WASD move · Space dodge · 1–4 attack · 5 signature · Tab switch partner · T switch target'
+            : 'WASD move · Space dodge · 1–4 attack · 5 signature · Tab switch partner · F send everyone',
       tags,
       camera: world.camera,
       dash: selected ? Math.max(0, selected.dashReady - clock) / dashWait(selected) : 0,
@@ -1417,8 +1520,8 @@ export function createFieldBattle(
   const speedOf = (f: Fighter) => getEffectiveSpeed(f.mon) * pace(f);
   const waitFor = (f: Fighter, move: MoveDefinition) => cooldown(move, f.mon) / (move.fx?.wait || move.category === 'status' ? 1 : pace(f));
   const dashWait = (f: Fighter) => DASH_COOLDOWN / (f.always.dodge ?? 1);
-  const rivalsOf = (f: Fighter): Fighter[] => (f === foe ? allies : foe ? [foe] : []);
-  const teamOf = (f: Fighter): Fighter[] => (f === foe ? [f] : allies);
+  const rivalsOf = (f: Fighter): Fighter[] => (isFoe(f) ? allies : foes);
+  const teamOf = (f: Fighter): Fighter[] => (isFoe(f) ? foes : allies);
   const auraOf = (f: Fighter, key: 'auraPower' | 'auraGuard') => Math.max(0, ...teamOf(f).map((a) => (a.mon.currentHp > 0 ? (a.always[key] ?? 0) : 0)));
   const chips = (f: Fighter) =>
     f.effects.map((e) => ({ kind: e.kind, bad: isTrouble(e), left: e.left / e.seconds, word: EFFECT_WORDS[e.kind][isTrouble(e) ? 1 : 0] }));
@@ -1448,7 +1551,7 @@ export function createFieldBattle(
         continue;
       }
       lay(f, e);
-      if (f.always.share && f !== foe) for (const a of allies) if (a !== f && a.mon.currentHp > 0 && a.pos.distanceTo(f.pos) < SHARE_RADIUS) lay(a, e);
+      if (f.always.share || move.fx?.team) for (const a of teamOf(f)) if (a !== f && a.mon.currentHp > 0 && (move.fx?.team || a.pos.distanceTo(f.pos) < SHARE_RADIUS)) lay(a, e);
     }
   }
 
@@ -1507,10 +1610,10 @@ export function createFieldBattle(
   }
 
   function gainBurst(f: Fighter, amount: number) {
-    if (f === foe && ctx.kind === 'wild') return; // wild creatures never use a signature move
+    if (isFoe(f) && ctx.kind === 'wild') return; // wild creatures never use a signature move
     const before = f.burst;
-    f.burst = Math.min(BURST_MAX, f.burst + amount * (f === foe ? 0.7 : 1) * (1 + (f.always.burst ?? 0)));
-    if (before < BURST_MAX && f.burst >= BURST_MAX && f !== foe) {
+    f.burst = Math.min(BURST_MAX, f.burst + amount * (isFoe(f) ? 0.7 / Math.sqrt(foes.length) : 1) * (1 + (f.always.burst ?? 0)));
+    if (before < BURST_MAX && f.burst >= BURST_MAX && !isFoe(f)) {
       hud.popup?.(f.pos.clone(), 'SIGNATURE READY!', 'perfect', world.camera);
       if (f === selected) audio.playSfx('burst-ready');
     }
@@ -1532,7 +1635,7 @@ export function createFieldBattle(
    */
   function startSignature(f: Fighter, target: Fighter, cinematic = true) {
     if (sigHold || solo || f.cast || phase !== 'fight') return;
-    const enemy = f === foe;
+    const enemy = isFoe(f);
     const move = signatureMove(f.mon, enemy);
     const hold = enemy ? ENEMY_CUTIN : ALLY_CUTIN;
     f.burst = 0;
@@ -1567,11 +1670,11 @@ export function createFieldBattle(
     const { f, target } = sigHold!;
     sigHold = null;
     if (!all().includes(f) || !all().includes(target) || !f.mon.currentHp || !target.mon.currentHp) return;
-    castSignature(f, target, f !== foe); // the player's own signature plays out uninterrupted
+    castSignature(f, target, !isFoe(f)); // the player's own signature plays out uninterrupted
   }
 
   function castSignature(f: Fighter, target: Fighter, alone: boolean) {
-    const enemy = f === foe;
+    const enemy = isFoe(f);
     const windup = enemy ? ENEMY_SIGNATURE_WINDUP : SIGNATURE_IMPACT_TIME + 0.05;
     f.cast = {
       move: signatureMove(f.mon, enemy),
@@ -1598,11 +1701,11 @@ export function createFieldBattle(
     if (leapFrom) field.dust?.(f.pos.x, f.pos.z, 6, 1.6);
     if (!all().includes(target) || !target.mon.currentHp) return;
     if (move.power <= 0) {
-      if (target !== f && f === foe && (target.dodgeUntil > clock || target.pos.distanceTo(aim) > HIT_RADIUS)) {
+      if (target !== f && isFoe(f) && (target.dodgeUntil > clock || target.pos.distanceTo(aim) > HIT_RADIUS)) {
         hud.popup?.(target.pos.clone(), 'DODGE', 'dodge', world.camera);
         return;
       }
-      layAll(f, move, [target]);
+      layAll(f, move, move.fx?.team && target !== f ? rivalsOf(f) : [target]);
       return;
     }
     // a wide blast catches everybody who stands in it
@@ -1622,7 +1725,7 @@ export function createFieldBattle(
     const slipped = target.dodgeUntil > clock && (target === selected || radius <= HIT_RADIUS);
     // A partner's signature cannot be avoided; an opponent's can be outrun or dashed through
     const avoided = signature
-      ? f === foe && (target.dodgeUntil > clock || target.pos.distanceTo(aim) > SIGNATURE_RADIUS)
+      ? isFoe(f) && (target.dodgeUntil > clock || target.pos.distanceTo(aim) > SIGNATURE_RADIUS)
       : slipped || target.pos.distanceTo(aim) > radius || hit.missed;
     if (avoided) {
       if (further) return;
@@ -1653,7 +1756,7 @@ export function createFieldBattle(
       }
     }
     if (!further || move.fx?.effects) layAll(f, move, [target]);
-    if (target === foe && wasWell && foe.mon.currentHp > 0 && foe.mon.currentHp <= half) bark('hurt', 0.5);
+    if (isFoe(target) && wasWell && target.mon.currentHp > 0 && target.mon.currentHp <= half) bark('hurt', 0.5);
     target.model.triggerHit();
     const strong = signature || hit.effectiveness > 1 || hit.isCritical || countered;
     fx.spawnHitBurst(center(target.pos), strong);
@@ -1700,10 +1803,10 @@ export function createFieldBattle(
       fx.spawnImpactStreaks?.(center(target.pos), kx / kl, kz / kl, new THREE.Color(TYPE_COLORS[move.type]).getHex(), strong);
       field.impact?.(center(target.pos), new THREE.Color(TYPE_COLORS[move.type]).getHex(), signature ? 1 : strong ? 0.7 : 0.35);
     }
-    const push = (move.fx?.push ? move.fx.push * 6 : signature ? 8 : further ? 1.6 : strong ? 5.2 : 3.4) * (target === foe && ctx.kind !== 'wild' ? 0.7 : 1);
+    const push = (move.fx?.push ? move.fx.push * 6 : signature ? 8 : further ? 1.6 : strong ? 5.2 : 3.4) * (isFoe(target) && ctx.kind !== 'wild' ? 0.7 : 1);
     target.knockX = (kx / kl) * push;
     target.knockZ = (kz / kl) * push;
-    if (target === foe) target.next += 0.12;
+    if (isFoe(target)) target.next += 0.12;
 
     say(
       `${move.name} · −${damage}` +
@@ -1721,8 +1824,8 @@ export function createFieldBattle(
 
   /** Trainers call out the attacks of their own creature, but not every single one. */
   function callOut(f: Fighter) {
-    if (!field.npcEmote || clock < nextCall[f === foe ? 'foe' : 'hero']) return;
-    if (f === foe) {
+    if (!field.npcEmote || clock < nextCall[isFoe(f) ? 'foe' : 'hero']) return;
+    if (isFoe(f)) {
       if (!ctx.trainerId) return;
       nextCall.foe = clock + 3.2;
       field.npcEmote(ctx.trainerId, 'command');
@@ -1734,7 +1837,7 @@ export function createFieldBattle(
 
   function beginCast(f: Fighter, index: number, target: Fighter, windup: number, leap = false) {
     const move = f.moves[index];
-    const enemy = f === foe;
+    const enemy = isFoe(f);
     const victim = isForSelf(move) ? f : target;
     f.cast = {
       move,
@@ -1751,7 +1854,9 @@ export function createFieldBattle(
     if (move.power > 0) fx.spawnCharge(move.type, center(f.pos), windup); // gathering energy sells the wind-up
     f.dyn.squashV += 2.2; // a short crouch before the strike
     f.ready[index] = clock + waitFor(f, move);
-    f.next = clock + (enemy ? 1.95 : 1.0) / pace(f);
+    f.next = clock + (enemy ? 1.95 * (1 + 0.3 * (foes.length - 1)) : 1.0) / pace(f);
+    // and they do not all strike in the same breath
+    if (enemy) for (const a of foes) if (a !== f) a.next = Math.max(a.next, clock + 0.6);
     f.order = null;
     f.chase = 0;
   }
@@ -1763,21 +1868,39 @@ export function createFieldBattle(
     const useful = effects.filter((e) => {
       const on = e.on === 'self' ? f : target;
       if (on.effects.some((x) => x.kind === e.kind && isTrouble(x) === isTrouble(e))) return false;
-      if (e.kind === 'mend') return f.mon.currentHp < f.mon.maxHp * 0.6;
+      if (e.kind === 'mend') return (move.fx?.team ? teamOf(f) : [f]).some((a) => a.mon.currentHp < a.mon.maxHp * 0.6);
       if (e.kind === 'stun') return clock >= on.steadyUntil;
-      return on.mon.currentHp > on.mon.maxHp * 0.3; // no use in preparing for the last blow
+      return on.mon.currentHp > on.mon.maxHp * 0.3 || !!move.fx?.team; // no use in preparing for the last blow
     });
+    // helping the whole team comes first, but one voice is enough
+    if (move.fx?.team) return useful.length && !teamOf(f).some((a) => a !== f && a.cast?.move === move) ? 130 : 0;
     // the common techniques stay a rare choice; what somebody picked for it is used
     return useful.length ? (move.fx ? 78 : Math.random() < 0.12 ? 40 : 0) : 0;
   }
 
+  /** Whom a fighter that decides for itself goes for: near, and not where all the others already are. */
+  function choose(f: Fighter): Fighter {
+    const enemy = isFoe(f);
+    if (f.quarry && f.quarryUntil > clock && f.quarry.mon.currentHp > 0 && all().includes(f.quarry)) return f.quarry;
+    const mates = teamOf(f);
+    const cost = (r: Fighter) =>
+      r.pos.distanceTo(f.pos) +
+      mates.filter((m) => m !== f && m.quarry === r).length * (enemy ? 2.5 : 0.5) -
+      (!enemy && r === foe ? 2 : 0) -
+      (r.effects.some((e) => e.kind === 'mark') ? 3 : 0);
+    const best = rivalsOf(f).filter((r) => r.mon.currentHp > 0).sort((a, b) => cost(a) - cost(b))[0] ?? rivalsOf(f)[0];
+    f.quarry = best;
+    f.quarryUntil = clock + 3;
+    return best;
+  }
+  /** Opponents take turns: while two of them strike, the others hold back. */
+  const mayStrike = (f: Fighter) => !isFoe(f) || foes.filter((a) => a !== f && a.cast && a.cast.move.power > 0).length < ATTACKERS_AT_ONCE;
+
   function act(f: Fighter, dt: number) {
     if (!foe || allies.length === 0) return;
-    const enemy = f === foe;
+    const enemy = isFoe(f);
     const manual = f === selected;
-    const target = enemy
-      ? allies.reduce((a, b) => (a.pos.distanceTo(f.pos) < b.pos.distanceTo(f.pos) ? a : b))
-      : foe;
+    const target = manual ? foe : choose(f);
     const dx = target.pos.x - f.pos.x;
     const dz = target.pos.z - f.pos.z;
     const distance = Math.hypot(dx, dz);
@@ -1824,13 +1947,10 @@ export function createFieldBattle(
       field.dust?.(f.pos.x, f.pos.z, 5, 1.4);
       f.dyn.squashV -= 4.2; // stretch into the dash
       // Perfect dodge: slipping an attack at the last moment powers up the next hit
-      const incoming = foe.cast;
-      if (
-        incoming &&
-        incoming.move.power > 0 &&
-        incoming.hit - clock < 0.36 &&
-        incoming.aim.distanceTo(f.pos) < HIT_RADIUS + 0.3
-      ) {
+      const slipped = foes.some(
+        ({ cast }) => cast && cast.move.power > 0 && cast.hit - clock < 0.36 && cast.aim.distanceTo(f.pos) < HIT_RADIUS + 0.3
+      );
+      if (slipped) {
         f.counter = true;
         gainBurst(f, 34);
         say('Perfect dodge! Next hit is a counter!', 1.4);
@@ -1924,16 +2044,18 @@ export function createFieldBattle(
     }
 
     // Auto partners and trainers' creatures unleash their signature as soon as the meter is full
-    if (!manual && f.burst >= BURST_MAX && clock >= f.next && distance <= SIGNATURE_RANGE) {
+    if (!manual && f.burst >= BURST_MAX && mayStrike(f) && clock >= f.next && distance <= SIGNATURE_RANGE) {
       startSignature(f, target, enemy);
       return;
     }
 
     // All non-selected active partners (and enemy) choose & fire moves autonomously!
+    // An opponent whose turn to strike has not come can still help its own side.
     if (!manual && f.order === null && clock >= f.next) {
+      const strikes = mayStrike(f);
       const available = f.moves
         .map((move, i) => ({ move, i, score: worth(f, target, move) * (range(move) >= distance ? 1 : 0.65) * (0.65 + Math.random() * 0.7) }))
-        .filter((o) => f.ready[o.i] <= clock && o.score > 0);
+        .filter((o) => f.ready[o.i] <= clock && o.score > 0 && (strikes || o.move.power <= 0));
       f.order = available.sort((a, b) => b.score - a.score)[0]?.i ?? null;
       f.orderAt = clock;
     }
@@ -1972,13 +2094,17 @@ export function createFieldBattle(
       // A melee opponent that cannot catch its target pounces instead of trailing forever
       if (enemy && move && index !== null && reach < 4) {
         f.chase += dt;
-        if (f.chase > 1.1 && distance < 6.2 && clock >= f.next && f.ready[index] <= clock) {
+        if (f.chase > 1.1 && mayStrike(f) && distance < 6.2 && clock >= f.next && f.ready[index] <= clock) {
           beginCast(f, index, target, 0.95, true);
           return;
         }
       }
-    } else if (move && index !== null && clock >= f.next && f.ready[index] <= clock) {
+    } else if (move && index !== null && clock >= f.next && f.ready[index] <= clock && (move.power <= 0 || mayStrike(f))) {
       beginCast(f, index, target, enemy ? 0.87 : 0.55);
+    } else if (enemy && foes.length > 1 && (!move || !mayStrike(f))) {
+      // waiting for its turn, it circles
+      moving = step(f, dz * f.side - dx * (distance < 3 ? 0.8 : 0), -dx * f.side - dz * (distance < 3 ? 0.8 : 0), dt * 1.5);
+      if (!moving) f.side *= -1;
     } else if (!enemy && distance < 1.9) {
       // Gentle battle strafing so multiple allies fan around the enemy smoothly
       moving = step(f, dz * f.side * 0.5, -dx * f.side * 0.5, dt * 1.4);
@@ -2069,7 +2195,7 @@ export function createFieldBattle(
       cine.face = undefined;
       return cine;
     };
-    const front = (f: Fighter) => (f === foe ? 0.85 : Math.PI * 0.82); // a side-on angle keeps the partner out of the way
+    const front = (f: Fighter) => (isFoe(f) ? 0.85 : Math.PI * 0.82); // a side-on angle keeps the partner out of the way
     if (sigHold) return shot(sigHold.f.pos, 3.7, 0.16, front(sigHold.f), 40); // close-up on the caster
     if (solo?.cast) return shot(solo.cast.aim, 7.6, 0.36, 0.5, 54); // pull wide for the set piece
     if (phase === 'faint' && fainting) return shot(fainting.pos, 4.3, 0.28, front(fainting), 42);
@@ -2094,11 +2220,11 @@ export function createFieldBattle(
       const star = outcome === 'caught' && foe ? foe : (selected ?? allies[0]);
       if (star) {
         cineSpin += dt * 0.45;
-        return shot(star.pos, 4.5, 0.2, (star === foe ? 0.2 : Math.PI * 0.8) + cineSpin, 44);
+        return shot(star.pos, 4.5, 0.2, (isFoe(star) ? 0.2 : Math.PI * 0.8) + cineSpin, 44);
       }
     }
     // computers: the duel opens on the opposing trainer, who throws the seed
-    if (!foe && ctx.trainerId && field.npcEmote && clock < 1.1 && phase === 'fight') {
+    if (!foes.length && ctx.trainerId && field.npcEmote && clock < 1.1 && phase === 'fight') {
       const stand = field.getNpcPos(ctx.trainerId);
       if (stand) {
         const opening = shot(stand, 3.5 - clock * 0.5, 0.1, 0, 40, 0.35);
@@ -2137,7 +2263,8 @@ export function createFieldBattle(
         if (sigHold.left <= 0) launchSignature();
       } else if (freeze > 0) {
         freeze -= dt; // hit-stop: the whole skirmish holds its breath for a beat
-      } else if (foe && allies.length > 0) {
+      } else if (foes.length > 0 && allies.length > 0) {
+        if (!foe) aimAt(nearestFoe(allies[0].pos));
         if (solo && !solo.cast) solo = null;
         if (!solo) wearOff(dt);
         for (const f of all()) {
@@ -2158,20 +2285,22 @@ export function createFieldBattle(
 
     if (!finish) return;
 
-    warning.visible = phase === 'fight' && !sigHold && !solo && !!foe?.cast && !isForSelf(foe.cast.move);
-    if (warning.visible && foe?.cast) {
-      const cast = foe.cast;
+    const threats = phase === 'fight' && !sigHold && !solo ? foes.filter((f) => f.cast && !isForSelf(f.cast.move)) : [];
+    warnings.forEach((w, i) => {
+      const cast = threats[i]?.cast;
+      w.group.visible = !!cast;
+      if (!cast) return;
       const remaining = Math.max(0, cast.hit - clock);
       const locked = remaining <= cast.lock;
-      warning.position.set(cast.aim.x, getGroundHeight(cast.aim.x, cast.aim.z) + 0.06, cast.aim.z);
-      warning.scale.setScalar((cast.signature ? SIGNATURE_RADIUS : (cast.move.fx?.radius ?? HIT_RADIUS)) / HIT_RADIUS);
+      w.group.position.set(cast.aim.x, getGroundHeight(cast.aim.x, cast.aim.z) + 0.06, cast.aim.z);
+      w.group.scale.setScalar((cast.signature ? SIGNATURE_RADIUS : (cast.move.fx?.radius ?? HIT_RADIUS)) / HIT_RADIUS);
       const total = cast.signature ? ENEMY_SIGNATURE_WINDUP : cast.leapFrom ? 0.95 : 0.87;
-      warnFill.scale.setScalar(Math.max(0.05, 1 - remaining / total));
-      warnFilled.value = warnFill.scale.x;
-      warnMat.color.setHex(locked ? 0xff3524 : 0xffa53c);
-      warnFillMat.color.setHex(locked ? 0xff3524 : 0xff8a3c);
-      warnFillMat.opacity = locked ? 0.42 + 0.2 * Math.sin(clock * 40) : 0.26;
-    }
+      w.fill.scale.setScalar(Math.max(0.05, 1 - remaining / total));
+      w.filled.value = w.fill.scale.x;
+      w.ringMat.color.setHex(locked ? 0xff3524 : 0xffa53c);
+      w.fillMat.color.setHex(locked ? 0xff3524 : 0xff8a3c);
+      w.fillMat.opacity = locked ? 0.42 + 0.2 * Math.sin(clock * 40) : 0.26;
+    });
 
     // Feed the lock-on battle camera
     field.target = selected && selected.model.group.visible ? selected.pos : null;
@@ -2195,9 +2324,9 @@ export function createFieldBattle(
       f.ring.visible = f.mon.currentHp > 0 && f.model.group.visible && phase !== 'evolve';
       f.ring.position.copy(f.pos);
       f.ring.position.y += 0.04;
-      f.ring.material.color.setHex(f === foe ? 0xff4b3e : f === selected ? 0xffda35 : 0x25e7fa);
-      f.ring.material.opacity = f === selected ? 0.95 : f === foe ? 0.8 : 0.38;
-      f.ring.scale.setScalar(f === selected ? 1.2 + 0.07 * Math.sin(clock * 5.2) : f === foe ? 1.25 : 0.8);
+      f.ring.material.color.setHex(isFoe(f) ? 0xff4b3e : f === selected ? 0xffda35 : 0x25e7fa);
+      f.ring.material.opacity = f === selected ? 0.95 : f === foe ? 0.85 : isFoe(f) ? 0.45 : 0.38;
+      f.ring.scale.setScalar(f === selected ? 1.2 + 0.07 * Math.sin(clock * 5.2) : f === foe ? 1.25 : isFoe(f) ? 0.95 : 0.8);
       f.timers.forEach((ring, bad) => {
         const left = Math.max(0, ...f.effects.map((e) => (isTrouble(e) === !!bad ? e.left / e.seconds : 0)));
         ring.visible = f.ring.visible && left > 0 && phase === 'fight';
@@ -2207,10 +2336,10 @@ export function createFieldBattle(
         ring.scale.setScalar(Math.min(1.6, 1.15 * Math.sqrt(f.dyn.bulk)));
         ring.geometry.setDrawRange(0, Math.ceil(left * TIMER_STEPS) * 6);
       });
-      if (phase === 'end' && f !== foe && f.mon.currentHp > 0) f.model.setAnim('celebrate');
+      if (phase === 'end' && !isFoe(f) && f.mon.currentHp > 0) f.model.setAnim('celebrate');
       if (REALISTIC) {
         // eyes on the opponent, and ready for it
-        const rival = f === foe ? (selected ?? allies[0]) : foe;
+        const rival = f.quarry && all().includes(f.quarry) && f !== selected ? f.quarry : isFoe(f) ? (selected ?? allies[0]) : foe;
         const seen = !!rival && rival.mon.currentHp > 0 && rival.model.group.visible && phase !== 'evolve' && phase !== 'end';
         f.model.setFocus?.(seen ? gazeAt.copy(rival.pos).setY(rival.pos.y + 0.75 * rival.dyn.bulk) : null, phase === 'fight');
       }
@@ -2230,7 +2359,7 @@ export function createFieldBattle(
 
   /** Dev and test helper: fills every fighter's signature meter. */
   function fillBurst() {
-    for (const f of all()) if (f !== foe || ctx.kind !== 'wild') f.burst = BURST_MAX;
+    for (const f of all()) if (!isFoe(f) || ctx.kind !== 'wild') f.burst = BURST_MAX;
   }
 
   /** Dev and test helper: leaves every opposing creature on 1 HP. */

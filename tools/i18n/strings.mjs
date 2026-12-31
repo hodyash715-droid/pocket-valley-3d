@@ -8,11 +8,13 @@ export async function gameStrings(load) {
   const { signatureName } = await load('battle/signature');
   const { BASIC_MOVE } = await load('battle/fieldRules');
   const { SKILL_CARDS } = await load('data/skills');
+  const { STYLE_MOVES } = await load('systems/trainerTeams');
   const { TALKS } = await load('data/talks').catch(() => ({ TALKS: {} }));
   const out = { creatures: [], titles: [], creatureText: [], moves: [], moveText: [], skills: [], signatures: [], zones: [], zoneText: [], signs: [], people: [], items: [], quests: [], talks: [] };
   for (const c of CREATURE_LIST) { out.creatures.push(c.name); out.titles.push(c.title); out.creatureText.push(c.description); out.signatures.push(signatureName(c.id)); }
   for (const m of [...Object.values(MOVES), BASIC_MOVE]) { out.moves.push(m.name); out.moveText.push(m.description); }
   for (const c of Object.values(SKILL_CARDS)) out.skills.push(c.name, c.description);
+  for (const m of Object.values(STYLE_MOVES)) out.skills.push(m.name, m.description);
   for (const z of WORLD_LAYOUT.zones) { out.zones.push(z.name); out.zoneText.push(z.subtitle); }
   for (const s of WORLD_LAYOUT.signs) out.signs.push(s.title, ...s.lines);
   for (const n of WORLD_LAYOUT.npcs) out.people.push(n.name, ...(n.badgeReward ? [n.badgeReward] : []), ...n.dialogueBefore, ...(n.dialogueAfter ?? []));
