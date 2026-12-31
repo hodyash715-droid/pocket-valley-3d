@@ -16,7 +16,7 @@ export const FIRE = {
   stolenWarmth: attack('stolen-warmth', 'Stolen Warmth', 'fire', 82, 'Second element: fire. A quarter of the damage comes back as HP, and the foe is left shivering: 15% slower for 8 seconds.', { drain: 0.25, effects: [foe('speed', -0.15)] }, { element: 'fire' }),
   furnaceDoor: attack('furnace-door', 'Furnace Door', 'fire', 92, 'Second element: fire. Somebody left the furnace open. Wide and strong, but only from close by.', { reach: 2.6, radius: 2.2 }, { element: 'fire' }),
   pureFire: always('pure-fire', 'Pure Fire', 'Stays fire alone. Every fire attack hits 20% harder.', { ownPower: 0.2 }, { pure: true }),
-  burningDawn: signature('burning-dawn', 'Burning Dawn', 'The signature move sets the foe on fire for 6 seconds.', { effects: [foe('burn', BURN * 2, BURN_TIME)] }),
+  burningDawn: signature('burning-dawn', 'Burning Dawn', 'The signature move sets the foe on fire: it burns twice as hot as usual for 6 seconds.', { effects: [foe('burn', BURN * 2, BURN_TIME)] }),
   innerHeat: boost('inner-heat', 'Inner Heat', 'fire', 'Hits 30% harder for 12 seconds.', self('power', 0.3)),
   hotDoNotTouch: boost('hot-do-not-touch', 'Hot, Do Not Touch', 'fire', 'Takes 25% less damage for 12 seconds, and whoever touches it anyway gets 25% of it back.', self('guard', 0.25), self('thorns', 0.25)),
   thickSmoke: weaken('thick-smoke', 'Thick Smoke', 'fire', 'The foe moves and attacks 30% slower for 8 seconds.', foe('speed', -0.3)),

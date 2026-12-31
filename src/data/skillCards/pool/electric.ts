@@ -11,7 +11,7 @@ export const ELECTRIC = {
   numbingJolt: attack('numbing-jolt', 'Numbing Jolt', 'electric', 75, 'Everything goes numb except the bad mood. The foe stops for a moment and is 15% slower for 8 seconds.', { effects: [foe('stun', 1, 0.7), foe('speed', -0.15)] }),
   liveWire: attack('live-wire', 'Live Wire', 'electric', 84, 'Easy to touch, hard to let go: two small shocks follow, even after a dodge. Only from close by.', { reach: 2.6, extra: [0.09, 0.09], homing: true }),
   cracklingCircle: attack('crackling-circle', 'Crackling Circle', 'electric', 80, 'Crackles in every direction. Very hard to step out of, but only from close by.', { reach: 3.4, radius: 2.7 }),
-  longDistanceCall: attack('long-distance-call', 'Long-Distance Call', 'electric', 84, 'Reaches much farther than usual. The foe should not have picked up.', { reach: 11 }),
+  longDistanceCall: attack('long-distance-call', 'Long-Distance Call', 'electric', 87, 'Reaches much farther than usual. The foe should not have picked up.', { reach: 11 }),
   thunderTide: attack('thunder-tide', 'Thunder Tide', 'electric', 84, 'Second element: electric. A wave full of lightning that numbs the foe for a moment.', { effects: [foe('stun', 1, 0.7)] }, { element: 'electric' }),
   spareBattery: attack('spare-battery', 'Spare Battery', 'electric', 80, 'Second element: electric. Always one more in the drawer: ready again after 2 seconds.', { wait: 2 }, { element: 'electric' }),
   forgetfulBolt: attack('forgetful-bolt', 'Forgetful Bolt', 'electric', 80, 'Second element: electric. It forgot something, so it comes back for a small second strike that no dodge can escape.', { extra: [0.25], homing: true }, { element: 'electric' }),
