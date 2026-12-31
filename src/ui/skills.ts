@@ -6,6 +6,7 @@ import { SKILL_ROWS, SKILL_SLOTS, elementsOf, formIndex, openPicks, pickIndex, s
 import type { CreatureInstance, EffectKind, ElementType, MoveDefinition, TrainerStyle } from '../types/game';
 import { creaturePortrait } from '../assets/portraits';
 import { createTypePillsRow, el } from './helpers';
+import { cardArt, moveArt } from './moveArt';
 import { paintScenery, paintTree, spotOf, type Growth } from './skillArt';
 import '../styles/skills.css';
 
@@ -16,7 +17,7 @@ export interface SkillPick {
 }
 
 // --- Little pictures: the same on the cards and over the heads in a battle ---
-const DRAWN: Record<EffectKind | 'star' | 'claw' | 'up' | 'down', string> = {
+const DRAWN: Record<EffectKind | 'down', string> = {
   power: '<path d="M12.8 1.5 15 1l-.5 2.200-7 7-1.700-1.700zM4.300 8.300l3.400 3.400-1 1-1-.9-2 2.200a1.100 1.100 0 0 1-1.700-1.700l2.200-2-.9-1z"/>',
   guard: '<path d="M8 1l5.500 2v4.500c0 3.500-2.300 6-5.500 7.500-3.200-1.500-5.500-4-5.500-7.500V3z"/>',
   speed: '<path d="M1.500 3 8 8l-6.500 5zM8 3l6.500 5L8 13z"/>',
@@ -26,10 +27,7 @@ const DRAWN: Record<EffectKind | 'star' | 'claw' | 'up' | 'down', string> = {
   poison: '<path d="M8 1c2.500 3.500 4.800 6 4.800 9A4.800 4.800 0 0 1 8 15a4.800 4.800 0 0 1-4.800-5C3.200 7 5.500 4.500 8 1z"/>',
   mark: '<path fill-rule="evenodd" d="M8 1a7 7 0 1 1 0 14A7 7 0 0 1 8 1zm0 2.300a4.700 4.700 0 1 0 0 9.400 4.700 4.700 0 0 0 0-9.400zM8 6a2 2 0 1 1 0 4 2 2 0 0 1 0-4z"/>',
   stun: '<path d="M9.500.8 3 9h4l-1 6.200L13 6.500H8.700z"/>',
-  star: '<path d="M8 1l2.200 4.600 5 .7-3.600 3.500.9 5L8 12.400 3.500 14.800l.9-5L.8 6.300l5-.7z"/>',
-  claw: '<path d="M2 2c3 2 5 6 5.500 12C4 11 2 7 2 2zm5-1c3 3 4 7 4 13C8.500 10 7 6 7 1zm5 1c2 3 2.500 6 2 10-1.500-3-2-6-2-10z"/>',
   down: '<path d="M8 15l6-6h-3.500V6h-5v3H2zM5.500 1.500h5V4h-5z"/>',
-  up: '<path d="M8 1l6 6h-3.500v3h-5V7H2zM5.500 11.500h5V14h-5z"/>',
 };
 export function skillIcon(kind: keyof typeof DRAWN): HTMLSpanElement {
   const node = el('span', 'skill-icon');
@@ -63,21 +61,6 @@ const KIND_WORDS: Record<SkillKind, string> = {
   signature: 'Signature move',
 };
 const ROW_WORDS: Record<SkillRow, string> = { attack: 'Attack', strategy: 'Strategy' };
-
-function pictureOf(card: SkillCard): keyof typeof DRAWN {
-  if (card.kind === 'attack') return 'claw';
-  if (card.kind === 'upgrade') return 'up';
-  if (card.kind === 'signature') return 'star';
-  const effect = card.move?.fx?.effects?.[0];
-  if (effect) return effect.kind;
-  const a = card.always ?? {};
-  if (a.dodge) return 'speed';
-  if (a.auraGuard) return 'guard';
-  if (a.phoenix || a.regen || a.share) return 'mend';
-  if (a.burst) return 'star';
-  if (a.prey) return 'mark';
-  return 'power';
-}
 
 function colorOf(card: SkillCard, mon: CreatureInstance): string {
   return TYPE_COLORS[card.element ?? card.move?.type ?? getSpecies(mon.speciesId).type];
@@ -156,7 +139,7 @@ function createScene(mon: CreatureInstance, title: string, tap: (tier: number, r
         b.style.top = `${at.y / 4.2}%`;
         b.style.setProperty('--element', colorOf(card, mon));
         const medal = el('span', 'skill-medal');
-        medal.append(skillIcon(pictureOf(card)));
+        medal.append(cardArt(card, species.type, row === 'strategy'));
         b.append(medal, el('strong', '', card.name));
         b.onclick = () => tap(i, row, card);
         b.onpointerenter = (e) => { if (e.pointerType === 'mouse') read(card); };
@@ -308,7 +291,7 @@ export function createSkillBook(mon: CreatureInstance, act: SkillBookActions): S
       b.type = 'button';
       b.style.setProperty('--element', TYPE_COLORS[move.type]);
       b.dataset.move = move.id;
-      b.append(el('strong', '', move.name));
+      b.append(moveArt(move), el('strong', '', move.name));
       b.onclick = () => tap(move);
       box.append(b);
     }

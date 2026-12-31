@@ -254,3 +254,32 @@ test('every family that evolves has a tree, only Nimbuluma stays as it was', () 
   assert.deepEqual([...firsts].filter((id) => !SKILL_TREES[id]), ['nimbuluma']);
   assert.equal(family('nimbuluma').length, 1);
 });
+
+test('skill pictures: every one is painted with something that exists, and no tree shows the same picture twice',async()=>{
+  const {cardArt}=await load('ui/moveArt');
+  const {CORES}=await load('ui/moveCores');
+  const {CORE_OF}=await load('ui/moveCoreNames');
+  const {SKILL_CARDS}=await load('data/skills');
+  const {MOVES}=await load('data/moves');
+  for(const [id,core] of Object.entries(CORE_OF)){assert.ok(SKILL_CARDS[id]||MOVES[id],id);assert.ok(CORES[core],core)}
+  const before=globalThis.document;
+  globalThis.document={createElement:()=>({})};
+  try{
+    const {CREATURE_LIST}=await load('data/creatures');
+    const {treeOf}=await load('systems/skills');
+    const done=new Set();
+    for(const c of CREATURE_LIST){
+      const tree=treeOf(c.id);
+      if(!tree||done.has(tree))continue;
+      done.add(tree);
+      const seen=new Map();
+      for(const tier of tree.tiers)for(const row of ['attack','strategy'])for(const card of tier[row]){
+        const {src}=cardArt(card,c.type,row==='strategy');
+        assert.ok(!src.includes('undefined')&&!src.includes('NaN'),card.id);
+        assert.ok(!seen.has(src),`${c.id}: ${card.id} looks like ${seen.get(src)}`);
+        seen.set(src,card.id);
+      }
+    }
+    assert.ok(done.size>50);
+  }finally{globalThis.document=before}
+});

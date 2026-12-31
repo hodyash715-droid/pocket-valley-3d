@@ -1116,3 +1116,59 @@ body.is-touch .field-other .field-face { width: 36px; height: 36px; }
 body.is-touch .field-other strong { display: none; }
 body.is-touch .field-other-body { position: absolute; left: 2px; right: 2px; bottom: 0; }
 body.is-touch .field-hud.has-others .field-message { max-width: 20vw; }
+
+/* ---------- the painted picture of an attack on its button ---------- */
+.field-art {
+  position: relative;
+  grid-row: 1 / span 2;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--element, #8894a8) 75%, #fff);
+}
+.field-art img { display: block; width: 100%; height: 100%; }
+.field-moves button:disabled .field-art img { filter: saturate(0.5) brightness(0.75); }
+.field-moves button, .field-burst { padding: 8px 10px 9px 9px; column-gap: 10px; }
+.field-moves button .field-art + kbd, .field-burst .field-art + kbd {
+  position: absolute;
+  left: 5px;
+  top: 4px;
+  padding: 3px 5px;
+  font-size: 11px;
+  border-radius: 6px;
+  background: #101824;
+  color: #fff;
+  box-shadow: 0 0 0 1.5px var(--element, #8894a8);
+}
+.field-moves strong { align-self: end; }
+.field-moves small { align-self: start; }
+.field-burst { width: 158px; }
+.field-burst:disabled .field-art img { filter: saturate(0.4) brightness(0.7); }
+/* long names take two lines beside the picture instead of being cut */
+.field-hud .field-moves strong, .field-hud .field-burst strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  overflow: hidden;
+  font-size: 12.5px;
+  line-height: 1.12;
+}
+@media (max-width: 1560px) {
+  .field-hud .field-burst { width: 142px; }
+}
+body.is-touch .field-hud .field-moves button, body.is-touch .field-hud .field-burst {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  align-content: center;
+  align-items: center;
+  column-gap: 7px;
+  row-gap: 1px;
+  width: auto;
+  padding: 4px 6px;
+}
+body.is-touch .field-hud .field-art { width: 36px; height: 36px; border-radius: 9px; }
+body.is-touch .field-hud .field-moves strong, body.is-touch .field-hud .field-burst strong { font-size: 12px; }
