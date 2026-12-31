@@ -464,6 +464,8 @@ export function createOverworld(
     if (onVolcano) hemiLight.groundColor.copy(a.sunColor).multiply(emberBounce).multiplyScalar(0.18 + 0.72 * a.daylight);
     if (inCastles) hemiLight.groundColor.copy(a.sunColor).multiply(cloudBounce).multiplyScalar(0.14 + 0.76 * a.daylight);
     if (inLibrary) hemiLight.groundColor.copy(a.sunColor).multiply(redBounce).multiplyScalar(0.14 + 0.72 * a.daylight);
+    // the reflections see the ground too: as bright as the valley's, but clay and bone instead of meadow
+    if (inDale) { const l = a.hemiGround.r * 0.3 + a.hemiGround.g * 0.6 + a.hemiGround.b * 0.1; a.hemiGround.setRGB(l * 1.13, l * 0.96, l * 0.84); }
     if (inDale) hemiLight.groundColor.copy(a.sunColor).multiply(fernBounce).multiplyScalar(0.14 + 0.72 * a.daylight);
     if (inPark) hemiLight.groundColor.copy(a.sunColor).multiply(heatherBounce).multiplyScalar(0.14 + 0.72 * a.daylight);
     skyRimLight.color.copy(a.rimColor);

@@ -698,7 +698,7 @@ export const TALKS: Record<string, readonly TalkTopic[]> = {
     { ask: "Is it always this quiet here?", answer: "Listen again. The leaves, the pages, somebody turning over in their sleep. That is not quiet. That is a very long sentence, spoken very softly." },
   ],
   "bone-finder-scoop": [
-    { ask: "How did you find that shell?", answer: "I was looking for my spade. It was leaning against it. I had leaned it there myself, thirty years ago, against \"some sort of rock\"." },
+    { ask: "How did you find that shell?", answer: "I was looking for a potato. That there is not a potato. I noticed it quite early on, after about eleven years of digging." },
     { ask: "Why does the way go round and round?", answer: "A shell like that grows by one little room a year. You walk past every single year. In the middle it is still quite early. Mind your head, and mind the Tuesday." },
   ],
   "bone-finder-scoop-stillhere": [

@@ -10,7 +10,7 @@ import { OAK, OPAL, PLAIN, PLASTER } from '../town/surfaces';
 export { ball, cutout, GOLD, limb, oval, paint, polar, ROPE, round, star, TAU };
 export const dim = (c: Tone, k: number): Tone => [c[0] * k, c[1] * k, c[2] * k];
 /** Bone that has lain in the open for a very long time. */
-export const bone = (k = 1, weather = 0.16): Look => ({ layer: PLASTER, metres: 2.8, tint: [1.10 * k, 0.98 * k, 0.78 * k], rough: 0.66, weather });
+export const bone = (k = 1, weather = 0.16): Look => ({ layer: PLASTER, metres: 2.8, tint: [1.09 * k, 0.94 * k, 0.81 * k], rough: 0.66, weather });
 export const shell = (c: Tone, k = 1, weather = 0.05): Look => ({ layer: PLASTER, metres: 4.5, tint: [(c[0] * k) / 0.72, (c[1] * k) / 0.68, (c[2] * k) / 0.60], rough: 0.46, weather });
 export const wood = (k = 1): Look => ({ layer: OAK, metres: 1.8, tint: [0.80 * k, 0.66 * k, 0.50 * k], weather: 0.25 });
 export const DARK: Look = { layer: PLAIN, tint: [0.018, 0.014, 0.011], rough: 0.95, weather: 0 };
@@ -21,7 +21,7 @@ const FERN: Tone = [0.072, 0.190, 0.038];
 export const green = (b: TownBuilder, k = 1): Tone => { const g = k * (0.78 + b.rnd() * 0.5), y = 0.85 + b.rnd() * 0.5; return b.fine ? [FERN[0] * g * y, FERN[1] * g, FERN[2] * g] : [0.150 * g * y, 0.340 * g, 0.080 * g]; };
 
 /** One frond: from `from`, setting out in `dir`, `long` metres of it, rising by `up` and falling over by `droop`. */
-export function frond(b: TownBuilder, from: THREE.Vector3, a: number, long: number, up: number, droop: number, wide: number, c: Tone, seg = b.fine ? 15 : 5): void {
+export function frond(b: TownBuilder, from: THREE.Vector3, a: number, long: number, up: number, droop: number, wide: number, c: Tone, seg = b.fine ? 24 : 5): void {
   const d = V(Math.sin(a), 0, Math.cos(a)), side = V(d.z, 0, -d.x), ph = b.rnd() * 6, at = (t: number): THREE.Vector3 => from.clone().addScaledVector(d, long * (t - 0.12 * t * t * droop)).add(V(0, long * (up * t - droop * t * t), 0));
   const width = (t: number): number => long * wide * Math.min(1, t * 5 + 0.22) * (1 - t) ** 0.62, tone = (t: number, k: number): Tone => { const hot = 0.85 + 0.55 * t; return [c[0] * hot * (0.8 + 0.65 * k), c[1] * hot * (0.8 + 0.45 * k), c[2] * hot * (0.8 + 0.3 * k)]; };
   if (!b.fine) {
@@ -37,11 +37,11 @@ export function frond(b: TownBuilder, from: THREE.Vector3, a: number, long: numb
     return;
   }
   for (let i = 0; i < seg; i++) {
-    const t = (i + 0.25) / seg, p = at(t), q = at(Math.min(1, t + 0.86 / seg)), w = width(t), n = V(0, 1, 0).addScaledVector(d, 2 * droop * t - up).normalize(), base = tone(t, 0), mid = tone(t, 0.5), far = tone(t, 1), sway = 0.014 * t * long;
+    const t = (i + 0.4) / seg, p = at(t), w = width(t), n = V(0, 1, 0).addScaledVector(d, 2 * droop * t - up).normalize(), along = d.clone().addScaledVector(n, -d.dot(n)).normalize(), half = Math.min(0.62 * long / seg, w * 0.2), base = tone(t, 0), mid = tone(t, 0.5), far = tone(t, 1), sway = 0.014 * t * long;
     for (const e of [-1, 1]) {
-      // a leaflet with a bend in it
-      const nn = n.clone().addScaledVector(side, e * 0.25).normalize(), tip = p.clone().lerp(q, 0.5).addScaledVector(side, e * w).addScaledVector(d, w * 0.38).add(V(0, -w * 0.24, 0)), m0 = p.clone().lerp(tip, 0.5).add(V(0, w * 0.06, 0)), m1 = q.clone().lerp(tip, 0.5).add(V(0, w * 0.06, 0));
-      for (const [v, k] of [[p, base], [q, base], [m1, mid], [p, base], [m1, mid], [m0, mid], [m0, mid], [m1, mid], [tip, far]] as const) b.softVertex(v, nn, 0, 0, k, sway, 0, ph, 1);
+      // a leaflet like a willow leaf: thin where it sits, broadest near the middle, bent down at the tip
+      const nn = n.clone().addScaledVector(side, e * 0.25).normalize(), tip = p.clone().addScaledVector(side, e * w).addScaledVector(along, w * 0.42).add(V(0, -w * 0.26, 0)), belly = p.clone().lerp(tip, 0.42).add(V(0, w * 0.05, 0)), m0 = belly.clone().addScaledVector(along, -half), m1 = belly.clone().addScaledVector(along, half);
+      for (const [v, k] of [[p, base], [m1, mid], [m0, mid], [m0, mid], [m1, mid], [tip, far]] as const) b.softVertex(v, nn, 0, 0, k, sway, 0, ph, 1);
     }
   }
   b.wear(paint([0.050, 0.075, 0.018], 0.8)); for (let i = 0; i < 5; i++) b.pole(at(i / 6), at((i + 1) / 6), 0.028 * long * 0.3 * (1 - i / 7), 0.028 * long * 0.3 * (1 - (i + 1) / 7), 4, false);
@@ -62,13 +62,13 @@ export function treeFern(b: TownBuilder, h: number): void {
   const count = b.fine ? 15 : 10, long = h * 0.40 + 0.5;
   for (let k = 0; k < count; k++) { const a = k * 2.4 + r() * 0.4, old = k / count; frond(b, top.clone().add(polar(a, w * 0.5, 0)), a, long * (0.85 + r() * 0.3), 0.72 - old * 0.62, 0.66 + r() * 0.16 - old * 0.16, 0.19, green(b, 1.12 - old * 0.34)); }
   // last year's, brown and hanging
-  if (b.fine) for (let k = 0; k < 4; k++) { const a = r() * TAU; frond(b, top.clone().add(polar(a, w * 0.6, -0.1)), a, long * 0.66, -0.35, 0.85, 0.13, [0.15, 0.085, 0.030], 9); }
+  if (b.fine) for (let k = 0; k < 4; k++) { const a = r() * TAU; frond(b, top.clone().add(polar(a, w * 0.6, -0.1)), a, long * 0.66, -0.35, 0.85, 0.13, [0.15, 0.085, 0.030], 13); }
   for (let k = 0; k < (b.fine ? 3 : 1); k++) crosier(b, top.x + Math.sin(k * 2.1) * w * 0.3, top.z + Math.cos(k * 2.1) * w * 0.3, top.y - 0.05, h * 0.15 + 0.3, k * 2.1 + 1);
 }
 /** Ferns on the ground, knee-high to head-high. */
 export function groundFern(b: TownBuilder, s: number): void {
   const n = b.fine ? 11 : 6, a0 = b.rnd() * 6;
-  for (let k = 0; k < n; k++) frond(b, V(0, 0.02, 0), a0 + k * 2.4, s * (0.8 + b.rnd() * 0.4), 0.95 - (k / n) * 0.35, 0.80, 0.17, green(b, 0.95), b.fine ? 11 : 4);
+  for (let k = 0; k < n; k++) frond(b, V(0, 0.02, 0), a0 + k * 2.4, s * (0.8 + b.rnd() * 0.4), 0.95 - (k / n) * 0.35, 0.80, 0.17, green(b, 0.95), b.fine ? 17 : 4);
   if (b.fine && b.rnd() < 0.6) for (let k = 0; k < 2; k++) crosier(b, 0.05 * k, 0.06, 0, s * 0.55, a0 + k * 3);
 }
 /** Horsetails: hollow rods in pieces, with a crown of needles at every joint. */
@@ -85,10 +85,20 @@ export function cycad(b: TownBuilder, s: number): void {
   const r = b.rnd, h = 0.7 * s;
   b.wear({ layer: OAK, metres: 0.8, tint: [0.72, 0.54, 0.38], weather: 0.25 }).lathe(0, 0, [[0.30 * s, -0.1], [0.36 * s, h * 0.3], [0.33 * s, h * 0.75], [0.16 * s, h], [0.001, h * 1.05]], 12);
   if (b.fine) for (let k = 0; k < 60; k++) { const a = k * 2.4, y = (k / 60) * h * 0.95, q = (0.30 + 0.07 * Math.sin((y / h) * 3)) * s; b.wear(paint(dim([0.17, 0.105, 0.055], 0.7 + r() * 0.6), 0.95)).pole(polar(a, q * 0.92, y), polar(a, q * 1.18, y + 0.07 * s), 0.05 * s, 0.014, 4, false); }
-  for (let k = 0; k < (b.fine ? 20 : 9); k++) { const a = k * 2.4; frond(b, polar(a, 0.10 * s, h * 0.98), a, s * (1.25 + r() * 0.3), 1.05 - (k / 20) * 0.85, 0.62, 0.10, dim(green(b), 0.8), b.fine ? 14 : 4); }
+  for (let k = 0; k < (b.fine ? 20 : 9); k++) { const a = k * 2.4; frond(b, polar(a, 0.10 * s, h * 0.98), a, s * (1.25 + r() * 0.3), 1.05 - (k / 20) * 0.85, 0.62, 0.10, dim(green(b), 0.8), b.fine ? 21 : 4); }
   b.wear(paint(b.fine ? [0.55, 0.20, 0.03] : [0.75, 0.32, 0.07], 0.6)).lathe(0, 0, Array.from({ length: b.fine ? 13 : 5 }, (_, i) => { const t = i / (b.fine ? 12 : 4); return [Math.max(0.002, 0.11 * s * Math.sin(Math.PI * (0.18 + 0.80 * t)) * (b.fine && i % 2 ? 0.86 : 1)), h + 0.42 * s * t] as [number, number]; }), 9);
 }
 
+/** A limb like `limb`, for one that runs across the view or all the way round a bend: it takes its bearings from above. */
+export function archLimb(b: TownBuilder, nodes: readonly (readonly [number, number, number, number])[], sides = 12, steps = 4, flat = 1): void {
+  const curve = new THREE.CatmullRomCurve3(nodes.map(([x, y, z]) => V(x, y, z)), false, 'centripetal'), n = (nodes.length - 1) * (b.fine ? steps : 1), m = b.fine ? sides : Math.max(6, sides >> 1), rows: THREE.Vector3[][] = Array.from({ length: m + 1 }, () => []);
+  for (let i = 0; i <= n; i++) {
+    const t = i / n, p = curve.getPoint(t), ahead = curve.getTangent(t), k = t * (nodes.length - 1), j = Math.min(nodes.length - 2, Math.floor(k)), e = k - j, r = nodes[j][3] + (nodes[j + 1][3] - nodes[j][3]) * e * e * (3 - 2 * e);
+    const up = V(0, 1, 0).addScaledVector(ahead, -ahead.y).normalize(), out = up.clone().cross(ahead).negate();
+    for (let q = 0; q <= m; q++) { const a = -(q / m) * TAU; rows[q].push(p.clone().addScaledVector(out, Math.cos(a) * r * flat).addScaledVector(up, Math.sin(a) * r)); }
+  }
+  b.skin(rows);
+}
 /** A long bone from a to c with a knuckle at either end. */
 export function longBone(b: TownBuilder, a: THREE.Vector3, c: THREE.Vector3, r: number, k = 1): void {
   const at = (t: number, q: number): [number, number, number, number] => { const p = a.clone().lerp(c, t); return [p.x, p.y, p.z, q]; };

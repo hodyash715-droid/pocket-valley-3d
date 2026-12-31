@@ -6,7 +6,7 @@ import { V, type Look, type TownBuilder } from '../town/craft';
 import { awning, counter, produce } from '../town/houses';
 import { healerSign } from '../town/props';
 import { FLAME, PLAIN } from '../town/surfaces';
-import { AMBER, ball, bone, crack, crosier, cutout, DARK, dim, eggR, eggshell, frond, green, groundFern, knit, limb, longBone, oval, paint, polar, pompom, ROPE, shell, star, TAU, teeth, vertebra, wood, YARN } from './kit';
+import { AMBER, archLimb, ball, bone, crack, crosier, cutout, DARK, dim, eggR, eggshell, frond, green, groundFern, knit, limb, longBone, oval, paint, polar, pompom, ROPE, shell, star, TAU, teeth, vertebra, wood, YARN } from './kit';
 
 /** What the dodos of Stillhere made of what lay about, and what lay about. */
 
@@ -34,7 +34,7 @@ export function stoneShell(b: TownBuilder, r: number): void {
   };
   const step = b.fine ? 4 : 2;
   for (let k = 0; k < n; k += step) {
-    const a = (k / n) * turns, band = Math.sin(a * 21) * 0.5 + 0.5, c: Tone = [0.46 + 0.16 * band, 0.31 + 0.15 * band, 0.185 + 0.13 * band];
+    const a = (k / n) * turns, band = Math.sin(a * 21) * 0.5 + 0.5, c: Tone = [0.44 + 0.34 * band, 0.22 + 0.33 * band, 0.105 + 0.24 * band];
     b.wear(shell(c, 0.86 + 0.14 * Math.sin(k * 1.7), 0.22)); b.skin(Array.from({ length: m + 1 }, (_, i) => Array.from({ length: step + 1 }, (_v, j) => at(Math.min(1, (k + j) / n), i))), 0.6, 0.6);
   }
   // the lip, mother-of-pearl inside, and light from a long way in
@@ -269,13 +269,16 @@ export function skull(b: TownBuilder, long: number): void {
     b.wear(K); limb(b, [[s * 4.5, 2.5, z(-0.01), 0.42], [s * 4.75, 1.5, z(0.05), 0.80], [s * 4.75, 0.85, z(0.25), 0.78], [s * 4.55, 0.55, z(0.55), 0.66], [s * 4.25, 0.35, z(0.85), 0.62], [s * 4.05, -0.10, z(1.05), 0.55], [s * 3.8, -0.8, z(1.16), 0.40]], 12, 5, 0.72);
     teeth(b, (t) => { const k = 0.30 + 0.66 * t; return { p: V(s * (4.60 - 0.5 * k), 1.30 - 0.85 * k, z(k)), d: V(-s * 0.10, 1, 0.12).normalize() }; }, 9, (t, i) => 0.62 + 0.42 * Math.sin(Math.PI * t) + (i % 2) * 0.12);
     // upper jaw, cheek and temple
-    b.wear(K); limb(b, [[s * 4.6, 3.6, z(0.02), 0.62], [s * 4.75, 3.7, z(0.16), 0.55], [s * 4.75, 3.95, z(0.34), 0.62], [s * 4.35, 4.0, z(0.60), 0.78], [s * 3.3, 4.2, z(0.86), 0.80], [s * 1.7, 4.45, z(1.0), 0.76], [0, 4.55, z(1.035), 0.74]], 12, 5, 0.8);
+    b.wear(K);
     limb(b, [[s * 4.6, 3.0, z(0.0), 0.50], [s * 4.3, 4.6, z(0.01), 0.52], [s * 3.2, 6.0, z(0.04), 0.56], [s * 1.8, 6.6, z(0.07), 0.5]], 10, 4); limb(b, [[s * 4.7, 3.9, z(0.27), 0.42], [s * 4.35, 5.0, z(0.24), 0.40], [s * 3.1, 6.3, z(0.22), 0.55]], 10, 4); limb(b, [[s * 4.55, 4.2, z(0.50), 0.55], [s * 4.0, 5.2, z(0.47), 0.44], [s * 2.9, 6.1, z(0.45), 0.55]], 10, 4); limb(b, [[s * 3.9, 4.4, z(0.72), 0.58], [s * 3.2, 5.0, z(0.70), 0.42], [s * 2.1, 5.5, z(0.68), 0.50]], 10, 4);
     // brow, and a horn on it
     limb(b, [[s * 2.9, 6.5, z(0.18), 0.38], [s * 3.35, 6.75, z(0.32), 0.62], [s * 2.9, 6.35, z(0.47), 0.40]], 10, 4); limb(b, [[s * 3.0, 6.9, z(0.28), 0.42], [s * 3.4, 7.7, z(0.25), 0.26], [s * 3.5, 8.3, z(0.19), 0.05]], 9, 4);
     teeth(b, (t) => { const k = 0.42 + 0.60 * t, x = k < 0.6 ? 4.45 : 4.45 - 3.6 * ((k - 0.6) / 0.42) ** 1.35; return { p: V(s * x, 3.55 + 0.45 * Math.max(0, k - 0.5), z(Math.min(1.0, k))), d: V(-s * 0.05, -1, 0.10).normalize() }; }, 10, (t, i) => (0.95 + 0.62 * Math.sin(Math.PI * Math.min(1, t * 1.15)) + (i % 2) * 0.16) * (t > 0.8 ? 0.74 : 1));
     b.wear(DARK); cutout(b, oval(s * 0.75, 5.15, 0.30, 0.20, 12, s * 0.4), s * 0.75, 5.15, z(1.03) - 0.1, z(1.03) - 0.06, DARK, true);
   }
+  // the upper jaw goes round the nose in one piece
+  const jaw = [[4.6, 3.6, z(0.02), 0.62], [4.75, 3.7, z(0.16), 0.55], [4.75, 3.95, z(0.34), 0.62], [4.35, 4.0, z(0.60), 0.78], [3.3, 4.2, z(0.86), 0.80], [1.7, 4.45, z(1.0), 0.76]] as const;
+  b.wear(K); archLimb(b, [...jaw.map(([x, y, q, r]) => [-x, y, q, r] as [number, number, number, number]), [0, 4.55, z(1.035), 0.74], ...[...jaw].reverse()], 12, 5, 0.8);
   // the roof from the back of the head to the nose
   b.wear(K); limb(b, [[0, 6.55, z(-0.02), 0.42], [0, 7.0, z(0.10), 0.52], [0, 6.95, z(0.30), 0.46], [0, 6.35, z(0.52), 0.42], [0, 5.65, z(0.78), 0.46], [0, 5.05, z(1.0), 0.50], [0, 4.85, z(1.05), 0.30]], b.fine ? 20 : 12, 5, 4.6);
   limb(b, [[0, 7.3, z(0.02), 0.3], [0, 7.75, z(0.12), 0.42], [0, 7.5, z(0.30), 0.34], [0, 6.7, z(0.55), 0.3], [0, 5.9, z(0.8), 0.24]], 9, 4, 0.8);

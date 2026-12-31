@@ -37,6 +37,11 @@ CC0 means the assets may be used, modified and redistributed freely, including c
   `tools/blender/evolve/hollow.py` and `tools/blender/evolve/moles.py`.
   The caves themselves (bucket lift, burrows, giant mushrooms, the black lake, the hall of the ring) are made by the game's own code in `src/world/hollow/`,
   with their data in `src/data/hollow.ts`.
+- **The twenty dinosaurs of Yesterdale** (families of Resnip, Necklet, Budhorn and Sippling) and the **dodos of Stillhere**: the four hatchlings and the dodos stand on bodies from the
+  same "Ultimate Monsters" pack (CC0), reshaped and dressed; the sixteen grown dinosaurs have bodies, skeletons and movements of their own, made for this game in
+  `tools/blender/evolve/dinorig.py`, `dinobody.py` and `dinos.py`. The dodos are modelled in `tools/blender/evolve/dodos.py`.
+  The valley itself (the stone shell, the eggshell houses, the Big Egg and its cosy, the fern forest, the long skeleton, the tar, the footprint, the waterfall) is made by the
+  game's own code in `src/world/dale/`, with its data in `src/data/dale.ts`.
 - **The twenty creatures of Pagewood** (families of Conkit, Fawnel, Creaslet and Leaflit) and the **owls of Hushwick**: bodies from the same "Ultimate Monsters" pack
   (CC0), reshaped and dressed with acorns, leaves, branches, moss, folded paper, book covers, brass corners and pages, and the clothes, hats and tools of eleven trades, modelled in
   `tools/blender/evolve/library.py` and `tools/blender/evolve/owls.py`.

@@ -23,7 +23,7 @@ export const SHELL_OUT = 'bone-finder-scoop';
 export const SHELL_HOME = 'bone-finder-scoop-stillhere';
 /** Where the stone shell lets the player out, in Stillhere and back on Starfall Plateau. */
 export const DALE_ARRIVAL = { x: X, z: Z + 41.6, facing: Math.PI };
-export const PLATEAU_LANDING = { x: 60.0, z: -127.0, facing: -Math.PI / 2 };
+export const PLATEAU_LANDING = { x: 58.9, z: -128.6, facing: -Math.PI / 2 };
 /** The stone shell in its pit on Starfall Plateau (its mouth looks south-west), and the one that leads home. */
 export const DOOR_SHELL = { x: 63.4, z: -127.6, turn: -1.05, r: 2.35 };
 export const DOOR_HOME = { x: X, z: Z + 54.0 };

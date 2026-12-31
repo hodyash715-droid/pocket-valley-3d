@@ -119,7 +119,7 @@ void dlGround(inout vec3 albedo) {
   if (clay > 0.0) {
     vec2 cr = dlCracks(w * 0.86 + (fine - 0.5) * 0.10), cs = dlCracks(w * 2.9 + 7.0);
     float gap = (1.0 - smoothstep(0.018, 0.060 + px, cr.x)) * smoothstep(0.35, 0.60, dlNoise(w * 0.12 + 60.0) + 0.12), small = (1.0 - smoothstep(0.03, 0.09, cs.x)) * step(0.55, cr.y) * near;
-    vec3 pale = dirt * mix(vec3(1.95, 1.72, 1.34), vec3(2.45, 2.10, 1.62), broad) * (0.90 + 0.16 * cr.y) * mix(vec3(1.0), vec3(1.10, 0.92, 0.76), smoothstep(0.55, 0.8, dlNoise(w * 0.09 + 31.0)));
+    vec3 pale = dirt * mix(vec3(1.62, 1.36, 0.98), vec3(2.05, 1.68, 1.20), broad) * (0.90 + 0.16 * cr.y) * mix(vec3(1.0), vec3(1.10, 0.92, 0.76), smoothstep(0.55, 0.8, dlNoise(w * 0.09 + 31.0)));
     pale *= 1.0 - (0.62 * gap + 0.30 * small) * (1.0 - far * 0.7);
     vec3 pn = normalize(dn + vec3((cr.y - 0.5) * 0.10, 0.0, (fract(cr.y * 7.0) - 0.5) * 0.10));
     vec2 sh = dlShells(w); float on = sh.x * near; pale = mix(pale, pale * mix(0.62, 1.18, sh.y), on); pn = normalize(pn + vec3(dFdx(sh.y), 0.0, dFdy(sh.y)) * on * 0.6);
@@ -193,7 +193,7 @@ function material(fine: boolean): THREE.MeshStandardMaterial {
 
 /** Tar: black, thick, and as smooth as glass where nobody has fallen in. */
 function tarMaterial(fine: boolean): THREE.MeshStandardMaterial {
-  const mat = new THREE.MeshStandardMaterial({ color: fine ? 0x080605 : 0x1c1612, roughness: fine ? 0.09 : 0.2, metalness: 0, envMapIntensity: fine ? 0.9 : 0.6 });
+  const mat = new THREE.MeshStandardMaterial({ color: fine ? 0x080605 : 0x1c1612, roughness: fine ? 0.09 : 0.2, metalness: 0, envMapIntensity: 0.5 });
   mat.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vTar;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvTar = position.xz;');
     shader.fragmentShader = shader.fragmentShader
@@ -201,7 +201,9 @@ function tarMaterial(fine: boolean): THREE.MeshStandardMaterial {
       .replace('#include <normal_fragment_maps>', `{
         vec2 p = vTar, s = 0.05 * vec2(cos(p.x * 0.9 + sin(p.y * 0.8) * 2.4), cos(p.y * 1.3 + sin(p.x * 0.7 + 2.0) * 2.2)) + 0.05 * vec2(cos(p.x * 3.1 + p.y * 1.4 + sin(p.y * 2.1) * 2.0), sin(p.y * 3.4 - p.x * 1.2));
         normal = normalize((viewMatrix * vec4(normalize(vec3(s.x, 1.0, s.y)), 0.0)).xyz);
-      }`);
+      }`)
+      // tar is brown to the bottom: it gives the sky back without its blue
+      .replace('#include <opaque_fragment>', 'outgoingLight *= vec3(1.05, 0.84, 0.64);\n#include <opaque_fragment>');
   };
   mat.customProgramCacheKey = () => `pv-dale-tar-${fine ? 1 : 0}`;
   return mat;
