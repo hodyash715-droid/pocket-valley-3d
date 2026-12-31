@@ -28,10 +28,10 @@ function reset(n=1) {
   return store.getState();
 }
 
-/** Opponents that fall at the first hit: one point left, and no card that lets them get up again. */
+/** Opponents that fall at the first hit: one point, no way to win any back, and no card that lets them get up again. */
 function oneHitLeft(party) {
   for(const m of party){
-    m.currentHp=1;
+    m.maxHp=m.currentHp=1;
     if(m.skills)m.skills.picks=m.skills.picks.map(id=>SKILL_CARDS[id]?.always?.phoenix?null:id);
   }
 }
@@ -1154,7 +1154,7 @@ test('trainers send one, then two, then three creatures at once; the player has 
   assert.equal(peak,2);
   assert.ok(helped,'their support reaches the whole team');
   // a fallen one is replaced from the bench until nobody is left
-  for(const m of ctx.enemyParty)m.currentHp=1;
+  oneHitLeft(ctx.enemyParty);
   b.advance(60);await b.finish();
   assert.equal(b.result.outcome,'win');assert.ok(ctx.enemyParty.every(m=>!m.currentHp));
 });
