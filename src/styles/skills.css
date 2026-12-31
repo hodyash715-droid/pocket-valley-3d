@@ -17,6 +17,10 @@
 body.lang-he .skill-panel {
   direction: rtl;
 }
+/* the battle lets every word find its own direction; the cards read as one page */
+body.lang-he .field-hud .skill-panel :is(strong, small, span, b) {
+  unicode-bidi: normal;
+}
 .modal-backdrop .skill-panel {
   max-height: min(680px, 94vh);
 }
@@ -90,12 +94,14 @@ body.lang-he .skill-panel {
 }
 .skill-row {
   display: grid;
-  grid-template-columns: 84px 1fr;
+  flex: none;
+  grid-template-columns: 92px 1fr;
   gap: 10px;
   align-items: stretch;
 }
 .skill-row-name {
   align-self: center;
+  white-space: nowrap;
   font-size: 15px;
   font-weight: 900;
 }
@@ -146,6 +152,10 @@ body.lang-he .skill-panel {
   font-weight: 500;
   font-size: 13.5px;
   color: #dbe4f3;
+}
+.skill-card-danger {
+  font-size: 12px;
+  color: #ffb3a8;
 }
 .skill-icon {
   display: grid;
@@ -210,7 +220,8 @@ body.lang-he .skill-panel {
 }
 .skill-about {
   margin: 0;
-  min-height: 38px;
+  flex: none;
+  min-height: 22px;
   padding: 8px 12px;
   border-radius: 10px;
   background: #0e1726;
@@ -308,7 +319,7 @@ body.lang-he .skill-panel {
     gap: 7px;
   }
   .skill-row {
-    grid-template-columns: 62px 1fr;
+    grid-template-columns: 74px 1fr;
     gap: 6px;
   }
   .skill-row-name {

@@ -169,6 +169,7 @@ const STEADY_TIME = 6;
 /** Boosts that are shared reach partners this close. */
 const SHARE_RADIUS = 6;
 const TIMER_STEPS = 48;
+const TIMER_WIDTH = REALISTIC ? 0.025 : 0.045;
 const EFFECT_WORDS: Record<EffectKind, [good: string, bad: string]> = {
   power: ['Stronger', 'Weaker'],
   guard: ['Protected', 'Exposed'],
@@ -419,7 +420,7 @@ export function createFieldBattle(
   /** Computers and phones alike: a thin line on the ground, drawn only while something is running. */
   function timerRing(color: number, radius: number) {
     const mesh = new THREE.Mesh(
-      new THREE.RingGeometry(radius - 0.045, radius + 0.045, TIMER_STEPS, 1, Math.PI / 2),
+      new THREE.RingGeometry(radius - TIMER_WIDTH, radius + TIMER_WIDTH, TIMER_STEPS, 1, Math.PI / 2),
       new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.95, depthTest: REALISTIC, depthWrite: false })
     );
     mesh.rotation.x = -Math.PI / 2;
@@ -2202,7 +2203,7 @@ export function createFieldBattle(
         ring.visible = f.ring.visible && left > 0 && phase === 'fight';
         if (!ring.visible) return;
         ring.position.copy(f.pos);
-        ring.position.y += 0.06;
+        ring.position.y += REALISTIC ? 0.2 : 0.06; // above the relief of the ground, which the light of the other marks ignores
         ring.scale.setScalar(Math.min(1.6, 1.15 * Math.sqrt(f.dyn.bulk)));
         ring.geometry.setDrawRange(0, Math.ceil(left * TIMER_STEPS) * 6);
       });

@@ -73,7 +73,7 @@ export interface SkillTree {
 }
 
 /** Power of the first attack in each of the five forms. */
-export const ROOT_POWER = [46, 58, 70, 80, 90];
+export const ROOT_POWER = [46, 68, 86, 94, 98];
 
 const VFX: Record<ElementType, VfxType> = {
   fire: 'fireball',
@@ -116,8 +116,8 @@ const FIRE: SkillTree = {
     {
       attack: [
         upgrade('twin-cinders', 'Twin Cinders', 'Cinder Spit fires twice. The second one finds its target even after a dodge.', { extra: [0.45], homing: true }),
-        attack('blaze-pop', 'Bursting Blaze', 'fire', 66, 'A fireball with a wide blast. Very hard to step out of.', { radius: 2.3 }),
-        attack('inferno-charge', 'Inferno Charge', 'fire', 86, 'A burning run straight through the foe. Strong, but only from close by.', { reach: 2.6, push: 1.5 }),
+        attack('blaze-pop', 'Bursting Blaze', 'fire', 76, 'A fireball with a wide blast. Very hard to step out of.', { radius: 2.3 }),
+        attack('inferno-charge', 'Inferno Charge', 'fire', 96, 'A burning run straight through the foe. Strong, but only from close by.', { reach: 2.6, push: 1.5 }),
       ],
       strategy: [
         boost('inner-heat', 'Inner Heat', 'fire', 'Hits 30% harder for 12 seconds.', self('power', 0.3)),
@@ -128,7 +128,7 @@ const FIRE: SkillTree = {
     {
       attack: [
         upgrade('sticky-cinders', 'Sticky Cinders', 'Whoever is hit by Cinder Spit burns for 6 seconds.', { effects: [foe('burn', BURN, BURN_TIME)] }),
-        attack('ring-of-fire', 'Ring of Fire', 'fire', 62, 'A wave of fire around the dragon that throws everyone back.', { reach: 3.4, radius: 3.2, push: 2.4 }),
+        attack('ring-of-fire', 'Ring of Fire', 'fire', 78, 'A wave of fire around the dragon that throws everyone back.', { reach: 3.4, radius: 3.2, push: 2.4 }),
         always('long-flame', 'Long Flame', 'Every ranged attack reaches a good deal farther.', { reach: 3 }),
       ],
       strategy: [
@@ -170,8 +170,8 @@ const WATER: SkillTree = {
     {
       attack: [
         upgrade('pressure-jet', 'Pressure Jet', 'Splash Shot throws the foe far back and slows it for 4 seconds.', { push: 2.2, effects: [foe('speed', -0.25, 4)] }),
-        attack('bubble-wall', 'Bubble Wall', 'water', 66, 'A broad wall of bubbles. Very hard to step out of.', { radius: 2.3 }),
-        attack('jaw-snap', 'Jaw Snap', 'water', 86, 'One bite with all its teeth. Strong, but only from close by.', { reach: 2.6 }),
+        attack('bubble-wall', 'Bubble Wall', 'water', 76, 'A broad wall of bubbles. Very hard to step out of.', { radius: 2.3 }),
+        attack('jaw-snap', 'Jaw Snap', 'water', 98, 'One bite with all its teeth. Strong, but only from close by.', { reach: 2.6 }),
       ],
       strategy: [
         boost('thick-hide', 'Thick Hide', 'water', 'Takes 35% less damage for 12 seconds.', self('guard', 0.35)),
@@ -182,7 +182,7 @@ const WATER: SkillTree = {
     {
       attack: [
         upgrade('soaking-splash', 'Soaking Splash', 'Whoever is hit by Splash Shot is soaked and takes 15% more from everyone for 5 seconds.', { effects: [foe('mark', 0.15, 5)] }),
-        attack('whirlpool', 'Whirlpool', 'water', 64, 'Water that turns and turns, and drags the foe in.', { radius: 2.6, push: -2 }),
+        attack('whirlpool', 'Whirlpool', 'water', 80, 'Water that turns and turns, and drags the foe in.', { radius: 2.6, push: -2 }),
         always('long-jet', 'Long Jet', 'Every ranged attack reaches a good deal farther.', { reach: 3 }),
       ],
       strategy: [
@@ -224,8 +224,8 @@ const GRASS: SkillTree = {
     {
       attack: [
         upgrade('double-lash', 'Double Lash', 'Thorn Lash strikes twice. The second one finds its target even after a dodge.', { extra: [0.45], homing: true }),
-        attack('leaf-whirl', 'Leaf Whirl', 'grass', 66, 'Leaves that turn in a wide circle. Very hard to step out of.', { radius: 2.3 }),
-        attack('cactus-hug', 'Cactus Hug', 'grass', 78, 'A hug nobody asked for. Gives back a third of the damage as HP, but only from close by.', { reach: 2.6, drain: 0.33 }),
+        attack('leaf-whirl', 'Leaf Whirl', 'grass', 76, 'Leaves that turn in a wide circle. Very hard to step out of.', { radius: 2.3 }),
+        attack('cactus-hug', 'Cactus Hug', 'grass', 86, 'A hug nobody asked for. Gives back a third of the damage as HP, but only from close by.', { reach: 2.6, drain: 0.33 }),
       ],
       strategy: [
         boost('thorn-coat', 'Thorn Coat', 'grass', 'Takes 20% less damage for 12 seconds, and whoever strikes from close by gets a third of it back.', self('guard', 0.2), self('thorns', 0.33)),
@@ -236,7 +236,7 @@ const GRASS: SkillTree = {
     {
       attack: [
         upgrade('bitter-thorns', 'Bitter Thorns', 'Whoever is hit by Thorn Lash is poisoned for 6 seconds.', { effects: [foe('poison', BURN, BURN_TIME)] }),
-        attack('root-grab', 'Root Grab', 'grass', 58, 'Roots that hold the foe for a moment.', { effects: [foe('stun', 1, 0.9)] }),
+        attack('root-grab', 'Root Grab', 'grass', 74, 'Roots that hold the foe for a moment.', { effects: [foe('stun', 1, 0.9)] }),
         always('long-thorns', 'Long Thorns', 'Every ranged attack reaches a good deal farther.', { reach: 3 }),
       ],
       strategy: [

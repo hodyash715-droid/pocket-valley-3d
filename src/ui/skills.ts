@@ -1,9 +1,9 @@
 import { getEvolutionFamily, getSpecies } from '../data/creatures';
 import type { SkillCard, SkillKind } from '../data/skills';
-import { TYPE_COLORS } from '../data/typesChart';
+import { TYPE_COLORS, TYPE_LABELS, getTypeEffectiveness } from '../data/typesChart';
 import { t } from '../i18n';
 import { SKILL_ROWS, SKILL_SLOTS, elementsOf, formIndex, openPicks, pickIndex, skillMoves, treeOf, type SkillRow } from '../systems/skills';
-import type { CreatureInstance, EffectKind, MoveDefinition } from '../types/game';
+import type { CreatureInstance, EffectKind, ElementType, MoveDefinition } from '../types/game';
 import { createSpeciesMedallion, createTypePill, createTypePillsRow, el } from './helpers';
 import '../styles/skills.css';
 
@@ -64,6 +64,11 @@ function colorOf(card: SkillCard, mon: CreatureInstance): string {
   return TYPE_COLORS[card.element ?? card.move?.type ?? getSpecies(mon.speciesId).type];
 }
 
+/** Two elements can share a weakness; that is worth knowing before the choice. */
+function worstOf(first: ElementType, second: ElementType): ElementType | undefined {
+  return (Object.keys(TYPE_LABELS) as ElementType[]).find((type) => getTypeEffectiveness(type, first, second) >= 4);
+}
+
 function cardFace(card: SkillCard, mon: CreatureInstance, small = false): HTMLButtonElement {
   const b = el('button', `skill-card${small ? ' is-small' : ''}`);
   b.type = 'button';
@@ -78,8 +83,12 @@ function cardFace(card: SkillCard, mon: CreatureInstance, small = false): HTMLBu
   head.append(skillIcon(pictureOf(card)), text);
   if (card.element) head.append(createTypePill(card.element));
   b.append(head);
-  if (!small) b.append(el('span', 'skill-card-about', card.description));
-  else b.title = t(card.description);
+  if (small) b.title = t(card.description);
+  else {
+    b.append(el('span', 'skill-card-about', card.description));
+    const danger = card.element && worstOf(getSpecies(mon.speciesId).type, card.element);
+    if (danger) b.append(el('span', 'skill-card-danger', `Careful: ${TYPE_LABELS[danger]} hits it four times as hard.`));
+  }
   return b;
 }
 
@@ -274,8 +283,6 @@ export function createSkillBook(mon: CreatureInstance, act: SkillBookActions): S
     }
   }
 
-  body.append(about);
-
   tree.tiers.forEach((tier, i) => {
     const form = family[i + 1];
     const reached = i < formIndex(species.id);
@@ -316,7 +323,7 @@ export function createSkillBook(mon: CreatureInstance, act: SkillBookActions): S
     choose.onclick = act.choose;
     foot.append(choose);
   }
-  panel.append(head, body, foot);
+  panel.append(head, body, about, foot);
 
   return {
     element: panel,
