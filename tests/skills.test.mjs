@@ -12,7 +12,7 @@ const { techniques } = await load('battle/fieldRules');
 const { createFieldBattle } = await load('battle/fieldBattle');
 const { createWildBattleContext: wild } = await load('systems/encounters');
 const { buyItem } = await load('systems/economy');
-const { getEvolutionFamily: family } = await load('data/creatures');
+const { getEvolutionFamily: family, CREATURES } = await load('data/creatures');
 const { getMove } = await load('data/moves');
 const random = Math.random;
 after(async () => { Math.random = random; await server.close(); });
@@ -247,4 +247,10 @@ test('more reach helps what flies, and leaves a tackle a tackle', () => {
     else { far++; assert.ok(root.fx.reach > 8, first); }
   }
   assert.ok(near && far, `${near} near, ${far} far`);
+});
+
+test('every family that evolves has a tree, only Nimbuluma stays as it was', () => {
+  const firsts = new Set(Object.values(CREATURES).map((c) => family(c.id)[0].id));
+  assert.deepEqual([...firsts].filter((id) => !SKILL_TREES[id]), ['nimbuluma']);
+  assert.equal(family('nimbuluma').length, 1);
 });
