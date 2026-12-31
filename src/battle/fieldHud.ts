@@ -538,10 +538,9 @@ export function createCommandBar(root: HTMLElement, command: (key: string) => vo
 
     /** After an evolution: the player picks what the new form learns. Answers with nothing for "later". */
     skillChoice(mon: CreatureInstance, done: (picks: SkillPick[]) => void) {
-      const layer = el('div', 'field-skills');
       const chooser = createSkillChooser(mon, (picks) => {
         window.removeEventListener('keydown', onKey, true);
-        layer.remove();
+        chooser.element.remove();
         done(picks);
       });
       const onKey = (e: KeyboardEvent) => {
@@ -550,8 +549,7 @@ export function createCommandBar(root: HTMLElement, command: (key: string) => vo
         e.stopPropagation();
       };
       window.addEventListener('keydown', onKey, true);
-      layer.append(chooser.element);
-      panel.append(layer);
+      panel.append(chooser.element);
     },
 
     evolveClear() {

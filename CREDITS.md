@@ -191,4 +191,5 @@ released under CC0 1.0. No credit is demanded; it is given gladly:
 ## Letters
 
 - **Rubik** (https://github.com/googlefonts/rubik), its Hebrew letters (`src/assets/fonts/`): Copyright 2015 The Rubik Project Authors.
+- **Frank Ruhl Libre** (https://github.com/fontef/frankruhllibre), headings of the skill tree (`src/assets/fonts/`): Copyright The Frank Ruhl Libre Project Authors, SIL Open Font License 1.1.
   License: SIL Open Font License 1.1 (https://openfontlicense.org).
