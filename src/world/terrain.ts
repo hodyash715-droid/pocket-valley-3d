@@ -19,6 +19,8 @@ import { BIG_WHEEL, CAROUSEL, CHAIR_SWING, isInPark, LAUGHING_GATE, MIRROR_TENT,
 import { parkHeight, parkRoof } from './park/land';
 import { BOOK_PRESS, DESK, DOOR_BOOK, HUSH_TREE, INK_BOTTLE, isInLibrary, LEAF_PRESS, LEANING_GATE, LIBRARY_WALKABLE, OWL_HOUSES } from '../data/library';
 import { libraryHeight, libraryRoof, libraryWall } from './library/land';
+import { BIG_EGG, DALE_WALKABLE, DOOR_SHELL, EGG_HOUSES, isInDale, SKELETON, TOOTHGATE } from '../data/dale';
+import { daleHeight, daleRoof } from './dale/land';
 import type { BuildingKind, LedgeDefinition, Rect2D, Vec2 } from '../types/game';
 
 export interface CircleCollider {
@@ -113,6 +115,7 @@ const WALKABLE_RECTS: readonly { minX: number; maxX: number; minZ: number; maxZ:
   ...CASTLES_WALKABLE,
   ...PARK_WALKABLE,
   ...LIBRARY_WALKABLE,
+  ...DALE_WALKABLE,
 ];
 
 /** The walkable land of Frostveil Isle, for the scenery that grows round it. */
@@ -451,6 +454,15 @@ const CAMERA_OBSTACLE_BOXES: readonly Box3Bounds[] = [
   ...[BOOK_PRESS, DESK, LEAF_PRESS].map((h) => ({ minX: h.x - h.w / 2 + 0.2, maxX: h.x + h.w / 2 - 0.2, minY: -0.5, maxY: 1.9, minZ: h.z - h.d / 2 + 0.2, maxZ: h.z + h.d / 2 - 0.2 })),
   { minX: INK_BOTTLE.x - 3.2, maxX: INK_BOTTLE.x + 3.2, minY: -0.5, maxY: 5.6, minZ: INK_BOTTLE.z - 3.0, maxZ: INK_BOTTLE.z + 3.0 },
   ...[-1, 1].map((s) => ({ minX: LEANING_GATE.x + s * (LEANING_GATE.half + 0.4) - 0.5, maxX: LEANING_GATE.x + s * (LEANING_GATE.half + 0.4) + 0.5, minY: -0.5, maxY: 3.0, minZ: LEANING_GATE.z - LEANING_GATE.long / 2, maxZ: LEANING_GATE.z + LEANING_GATE.long / 2 })),
+  // the shell on Starfall Plateau, the eggs of Stillhere, the jaw on end, the hips and the skull
+  { minX: DOOR_SHELL.x - 1.6, maxX: DOOR_SHELL.x + 1.9, minY: -0.5, maxY: 5.2, minZ: DOOR_SHELL.z - 1.7, maxZ: DOOR_SHELL.z + 1.4 },
+  ...EGG_HOUSES.map((h) => ({ minX: h.x - h.w / 2 + 0.6, maxX: h.x + h.w / 2 - 0.6, minY: -0.5, maxY: h.h * 0.75, minZ: h.z - h.d / 2 + 0.6, maxZ: h.z + h.d / 2 - 0.6 })),
+  { minX: BIG_EGG.x - 2.3, maxX: BIG_EGG.x + 2.3, minY: -0.5, maxY: 6.8, minZ: BIG_EGG.z - 2.3, maxZ: BIG_EGG.z + 2.3 },
+  ...[-1, 1].flatMap((s) => [
+    { minX: TOOTHGATE.x + s * (TOOTHGATE.half + 0.7) - 0.6, maxX: TOOTHGATE.x + s * (TOOTHGATE.half + 0.7) + 0.6, minY: -0.5, maxY: 7, minZ: TOOTHGATE.z - 0.6, maxZ: TOOTHGATE.z + 0.6 },
+    { minX: SKELETON.x + s * 5.6 - 0.6, maxX: SKELETON.x + s * 5.6 + 0.6, minY: -0.5, maxY: 6, minZ: SKELETON.hips - 1.0, maxZ: SKELETON.hips + 0.8 },
+    { minX: SKELETON.x + s * 4.8 - 0.7, maxX: SKELETON.x + s * 4.8 + 0.7, minY: -0.5, maxY: 5.4, minZ: SKELETON.jaws, maxZ: SKELETON.skull },
+  ]),
   // the molehill in Willowbrook, the burrows of Diggleby and the stems of the great mushrooms
   { minX: MOLEHILL.x - 4.6, maxX: MOLEHILL.x - 0.4, minY: -0.5, maxY: 3.0, minZ: MOLEHILL.z - 2.9, maxZ: MOLEHILL.z + 2.9 },
   ...HOLLOW_HOUSES.map((h) => ({ minX: h.x - h.w / 2 + 0.6, maxX: h.x + h.w / 2 - 0.6, minY: -0.5, maxY: h.h - 0.9, minZ: h.z - h.d / 2 + 0.8, maxZ: h.z + h.d / 2 - 0.8 })),
@@ -564,13 +576,14 @@ export function clampCameraPosition(
     const castles = isInCastles(originZ);
     const park = isInPark(originZ);
     const library = isInLibrary(originZ);
-    if (isles || jungle || vale || volcano || hollow || castles || park || library || isInDesert(originX)) {
+    const dale = isInDale(originZ);
+    if (isles || jungle || vale || volcano || hollow || castles || park || library || dale || isInDesert(originX)) {
       const steps = Math.ceil(fullLen / 0.45);
       for (let i = 2; i <= steps; i++) {
         const t = i / steps;
         if (t >= bestT) break;
         const px = originX + dx * t, py = originY + dy * t, pz = originZ + dz * t;
-        if ((isles ? islesHeight(px, pz) : jungle ? jungleHeight(px, pz) : vale ? valeHeight(px, pz) : volcano ? volcanoHeight(px, pz) : hollow ? hollowHeight(px, pz) : castles ? castlesHeight(px, pz) : park ? parkHeight(px, pz) : library ? Math.max(libraryHeight(px, pz), libraryWall(px, pz)) : desertHeight(px, pz)) + 0.35 > py || (isles && caveRoof(px, pz) - 0.5 < py) || (hollow && hollowRoof(px, pz) - 0.5 < py) || (castles && castlesRoof(px, pz) - 0.35 < py) || (park && parkRoof(px, pz) - 0.35 < py) || (library && libraryRoof(px, pz) - 0.4 < py)) {
+        if ((isles ? islesHeight(px, pz) : jungle ? jungleHeight(px, pz) : vale ? valeHeight(px, pz) : volcano ? volcanoHeight(px, pz) : hollow ? hollowHeight(px, pz) : castles ? castlesHeight(px, pz) : park ? parkHeight(px, pz) : library ? Math.max(libraryHeight(px, pz), libraryWall(px, pz)) : dale ? daleHeight(px, pz) : desertHeight(px, pz)) + 0.35 > py || (isles && caveRoof(px, pz) - 0.5 < py) || (hollow && hollowRoof(px, pz) - 0.5 < py) || (castles && castlesRoof(px, pz) - 0.35 < py) || (park && parkRoof(px, pz) - 0.35 < py) || (library && libraryRoof(px, pz) - 0.4 < py) || (dale && daleRoof(px, pz) - 0.4 < py)) {
           bestT = t;
           break;
         }

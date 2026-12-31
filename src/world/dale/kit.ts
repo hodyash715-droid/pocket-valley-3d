@@ -46,7 +46,6 @@ export function crosier(b: TownBuilder, x: number, z: number, y: number, h: numb
 export function treeFern(b: TownBuilder, h: number): void {
   const r = b.rnd, la = r() * TAU, lean = 0.05 + r() * 0.09, w = 0.15 + h * 0.018, n = b.fine ? 15 : 5, line = Array.from({ length: n + 1 }, (_, i) => { const t = i / n; return V(Math.sin(la) * lean * h * t * t, -0.3 + (h * 0.72 + 0.3) * t, Math.cos(la) * lean * h * t * t); }), top = line[n];
   b.wear({ layer: OAK, metres: 0.9, tint: [0.56, 0.42, 0.30], weather: 0.35 });
-  const ring = Math.max(1, Math.round(n / 2));
   { const rows = line.flatMap((p, i) => (i < n && b.fine ? [p, p.clone().lerp(line[i + 1], 0.5)] : [p])), m = rows.length - 1; limb(b, rows.map((p, i) => [p.x, p.y, p.z, w * (1.55 - 0.75 * Math.min(1, (i / m) * 3) + 0.18 * (i / m)) * (b.fine ? 1 + 0.10 * (i % 2) : 1)] as [number, number, number, number]), 9, 1); }
   // stumps of old fronds
   if (b.fine) for (let k = 0; k < 26; k++) { const t = 0.35 + 0.63 * r(), i = Math.min(n - 1, Math.floor(t * n)), p = line[i].clone().lerp(line[i + 1], t * n - i), a = k * 2.4; b.wear(paint([0.10, 0.062, 0.034], 0.95)).pole(p.clone().add(polar(a, w * 0.8, 0)), p.clone().add(polar(a, w * 1.7, 0.16)), 0.035, 0.018, 4, false); }
@@ -55,7 +54,6 @@ export function treeFern(b: TownBuilder, h: number): void {
   // last year's, brown and hanging
   if (b.fine) for (let k = 0; k < 4; k++) { const a = r() * TAU; frond(b, top.clone().add(polar(a, w * 0.6, -0.1)), a, long * 0.66, -0.35, 0.85, 0.13, [0.15, 0.085, 0.030], 9); }
   for (let k = 0; k < (b.fine ? 3 : 1); k++) crosier(b, top.x + Math.sin(k * 2.1) * w * 0.3, top.z + Math.cos(k * 2.1) * w * 0.3, top.y - 0.05, h * 0.15 + 0.3, k * 2.1 + 1);
-  void ring;
 }
 /** Ferns on the ground, knee-high to head-high. */
 export function groundFern(b: TownBuilder, s: number): void {

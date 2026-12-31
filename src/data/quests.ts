@@ -742,6 +742,7 @@ export const QUESTS: readonly QuestDefinition[] = [
   },
   {
     id: 'stodge-cold-stove',
+    title: 'The Cold Stove',
     giverId: 'porridge-cook-stodge',
     place: 'Stillhere',
     summary: 'Bond with a Resnip and an Ambite.',
@@ -757,6 +758,7 @@ export const QUESTS: readonly QuestDefinition[] = [
   },
   {
     id: 'purl-long-enough',
+    title: 'Long Enough',
     giverId: 'knitter-purl',
     place: 'Stillhere',
     summary: 'Bond with a Necklet and a Mufflong.',
@@ -772,6 +774,7 @@ export const QUESTS: readonly QuestDefinition[] = [
   },
   {
     id: 'peck-ball-and-boot',
+    title: 'A Ball and a Boot',
     giverId: 'little-peck',
     place: 'Stillhere',
     summary: 'Beat Egg Sitter Plume and Tar Wader Tuula.',
@@ -787,6 +790,7 @@ export const QUESTS: readonly QuestDefinition[] = [
   },
   {
     id: 'granny-see-them-again',
+    title: 'To See Them Again',
     giverId: 'granny-yesterday',
     place: 'Stillhere',
     summary: 'Bond with a Gnashock, a Tripetal and a Stegosaucer.',

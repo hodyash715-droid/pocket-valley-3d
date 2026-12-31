@@ -14,6 +14,8 @@ import { isInPark } from '../data/park';
 import { onBoards, onSawdust, onStreet } from './park/land';
 import { isInLibrary } from '../data/library';
 import { onEarth, onPage, onRibbon, onRuler } from './library/land';
+import { isInDale } from '../data/dale';
+import { layAt as daleLay, onBridge as onTail, onEarth as onDaleEarth } from './dale/land';
 import { onPlanks, onRoad as onClay, onStone as onPaving, toLake } from './hollow/land';
 import { onBridge as onLavaBridge, onRoad as onAshRoad, onStone as onBasalt, toLava } from './volcano/land';
 import { canalAt, onBridge as onValeBridge, onRoad as onValeRoad, onStone } from './clockwork/land';
@@ -103,6 +105,7 @@ export function groundAt(x: number, z: number): Ground {
   if (isInCastles(z)) return inBox(x, z, [CLOUD_JETTY.x, CLOUD_JETTY.z, CLOUD_JETTY.w / 2, CLOUD_JETTY.d / 2]) ? 'wood' : onMarble(x, z) ? 'stone' : onGravel(x, z) ? 'grit' : 'grass';
   if (isInPark(z)) return onBoards(x, z) ? 'wood' : onSawdust(x, z) ? 'grit' : onStreet(x, z) ? 'path' : 'grass';
   if (isInLibrary(z)) return onRuler(x, z) ? 'wood' : onPage(x, z) || onRibbon(x, z) ? 'path' : onEarth(x, z) ? 'path' : 'grass';
+  if (isInDale(z)) return onTail(x, z) ? 'stone' : onDaleEarth(x, z) ? 'path' : daleLay(x, z).clay > 0.5 ? 'grit' : 'grass';
   if (z > 300) return ROADS.some(([bx, bz, w, d]) => inBox(x, z, [bx, bz, w - 0.9, d - 0.9])) ? 'grit' : 'snow';
   if (inBox(x, z, ASH)) return 'grit';
   // the sandy shore round the mill's lake crunches like a path
@@ -158,6 +161,10 @@ const VOICES: Partial<Record<ZoneId, Partial<Voices>>> = {
   'redleaf-row': { birds: 0.7, crickets: 0.3, owls: 0.7 },
   'inkwell-glade': { birds: 0.7, crickets: 0.4, owls: 0.6, frogs: 0.3 },
   'open-page': { birds: 0.3, owls: 0.5 },
+  stillhere: { birds: 0.6, crickets: 0.7, frogs: 0.2, owls: 0.2 },
+  'fern-deep': { birds: 0.8, crickets: 0.9, frogs: 0.5, owls: 0.3 },
+  'long-skeleton': { birds: 0.35, crickets: 0.5, frogs: 0.6, owls: 0.3 },
+  'big-step': { birds: 0.3, crickets: 0.3, frogs: 0.4 },
   'stormspire-hall': { frogs: 0.3, crickets: 0.15 },
 };
 

@@ -7,7 +7,8 @@ import { isInHollow, LIFT_HOME, LIFT_OUT } from '../data/hollow';
 import { isInCastles, STAIR_HOME, STAIR_OUT } from '../data/castles';
 import { isInPark, MIRROR_HOME, MIRROR_OUT } from '../data/park';
 import { BOOK_HOME, BOOK_OUT, isInLibrary } from '../data/library';
-import { desertOpen, frostveilOpen, islesOpen, jungleOpen, valeOpen, volcanoOpen, hollowOpen, castlesOpen, parkOpen, libraryOpen, isRematchJourney, journeyOf, journeyProgress, JOURNEY_TRAINER_IDS } from './journey';
+import { isInDale, SHELL_HOME, SHELL_OUT } from '../data/dale';
+import { desertOpen, frostveilOpen, islesOpen, jungleOpen, valeOpen, volcanoOpen, hollowOpen, castlesOpen, parkOpen, libraryOpen, daleOpen, isRematchJourney, journeyOf, journeyProgress, JOURNEY_TRAINER_IDS } from './journey';
 import { CREATURE_LIST, STARTER_IDS, getEvolutionFamily, getFormAtLevel, getSpecies } from '../data/creatures';
 import { CUP_ROUND_TITLES, cupOpponent, cupRound } from '../data/cup';
 import { getZoneById, WORLD_LAYOUT } from '../data/worldLayout';
@@ -16,7 +17,7 @@ import type { GameState, GrassPatchDefinition, ZoneId } from '../types/game';
 /** The optional fourth crest, won at Stormspire Hall north of Sunlit Forest. */
 export const STORM_CREST = 'Storm Crest';
 /** Every crest in the valley: three on the story's road, the fourth one optional. */
-export const CREST_COUNT = 14;
+export const CREST_COUNT = 15;
 export const FROST_CREST = 'Frost Crest';
 /** Won in the Hall of the Sun, in the desert the caravan from Crossroads Town goes to. */
 export const SUN_CREST = 'Sun Crest';
@@ -36,6 +37,8 @@ export const FEATHER_CREST = 'Feather Crest';
 export const CAROUSEL_CREST = 'Carousel Crest';
 /** Won on the Open Page, in the big library of the owls. */
 export const QUILL_CREST = 'Quill Crest';
+/** Won in the Big Step, before the Great Pour in the valley of the dinosaurs. */
+export const FOSSIL_CREST = 'Fossil Crest';
 
 const rare = [
   ...STARTER_IDS.map(speciesId => ({ speciesId, minLevel: 5, maxLevel: 7, weight: 20 })),
@@ -131,6 +134,11 @@ export function objective(state: GameState) {
   const library = () => (isInLibrary(state.playerPos.z)
     ? { label: 'Earn the Quill Crest', place: 'The Open Page', point: npc('warden-prudence') }
     : { label: 'Walk into the very big book', place: 'Lending Owl Tuffet, Lakeshore Trail', point: npc(BOOK_OUT) });
+  const dale = () => (isInDale(state.playerPos.z)
+    ? { label: 'Earn the Fossil Crest', place: 'The Big Step', point: npc('warden-dodora') }
+    : { label: 'Go round and round in the stone shell', place: 'Bone Finder Scoop, Starfall Plateau', point: npc(SHELL_OUT) });
+  if (isInDale(state.playerPos.z) && !state.badges.includes(FOSSIL_CREST)) return dale();
+  if (isInDale(state.playerPos.z)) return { label: 'Return to the valley', place: 'Bone Finder Scoop, Stillhere', point: npc(SHELL_HOME) };
   if (isInLibrary(state.playerPos.z) && !state.badges.includes(QUILL_CREST)) return library();
   if (isInLibrary(state.playerPos.z)) return { label: 'Return to the valley', place: 'Lending Owl Tuffet, Hushwick', point: npc(BOOK_HOME) };
   if (isInPark(state.playerPos.z) && !state.badges.includes(CAROUSEL_CREST)) return park();
@@ -159,6 +167,7 @@ export function objective(state: GameState) {
   if (castlesOpen(state) && isRematchJourney(state) && !state.badges.includes(FEATHER_CREST)) return castles();
   if (parkOpen(state) && isRematchJourney(state) && !state.badges.includes(CAROUSEL_CREST)) return park();
   if (libraryOpen(state) && isRematchJourney(state) && !state.badges.includes(QUILL_CREST)) return library();
+  if (daleOpen(state) && isRematchJourney(state) && !state.badges.includes(FOSSIL_CREST)) return dale();
   if (frostveilOpen(state) && !state.badges.includes(FROST_CREST)) {
     const onIsle = state.playerPos.z > 300;
     return onIsle
@@ -186,6 +195,7 @@ export function objective(state: GameState) {
   if (castlesOpen(state) && !state.badges.includes(FEATHER_CREST) && !state.cupWins && cupRound(state.defeatedTrainers) === 0) return castles();
   if (parkOpen(state) && !state.badges.includes(CAROUSEL_CREST) && !state.cupWins && cupRound(state.defeatedTrainers) === 0) return park();
   if (libraryOpen(state) && !state.badges.includes(QUILL_CREST) && !state.cupWins && cupRound(state.defeatedTrainers) === 0) return library();
+  if (daleOpen(state) && !state.badges.includes(FOSSIL_CREST) && !state.cupWins && cupRound(state.defeatedTrainers) === 0) return dale();
   if (!state.cupWins) {
     const round = cupRound(state.defeatedTrainers);
     return { label: round === 0 ? "Enter the Champions' Cup" : `Champions' Cup: ${CUP_ROUND_TITLES[round].toLowerCase()}`, place: 'Crown Arena', point: cupOpponent(round) };

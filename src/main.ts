@@ -63,6 +63,7 @@ import {
   castlesOpen,
   parkOpen,
   libraryOpen,
+  daleOpen,
   rematchBefore,
   rematchAfter,
   journeyProgress,
@@ -83,6 +84,7 @@ import { PASS_LANDING, TUBE_HOME, TUBE_OUT, VOLCANO_ARRIVAL } from './data/volca
 import { CASTLES_ARRIVAL, STAIR_HOME, STAIR_OUT, SUMMIT_LANDING } from './data/castles';
 import { MARSH_LANDING, MIRROR_HOME, MIRROR_OUT, PARK_ARRIVAL, RIDE_SIGNS } from './data/park';
 import { BOOK_HOME, BOOK_OUT, LAKESHORE_LANDING, LIBRARY_ARRIVAL } from './data/library';
+import { DALE_ARRIVAL, PLATEAU_LANDING, SHELL_HOME, SHELL_OUT } from './data/dale';
 import { HOLLOW_ARRIVAL, LIFT_HOME, LIFT_OUT, MOLEHILL_LANDING } from './data/hollow';
 import { CARAVAN_HOME, CARAVAN_OUT, CROSSROADS_STOP, DESERT_ARRIVAL } from './data/desert';
 
@@ -766,6 +768,11 @@ async function initGame(): Promise<void> {
       return;
     }
 
+    if (npc.id === SHELL_OUT || npc.id === SHELL_HOME) {
+      await handleShell(npc);
+      return;
+    }
+
     if (npc.id === LIFT_OUT || npc.id === LIFT_HOME) {
       await handleBucketLift(npc);
       return;
@@ -1083,6 +1090,20 @@ async function initGame(): Promise<void> {
     const surfaces = scenery?.then((library) => prepareAhead(renderer, overworld.scene, overworld.camera, library, 60000)) ?? null;
     if (!(await propose(npc, out ? [...npc.dialogueBefore, 'The Carousel Crest! Then you know how it works: whatever you take along, you bring back. That is the entire library card. We begin with chapter one. Mind the first letter, it is a big one. Shall we?'] : [...npc.dialogueBefore, 'Hold your breath, we are turning back quickly. It tickles a little at the commas. Shall we?'], runDialogue, "Let's go!", LATER))) return;
     await sailTo(out ? LIBRARY_ARRIVAL : LAKESHORE_LANDING, scenery, surfaces, out ? '~ once upon a time ~' : '~ and if they have not closed the book ~');
+  }
+
+  /** The stone shell, between Starfall Plateau and Stillhere, with Bone Finder Scoop who dug it up. */
+  async function handleShell(npc: NpcDefinition): Promise<void> {
+    const st = gameStore.getState();
+    const out = npc.id === SHELL_OUT;
+    if (out && !daleOpen(st)) {
+      await runDialogue(npc.name, [...npc.dialogueBefore, 'There is a way into it. Round and round, and every time round it is a bit earlier. But I only take people who have read up on it first. Bring me the Quill Crest of the owls, and I shall show you where it comes out.']);
+      return;
+    }
+    const scenery = out ? overworld.prepareDale() : null;
+    const surfaces = scenery?.then((dale) => prepareAhead(renderer, overworld.scene, overworld.camera, dale, 60000)) ?? null;
+    if (!(await propose(npc, out ? [...npc.dialogueBefore, 'The Quill Crest! A reader. Then you know that the best things are always a few pages further back. In you go, round and round, and do not count the turns. I counted once, and came out last Tuesday. Shall we?'] : [...npc.dialogueBefore, 'Shall we?'], runDialogue, "Let's go!", LATER))) return;
+    await sailTo(out ? DALE_ARRIVAL : PLATEAU_LANDING, scenery, surfaces, out ? '~ round and round, and a little further back each time ~' : '~ round and round, and suddenly it is today ~');
   }
 
   /** Signs are read; the ones at the rides of the old park also let people on. */

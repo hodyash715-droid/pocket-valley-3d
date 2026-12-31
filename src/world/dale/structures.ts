@@ -339,4 +339,29 @@ export function boots(b: TownBuilder, n: number, rx: number, rz: number): void {
 }
 /** A rock wall's worth of ferns that hang down: `h` metres. */
 export function hanging(b: TownBuilder, h: number): void { for (let k = 0; k < (b.fine ? 9 : 5); k++) frond(b, V((b.rnd() - 0.5) * 0.8, 0, (b.rnd() - 0.5) * 0.3), (b.rnd() - 0.5) * 1.8, h * (0.6 + b.rnd() * 0.5), 0.25, 1.15, 0.16, green(b, 0.8), b.fine ? 12 : 5); }
-export { star };
+
+/** A whole long-neck, still standing where it last stood, looking over the trees along +x. `s` = 1: thirteen metres to the crown of its head. */
+export function standing(b: TownBuilder, s: number): void {
+  const spine = new THREE.CatmullRomCurve3([V(-15 * s, 1.2 * s, 1.4 * s), V(-10 * s, 3.4 * s, 0.5 * s), V(-5 * s, 6.1 * s, 0), V(-1.5 * s, 7.3 * s, 0), V(2.5 * s, 7.2 * s, 0), V(5.2 * s, 8.0 * s, 0), V(7.6 * s, 10.2 * s, 0.3 * s), V(9.4 * s, 12.6 * s, 0.7 * s)], false, 'centripetal'), n = b.fine ? 34 : 24;
+  for (let i = 0; i < n; i++) {
+    const t = i / (n - 1), p = spine.getPoint(t), d = spine.getTangent(t), q = 1 - Math.abs(t - 0.46) * 1.35, w = s * (0.36 + 0.78 * Math.max(0, q));
+    b.within(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(-Math.atan2(d.y, Math.hypot(d.x, d.z)), Math.atan2(d.x, d.z), 0, 'YXZ')).setPosition(p.x, p.y, p.z), () => vertebra(b, w, 0.5 + 0.7 * Math.max(0, q), 0.7, 0.9));
+  }
+  for (let i = 0; i < 8; i++) { const x = (-2.4 + i * 0.78) * s, y = 7.2 * s, h = (3.5 - 0.22 * Math.abs(i - 3.5) ** 1.5) * s; for (const e of [-1, 1]) { b.wear(bone(0.86 + 0.03 * (i % 3), 0.25)); limb(b, [[x, y, e * 0.3 * s, 0.17 * s], [x, y - h * 0.18, e * 1.35 * s, 0.17 * s], [x + 0.15 * s, y - h * 0.62, e * 1.62 * s, 0.16 * s], [x + 0.3 * s, y - h, e * 0.95 * s, 0.09 * s]], 7, 3, 0.7); } }
+  for (const [x, top] of [[-3.0, 6.3], [3.4, 6.1]] as const) for (const e of [-1, 1]) {
+    b.wear(bone(0.92, 0.2)); limb(b, [[x * s, (top + 1.1) * s, e * 0.5 * s, 0.5 * s], [x * s, (top + 0.5) * s, e * 1.3 * s, 0.72 * s], [x * s, (top - 0.4) * s, e * 1.7 * s, 0.4 * s]], 9, 3, 0.45);
+    longBone(b, V(x * s, (top - 0.3) * s, e * 1.75 * s), V((x + 0.5) * s, 3.0 * s, e * 1.95 * s), 0.36 * s, 0.92); longBone(b, V((x + 0.5) * s, 2.8 * s, e * 1.95 * s), V((x + 0.1) * s, 0.3 * s, e * 1.95 * s), 0.27 * s, 0.9); b.wear(bone(0.88, 0.3)); ball(b, (x + 0.15) * s, 0.1 * s, e * 1.95 * s, 0.55 * s, 10, 0.6);
+  }
+  const h = spine.getPoint(1); b.moved(h.x, h.y, h.z, Math.PI / 2, () => { b.wear(bone(0.98, 0.1)); limb(b, [[0, 0.15 * s, -0.2 * s, 0.42 * s], [0, 0.30 * s, 0.35 * s, 0.56 * s], [0, 0.10 * s, 1.1 * s, 0.42 * s], [0, -0.08 * s, 1.7 * s, 0.34 * s], [0, -0.12 * s, 2.0 * s, 0.12 * s]], 11, 4, 0.75); limb(b, [[0, -0.3 * s, 0.1 * s, 0.26 * s], [0, -0.52 * s, 0.9 * s, 0.24 * s], [0, -0.46 * s, 1.7 * s, 0.18 * s]], 8, 3, 0.6); for (const e of [-1, 1]) b.within(new THREE.Matrix4().makeRotationY(e * Math.PI / 2).setPosition(e * 0.36 * s, 0.42 * s, 0.42 * s), () => cutout(b, oval(0, 0, 0.20 * s, 0.22 * s, 12), 0, 0, -0.1, 0.06 * s, DARK)); });
+}
+/** A tall conifer from before there were others: a bare trunk with a flat, tiered crown. */
+export function oldPine(b: TownBuilder, h: number): void {
+  const r = b.rnd, lean = (r() - 0.5) * 0.05 * h, tiers = 4 + Math.floor(r() * 2), g: Tone = [0.105, 0.225, 0.105];
+  b.wear({ layer: 5, metres: 1.6, tint: [0.50, 0.40, 0.32], weather: 0.3 }).pole(V(0, -0.5, 0), V(lean, h * 0.96, 0), 0.022 * h + 0.06, 0.05, 7);
+  for (let k = 0; k < tiers; k++) { const t = k / (tiers - 1), y = h * (0.46 + 0.50 * t), R = h * (0.235 - 0.165 * t) * (0.9 + r() * 0.2), x = lean * (0.46 + 0.5 * t), v = 0.72 + 0.36 * t + r() * 0.1, m = 9; b.wear(paint(dim(g, v), 1)); b.skin(Array.from({ length: m + 1 }, (_, i) => { const a = ((i % m) / m) * TAU + k, q = R * ((i % m) % 2 ? 0.82 : 1.06); return [V(x + Math.sin(a) * q, y - R * 0.10, Math.cos(a) * q), V(x + Math.sin(a) * q * 0.62, y + R * 0.20, Math.cos(a) * q * 0.62), V(x, y + R * 0.46, 0)]; })); b.wear(paint(dim(g, v * 0.45), 1)); b.skin(Array.from({ length: m + 1 }, (_, i) => { const a = -((i % m) / m) * TAU + k, q = R * ((i % m) % 2 ? 0.82 : 1.06); return [V(x + Math.sin(a) * q, y - R * 0.10, Math.cos(a) * q), V(x, y - R * 0.02, 0)]; })); }
+}
+/** Two crutches of wood under the neck, put there by a careful dodo. `y` = where the neck is. */
+export function crutch(b: TownBuilder, y: number): void {
+  for (const s of [-1, 1]) { b.wear(wood(1)).pole(V(s * 2.5, -0.3, 0.1), V(s * 0.75, y - 0.62, 0), 0.13, 0.10, 8); b.wear(ROPE).pole(V(s * 0.88, y - 1.05, 0.0), V(s * 0.75, y - 0.66, 0), 0.145, 0.14, 8, false); }
+  b.wear(wood(0.9)).pole(V(-1.3, y - 0.62, 0), V(1.3, y - 0.62, 0), 0.12, 0.12, 8); b.wear(ROPE); for (const s of [-1, 1]) limb(b, [[s * 0.5, y - 0.66, 0.16, 0.03], [s * 0.62, y - 0.1, 0.22, 0.03], [s * 0.3, y + 0.42, 0.16, 0.03], [0, y + 0.5, 0.1, 0.03]], 5, 3);
+}

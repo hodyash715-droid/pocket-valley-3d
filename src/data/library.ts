@@ -15,7 +15,7 @@ const X = LIBRARY.x;
 const Z = LIBRARY.z;
 
 export function isInLibrary(z: number): boolean {
-  return z < -3250;
+  return z < -3250 && z > -3750;
 }
 
 export const BOOK_OUT = 'lending-owl-tuffet';

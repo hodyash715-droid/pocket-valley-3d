@@ -150,6 +150,8 @@ export interface OverworldController {
   preparePark(): Promise<THREE.Object3D>;
   /** The big library in the red forest, built the first time the player walks into the book. */
   prepareLibrary(): Promise<THREE.Object3D>;
+  /** The valley of the dinosaurs, built the first time the player goes round and round through the stone shell. */
+  prepareDale(): Promise<THREE.Object3D>;
   /** Merrymoor: the hero gets on a ride and the picture is seen from the seat. Gives the seconds of one ride. */
   takeSeat(kind: 'coaster' | 'wheel' | 'carousel'): number;
   leaveSeat(): void;
