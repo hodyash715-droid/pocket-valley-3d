@@ -96,6 +96,12 @@ function pickLook(o: CharacterModelOptions): Look {
   if (id === 'monster-painter-paolo') return { body: 'rogue', hat: false, cape: true };
   if (id === 'bone-polisher-bruno') return { body: 'barbarian', hat: true, cape: false };
   if (id === 'tar-wader-tuula') return { body: 'rogue-hooded', hat: false, cape: false };
+  if (id.startsWith('ida-')) return { body: 'rogue', hat: false, cape: false };
+  if (id === 'ripple-reader-selma') return { body: 'mage', hat: true, cape: false };
+  if (id === 'pebble-skipper-jonne') return { body: 'rogue-hooded', hat: false, cape: false };
+  if (id === 'hat-maker-rosalba') return { body: 'mage', hat: true, cape: false };
+  if (id === 'sunbather-ingo') return { body: 'barbarian', hat: false, cape: false };
+  if (id === 'wing-tester-amadou') return { body: 'rogue', hat: false, cape: true };
   if (id.startsWith('felix-')) return { body: 'knight', hat: false, cape: true };
   if (id.startsWith('driver-dot')) return { body: 'mage', hat: false, cape: false };
   if (id.startsWith('juno-')) return { body: 'rogue', hat: false, cape: true };

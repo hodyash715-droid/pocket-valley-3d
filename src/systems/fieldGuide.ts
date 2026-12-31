@@ -7,9 +7,10 @@ import { isInHollow, LIFT_HOME, LIFT_OUT } from '../data/hollow';
 import { isInCastles, STAIR_HOME, STAIR_OUT } from '../data/castles';
 import { isInPark, MIRROR_HOME, MIRROR_OUT } from '../data/park';
 import { BOOK_HOME, BOOK_OUT, isInLibrary } from '../data/library';
+import { isInCrown, isInTree, STAIR_DOWN, STAIR_UP, STUMP_HOME, STUMP_OUT } from '../data/tree';
 import { isInDale, SHELL_HOME, SHELL_OUT } from '../data/dale';
-import { desertOpen, frostveilOpen, islesOpen, jungleOpen, valeOpen, volcanoOpen, hollowOpen, castlesOpen, parkOpen, libraryOpen, daleOpen, isRematchJourney, journeyOf, journeyProgress, JOURNEY_TRAINER_IDS } from './journey';
-import { CREATURE_LIST, STARTER_IDS, getEvolutionFamily, getFormAtLevel, getSpecies } from '../data/creatures';
+import { desertOpen, frostveilOpen, islesOpen, jungleOpen, valeOpen, volcanoOpen, hollowOpen, castlesOpen, parkOpen, libraryOpen, daleOpen, treeOpen, isRematchJourney, journeyOf, journeyProgress, JOURNEY_TRAINER_IDS } from './journey';
+import { CREATURE_LIST, getEvolutionFamily, getFormAtLevel, getSpecies, isRareFamily } from '../data/creatures';
 import { CUP_ROUND_TITLES, cupOpponent, cupRound } from '../data/cup';
 import { getZoneById, WORLD_LAYOUT } from '../data/worldLayout';
 import type { GameState, GrassPatchDefinition, ZoneId } from '../types/game';
@@ -17,7 +18,7 @@ import type { GameState, GrassPatchDefinition, ZoneId } from '../types/game';
 /** The optional fourth crest, won at Stormspire Hall north of Sunlit Forest. */
 export const STORM_CREST = 'Storm Crest';
 /** Every crest in the valley: three on the story's road, the fourth one optional. */
-export const CREST_COUNT = 15;
+export const CREST_COUNT = 16;
 export const FROST_CREST = 'Frost Crest';
 /** Won in the Hall of the Sun, in the desert the caravan from Crossroads Town goes to. */
 export const SUN_CREST = 'Sun Crest';
@@ -39,10 +40,8 @@ export const CAROUSEL_CREST = 'Carousel Crest';
 export const QUILL_CREST = 'Quill Crest';
 /** Won in the Big Step, before the Great Pour in the valley of the dinosaurs. */
 export const FOSSIL_CREST = 'Fossil Crest';
-
-const rare = [
-  ...STARTER_IDS.map(speciesId => ({ speciesId, minLevel: 5, maxLevel: 7, weight: 20 })),
-];
+/** Won in the Topmost Nest, in the crown of the First Tree. */
+export const ACORN_CREST = 'Acorn Crest';
 
 /** What the sky is doing over a patch of grass right now. */
 export interface WildSky {
@@ -68,8 +67,8 @@ const NIGHT_VISITOR: Partial<Record<ZoneId, string>> = {
   'mistfen-marsh': 'wispflame',
 };
 
-export function encountersFor(patch: GrassPatchDefinition, hasBadge: boolean, sky?: WildSky) {
-  const base = hasBadge && patch.zone === 'sunlit-forest' ? [...patch.encounters, ...rare] : patch.encounters;
+export function encountersFor(patch: GrassPatchDefinition, sky?: WildSky) {
+  const base = patch.encounters;
   if (!sky?.night && !sky?.wet) return base;
   const list = base.map(e => {
     let weight = e.weight;
@@ -77,6 +76,10 @@ export function encountersFor(patch: GrassPatchDefinition, hasBadge: boolean, sk
     if (sky.wet && getSpecies(e.speciesId).type === 'water') weight *= 2;
     return { ...e, weight };
   });
+  // the rare ones stay exactly as rare by night and in the rain
+  const others = (of: typeof base) => of.reduce((sum, e) => sum + (isRareFamily(e.speciesId) ? 0 : e.weight), 0);
+  const share = others(list) / others(base);
+  list.forEach((e, i) => { if (isRareFamily(e.speciesId)) e.weight = base[i].weight * share; });
   const visitor = NIGHT_VISITOR[patch.zone];
   if (sky.night && visitor && !patch.encounters.some(e => isNocturnal(e.speciesId))) {
     const minLevel = Math.min(...patch.encounters.map(e => e.minLevel));
@@ -87,15 +90,18 @@ export function encountersFor(patch: GrassPatchDefinition, hasBadge: boolean, sk
   return list;
 }
 
-export function habitat(id: string): string {
+/** Where to look for a creature. `badges`: before the door to the First Tree is open, nobody says where the rare ones live. */
+export function habitat(id: string, badges: readonly string[] = []): string {
   const parent = CREATURE_LIST.find(sp => sp.evolvesTo === id);
   if (parent) return `Raise ${parent.name} to level ${parent.evolveLevel}.`;
   if (id === 'nimbuluma') return 'The guardian of the valley. Legends say it waits above Cloud Summit.';
-  if (rare.some(entry => entry.speciesId === id)) {
-    return 'Search the tall grass in Sunlit Forest after earning the Stone Crest.';
-  }
   const zones = WORLD_LAYOUT.grassPatches.filter(p => p.encounters.some(e => e.speciesId === id))
     .map(p => getZoneById(p.zone).name);
+  if (isRareFamily(id)) {
+    return treeOpen({ badges: [...badges] })
+      ? `One of the rare ones. In the wild it lives only in the First Tree: ${zones[0]}.`
+      : 'One of the rare ones. Nobody knows where they come from. Dr. Maren only smiles.';
+  }
   const night = isNocturnal(id) ? ' Comes out far more often at night.' : '';
   if (!zones.length && night) return 'Wanders into tall grass after dark.';
   return 'Tall grass in ' + [...new Set(zones)].join(' or ') + '.' + night;
@@ -137,6 +143,14 @@ export function objective(state: GameState) {
   const dale = () => (isInDale(state.playerPos.z)
     ? { label: 'Earn the Fossil Crest', place: 'The Big Step', point: npc('warden-dodora') }
     : { label: 'Go round and round in the stone shell', place: 'Bone Finder Scoop, Starfall Plateau', point: npc(SHELL_OUT) });
+  const tree = () => (isInCrown(state.playerPos.z)
+    ? { label: 'Earn the Acorn Crest', place: 'The Topmost Nest', point: npc('warden-maple') }
+    : isInTree(state.playerPos.z)
+      ? { label: 'Climb the Winding Stair', place: 'Stair Keeper Twig, the Foot of the Tree', point: npc(STAIR_UP) }
+      : { label: 'Go through the little door in the stump', place: 'Doorkeeper Burr, Willowbrook', point: npc(STUMP_OUT) });
+  if (isInTree(state.playerPos.z) && !state.badges.includes(ACORN_CREST)) return tree();
+  if (isInCrown(state.playerPos.z)) return { label: 'Return to the valley', place: 'Stair Keeper Twig, the Golden Crown', point: npc(STAIR_DOWN) };
+  if (isInTree(state.playerPos.z)) return { label: 'Return to the valley', place: 'Doorkeeper Burr, Acornwick', point: npc(STUMP_HOME) };
   if (isInDale(state.playerPos.z) && !state.badges.includes(FOSSIL_CREST)) return dale();
   if (isInDale(state.playerPos.z)) return { label: 'Return to the valley', place: 'Bone Finder Scoop, Stillhere', point: npc(SHELL_HOME) };
   if (isInLibrary(state.playerPos.z) && !state.badges.includes(QUILL_CREST)) return library();
@@ -168,6 +182,7 @@ export function objective(state: GameState) {
   if (parkOpen(state) && isRematchJourney(state) && !state.badges.includes(CAROUSEL_CREST)) return park();
   if (libraryOpen(state) && isRematchJourney(state) && !state.badges.includes(QUILL_CREST)) return library();
   if (daleOpen(state) && isRematchJourney(state) && !state.badges.includes(FOSSIL_CREST)) return dale();
+  if (treeOpen(state) && isRematchJourney(state) && !state.badges.includes(ACORN_CREST)) return tree();
   if (frostveilOpen(state) && !state.badges.includes(FROST_CREST)) {
     const onIsle = state.playerPos.z > 300;
     return onIsle
@@ -196,6 +211,7 @@ export function objective(state: GameState) {
   if (parkOpen(state) && !state.badges.includes(CAROUSEL_CREST) && !state.cupWins && cupRound(state.defeatedTrainers) === 0) return park();
   if (libraryOpen(state) && !state.badges.includes(QUILL_CREST) && !state.cupWins && cupRound(state.defeatedTrainers) === 0) return library();
   if (daleOpen(state) && !state.badges.includes(FOSSIL_CREST) && !state.cupWins && cupRound(state.defeatedTrainers) === 0) return dale();
+  if (treeOpen(state) && !state.badges.includes(ACORN_CREST) && !state.cupWins && cupRound(state.defeatedTrainers) === 0) return tree();
   if (!state.cupWins) {
     const round = cupRound(state.defeatedTrainers);
     return { label: round === 0 ? "Enter the Champions' Cup" : `Champions' Cup: ${CUP_ROUND_TITLES[round].toLowerCase()}`, place: 'Crown Arena', point: cupOpponent(round) };
@@ -204,7 +220,7 @@ export function objective(state: GameState) {
     return { label: 'Valley Champion', place: 'Field Guide complete!', point: undefined };
   }
   const missing = CREATURE_LIST.filter(sp => !state.caughtSpecies.includes(sp.id));
-  const patch = WORLD_LAYOUT.grassPatches.find(p => encountersFor(p, true).some(e => missing.some(sp => sp.id === e.speciesId)));
+  const patch = WORLD_LAYOUT.grassPatches.find(p => (treeOpen(state) || !isInTree(p.z)) && encountersFor(p).some(e => missing.some(sp => sp.id === e.speciesId)));
   return patch
     ? { label: 'Find new species', place: getZoneById(patch.zone).name, point: patch }
     : { label: 'Evolve partners', place: 'Check the Field Guide [X]', point: undefined };

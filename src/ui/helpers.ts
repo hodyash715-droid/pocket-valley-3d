@@ -161,6 +161,27 @@ export function svgCaptureOrb(color = '#52d68a', size = 18): string {
   </svg>`;
 }
 
+/** The mark of the rare ones: a small golden acorn. */
+export function svgAcorn(size = 13): string {
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M5 10.6 C5 16.6 8.6 19.6 12 22.6 C15.4 19.6 19 16.6 19 10.6 Z" fill="#ffc533" stroke="#6b3f0c" stroke-width="1.9" stroke-linejoin="round"/>
+    <path d="M14.6 11.6 L17.9 11.6 C17.6 15.6 15.4 18 12.9 20.4 C14.6 17.4 15 14.6 14.6 11.6 Z" fill="#e0901a"/>
+    <path d="M8 13 C8.1 15 8.7 16.4 9.7 17.8" stroke="#fff6cf" stroke-width="1.7" stroke-linecap="round" fill="none"/>
+    <path d="M2.9 10.4 C2.9 6.2 6.9 4 12 4 C17.1 4 21.1 6.2 21.1 10.4 C21.1 11.9 20.2 12.5 18.8 12.5 L5.2 12.5 C3.8 12.5 2.9 11.9 2.9 10.4 Z" fill="#a8641f" stroke="#6b3f0c" stroke-width="1.9"/>
+    <path d="M6.2 9.4 C7.4 8.2 8.8 8.2 10 9.4 C11.2 8.2 12.8 8.2 14 9.4 C15.2 8.2 16.6 8.2 17.8 9.4" stroke="#e3a653" stroke-width="1.4" stroke-linecap="round" fill="none"/>
+    <path d="M12 3.8 C12 2.6 12.8 1.7 14.2 1.4" stroke="#6b3f0c" stroke-width="2.1" stroke-linecap="round" fill="none"/>
+  </svg>`;
+}
+
+/** The mark beside the name of a rare one; `small` is the acorn alone, where there is no room for the word. */
+export function createRareMark(small = false): HTMLSpanElement {
+  const mark = el('span', `rare-mark${small ? ' is-small' : ''}`);
+  mark.innerHTML = svgAcorn(small ? 14 : 13);
+  if (small) mark.title = t('Rare');
+  else mark.append(el('b', '', 'Rare'));
+  return mark;
+}
+
 export function svgPotion(color = '#8b5cf6', size = 22): string {
   return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true">
     <rect x="9" y="2.5" width="6" height="3.2" rx="1" fill="#ffe384" stroke="#232a34" stroke-width="2"/>

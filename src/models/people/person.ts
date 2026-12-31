@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Motion, Motions, PersonMesh, PersonPart } from './files';
+import { extraPieces, type Extra } from './extras';
 import { personMaterial, type PersonDyes } from './materials';
 import { PoseMixer } from './pose';
 import { throwsLampShadow, throwsNoLampShadow } from '../../rendering/lampShadow';
@@ -53,6 +54,8 @@ export interface PersonPieces {
   hatDyes?: PersonDyes;
   /** How far the hat leans back, in radians. */
   hatTilt?: number;
+  /** Something small worn over the clothes. */
+  extra?: Extra;
   strands: THREE.Texture;
   motions: Motions;
   dyes: PersonDyes;
@@ -147,6 +150,7 @@ export class Person {
       const e = hat.bindMatrix.elements;
       for (let k = 0; k < 3; k++) e[12 + k] += joints[top + k] - own[top + k];
     }
+    if (p.extra) for (const e of extraPieces(p.extra, p.outfit.mesh, p.hat?.mesh ?? null, p.motions.names)) add(e.mesh, e.material);
     if (p.fur) add(p.fur, personMaterial('hair', { colour: p.strands }, { hair: p.furColour }));
     this.bodies[0].mesh.onBeforeRender = (_renderer, _scene, camera) => {
       if (camera.userData.lampShadow) return;

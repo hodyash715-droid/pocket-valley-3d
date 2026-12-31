@@ -1,0 +1,7 @@
+{ "*": { "lid": "fur", "fur": ["fur", "tail", "tip", "tail2"], "fluff": 0.12, "shine": {
+ "cream": 0.85, "inner": 0.7, "tuft": 0.88, "paw": 0.6, "cheek": 0.7, "dark": 0.4, "tooth": 0.25, "wood": 0.62, "cap": 0.7, "cap2": 0.7, "nut": 0.4, "nut2": 0.4, "pale": 0.7,
+ "coat": 0.92, "coat2": 0.92, "trim": 0.88, "trousers": 0.92, "hat": 0.9, "hat2": 0.9, "peak": 0.3, "scarf": 0.92, "scarf2": 0.92, "iron": 0.35, "iron2": 0.32, "copper": 0.3, "dress": 0.92, "dress2": 0.92, "apron": 0.92, "apron2": 0.92, "bag": 0.6, "bag2": 0.55, "band": 0.88, "plaster": 0.85, "leaf": 0.55, "leaf2": 0.55,
+ "vest": 0.92, "vest2": 0.92, "lining": 0.9, "shirt": 0.92, "shirt2": 0.92, "shade": 0.2, "tie": 0.8, "pencil": 0.35, "page": 0.88, "page2": 0.88, "cover": 0.8, "cover2": 0.8, "shawl": 0.94, "shawl2": 0.94, "lace": 0.9, "steel": 0.25, "fringe": 0.94, "pin": 0.7,
+ "stripe": 0.92, "glaze": 0.18, "glaze2": 0.2, "paper": 0.88, "paper2": 0.88, "shorts": 0.92, "shorts2": 0.92, "earth": 0.95, "ribbon": 0.6, "flag": 0.88, "case": 0.5, "case2": 0.5, "glass": 0.06, "cord": 0.8, "wire": 0.3, "b1": 0.2, "b2": 0.2, "b3": 0.2, "b4": 0.2,
+ "tunic": 0.92, "tunic2": 0.92, "pot": 0.3, "pot2": 0.32, "dark2": 0.4, "leather": 0.5, "pillow": 0.94, "pillow2": 0.94, "grain": 0.7, "lid": 0.85, "net": 0.9, "hoop": 0.6, "red": 0.55, "g1": 0.5, "g2": 0.5, "g3": 0.45, "g4": 0.45,
+ "gown": 0.9, "gown2": 0.9, "sash": 0.7, "robe": 0.85, "robe2": 0.85, "green": 0.5, "green2": 0.5 } }, "squirrel-guard": { "lid": "lid" } }

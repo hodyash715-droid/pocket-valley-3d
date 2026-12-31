@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { WORLD_LAYOUT } from '../data/worldLayout';
+import { isRareFamily } from '../data/creatures';
 import { gameStore } from '../state/gameStore';
 import { encountersFor, type WildSky } from '../systems/fieldGuide';
 import { wildLevelBonus } from '../systems/journey';
@@ -15,16 +16,19 @@ export function fitFieldModel(model: CreatureModelHandle) {
   model.group.scale.setScalar(Math.min(1, 1.65 / Math.max(size.x, size.y, size.z, 0.01)));
 }
 
-export function rollWild(patch: GrassPatchDefinition, badge: boolean, sky?: WildSky) {
-  const choices = encountersFor(patch, badge, sky);
+export function rollWild(patch: GrassPatchDefinition, sky?: WildSky) {
+  const choices = encountersFor(patch, sky);
   let roll = Math.random() * choices.reduce((sum, e) => sum + e.weight, 0);
   const entry = choices.find(e => (roll -= e.weight) < 0) ?? choices[0];
   const level = entry.minLevel + Math.floor(Math.random() * (entry.maxLevel - entry.minLevel + 1));
   // Rematch journeys: the same creatures, grown much stronger
-  // (Frostveil's grass is strong enough as it is)
-  const bonus = patch.zone.startsWith('frostveil') ? 0 : wildLevelBonus(gameStore.getState());
+  // (Frostveil's grass is strong enough as it is, and the cubs of the rare families stay cubs)
+  const bonus = patch.zone.startsWith('frostveil') || isRareFamily(entry.speciesId) ? 0 : wildLevelBonus(gameStore.getState());
   return { speciesId: entry.speciesId, level: Math.min(50, level + bonus) };
 }
+
+/** From here on a rare one has noticed the player, and wants to know who that is. */
+const CURIOUS = 13;
 
 export interface Roamer {
   model: CreatureModelHandle;
@@ -75,7 +79,11 @@ export function createWildlife(scene: THREE.Scene, models: ModelsAndVfxContract,
   /** Computers: strolls, stops to look round, sniffs, and watches whoever comes near before it turns to them. */
   function live(h: typeof habitats[number], dt: number, time: number, player: THREE.Vector3) {
     const a = h.animal!, p = h.patch, g = a.model.group, pos = g.position;
-    const watching = pos.distanceTo(player) < 5.5;
+    const away = pos.distanceTo(player);
+    const watching = away < 5.5;
+    // the rare ones are not shy at all: they trot up to the edge of their grass to have a look
+    const curious = !watching && away < CURIOUS && isRareFamily(a.model.speciesId);
+    if (curious && !a.resting) a.angle = Math.atan2(player.x - pos.x, player.z - pos.z);
     if ((a.turn -= dt) <= 0) {
       a.resting = !a.resting && Math.random() < 0.7;
       a.turn = a.resting ? 2.5 + Math.random() * 4.5 : 1.8 + Math.random() * 3;
@@ -85,7 +93,7 @@ export function createWildlife(scene: THREE.Scene, models: ModelsAndVfxContract,
     const off = Math.atan2(Math.sin(heading - g.rotation.y), Math.cos(heading - g.rotation.y));
     // the head goes first; the body follows only when that is not enough
     if (watching ? Math.abs(off) > 0.7 : !a.resting) g.rotation.y += THREE.MathUtils.clamp(off * 3.2, -2.4, 2.4) * dt;
-    const want = watching || a.resting ? 0 : 0.92 * Math.max(0.25, 1 - Math.abs(off) * 0.6);
+    const want = watching || a.resting ? 0 : (curious ? 1.5 : 0.92) * Math.max(0.25, 1 - Math.abs(off) * 0.6);
     a.pace = (a.pace ?? 0) + (want - (a.pace ?? 0)) * (1 - Math.exp(-(want ? 3 : 5) * dt));
     if (a.pace > 0.02) {
       const x = pos.x + Math.sin(g.rotation.y) * dt * a.pace, z = pos.z + Math.cos(g.rotation.y) * dt * a.pace;
@@ -93,7 +101,7 @@ export function createWildlife(scene: THREE.Scene, models: ModelsAndVfxContract,
       else {
         // the edge of its patch: back towards the middle
         a.angle = Math.atan2(p.x - pos.x, p.z - pos.z) + (Math.random() - 0.5);
-        a.resting = false;
+        a.resting = curious;
         a.turn = 2;
         a.pace *= 0.5;
       }
@@ -108,7 +116,7 @@ export function createWildlife(scene: THREE.Scene, models: ModelsAndVfxContract,
       cries.on?.cry(a.model.speciesId, 'call', pos);
     }
     a.model.setAnim(a.pace > 0.06 ? 'walk' : 'idle');
-    a.model.setFocus?.(watching ? face.copy(player).setY(player.y + 1.5) : null);
+    a.model.setFocus?.(watching || curious ? face.copy(player).setY(player.y + 1.5) : null);
     a.model.update(dt, time);
   }
   return {
@@ -134,20 +142,20 @@ export function createWildlife(scene: THREE.Scene, models: ModelsAndVfxContract,
         const p = h.patch;
         const distance = Math.hypot(p.x-player.x, p.z-player.z);
         h.wait = Math.max(0,h.wait-dt);
-        if (!st.starterChosen || distance > 38 || (h.animal && h.animal.age > 55 && distance > 14)) {
+        if (!st.starterChosen || distance > 38 || (h.animal && h.animal.age > (isRareFamily(h.animal.model.speciesId) ? 150 : 55) && distance > 14)) {
           release(h);
           continue;
         }
         // computers: fetch the detailed models of what lives here while the player is still walking up
         if (!h.animal && distance < 64 && (h.warm -= dt) <= 0) {
           h.warm = 4;
-          models.warmCreatureDetail(encountersFor(p, st.badges.length > 0, sky).map(e => e.speciesId));
+          models.warmCreatureDetail(encountersFor(p, sky).map(e => e.speciesId));
         }
         if (!h.animal && distance < 32 && !h.wait) {
           const x = p.x + (Math.random() - 0.5) * p.w * 0.78;
           const z = p.z + (Math.random() - 0.5) * p.d * 0.78;
           if (!free(x, z) || Math.hypot(x - player.x, z - player.z) < 2) continue;
-          const roll = rollWild(p, st.badges.length > 0, sky);
+          const roll = rollWild(p, sky);
           if (models.creatureDetailPending(roll.speciesId)) continue; // a moment more and it appears in full detail
           const model = models.createCreatureModel(roll.speciesId);
           fitFieldModel(model);
@@ -170,7 +178,8 @@ export function createWildlife(scene: THREE.Scene, models: ModelsAndVfxContract,
         const g = a.model.group, pos = g.position;
         const watching = pos.distanceTo(player) < 5.5;
         if ((a.turn-=dt)<=0) {
-          a.angle = Math.random()*Math.PI*2;
+          const curious = pos.distanceTo(player) < CURIOUS && isRareFamily(a.model.speciesId) && Math.random() < 0.6;
+          a.angle = curious ? Math.atan2(player.x-pos.x,player.z-pos.z) : Math.random()*Math.PI*2;
           a.turn = 1.2+Math.random()*2;
         }
         const x = pos.x+Math.sin(a.angle)*dt*.86, z = pos.z+Math.cos(a.angle)*dt*.86;

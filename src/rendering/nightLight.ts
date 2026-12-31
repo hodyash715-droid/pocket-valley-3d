@@ -16,11 +16,12 @@ export type { NightLamp } from './nightLamps';
 /** Metres to one cell of the pictures. */
 const CELL = 0.4;
 const COLUMNS = 512;
-/** The valley in the first rows, then the island, the desert, the Coral Isles, the jungle, the vale, the volcano, the hollow, the castles, the park, the library and the dale. */
-const ROWS = { valley: 520, isle: 248, desert: 296, isles: 396, jungle: 420, vale: 440, volcano: 440, hollow: 440, castles: 440, park: 440, library: 520, dale: 520 };
+/** The valley in the first rows, then the island, the desert, the Coral Isles, the jungle, the vale, the volcano, the hollow, the castles, the park, the library, the dale, and the foot and the crown of the First Tree. */
+const ROWS = { valley: 520, isle: 248, desert: 296, isles: 396, jungle: 420, vale: 440, volcano: 440, hollow: 440, castles: 440, park: 440, library: 520, dale: 520, treeFoot: 370, treeCrown: 340 };
 export type NightArea = keyof typeof ROWS;
-const FROM = { valley: 0, isle: ROWS.valley, desert: ROWS.valley + ROWS.isle, isles: ROWS.valley + ROWS.isle + ROWS.desert, jungle: ROWS.valley + ROWS.isle + ROWS.desert + ROWS.isles, vale: ROWS.valley + ROWS.isle + ROWS.desert + ROWS.isles + ROWS.jungle, volcano: ROWS.valley + ROWS.isle + ROWS.desert + ROWS.isles + ROWS.jungle + ROWS.vale, hollow: ROWS.valley + ROWS.isle + ROWS.desert + ROWS.isles + ROWS.jungle + ROWS.vale + ROWS.volcano, castles: ROWS.valley + ROWS.isle + ROWS.desert + ROWS.isles + ROWS.jungle + ROWS.vale + ROWS.volcano + ROWS.hollow, park: ROWS.valley + ROWS.isle + ROWS.desert + ROWS.isles + ROWS.jungle + ROWS.vale + ROWS.volcano + ROWS.hollow + ROWS.castles, library: ROWS.valley + ROWS.isle + ROWS.desert + ROWS.isles + ROWS.jungle + ROWS.vale + ROWS.volcano + ROWS.hollow + ROWS.castles + ROWS.park, dale: ROWS.valley + ROWS.isle + ROWS.desert + ROWS.isles + ROWS.jungle + ROWS.vale + ROWS.volcano + ROWS.hollow + ROWS.castles + ROWS.park + ROWS.library };
-const HEIGHT = ROWS.valley + ROWS.isle + ROWS.desert + ROWS.isles + ROWS.jungle + ROWS.vale + ROWS.volcano + ROWS.hollow + ROWS.castles + ROWS.park + ROWS.library + ROWS.dale;
+let row = 0;
+const FROM = Object.fromEntries(Object.entries(ROWS).map(([name, rows]) => [name, (row += rows) - rows])) as Record<NightArea, number>;
+const HEIGHT = row;
 const picture = (): THREE.DataTexture => {
   const t = new THREE.DataTexture(new Uint16Array(COLUMNS * HEIGHT * 4), COLUMNS, HEIGHT, THREE.RGBAFormat, THREE.HalfFloatType);
   t.minFilter = t.magFilter = THREE.LinearFilter;

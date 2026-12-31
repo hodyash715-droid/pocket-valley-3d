@@ -3142,6 +3142,13 @@ export function getFormAtLevel(speciesId: string, level: number): string {
   return sp.id;
 }
 
+const RARE = new Set(STARTER_IDS.flatMap((id) => getEvolutionFamily(id).map((sp) => sp.id)));
+
+/** The three families of Dr. Maren's table, cubs and grown ones. In the wild they live only in the First Tree. */
+export function isRareFamily(speciesId: string): boolean {
+  return RARE.has(speciesId);
+}
+
 /** Classic Rival counter-pick: Rival picks the type strong against player's starter */
 export function getRivalStarterId(playerStarterId: string): string {
   switch (playerStarterId) {

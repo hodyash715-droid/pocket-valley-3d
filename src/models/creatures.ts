@@ -413,6 +413,18 @@ const LOOKS: Record<string, CreatureLook> = {
   'dodo-sitter': { asset: 'mon-evo-dodo-sitter', rig: 'big', clips: 'mon-big-frog' },
   'dodo-watch': { asset: 'mon-evo-dodo-watch', rig: 'big', clips: 'mon-big-frog' },
   'dodo-warden': { asset: 'mon-evo-dodo-warden', rig: 'big', clips: 'mon-big-frog' },
+  // the squirrels of Acornwick; the tail and what they carry count for less
+  'squirrel-door': { asset: 'mon-evo-squirrel-door', rig: 'big', clips: 'mon-big-frog', counts: [0.94, 0.7] },
+  'squirrel-healer': { asset: 'mon-evo-squirrel-healer', rig: 'big', clips: 'mon-big-frog', counts: [0.94, 0.7] },
+  'squirrel-trader': { asset: 'mon-evo-squirrel-trader', rig: 'big', clips: 'mon-big-frog', counts: [0.94, 0.7] },
+  'squirrel-elder': { asset: 'mon-evo-squirrel-elder', rig: 'big', clips: 'mon-big-frog', counts: [0.94, 0.7] },
+  'squirrel-roaster': { asset: 'mon-evo-squirrel-roaster', rig: 'big', clips: 'mon-big-frog', counts: [0.94, 0.7] },
+  'squirrel-kid': { asset: 'mon-evo-squirrel-kid', rig: 'big', clips: 'mon-big-frog', counts: [0.94, 0.7] },
+  'squirrel-mapper': { asset: 'mon-evo-squirrel-mapper', rig: 'big', clips: 'mon-big-frog', counts: [0.94, 0.7] },
+  'squirrel-stairs': { asset: 'mon-evo-squirrel-stairs', rig: 'big', clips: 'mon-big-frog', counts: [0.94, 0.7] },
+  'squirrel-guard': { asset: 'mon-evo-squirrel-guard', rig: 'big', clips: 'mon-big-frog', counts: [0.94, 0.7] },
+  'squirrel-catcher': { asset: 'mon-evo-squirrel-catcher', rig: 'big', clips: 'mon-big-frog', counts: [0.94, 0.7] },
+  'squirrel-warden': { asset: 'mon-evo-squirrel-warden', rig: 'big', clips: 'mon-big-frog', counts: [0.94, 0.7] },
 };
 
 interface RigClips {
@@ -484,7 +496,7 @@ const HIDE_FOLD: Record<LivingFamily, number> = { skin: 0.7, fur: 0.6, wet: 1, p
 const SMOOTH = /olotl|volcaxol|ohmlet|coilusk|solenail|dynamollusk|galvanaut|sippling|cuppasaur|stegosaucer|delftadon|porcelarch/;
 
 /** Models with a tail, cape or scarf that is modelled but has no bones: it swings in the shader. */
-const TRAILING = /tidal|abyss|cinder|volcan|infern|tempest|maelstr|squall|umbra|eclips|duskr|garden|eden|whorlbloom|toxi|miasma|veno|tadbit|marshking|deluge|mire|nimbray|aether|zephyrion|cyclonis|strato(?!rex)|dunek|dunef|mira|scutl|gritj|canyod|mesaur|stratarex|driftb|sprayb|tradew|typhoon|medus|aurorei|glidgit|sailynx|canopard|zephard|monsoonyx|swivlet|huelisk|chromaleon|spectrazor|kaleidrax|clockoo|pendulark|olotl|volcaxol/;
+const TRAILING = /tidal|abyss|cinder|volcan|infern|tempest|maelstr|squall|umbra|eclips|duskr|garden|eden|whorlbloom|toxi|miasma|veno|tadbit|marshking|deluge|mire|nimbray|aether|zephyrion|cyclonis|strato(?!rex)|dunek|dunef|mira|scutl|gritj|canyod|mesaur|stratarex|driftb|sprayb|tradew|typhoon|medus|aurorei|glidgit|sailynx|canopard|zephard|monsoonyx|swivlet|huelisk|chromaleon|spectrazor|kaleidrax|clockoo|pendulark|olotl|volcaxol|squirrel-/;
 
 /** Coats on computers: how long hair is (metres), and down compared with it. */
 const HAIR = 0.075;

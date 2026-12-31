@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { getSpecies } from '../data/creatures';
+import { getSpecies, isRareFamily } from '../data/creatures';
 import { getZoneAt, WORLD_LAYOUT } from '../data/worldLayout';
 import { gameStore } from '../state/gameStore';
 import { createWorldTextures } from '../textures/proceduralTextures';
@@ -72,6 +72,8 @@ import { lookFromSeat, sitDown, standUp, type RideKind } from './park/seats';
 import { createMirrorTent, createPark } from './park';
 import { DOOR_BOOK, INK_LAKE, isInLibrary, LIBRARY } from '../data/library';
 import { createDoorBook, createLibrary } from './library';
+import { CROWN, DOOR_STUMP, isInCrown, isInTree, TREE } from '../data/tree';
+import { createCrown, createDoorStump, createFoot } from './tree';
 import { DALE, DOOR_SHELL, isInDale, TAR } from '../data/dale';
 import { createDale, createDoorShell } from './dale';
 import { buildFrostveil, FROSTVEIL_CENTER, isOnFrostveil } from './frostveil';
@@ -378,6 +380,14 @@ export function createOverworld(
   scene.add(doorShell.group);
   if (isInDale(gameStore.getState().playerPos.z)) void dale.prepare();
   if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__pvDale = dale;
+  // the First Tree: its foot is built when Doorkeeper Burr first opens the door in the stump, its crown at the first climb
+  const treeFoot = createFoot(isTouchDevice());
+  const treeCrown = createCrown(isTouchDevice());
+  scene.add(treeFoot.group, treeCrown.group);
+  const doorStump = createDoorStump();
+  scene.add(doorStump.group);
+  if (isInTree(gameStore.getState().playerPos.z)) void (isInCrown(gameStore.getState().playerPos.z) ? treeCrown : treeFoot).prepare();
+  if (import.meta.env.DEV) Object.assign(window as unknown as Record<string, unknown>, { __pvFoot: treeFoot, __pvCrown: treeCrown });
   if (isInCastles(gameStore.getState().playerPos.z)) void castles.prepare();
   if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__pvCastles = castles;
 
@@ -390,7 +400,7 @@ export function createOverworld(
     // houses and other high things throw shadows; the stands, the fountain and the fallen star are too low for that
     const walls = [...WORLD_LAYOUT.buildings.map((b) => b.collider), ...WORLD_LAYOUT.colliders.filter((c) => c.w * c.d > 8 && c.d < 15 && !(c.x === 0 && c.z === -56) && !(c.x === 53.5 && c.z === -139.5))];
     const shining = [...[...environment.lampSpots, ...posts].map((p) => lantern(p)), ...town.glow];
-    bakeNightLight('valley', [...shining, lantern(new THREE.Vector3(MIRROR_TENT.x - 2.1, 2.2, MIRROR_TENT.z)), lantern(new THREE.Vector3(DOOR_BOOK.x, 1.9, DOOR_BOOK.z - 1.6)), lantern(new THREE.Vector3(DOOR_SHELL.x - 2.2, 1.6, DOOR_SHELL.z + 1.3))], walls); // the last three are the row of bulbs on the mirror tent and the light out of the big book and out of the stone shell
+    bakeNightLight('valley', [...shining, lantern(new THREE.Vector3(MIRROR_TENT.x - 2.1, 2.2, MIRROR_TENT.z)), lantern(new THREE.Vector3(DOOR_BOOK.x, 1.9, DOOR_BOOK.z - 1.6)), lantern(new THREE.Vector3(DOOR_SHELL.x - 2.2, 1.6, DOOR_SHELL.z + 1.3)), lantern(new THREE.Vector3(DOOR_STUMP.x - 1.6, 1.3, DOOR_STUMP.z))], walls); // the last four are the row of bulbs on the mirror tent and the light out of the big book, the stone shell and the stump
     town.group.add(lampHalos(shining, townLight.glow));
   }
   const lamps = createLamps(environment.lampSpots, isTouchDevice() ? 1 : town ? 0 : 3, !!town); // each real light costs every lit pixel
@@ -416,6 +426,7 @@ export function createOverworld(
   let inPark = false;
   let inLibrary = false;
   let inDale = false;
+  let onTree: 'foot' | 'crown' | null = null;
   /** 0 under the open sky .. 1 deep in the grotto of the Coral Isles, and everywhere in Umber Hollow. */
   let cave = 0;
   const caveSky = new THREE.Color(0.26, 0.45, 0.58);
@@ -439,6 +450,9 @@ export function createOverworld(
   // a floor of red and golden leaves throws its colour up under everything
   const redBounce = new THREE.Color(0.64, 0.42, 0.29);
   // moss, ferns and old bone: green light from below, but a warm green
+  // meadow, bark and dry leaves at the foot of the First Tree; in its crown the gold of the leaves comes up from below
+  const rootBounce = new THREE.Color(0.54, 0.50, 0.34);
+  const crownBounce = new THREE.Color(0.70, 0.54, 0.26);
   const fernBounce = new THREE.Color(0.54, 0.49, 0.36);
   // heather in bloom and pale earth: the shade of the park is warm
   const heatherBounce = new THREE.Color(0.56, 0.47, 0.43);
@@ -467,6 +481,7 @@ export function createOverworld(
     // the reflections see the ground too: as bright as the valley's, but clay and bone instead of meadow
     if (inDale) { const l = a.hemiGround.r * 0.3 + a.hemiGround.g * 0.6 + a.hemiGround.b * 0.1; a.hemiGround.setRGB(l * 1.13, l * 0.96, l * 0.84); }
     if (inDale) hemiLight.groundColor.copy(a.sunColor).multiply(fernBounce).multiplyScalar(0.14 + 0.72 * a.daylight);
+    if (onTree) hemiLight.groundColor.copy(a.sunColor).multiply(onTree === 'crown' ? crownBounce : rootBounce).multiplyScalar(0.14 + 0.74 * a.daylight);
     if (inPark) hemiLight.groundColor.copy(a.sunColor).multiply(heatherBounce).multiplyScalar(0.14 + 0.72 * a.daylight);
     skyRimLight.color.copy(a.rimColor);
     if (REALISTIC) {
@@ -516,15 +531,15 @@ export function createOverworld(
     if (cave > 0) fog.color.lerp(inHollow ? hollowAir : caveAir, cave);
     // phones draw a shorter distance (see farCull), so their haze closes in a little sooner
     // the vale is wide and its tower is to be seen from everywhere in it, and so is the mountain
-    const wide = inVale || onVolcano || inCastles || inPark || inLibrary || inDale;
+    const wide = inVale || onVolcano || inCastles || inPark || inLibrary || inDale || !!onTree;
     fog.near = a.fogNear * (phoneView ? 0.9 : 1) * (wide ? 1.35 : 1);
-    fog.far = a.fogFar * (phoneView ? 0.8 : 1) * (inLibrary || inDale ? 2.6 : wide ? 1.9 : 1); // the far shelves are to be shelves and the waterfall a waterfall, not a white wall
+    fog.far = a.fogFar * (phoneView ? 0.8 : 1) * (inLibrary || inDale || onTree ? 2.6 : wide ? 1.9 : 1); // the far shelves are to be shelves and the waterfall a waterfall, not a white wall
     if (inHollow) { fog.near = phoneView ? 14 : 18; fog.far = phoneView ? 78 : 128; }
     (scene.background as THREE.Color).copy(fog.color);
     scene.environmentIntensity = a.envIntensity * (REALISTIC ? 1.15 : 1) * (1 - (inHollow ? 0.92 : 0.70) * cave);
     // the valley's air grows hazier with distance, with no hard wall; the isle keeps the plain fog
     // that hides the edge of its sea (a negative distance is the signal, see realisticBackdrop.ts)
-    const openAir = !!backdrop?.group.visible || !!realIsle?.group.visible || (!!town && (inDesert || onIsles || inJungle || inVale || onVolcano || inCastles || inPark || inLibrary || inDale));
+    const openAir = !!backdrop?.group.visible || !!realIsle?.group.visible || (!!town && (inDesert || onIsles || inJungle || inVale || onVolcano || inCastles || inPark || inLibrary || inDale || !!onTree));
     if (openAir) fog.near = -1;
     environment.applyAtmosphere(a, openAir);
     backdrop?.applyAtmosphere(a);
@@ -539,6 +554,8 @@ export function createOverworld(
     park.applyAtmosphere(a);
     library.applyAtmosphere(a);
     dale.applyAtmosphere(a);
+    treeFoot.applyAtmosphere(a);
+    treeCrown.applyAtmosphere(a);
     if (!town && mirrorTent.group.visible) townLight.glow.value = a.lamps;
     town?.applyAtmosphere(a);
     regions.clouds?.applyAtmosphere(a);
@@ -612,6 +629,9 @@ export function createOverworld(
   let libraryFurnished = false;
   const daleFolk = WORLD_LAYOUT.npcs.filter((n) => isInDale(n.z));
   let daleFurnished = false;
+  const footFolk = WORLD_LAYOUT.npcs.filter((n) => isInTree(n.z) && !isInCrown(n.z));
+  const crownFolk = WORLD_LAYOUT.npcs.filter((n) => isInCrown(n.z));
+  const treeFurnished = { foot: false, crown: false };
   /** Everything of the valley except its sky: out of sight (but still running) while the hero is on the detailed island. */
   let valleyParts: THREE.Object3D[] | null = null;
   const showValley = (on: boolean): void => {
@@ -639,6 +659,7 @@ export function createOverworld(
     mirrorTent.group.visible = on;
     doorBook.group.visible = on;
     doorShell.group.visible = on;
+    doorStump.group.visible = on;
   };
 
   const playerModel = models.createCharacterModel({
@@ -1242,6 +1263,7 @@ export function createOverworld(
             hint: {
               actionText: 'Hold/Tap [F] Throw Bond Seed',
               label: `${getSpecies(animal.model.speciesId).name} Lv.${animal.level}`,
+              rare: isRareFamily(animal.model.speciesId),
             },
           };
         }
@@ -1696,6 +1718,14 @@ export function createOverworld(
 
     prepareDale(): Promise<THREE.Object3D> {
       return dale.prepare().then(() => dale.group);
+    },
+
+    prepareTree(): Promise<THREE.Object3D> {
+      return treeFoot.prepare().then(() => treeFoot.group);
+    },
+
+    prepareCrown(): Promise<THREE.Object3D> {
+      return treeCrown.prepare().then(() => treeCrown.group);
     },
 
     prepareDesert(): Promise<THREE.Object3D> {
@@ -2631,6 +2661,43 @@ export function createOverworld(
         });
       }
 
+      // the First Tree: along a root to its foot, round and round to its crown
+      const atTree = isInCrown(playerZ) ? 'crown' : isInTree(playerZ) ? 'foot' : null;
+      if (atTree !== onTree) {
+        const before = onTree;
+        onTree = atTree;
+        if (atTree) void (atTree === 'crown' ? treeCrown : treeFoot).prepare();
+        treeFoot.show(atTree === 'foot');
+        treeCrown.show(atTree === 'crown');
+        environment.setSkyCentre(atTree ? { x: TREE.x, z: atTree === 'crown' ? CROWN.z - 14 : TREE.z, scale: town ? 1 : 0.86 } : undefined);
+        camera.far = atTree ? (town ? 700 : 280) : 480;
+        camera.updateProjectionMatrix();
+        backdrop?.setVisible(!atTree);
+        if (town && !before !== !atTree) {
+          showValley(!atTree);
+          if (!atTree) showNightLight('valley');
+        }
+      }
+      if (atTree) {
+        const part = atTree === 'crown' ? treeCrown : treeFoot, area = atTree === 'crown' ? 'treeCrown' : 'treeFoot';
+        if (part.ready) {
+          if (!treeFurnished[atTree]) {
+            treeFurnished[atTree] = true;
+            lamps.add(part.lamps);
+            if (town) bakeNightLight(area, [...part.lamps.map((p) => lantern(p)), ...part.windows], WORLD_LAYOUT.colliders.filter((c) => isInTree(c.z) && isInCrown(c.z) === (atTree === 'crown') && c.w * c.d > 14));
+          }
+          if (town) showNightLight(area);
+          part.update(elapsed, {
+            hero: { x: playerX, z: playerZ },
+            roamers: wildlife.positions(),
+            people: atTree === 'crown' ? crownFolk : footFolk,
+            fight: field.focus,
+            ally: field.focus ? field.target ?? null : null,
+            foe: field.focus ? field.lookAt ?? null : null,
+          });
+        }
+      }
+
       for (const npc of npcs.values()) {
         // Level of detail: people far from the camera are neither animated nor drawn,
         // and only nearby people cast real-time shadows (each character is ~60 meshes).
@@ -3018,6 +3085,8 @@ export function createOverworld(
       park.prepareFrame(camera, at, !!field.focus, elapsed);
       library.prepareFrame(camera, at, !!field.focus, elapsed);
       dale.prepareFrame(camera, at, !!field.focus, elapsed);
+      treeFoot.prepareFrame(camera, at, !!field.focus, elapsed);
+      treeCrown.prepareFrame(camera, at, !!field.focus, elapsed);
       if (halt.group.visible) halt.look(camera.position);
       if (lavaTube.group.visible) lavaTube.look(camera.position);
       if (molehill.group.visible) molehill.look(camera.position);
@@ -3025,6 +3094,7 @@ export function createOverworld(
       if (mirrorTent.group.visible) mirrorTent.look(camera.position);
       if (doorBook.group.visible) doorBook.look(camera.position);
       if (doorShell.group.visible) doorShell.look(camera.position);
+      if (doorStump.group.visible) doorStump.look(camera.position);
       if (forestArch.group.visible) forestArch.look(camera.position);
       if (laniBoat.group.visible) laniBoat.look(camera.position);
       if (caravan.group.visible) caravan.look(camera.position);
@@ -3097,6 +3167,9 @@ export function createOverworld(
       doorBook.dispose();
       dale.dispose();
       doorShell.dispose();
+      treeFoot.dispose();
+      treeCrown.dispose();
+      doorStump.dispose();
       mirrorTent.dispose();
       forestArch.dispose();
       laniBoat.dispose();

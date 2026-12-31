@@ -1,4 +1,4 @@
-import { CREATURE_LIST, getEvolutionFamily, getSpecies, STARTER_IDS } from '../data/creatures';
+import { CREATURE_LIST, getEvolutionFamily, getSpecies, isRareFamily, STARTER_IDS } from '../data/creatures';
 import { CUP_NAME } from '../data/cup';
 import { ITEM_LIST } from '../data/items';
 import { getMove } from '../data/moves';
@@ -14,6 +14,7 @@ import { createSkillBook, createSkillChooser, type SkillPanel } from './skills';
 import {
   createFamilyRow,
   createHpBarWidget,
+  createRareMark,
   createSpeciesMedallion,
   createTypePill,
   createTypePillsRow,
@@ -266,7 +267,7 @@ export function createModalsController(
     const stageBox = el('div', 'starter-stage-box');
     const canvas = el('canvas', 'starter-preview-canvas');
     const caption = el('div', 'starter-stage-caption', 'DRAG TO ROTATE 3D MODEL');
-    stageBox.append(canvas, caption);
+    stageBox.append(canvas, caption, createRareMark()); // all three on this table are
 
     const infoPane = el('div', 'starter-info-pane');
     starterInfoContainer = infoPane;
@@ -387,7 +388,9 @@ export function createModalsController(
     state.storage.forEach((mon, index) => {
       const sp = getSpecies(mon.speciesId);
       const row = el('div', 'storage-row');
-      row.append(createSpeciesMedallion(sp), el('strong', '', `${mon.nickname ?? sp.name} · Lv.${mon.level} · HP ${mon.currentHp}/${mon.maxHp}`));
+      const who = el('strong', '', `${mon.nickname ?? sp.name} · Lv.${mon.level} · HP ${mon.currentHp}/${mon.maxHp}`);
+      if (isRareFamily(sp.id)) who.append(createRareMark());
+      row.append(createSpeciesMedallion(sp), who);
       const slot = el('select');
       slot.setAttribute('aria-label', t(`Party slot for ${sp.name}`));
       if (state.party.length < 6) slot.add(new Option(t('Add to party'), 'add'));
@@ -442,8 +445,10 @@ export function createModalsController(
 
         const subRow = el('div', 'party-card-name-row');
         subRow.style.marginTop = '4px';
+        const pills = createTypePillsRow(elements.type, elements.second);
+        if (isRareFamily(sp.id)) pills.append(createRareMark());
         subRow.append(
-          createTypePillsRow(elements.type, elements.second),
+          pills,
           el('span', 'battle-mon-lv', `Lv.${mon.level}`)
         );
         ident.append(nameRow, subRow);
@@ -655,14 +660,17 @@ export function createModalsController(
         statusBadge.textContent = t(statusTxt);
       }
 
+      const marks = el('div', 'dex-marks');
+      marks.append(statusBadge);
+      if (seen && isRareFamily(sp.id)) marks.append(createRareMark());
       headInfo.append(
         el('div', 'dex-num', formatDexNumber(sp.dexNumber)),
         el('div', 'starter-name', seen ? sp.name : '???'),
-        statusBadge
+        marks
       );
       head.appendChild(headInfo);
       detailPanel.appendChild(head);
-      detailPanel.appendChild(el('div', 'evo-note', habitat(sp.id)));
+      detailPanel.appendChild(el('div', 'evo-note', habitat(sp.id, state.badges)));
       if (!seen) return;
 
       const metaRow = el('div', 'starter-name-row');
@@ -703,10 +711,9 @@ export function createModalsController(
       cell.appendChild(createSpeciesMedallion(sp, 'dex-cell-orb', !seen));
 
       const info = el('div', 'dex-cell-info');
-      info.append(
-        el('div', 'dex-num', formatDexNumber(sp.dexNumber)),
-        el('div', 'dex-name', seen ? sp.name : '???')
-      );
+      const number = el('div', 'dex-num', formatDexNumber(sp.dexNumber));
+      if (seen && isRareFamily(sp.id)) number.append(createRareMark(true));
+      info.append(number, el('div', 'dex-name', seen ? sp.name : '???'));
       cell.appendChild(info);
 
       if (caught) {
@@ -967,7 +974,7 @@ export function createModalsController(
     const isCup = badgeName === CUP_NAME;
     const cupWins = state.cupWins ?? 0;
     const crestText: Record<string, { warden: string; next: string }> = {
-      'Stone Crest': { warden: 'Warden Tessa', next: 'Starters now roam Sunlit Forest, and the Lakeshore Trail east of Crossroads is open!' },
+      'Stone Crest': { warden: 'Warden Tessa', next: 'The Lakeshore Trail east of Crossroads is open!' },
       'Tide Crest': { warden: 'Warden Nilo', next: 'Ember Pass, north of Tidewater Town, is open!' },
       'Ember Crest': { warden: 'Warden Sol', next: 'All three crests! Climb the stairs north of Ember Hall to Cloud Summit. The boardwalk north of Sunlit Forest is open too, and Nima in Crossroads Town will take you to the desert.' },
       'Storm Crest': { warden: 'Warden Vesna', next: 'The fourth crest! Few travelers have ever carried all four.' },
@@ -981,7 +988,8 @@ export function createModalsController(
       'Feather Crest': { warden: 'Warden Capriola', next: 'The Feather Crest of the four winds! In Feathergate all the hats flew off at the same moment, and for the first time every single one came back. And in Mistfen Marsh, somebody has put up a very small tent with a very crooked mirror in it.' },
       'Carousel Crest': { warden: 'Warden Ottoline', next: 'The Carousel Crest of the big ring! In Stubtown they have clapped until the lamps shook. Then they swept up, and now it is starting all over again. And on Lakeshore Trail, somebody has left a book lying about that is as big as a barn door.' },
       'Quill Crest': { warden: 'Warden Prudence', next: 'The Quill Crest of the open page! In Hushwick they have been celebrating the whole night, so quietly that nobody woke up. And the next page is still empty. That one is yours. On Starfall Plateau, somebody was only looking for a potato, and has dug up a shell as big as a house.' },
-      'Fossil Crest': { warden: 'Warden Dodora', next: 'The Fossil Crest of the big step! In Stillhere they are celebrating as if it were yesterday. It has been yesterday there for three hundred years, so nobody has to go home early.' },
+      'Fossil Crest': { warden: 'Warden Dodora', next: 'The Fossil Crest of the big step! In Stillhere they are celebrating as if it were yesterday. It has been yesterday there for three hundred years, so nobody has to go home early. And in Willowbrook, right beside Dr. Maren\u2019s table, somebody is standing next to an old stump and saying "pst".' },
+      'Acorn Crest': { warden: 'Warden Maple', next: 'The Acorn Crest of the First Tree! In Acornwick they wanted to throw you a feast, with everything they have buried. They are still looking for it. And the first partner you ever chose has seen where it comes from.' },
     };
     const info = crestText[badgeName] ?? { warden: 'the Warden', next: 'Keep exploring the valley!' };
     titleWrap.append(

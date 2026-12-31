@@ -11,6 +11,7 @@ model of a neighbouring stage: the body is reshaped and recoloured and new parts
 - `peek.py <glb>`: prints a model's size, bones, colours and separate pieces in Blender space.
 
 Then `node ../../models/build.mjs <out dir>/<id>.json <models dir>/<source>.glb <models dir>/mon-evo-<id>.glb`.
+(The squirrels: `blender -b --python squirrels.py -- <models dir> <out dir> <ids>`, then `../../models/build-light.mjs`.)
 The game plays the source model's clips on the result (`clips` in `src/models/creatures.ts`).
 
 Needs Blender's Python module (`pip install bpy`, 4.2 or newer). The .blend files are in `blender/evolved/`.

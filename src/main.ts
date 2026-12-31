@@ -64,6 +64,7 @@ import {
   parkOpen,
   libraryOpen,
   daleOpen,
+  treeOpen,
   rematchBefore,
   rematchAfter,
   journeyProgress,
@@ -84,6 +85,7 @@ import { PASS_LANDING, TUBE_HOME, TUBE_OUT, VOLCANO_ARRIVAL } from './data/volca
 import { CASTLES_ARRIVAL, STAIR_HOME, STAIR_OUT, SUMMIT_LANDING } from './data/castles';
 import { MARSH_LANDING, MIRROR_HOME, MIRROR_OUT, PARK_ARRIVAL, RIDE_SIGNS } from './data/park';
 import { BOOK_HOME, BOOK_OUT, LAKESHORE_LANDING, LIBRARY_ARRIVAL } from './data/library';
+import { CROWN_ARRIVAL, FOOT_LANDING, STAIR_DOWN, STAIR_UP, STUMP_HOME, STUMP_OUT, TREE_ARRIVAL, WILLOWBROOK_LANDING } from './data/tree';
 import { DALE_ARRIVAL, PLATEAU_LANDING, SHELL_HOME, SHELL_OUT } from './data/dale';
 import { HOLLOW_ARRIVAL, LIFT_HOME, LIFT_OUT, MOLEHILL_LANDING } from './data/hollow';
 import { CARAVAN_HOME, CARAVAN_OUT, CROSSROADS_STOP, DESERT_ARRIVAL } from './data/desert';
@@ -802,6 +804,16 @@ async function initGame(): Promise<void> {
       return;
     }
 
+    if (npc.id === STUMP_OUT || npc.id === STUMP_HOME) {
+      await handleStump(npc);
+      return;
+    }
+
+    if (npc.id === STAIR_UP || npc.id === STAIR_DOWN) {
+      await handleWindingStair(npc);
+      return;
+    }
+
     if (npc.id === LIFT_OUT || npc.id === LIFT_HOME) {
       await handleBucketLift(npc);
       return;
@@ -1134,6 +1146,29 @@ async function initGame(): Promise<void> {
     const surfaces = scenery?.then((dale) => prepareAhead(renderer, overworld.scene, overworld.camera, dale, 60000)) ?? null;
     if (!(await propose(npc, out ? [...npc.dialogueBefore, 'The Quill Crest! A reader. Then you know that the best things are always a few pages further back. In you go, round and round, and do not count the turns. I counted once, and came out last Tuesday. Shall we?'] : [...npc.dialogueBefore, 'Shall we?'], runDialogue, "Let's go!", LATER))) return;
     await sailTo(out ? DALE_ARRIVAL : PLATEAU_LANDING, scenery, surfaces, out ? '~ round and round, and a little further back each time ~' : '~ round and round, and suddenly it is today ~');
+  }
+
+  /** The little door in the stump, between Willowbrook and Acornwick, with Doorkeeper Burr who has the key. Somewhere. */
+  async function handleStump(npc: NpcDefinition): Promise<void> {
+    const st = gameStore.getState();
+    const out = npc.id === STUMP_OUT;
+    if (out && !treeOpen(st)) {
+      await runDialogue(npc.name, [...npc.dialogueBefore, 'But I only open it for people who have been everywhere else first. Otherwise they say "oh, a tree", and go home again. Bring me the Fossil Crest from the valley of the dinosaurs. I shall look for the key in the meantime.']);
+      return;
+    }
+    const scenery = out ? overworld.prepareTree() : null;
+    const surfaces = scenery?.then((tree) => prepareAhead(renderer, overworld.scene, overworld.camera, tree, 60000)) ?? null;
+    if (!(await propose(npc, out ? [...npc.dialogueBefore, 'The Fossil Crest! Then you have been to yesterday. This door goes back a little further: to the very beginning. Your first partner comes from there, did you know that? Take a deep breath, pull your head in. And mind the root. Shall we?'] : [...npc.dialogueBefore, 'Shall we?'], runDialogue, "Let's go!", LATER))) return;
+    await sailTo(out ? TREE_ARRIVAL : WILLOWBROOK_LANDING, scenery, surfaces, out ? '~ along a root, and along it, and along it ~' : '~ back along the root, towards the smell of the lake ~');
+  }
+
+  /** The Winding Stair round the First Tree, with Stair Keeper Twig, who counts the steps. */
+  async function handleWindingStair(npc: NpcDefinition): Promise<void> {
+    const up = npc.id === STAIR_UP;
+    const scenery = up ? overworld.prepareCrown() : overworld.prepareTree();
+    const surfaces = scenery.then((part) => prepareAhead(renderer, overworld.scene, overworld.camera, part, 60000));
+    if (!(await propose(npc, up ? [...npc.dialogueBefore, 'Up at the top the leaves are golden, and the dragons lie about in the sun. Shall we? I shall count. You breathe.'] : [...npc.dialogueBefore, 'Shall we?'], runDialogue, "Let's go!", LATER))) return;
+    await sailTo(up ? CROWN_ARRIVAL : FOOT_LANDING, scenery, surfaces, up ? '~ round and round the trunk, three thousand steps ~' : '~ down the handrail, all the way round ~');
   }
 
   /** Signs are read; the ones at the rides of the old park also let people on. */

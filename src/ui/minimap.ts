@@ -11,6 +11,8 @@ import { BIG_TENT, BIG_WHEEL, CAROUSEL, CHAIR_SWING, isInPark, PARK, PARK_LAND, 
 import { BOARDWALKS, TOWN_STREETS } from '../world/park/land';
 import { ARMCHAIR, HUSH_TREE, INK_BOTTLE, INK_LAKE, isInLibrary, LIBRARY, LIBRARY_LAND, OPEN_BOOK, OWL_HOUSES, RULER } from '../data/library';
 import { EARTH, RIBBON, ribbonX, ROUND, SHELF_BOOKS } from '../world/library/land';
+import { ACORN_HOUSES, CROWN, CROWN_LAND, DECKS, GREAT_MAP, HOLLOW_CACTI, isInCrown, isInTree, LAKE, ROOT_FALLS, ROOTS, STEM, TOP_NEST, TREE, TREE_LAND, TRUNK } from '../data/tree';
+import { EARTH as TREE_EARTH, PATH as TREE_PATH, pathX as treePathX, ROUND as MAP_ROUND } from '../world/tree/land';
 import { BIG_EGG, DALE, DALE_LAND, EGG_HOUSES, FOOTPRINT, GREAT_POUR, isInDale, SKELETON, TAR, TREE_FERNS } from '../data/dale';
 import { EARTH as DALE_EARTH, PATH, pathX, RIVER_LINE, ROUND as NEST_ROUND } from '../world/dale/land';
 import { TRACK } from '../world/park/coaster';
@@ -75,6 +77,12 @@ const ZONE_FILLS: Record<ZoneId, string> = {
   'fern-deep': '#5f9348',
   'long-skeleton': '#c9bd92',
   'big-step': '#a9966c',
+  'acornwick': '#9cc062',
+  'tree-foot': '#8fb858',
+  'rootwater': '#7db47a',
+  'warm-hollow': '#ead09a',
+  'golden-crown': '#a97c48',
+  'topmost-nest': '#c79a54',
 };
 
 export interface MinimapRenderer {
@@ -104,7 +112,10 @@ export function createMinimapRenderer(canvas: HTMLCanvasElement): MinimapRendere
   const LIBRARY_BOUNDS = { minX: LIBRARY.x - 60, maxX: LIBRARY.x + 60, minZ: LIBRARY.z - 156, maxZ: LIBRARY.z + 54 };
   let inLibrary = false;
   const DALE_BOUNDS = { minX: DALE.x - 62, maxX: DALE.x + 62, minZ: DALE.z - 158, maxZ: DALE.z + 58 };
+  const FOOT_BOUNDS = { minX: TREE.x - 74, maxX: TREE.x + 86, minZ: TREE.z - 76, maxZ: TREE.z + 66 };
+  const CROWN_BOUNDS = { minX: CROWN.x - 72, maxX: CROWN.x + 70, minZ: CROWN.z - 82, maxZ: CROWN.z + 44 };
   let inDale = false;
+  let onTree = '';
   let inHollow = false;
   let inCastles = false;
   let inVale = false;
@@ -149,7 +160,7 @@ export function createMinimapRenderer(canvas: HTMLCanvasElement): MinimapRendere
     sctx.scale(dpr, dpr);
 
     // Backdrop border woods
-    sctx.fillStyle = inDesert ? '#a9683f' : onIsles ? '#2f9fb4' : inJungle ? '#2f6b3c' : inVale ? '#a08a42' : inVolcano ? '#4b5a3a' : inHollow ? '#33282a' : inCastles ? '#e6edf4' : inPark ? '#7d6a94' : inLibrary ? '#8f3a22' : inDale ? '#2f5a35' : '#477a48';
+    sctx.fillStyle = inDesert ? '#a9683f' : onIsles ? '#2f9fb4' : inJungle ? '#2f6b3c' : inVale ? '#a08a42' : inVolcano ? '#4b5a3a' : inHollow ? '#33282a' : inCastles ? '#e6edf4' : inPark ? '#7d6a94' : inLibrary ? '#8f3a22' : inDale ? '#2f5a35' : onTree === 'crown' ? '#d9a63a' : onTree ? '#6f9a48' : '#477a48';
     sctx.fillRect(0, 0, w, h);
 
     // 1. Zones
@@ -394,6 +405,39 @@ export function createMinimapRenderer(canvas: HTMLCanvasElement): MinimapRendere
       sctx.strokeRect(toX(OPEN_BOOK.x - OPEN_BOOK.w / 2), toY(OPEN_BOOK.z - OPEN_BOOK.d / 2), OPEN_BOOK.w * cachedScale, OPEN_BOOK.d * cachedScale);
       sctx.fillStyle = '#2c5a45';
       box(ARMCHAIR.x, ARMCHAIR.z, ARMCHAIR.w / 2, 9);
+    } else if (onTree) {
+      const disc = (x: number, z: number, r: number): void => { sctx.beginPath(); sctx.arc(toX(x), toY(z), Math.max(1.5, r * cachedScale), 0, Math.PI * 2); sctx.fill(); };
+      const oval = (x: number, z: number, rx: number, rz: number): void => { sctx.beginPath(); sctx.ellipse(toX(x), toY(z), rx * cachedScale, rz * cachedScale, 0, 0, Math.PI * 2); sctx.fill(); };
+      const box = (x: number, z: number, w: number, d: number): void => sctx.fillRect(toX(x - w), toY(z - d), Math.max(1.5, w * 2 * cachedScale), Math.max(1.5, d * 2 * cachedScale));
+      const land = (p: { minX: number; maxX: number; minZ: number; maxZ: number }): void => sctx.fillRect(toX(p.minX), toY(p.minZ), (p.maxX - p.minX) * cachedScale, (p.maxZ - p.minZ) * cachedScale);
+      if (onTree === 'crown') {
+        // leaves all round, the boughs, the stem with its rings, and the nest
+        for (let i = 0; i < 90; i++) { sctx.fillStyle = ['#e9bf52', '#cf9730', '#f2d070', '#c4862a'][i % 4]; disc(CROWN.x + Math.sin(i * 2.4) * (8 + (i % 9) * 8), CROWN.z + 40 - i * 1.35, 3 + (i % 4) * 1.6); }
+        for (const [name, p] of Object.entries(CROWN_LAND)) { if (name === 'nest') continue; sctx.fillStyle = ZONE_FILLS['golden-crown']; land(p); }
+        for (const [r, c] of [[STEM.r + 1.2, '#5f4022'], [STEM.r, '#8a6236'], [STEM.r * 0.6, '#b98a52'], [STEM.r * 0.25, '#8a6236']] as const) { sctx.fillStyle = c; disc(STEM.x, STEM.z, r); }
+        sctx.fillStyle = '#5f4022'; oval(TOP_NEST.x, TOP_NEST.z, TOP_NEST.rx + 2.4, TOP_NEST.rz + 2.4);
+        sctx.fillStyle = ZONE_FILLS['topmost-nest']; oval(TOP_NEST.x, TOP_NEST.z, TOP_NEST.rx - 0.6, TOP_NEST.rz - 0.6); land(CROWN_LAND.ladder);
+      } else {
+        for (let i = 0; i < 60; i++) { sctx.fillStyle = ['#7fae52', '#8fbf5e', '#5f8a40', '#a5cc6c'][i % 4]; disc(TREE.x + Math.sin(i * 2.4) * (24 + (i % 7) * 8), TREE.z + 62 - i * 2.2, 3 + (i % 3) * 1.4); }
+        sctx.fillStyle = '#3f9aa8'; oval(LAKE.x, LAKE.z, LAKE.rx, LAKE.rz);
+        for (const [name, p] of Object.entries(TREE_LAND)) { sctx.fillStyle = ZONE_FILLS[name === 'village' || name === 'landing' ? 'acornwick' : name.startsWith('hollow') ? 'warm-hollow' : name === 'court' || name === 'gate' ? 'tree-foot' : 'rootwater']; land(p); }
+        // the roots, and the trunk with its rings
+        sctx.strokeStyle = '#6a4826'; sctx.lineCap = 'round'; sctx.lineJoin = 'round';
+        for (const line of ROOTS) for (let i = 1; i < line.length; i++) { sctx.lineWidth = Math.max(2, (line[i - 1][2] + line[i][2]) * cachedScale); sctx.beginPath(); sctx.moveTo(toX(line[i - 1][0]), toY(line[i - 1][1])); sctx.lineTo(toX(line[i][0]), toY(line[i][1])); sctx.stroke(); }
+        for (const [k, c] of [[1, '#6a4826'], [0.86, '#a87c48'], [0.62, '#8f6636'], [0.4, '#a87c48'], [0.16, '#8f6636']] as const) { sctx.fillStyle = c; disc(TRUNK.x, TRUNK.z, TRUNK.foot * k); }
+        sctx.fillStyle = '#b8935c';
+        for (const q of TREE_EARTH) box(...q);
+        disc(MAP_ROUND.x, MAP_ROUND.z, MAP_ROUND.r);
+        for (let z = TREE_PATH.from; z < TREE_PATH.to; z += 1.5) box(treePathX(z), z, TREE_PATH.half, 0.9);
+        sctx.fillStyle = '#d2a868';
+        for (const b of DECKS) box(b.x, b.z, b.w / 2, b.d / 2);
+        sctx.fillStyle = '#eef7f8';
+        for (const [x, z, w] of ROOT_FALLS) box(x, z, w / 2, 1.4);
+        sctx.fillStyle = '#3f8a4a';
+        for (const [x, z] of HOLLOW_CACTI) disc(x, z, 1.4);
+        for (const h of ACORN_HOUSES) { sctx.fillStyle = '#6a4826'; disc(h.x, h.z, h.w / 2 + 0.4); sctx.fillStyle = '#d89a4a'; disc(h.x, h.z, h.w / 2 - 1.1); }
+        sctx.fillStyle = '#f0dcae'; disc(GREAT_MAP.x, GREAT_MAP.z, GREAT_MAP.r);
+      }
     } else if (inDale) {
       // ferns all round; the river from the waterfall, the skeleton across it, eggs, the tar and the footprint
       const disc = (x: number, z: number, r: number): void => { sctx.beginPath(); sctx.arc(toX(x), toY(z), Math.max(1.5, r * cachedScale), 0, Math.PI * 2); sctx.fill(); };
@@ -562,8 +606,8 @@ export function createMinimapRenderer(canvas: HTMLCanvasElement): MinimapRendere
       state: GameState | null
     ) {
       if (!ctx || !staticCanvas) return;
-      const island = playerZ > 300, desert = isInDesert(playerX), isles = isInIsles(playerX), jungle = isInJungle(playerZ), vale = isInVale(playerZ), volcano = isInVolcano(playerZ), hollow = isInHollow(playerZ), castles = isInCastles(playerZ), park = isInPark(playerZ), library = isInLibrary(playerZ), dale = isInDale(playerZ);
-      if (island !== onIsland || desert !== inDesert || isles !== onIsles || jungle !== inJungle || vale !== inVale || volcano !== inVolcano || hollow !== inHollow || castles !== inCastles || park !== inPark || library !== inLibrary || dale !== inDale) {
+      const island = playerZ > 300, desert = isInDesert(playerX), isles = isInIsles(playerX), jungle = isInJungle(playerZ), vale = isInVale(playerZ), volcano = isInVolcano(playerZ), hollow = isInHollow(playerZ), castles = isInCastles(playerZ), park = isInPark(playerZ), library = isInLibrary(playerZ), dale = isInDale(playerZ), tree = isInCrown(playerZ) ? 'crown' : isInTree(playerZ) ? 'foot' : '';
+      if (island !== onIsland || desert !== inDesert || isles !== onIsles || jungle !== inJungle || vale !== inVale || volcano !== inVolcano || hollow !== inHollow || castles !== inCastles || park !== inPark || library !== inLibrary || dale !== inDale || tree !== onTree) {
         onIsland = island;
         inDesert = desert;
         onIsles = isles;
@@ -575,7 +619,8 @@ export function createMinimapRenderer(canvas: HTMLCanvasElement): MinimapRendere
         inPark = park;
         inLibrary = library;
         inDale = dale;
-        bounds = desert ? DESERT_BOUNDS : isles ? ISLES_BOUNDS : jungle ? JUNGLE_BOUNDS : vale ? VALE_BOUNDS : volcano ? VOLCANO_BOUNDS : hollow ? HOLLOW_BOUNDS : castles ? CASTLES_BOUNDS : park ? PARK_BOUNDS : library ? LIBRARY_BOUNDS : dale ? DALE_BOUNDS : island ? ISLAND_BOUNDS : WORLD_LAYOUT.worldBounds;
+        onTree = tree;
+        bounds = desert ? DESERT_BOUNDS : isles ? ISLES_BOUNDS : jungle ? JUNGLE_BOUNDS : vale ? VALE_BOUNDS : volcano ? VOLCANO_BOUNDS : hollow ? HOLLOW_BOUNDS : castles ? CASTLES_BOUNDS : park ? PARK_BOUNDS : library ? LIBRARY_BOUNDS : dale ? DALE_BOUNDS : tree ? (tree === 'crown' ? CROWN_BOUNDS : FOOT_BOUNDS) : island ? ISLAND_BOUNDS : WORLD_LAYOUT.worldBounds;
         worldW = bounds.maxX - bounds.minX;
         worldD = bounds.maxZ - bounds.minZ;
         lastW = 0; // rebuild the static layer for the other map

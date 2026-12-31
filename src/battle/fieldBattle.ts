@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { getEvolutionFamily, getSpecies } from '../data/creatures';
+import { getEvolutionFamily, getSpecies, isRareFamily } from '../data/creatures';
 import { getMove } from '../data/moves';
 import { battleLine, type BattleMoment } from '../data/talks';
 import { ITEMS } from '../data/items';
@@ -328,7 +328,10 @@ export function createFieldBattle(
 
   const memory = new Map<string, { ready: number[]; next: number; evadeAt: number; burst: number }>();
   const party = () => gameStore.getState().party;
+  /** Until then nobody talks over what was just said. */
+  let sayHeld = 0;
   const say = (text: string, seconds = 1.6) => {
+    if (clock < sayHeld) return;
     notice = text;
     noticeUntil = clock + seconds;
   };
@@ -699,7 +702,11 @@ export function createFieldBattle(
     gameStore.registerSeen(f.mon.speciesId);
     f.next = clock + 2.2 + (foes.length - 1) * 0.7;
     cries.on?.cry(f.mon.speciesId, 'war', f.pos, 0.25);
-    say((ctx.trainerName ?? 'Wild') + ' · ' + name(f.mon) + ' joined the battle!', 2);
+    const rareOne = ctx.kind === 'wild' && isRareFamily(f.mon.speciesId);
+    if (rareOne) {
+      say('A rare one! Go gently, and offer it a Bond Seed.', 6);
+      sayHeld = clock + 0.8;
+    } else say((ctx.trainerName ?? 'Wild') + ' · ' + name(f.mon) + ' joined the battle!', 2);
     if (!isPractice() && f === foe) {
       // Opening beat: the camera swings in on the opponent under a title card
       const first = ctx.enemyParty.every((m) => m.currentHp > 0) && clock < 1.5;
@@ -707,9 +714,9 @@ export function createFieldBattle(
       introUntil = clock + introLength;
       if (first) bark('start', introLength);
       hud.title?.(
-        ctx.kind === 'wild' ? 'A wild creature appears' : `${ctx.trainerName ?? 'Opponent'} sends out`,
+        rareOne ? 'A rare one appears' : ctx.kind === 'wild' ? 'A wild creature appears' : `${ctx.trainerName ?? 'Opponent'} sends out`,
         name(f.mon),
-        TYPE_COLORS[getSpecies(f.mon.speciesId).type]
+        rareOne ? '#ffcf4d' : TYPE_COLORS[getSpecies(f.mon.speciesId).type]
       );
     }
   }
@@ -720,6 +727,7 @@ export function createFieldBattle(
     clock = 0;
     barkMoment = null;
     quietUntil = 0;
+    sayHeld = 0;
     itemReady = 0;
     freeze = 0;
     paused = false;

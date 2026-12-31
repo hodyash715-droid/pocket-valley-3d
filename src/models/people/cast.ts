@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { NpcRole } from '../../types/game';
 import { loadHair, loadPart, loadPeopleMotions, loadStrands, peopleAvailable } from './files';
+import type { Extra } from './extras';
 import { Person, visitor, type PersonPieces } from './person';
 
 /** Who wears what: one outfit, one head and the dyes that make each person their own. */
@@ -17,6 +18,8 @@ export interface PersonSheet {
   hat?: 'felt' | 'knit' | 'captain' | 'cone';
   hatDye?: number;
   hatBand?: number;
+  /** Something small over the clothes: a medal, flowers on the hat. */
+  extra?: Extra;
   idle?: 'idle' | 'folded' | 'talking';
   scale?: number;
 }
@@ -59,6 +62,7 @@ const TILDA = f('guard_f', 'girl_f', 0xb8562a, 0x5a6c86, 0xc8a03a, { idle: 'fold
 const MAGNUS = m('coat_m', 'kai', 0x2a1a14, 0x4a2468, 0x9a2634, { idle: 'folded', hat: 'cone', hatDye: 0x2c1c48, hatBand: 0xc49a44 });
 const PENNY = f('coat_f', 'pale_f', 0x7a2e1a, 0x2f6b6b, 0xc88a3a, { hat: 'knit', hatDye: 0xc88a3a, idle: 'folded', scale: 0.98 });
 const HUGO = m('trek_m', 'boy', 0xb98438, 0xb89a68, 0x7a4a26, { hat: 'felt', hatDye: 0x8a5a30, idle: 'folded', scale: 0.98 });
+const IDA = f('trek_f', 'asia_f', 0x2a2030, 0xc02a38, 0xe6e0d2, { extra: 'medal', scale: 0.98 });
 const MEDIC = 0x86b89a;
 const APRON = 0xd8d2c4;
 
@@ -267,6 +271,15 @@ export const PEOPLE: Record<string, PersonSheet> = {
   'monster-painter-paolo': m('tunic_m', 'dark_m', 0x1c1614, 0x2f5f92, 0xb83434, { hat: 'knit', hatDye: 0xb83434, idle: 'talking' }),
   'bone-polisher-bruno': m('tunic_m', 'beard_m', 0x5a5a60, 0x75588a, 0xe4dccb, { idle: 'folded', scale: 1.05 }),
   'tar-wader-tuula': f('trek_f', 'blond_f', 0xdcc890, 0xc08a2c, 0x2f6b6b, { hat: 'knit', hatDye: 0x2f6b6b, idle: 'talking' }),
+  // ---- the First Tree (the squirrels of Acornwick are in data/folk.ts)
+  'ida-foot': IDA,
+  'ida-crown': IDA,
+  'ida-nest': IDA,
+  'ripple-reader-selma': f('tunic_f', 'dark_f', 0x2a1c18, 0x2f6f80, 0xd8c8a0, { hat: 'felt', hatDye: 0xe0d0a8, hatBand: 0x2f6f80 }),
+  'pebble-skipper-jonne': m('trek_m', 'boy', 0xd8b878, 0xa85a36, 0x3a4a6a, { hat: 'knit', hatDye: 0x3a4a6a, idle: 'talking' }),
+  'hat-maker-rosalba': f('dress_f', 'pale_f', 0x7a4020, 0xb8406c, 0xe0b060, { hat: 'felt', hatDye: 0xe0a038, hatBand: 0xb8406c, extra: 'flowers', idle: 'talking' }),
+  'sunbather-ingo': m('tunic_m', 'plain_m', 0xb87a3a, 0xd86a40, 0xe0d098, { hat: 'felt', hatDye: 0xe8d898, hatBand: 0xd86a40, idle: 'folded' }),
+  'wing-tester-amadou': m('trek_m', 'dark_m', 0x1c1614, 0x447ea2, 0xd8ccb0, { idle: 'folded' }),
 };
 
 export function sheetFor(w: PersonWish): PersonSheet | null {
@@ -301,6 +314,7 @@ export async function gatherPerson(w: PersonWish, sheet: PersonSheet): Promise<P
     hat,
     hatDyes: { main: colour(sheet.hatDye), second: colour(sheet.hatBand) },
     hatTilt: sheet.hat === 'cone' ? 0.16 : 0.1,
+    extra: sheet.extra,
     strands,
     motions,
     dyes: { main: colour(sheet.main), second: colour(sheet.second), hair: colour(sheet.hair) },

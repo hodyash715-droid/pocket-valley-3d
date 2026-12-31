@@ -16,7 +16,7 @@ const X = DALE.x;
 const Z = DALE.z;
 
 export function isInDale(z: number): boolean {
-  return z < -3750;
+  return z < -3750 && z > -4250;
 }
 
 export const SHELL_OUT = 'bone-finder-scoop';

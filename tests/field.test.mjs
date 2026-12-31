@@ -9,8 +9,8 @@ const {gameStore:store, createCreatureInstance:mon} = await load('state/gameStor
 const {createFieldBattle} = await load('battle/fieldBattle');
 const {createWildBattleContext:wild,createTrainerBattleContext:trainer} = await load('systems/encounters');
 const {WORLD_LAYOUT:map} = await load('data/worldLayout');
-const {CREATURE_LIST,STARTER_IDS,getEvolutionFamily:family,getFormAtLevel:formAt} = await load('data/creatures');
-const {encountersFor} = await load('systems/fieldGuide');
+const {CREATURE_LIST,STARTER_IDS,getEvolutionFamily:family,getFormAtLevel:formAt,isRareFamily:isRare} = await load('data/creatures');
+const {encountersFor,habitat} = await load('systems/fieldGuide');
 const {techniques} = await load('battle/fieldRules');
 const {treeOf} = await load('systems/skills');
 const {SKILL_CARDS} = await load('data/skills');
@@ -167,8 +167,8 @@ test('every species is reachable and has four techniques',()=>{
   for(const initial of STARTER_IDS){
     const ids=new Set([initial]);
     for(const patch of map.grassPatches){
-      assert.deepEqual(encountersFor(patch,false),patch.encounters);
-      for(const e of encountersFor(patch,true))ids.add(e.speciesId);
+      assert.deepEqual(encountersFor(patch),patch.encounters);
+      for(const e of encountersFor(patch))ids.add(e.speciesId);
     }
     for(const n of map.npcs)if(n.role==='legend')ids.add('nimbuluma');
     for(const sp of CREATURE_LIST)if(ids.has(sp.id)&&sp.evolvesTo)ids.add(sp.evolvesTo);
@@ -378,17 +378,17 @@ test('night and rain change who lives in the tall grass',async()=>{
   const share=(list,pick)=>list.filter(pick).reduce((n,e)=>n+e.weight,0)/list.reduce((n,e)=>n+e.weight,0);
   const species=id=>CREATURE_LIST.find(c=>c.id===id);
   for(const patch of map.grassPatches){
-    assert.deepEqual(encountersFor(patch,false,{}),patch.encounters);
-    const night=encountersFor(patch,false,{night:true}),noct=e=>isNocturnal(e.speciesId);
+    assert.deepEqual(encountersFor(patch,{}),patch.encounters);
+    const night=encountersFor(patch,{night:true}),noct=e=>isNocturnal(e.speciesId);
     for(const e of night){assert.ok(species(e.speciesId),e.speciesId);assert.ok(e.weight>0&&e.minLevel<=e.maxLevel)}
     if(night.some(noct))assert.ok(share(night,noct)>share(patch.encounters,noct)+.1,patch.id);
-    const wet=encountersFor(patch,false,{wet:true}),water=e=>species(e.speciesId).type==='water';
+    const wet=encountersFor(patch,{wet:true}),water=e=>species(e.speciesId).type==='water';
     if(patch.encounters.some(water)&&!patch.encounters.every(water))assert.ok(share(wet,water)>share(patch.encounters,water),patch.id);
   }
   // quiet daytime grass gets a visitor after dark, already grown to fit the local levels
   const meadow=map.grassPatches.find(p=>p.id==='grass-r1-1'),peak=map.grassPatches.find(p=>p.id==='grass-sf-1'&&p.zone==='starfall-plateau');
-  assert.ok(encountersFor(meadow,false,{night:true}).some(e=>e.speciesId==='hushlet'));
-  assert.ok(encountersFor(peak,false,{night:true}).some(e=>e.speciesId==='flaperor'||e.speciesId==='flapking'));
+  assert.ok(encountersFor(meadow,{night:true}).some(e=>e.speciesId==='hushlet'));
+  assert.ok(encountersFor(peak,{night:true}).some(e=>e.speciesId==='flaperor'||e.speciesId==='flapking'));
   assert.match(habitat('hushlet'),/night/);
 });
 
@@ -547,7 +547,7 @@ test('Frostveil Isle: ferry only for champions on a rematch journey, every place
   const j=await load('systems/journey');
   const fv=await load('world/frostveil');
   const {CREST_COUNT}=await load('systems/fieldGuide');
-  assert.equal(CREST_COUNT,15);
+  assert.equal(CREST_COUNT,16);
   const st=reset(3);
   assert.equal(j.frostveilOpen(st),false);
   st.storyComplete=true;assert.equal(j.frostveilOpen(st),false);
@@ -591,6 +591,156 @@ test('Frostveil Isle: ferry only for champions on a rematch journey, every place
   b.advance(30);await b.finish();
   assert.equal(b.result.outcome,'win');
   assert.ok(st.badges.includes('Frost Crest'));
+});
+
+test('the three families of the first partners are the rare ones: in the wild only in the First Tree, about one meeting in eight, and a cub stays a cub',async()=>{
+  const d=await load('data/tree');
+  const {rollWild}=await load('world/wildlife');
+  assert.equal(CREATURE_LIST.filter(sp=>isRare(sp.id)).length,15);
+  for(const id of STARTER_IDS)for(const sp of family(id))assert.ok(isRare(sp.id),sp.id);
+  assert.ok(!isRare('acornip')&&!isRare('nimbuluma'));
+  // each family has its own part of the tree, and nobody meets one anywhere else, whatever the sky does
+  const home={rootwater:'aquashell','warm-hollow':'sproutling','golden-crown':'emberkit'};
+  const met=new Set();
+  for(const patch of map.grassPatches)for(const sky of [undefined,{night:true},{wet:true},{night:true,wet:true}]){
+    const list=encountersFor(patch,sky),rare=list.filter(e=>isRare(e.speciesId));
+    if(!home[patch.zone]){assert.deepEqual(rare,[],patch.id);continue;}
+    const all=list.reduce((sum,e)=>sum+e.weight,0),share=rare.reduce((sum,e)=>sum+e.weight,0)/all;
+    assert.ok(share>=.1&&share<=.14,patch.id+' '+share.toFixed(3));
+    met.add(patch.zone);
+    for(const e of rare){
+      assert.equal(family(e.speciesId)[0].id,home[patch.zone],patch.id);
+      for(const level of [e.minLevel,e.maxLevel])assert.equal(formAt(home[patch.zone],level),e.speciesId,patch.id+' '+level);
+    }
+  }
+  assert.deepEqual([...met].sort(),Object.keys(home).sort());
+  // the later journeys make the grass stronger, but no cub of level fifty comes out of it
+  const st=reset();
+  for(const journey of [1,2,5]){
+    st.journey=journey;
+    for(const patch of d.TREE_PATCHES)for(let r=.005;r<1;r+=.01){
+      Math.random=()=>r;
+      const {speciesId,level}=rollWild(patch);
+      if(isRare(speciesId))assert.equal(formAt(speciesId,level),speciesId,speciesId+' '+level);
+      if(STARTER_IDS.includes(speciesId))assert.ok(level<10);
+    }
+  }
+  // the field guide keeps the secret until the little door is open
+  for(const id of STARTER_IDS){
+    assert.match(habitat(id,['Stone Crest']),/Nobody knows where they come from/);
+    assert.match(habitat(id,['Fossil Crest']),/only in the First Tree/);
+  }
+  assert.match(habitat('aquashell',['Fossil Crest']),/Rootwater/);
+});
+
+test('The First Tree: Burr opens the little door after the Fossil Crest, the foot and the crown can be walked to the last corner, nobody walks through trunk, roots or houses, Ida is met three times in order, Maple gives the sixteenth crest',async()=>{
+  const terrain=await load('world/terrain');
+  const j=await load('systems/journey');
+  const d=await load('data/tree');
+  const st=reset(3);
+  const before=['Stone Crest','Tide Crest','Ember Crest','Sun Crest','Pearl Crest','Jade Crest','Brass Crest','Crater Crest','Truffle Crest','Feather Crest','Carousel Crest','Quill Crest'];
+  st.badges=[...before];assert.equal(j.treeOpen(st),false);
+  st.badges=[...before,'Fossil Crest'];assert.equal(j.treeOpen(st),true);
+  const boxes=terrain.buildStaticAabbColliders();
+  const people=map.npcs.map(n=>({id:n.id,x:n.x,z:n.z,radius:.55}));
+  const free=(x,z)=>terrain.isPositionFree(x,z,.42,boxes,people);
+  // both ends of both ways
+  for(const p of [d.TREE_ARRIVAL,d.WILLOWBROOK_LANDING,d.CROWN_ARRIVAL,d.FOOT_LANDING])assert.ok(free(p.x,p.z),JSON.stringify(p));
+  const step=.4;
+  const walk=(a)=>{
+    const key=(x,z)=>Math.round((x-a.x)/step)+','+Math.round((z-a.z)/step);
+    const seen=new Set([key(a.x,a.z)]),queue=[[a.x,a.z]];
+    while(queue.length){
+      const [x,z]=queue.pop();
+      for(const [dx,dz] of [[step,0],[-step,0],[0,step],[0,-step]]){
+        const nx=x+dx,nz=z+dz,k=key(nx,nz);
+        if(seen.has(k)||!free(nx,nz))continue;
+        seen.add(k);queue.push([nx,nz]);
+      }
+    }
+    return (x,z,r)=>{for(let a=0;a<6.3;a+=.3)for(let d=.9;d<=r;d+=.3)if(seen.has(key(x+Math.cos(a)*d,z+Math.sin(a)*d)))return true;return false;};
+  };
+  const zones=['acornwick','tree-foot','rootwater','warm-hollow','golden-crown','topmost-nest'];
+  const folk=map.npcs.filter(n=>zones.includes(n.zone));
+  assert.ok(folk.length>=20,String(folk.length));
+  const places=[...folk,...d.TREE_SIGNS,...d.TREE_PATCHES];
+  const foot=walk(d.TREE_ARRIVAL),crown=walk(d.CROWN_ARRIVAL);
+  assert.deepEqual(places.filter(s=>!(d.isInCrown(s.z)?crown:foot)(s.x,s.z,2.2)).map(s=>s.id),[],'cannot be reached');
+  // the crown is up there: only the stair leads to it, and back down
+  assert.ok(!foot(d.CROWN_ARRIVAL.x,d.CROWN_ARRIVAL.z,2.2)&&!crown(d.TREE_ARRIVAL.x,d.TREE_ARRIVAL.z,2.2));
+  assert.ok(foot(d.FOOT_LANDING.x,d.FOOT_LANDING.z,1.5));
+  // everybody and every sign stands on the ground and in nobody's wall
+  for(const s of [...folk,...d.TREE_SIGNS]){
+    const others=boxes.filter(b=>!(Math.hypot(b.x-s.x,b.z-s.z)<.05&&b.w<1.6)); // a sign has a collider of its own
+    assert.ok(terrain.isPositionFree(s.x,s.z,.3,others,[]),s.id+' stands in something');
+    assert.ok(d.isInTree(s.z),s.id);
+  }
+  for(const p of d.TREE_PATCHES){
+    let open=0,all=0;
+    for(let x=p.x-p.w/2;x<=p.x+p.w/2;x+=.5)for(let z=p.z-p.d/2;z<=p.z+p.d/2;z+=.5){all++;if(free(x,z))open++;}
+    assert.ok(open/all>.75,p.id+' '+(open/all).toFixed(2));
+    for(const e of p.encounters)for(const level of [e.minLevel,e.maxLevel])assert.equal(formAt(e.speciesId,level),e.speciesId,p.id+' '+e.speciesId+' '+level);
+  }
+  // trunk, roots, houses and water are for looking at, not for walking through
+  const [cx,cz]=d.HOLLOW_CACTI[0];
+  for(const p of [d.TRUNK,d.GREAT_MAP,d.STEM,d.WING_STAND,{x:cx,z:cz},{x:d.LAKE.x+20,z:d.LAKE.z},...d.ACORN_HOUSES,...d.ROOTS.flat().map(([x,z])=>({x,z}))])assert.equal(free(p.x,p.z),false,JSON.stringify(p));
+  // the squirrels have their bodies, and they are nobody's creatures
+  const {FOLK}=await load('data/folk');
+  for(const n of folk)if(n.folk)assert.ok(FOLK[n.folk],n.folk);
+  assert.ok(folk.filter(n=>n.folk).length>=10);
+  // no way in or out on foot
+  for(let z=-4930;z<-4150;z+=4)if(z<-4853||z>-4437||(z>-4745&&z<-4542))for(const x of [-60,0,60])assert.equal(terrain.isWithinWalkableZones(x,z),false,'walkable '+x+','+z);
+  // the teams fit their levels
+  assert.deepEqual(folk.flatMap(n=>(n.party??[]).filter(m=>formAt(m.speciesId,m.level)!==m.speciesId).map(m=>n.id+' '+m.speciesId+' '+m.level)),[]);
+  // Ida: each meeting after the one before, and stronger
+  const ida=['ida-foot','ida-crown','ida-nest'].map(id=>map.npcs.find(n=>n.id===id));
+  assert.deepEqual(ida.map(n=>n.requiresDefeated),[undefined,'ida-foot','ida-crown']);
+  const top=ida.map(n=>Math.max(...n.party.map(m=>m.level)));
+  assert.ok(top[0]<top[1]&&top[1]<top[2]);
+  // the valley's own story does not wait for the squirrels
+  for(const n of folk)assert.ok(!j.JOURNEY_TRAINER_IDS.includes(n.id),n.id);
+  const maple=map.npcs.find(n=>n.id==='warden-maple');
+  const ctx=trainer(maple);
+  assert.equal(ctx.enemyParty.at(-1).speciesId,maple.party.at(-1).speciesId);
+  oneHitLeft(ctx.enemyParty);
+  const b=fight(ctx);
+  b.send('all');
+  b.advance(60);await b.finish();
+  assert.equal(b.result.outcome,'win');
+  assert.ok(st.badges.includes('Acorn Crest'));
+});
+
+test('the little door in Willowbrook can be reached, and stands in nobody’s way',async()=>{
+  const terrain=await load('world/terrain');
+  const d=await load('data/tree');
+  const all=terrain.buildStaticAabbColliders();
+  const own=b=>d.DOOR_STUMP_COLLIDERS.some(o=>o.x===b.x&&o.z===b.z&&o.w===b.w);
+  assert.equal(all.filter(own).length,d.DOOR_STUMP_COLLIDERS.length);
+  const people=map.npcs.map(n=>({id:n.id,x:n.x,z:n.z,radius:.55}));
+  const spawn=map.playerSpawn,step=.4,key=(x,z)=>Math.round((x-spawn.x)/step)+','+Math.round((z-spawn.z)/step);
+  const flood=(boxes,who)=>{
+    const seen=new Set([key(spawn.x,spawn.z)]),queue=[[spawn.x,spawn.z]];
+    while(queue.length){
+      const [x,z]=queue.pop();
+      for(const [dx,dz] of [[step,0],[-step,0],[0,step],[0,-step]]){
+        const nx=x+dx,nz=z+dz,k=key(nx,nz);
+        if(z<-20||seen.has(k)||!terrain.isPositionFree(nx,nz,.42,boxes,who))continue;
+        seen.add(k);queue.push([nx,nz]);
+      }
+    }
+    return seen;
+  };
+  const now=flood(all,people),earlier=flood(all.filter(b=>!own(b)),people.filter(p=>p.id!==d.STUMP_OUT));
+  const near=(p,r)=>{for(let a=0;a<6.3;a+=.3)for(let q=.9;q<=r;q+=.3)if(now.has(key(p.x+Math.cos(a)*q,p.z+Math.sin(a)*q)))return true;return false;};
+  const burr=map.npcs.find(n=>n.id===d.STUMP_OUT);
+  assert.ok(near(burr,1.8)&&now.has(key(d.WILLOWBROOK_LANDING.x,d.WILLOWBROOK_LANDING.z)));
+  assert.ok(near(d.DOOR_STUMP,2.6));
+  // what was open before is open still, except for the ground they stand on
+  const theirs=(k)=>{const [i,q]=k.split(',').map(Number),x=spawn.x+i*step,z=spawn.z+q*step;return Math.hypot(x-burr.x,z-burr.z)<1.2||Math.hypot(x-d.DOOR_STUMP.x,z-d.DOOR_STUMP.z)<3.2;};
+  assert.deepEqual([...earlier].filter(k=>!now.has(k)&&!theirs(k)),[]);
+  for(const n of map.npcs)if(n.id!==burr.id)assert.ok(Math.hypot(n.x-burr.x,n.z-burr.z)>1.6&&Math.hypot(n.x-d.DOOR_STUMP.x,n.z-d.DOOR_STUMP.z)>2.6,n.id);
+  for(const s of [...map.signs,...map.starterOrbs])assert.ok(Math.hypot(s.x-burr.x,s.z-burr.z)>1.4&&Math.hypot(s.x-d.DOOR_STUMP.x,s.z-d.DOOR_STUMP.z)>2.4,s.id??s.speciesId);
+  for(const b of all)if(!own(b))for(const o of d.DOOR_STUMP_COLLIDERS)assert.ok(Math.abs(b.x-o.x)>=(b.w+o.w)/2||Math.abs(b.z-o.z)>=(b.d+o.d)/2,'the stump stands in '+JSON.stringify(b));
 });
 
 test('Yesterdale: Scoop leads through the stone shell after the Quill Crest, every place can be walked to, nobody walks through bones, river or tar, Hugo is met three times in order, Dodora gives the fifteenth crest',async()=>{

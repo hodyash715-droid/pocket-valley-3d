@@ -88,7 +88,7 @@ export const DESERT_PATCHES: GrassPatchDefinition[] = [
     encounters: [
       { speciesId: 'dunekit', minLevel: 22, maxLevel: 24, weight: 40 },
       { speciesId: 'scutlet', minLevel: 22, maxLevel: 24, weight: 35 },
-      { speciesId: 'saguardian', minLevel: 24, maxLevel: 25, weight: 6 },
+      { speciesId: 'cactoad', minLevel: 23, maxLevel: 24, weight: 6 },
     ],
   },
   {

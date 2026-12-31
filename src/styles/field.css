@@ -1116,3 +1116,22 @@ body.is-touch .field-other .field-face { width: 36px; height: 36px; }
 body.is-touch .field-other strong { display: none; }
 body.is-touch .field-other-body { position: absolute; left: 2px; right: 2px; bottom: 0; }
 body.is-touch .field-hud.has-others .field-message { max-width: 20vw; }
+
+/* ---------- the mark of a rare one, beside its name ---------- */
+.field-enemy-who {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+/* the smallest phones: the acorn alone, so that the name has its room */
+@media (max-width: 760px) {
+  .field-enemy-who .rare-mark,
+  .interact-hint-text .rare-mark {
+    padding: 1px 3px;
+  }
+  .field-enemy-who .rare-mark b,
+  .interact-hint-text .rare-mark b {
+    display: none;
+  }
+}

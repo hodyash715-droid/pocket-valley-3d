@@ -12,4 +12,6 @@ Node scripts (gltf-transform + gl-matrix). Run `npm i @gltf-transform/core @gltf
 - `build.mjs <design.json> <source.glb> <out.glb>` merges a creature design made in Blender (see `../blender/evolve`) into a
   skinned GLB: reshaped body vertices, repainted areas (new colours go into unused palette cells), limbs re-bound to one
   bone, and new parts skinned to the body next to them. The result carries no animation.
+- `build-light.mjs <spec.json|-> <source.glb> <models dir> <design.json...>` does the same as build.mjs, `pack.mjs body` and anatomy.mjs together, with nothing
+  installed but the game's own packages. The squirrels were built with it (`squirrels.spec.json`).
 - `info.mjs <glb>` lists a model's joints and the palette colours it uses.

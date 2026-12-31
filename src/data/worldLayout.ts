@@ -5,6 +5,7 @@ import { JUNGLE_COLLIDERS, JUNGLE_NPCS, JUNGLE_PATCHES, JUNGLE_SIGNS, JUNGLE_ZON
 import { VALE_COLLIDERS, VALE_NPCS, VALE_PATCHES, VALE_SIGNS, VALE_ZONES } from './clockwork';
 import { CASTLES_COLLIDERS, CASTLES_NPCS, CASTLES_PATCHES, CASTLES_SIGNS, CASTLES_ZONES, LONG_STAIR_COLLIDERS } from './castles';
 import { MIRROR_TENT_COLLIDERS, PARK_COLLIDERS, PARK_NPCS, PARK_PATCHES, PARK_SIGNS, PARK_ZONES } from './park';
+import { DOOR_STUMP_COLLIDERS, TREE_COLLIDERS, TREE_NPCS, TREE_PATCHES, TREE_SIGNS, TREE_ZONES } from './tree';
 import { DALE_COLLIDERS, DALE_NPCS, DALE_PATCHES, DALE_SIGNS, DALE_ZONES, DOOR_SHELL_COLLIDERS } from './dale';
 import { DOOR_BOOK_COLLIDERS, LIBRARY_COLLIDERS, LIBRARY_NPCS, LIBRARY_PATCHES, LIBRARY_SIGNS, LIBRARY_ZONES } from './library';
 import { HOLLOW_COLLIDERS, HOLLOW_NPCS, HOLLOW_PATCHES, HOLLOW_SIGNS, HOLLOW_ZONES } from './hollow';
@@ -199,6 +200,7 @@ export const WORLD_LAYOUT: WorldLayout = {
     ...PARK_ZONES,
     ...LIBRARY_ZONES,
     ...DALE_ZONES,
+    ...TREE_ZONES,
   ],
   buildings: [
     {
@@ -537,9 +539,8 @@ export const WORLD_LAYOUT: WorldLayout = {
         { speciesId: 'lumimoth', minLevel: 26, maxLevel: 29, weight: 12 },
         { speciesId: 'shockeel', minLevel: 26, maxLevel: 29, weight: 12 },
         { speciesId: 'cactoad', minLevel: 26, maxLevel: 28, weight: 8 },
-        { speciesId: 'floradon', minLevel: 27, maxLevel: 29, weight: 3 },
-        { speciesId: 'pyrodrake', minLevel: 27, maxLevel: 29, weight: 3 },
-        { speciesId: 'tidaltort', minLevel: 27, maxLevel: 29, weight: 3 },
+        { speciesId: 'gritjaw', minLevel: 27, maxLevel: 29, weight: 5 },
+        { speciesId: 'blazoon', minLevel: 27, maxLevel: 29, weight: 4 },
       ],
     },
     {
@@ -636,7 +637,7 @@ export const WORLD_LAYOUT: WorldLayout = {
       w: 9,
       d: 7,
       encounters: [
-        { speciesId: 'leviajaw', minLevel: 38, maxLevel: 42, weight: 25 },
+        { speciesId: 'glaciarch', minLevel: 38, maxLevel: 42, weight: 25 },
         { speciesId: 'frostitan', minLevel: 38, maxLevel: 42, weight: 25 },
         { speciesId: 'squallfang', minLevel: 39, maxLevel: 42, weight: 20 },
         { speciesId: 'mirelord', minLevel: 39, maxLevel: 42, weight: 15 },
@@ -685,6 +686,7 @@ export const WORLD_LAYOUT: WorldLayout = {
     ...PARK_PATCHES,
     ...LIBRARY_PATCHES,
     ...DALE_PATCHES,
+    ...TREE_PATCHES,
   ],
   ledges: [
     { id: 'ledge-r1-south', x: 8, z: -10.5, width: 9, jumpDir: '+z' },
@@ -762,6 +764,8 @@ export const WORLD_LAYOUT: WorldLayout = {
     ...DOOR_BOOK_COLLIDERS,
     ...DALE_COLLIDERS,
     ...DOOR_SHELL_COLLIDERS,
+    ...TREE_COLLIDERS,
+    ...DOOR_STUMP_COLLIDERS,
   ],
   starterOrbs: [
     { index: 0, speciesId: 'sproutling', x: 8.3, z: 16.4 },
@@ -784,6 +788,7 @@ export const WORLD_LAYOUT: WorldLayout = {
       dialogueBefore: [
         'Ah, you made it! I study the creatures that live around Willowbrook.',
         'Three young ones on my table are ready for a partner. Look at each Bond Seed and choose the one you click with!',
+        'They are very rare, all three of them. Where they come from? Oh, look, what a lovely cloud!',
       ],
       dialogueAfter: [
         'Your partner trusts you already. Head north on the Meadow Trail and meet the wild creatures there.',
@@ -1719,6 +1724,7 @@ export const WORLD_LAYOUT: WorldLayout = {
     ...PARK_NPCS,
     ...LIBRARY_NPCS,
     ...DALE_NPCS,
+    ...TREE_NPCS,
   ],
   signs: [
     {
@@ -1864,6 +1870,7 @@ export const WORLD_LAYOUT: WorldLayout = {
     ...PARK_SIGNS,
     ...LIBRARY_SIGNS,
     ...DALE_SIGNS,
+    ...TREE_SIGNS,
   ],
 };
 

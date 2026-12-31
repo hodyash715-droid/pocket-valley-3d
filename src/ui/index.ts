@@ -21,6 +21,7 @@ import type {
 } from '../types/modules';
 
 import {
+  createRareMark,
   el,
   runTypewriter,
   svgBadge,
@@ -509,6 +510,7 @@ export function createUiController(
       interactHintEl.classList.remove('visible');
     } else {
       interactTextEl.textContent = formatInteractHint(touch ? { ...currentHint, actionText: currentHint.actionText.replace('Hold/Tap [F] Throw', 'Hold Seed to throw a') } : currentHint);
+      if (currentHint.rare) interactTextEl.append(createRareMark());
       interactHintEl.classList.add('visible');
     }
     refreshTouch();

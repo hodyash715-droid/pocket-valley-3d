@@ -14,6 +14,7 @@ export const TALKS: Record<string, readonly TalkTopic[]> = {
   "prof-cedar": [
     { ask: "What are you studying?", answer: "Why creatures choose us. A Bond Seed never catches anybody, you know. The creature decides. Every single time." },
     { ask: "Did you have a partner too?", answer: "A Curlbud, when I was nine. It ate my homework. Then it ate the teacher's hat. Best friend I ever had." },
+    { ask: "Where did you find the three on your table?", answer: "From a very good place. And that is all I am going to say. ...Tea?" },
   ],
   "rival-kai": [
     { ask: "Why do you want to win so much?", answer: "Because you are good! If my rival were bad at this, winning would be boring." },
@@ -48,7 +49,7 @@ export const TALKS: Record<string, readonly TalkTopic[]> = {
     { ask: "What is it like by the lake?", answer: "Windy, wet and wonderful. Bring an electric partner and a towel." },
   ],
   "angler-nell": [
-    { ask: "What was your biggest catch?", answer: "A boot. Then the other boot. Then a very annoyed Finlet who lived in them." },
+    { ask: "What was your biggest catch?", answer: "A boot. Then the other boot. Then a very annoyed Zapnib who lived in them." },
   ],
   "hiker-bram": [
     { ask: "Which trail is the nicest?", answer: "The one home, when there is soup at the end of it." },
@@ -756,6 +757,71 @@ export const TALKS: Record<string, readonly TalkTopic[]> = {
     { ask: "What were the big ones like?", answer: "They always walked round us. Every single time. Can you imagine it, as big as a hill, and looking where they put their feet? That is how you tell that somebody is big." },
     { ask: "What will you do now?", answer: "Today I looked down for the first time. There are flowers in the footprint! They must have been there for years. I am going to be very busy." },
   ],
+  "doorkeeper-burr": [
+    { ask: "Why does nobody see the door?", answer: "Everybody is looking for something big. This is something small, with a handle. I wave at people. They wave back. Very nice people, all of them." },
+    { ask: "Did you find the key?", answer: "Of course. It was in the lock. I had put it there so that I would not lose it. And then I lost the lock for a while." },
+  ],
+  "doorkeeper-burr-acornwick": [
+    { ask: "Do you never go to Willowbrook yourself?", answer: "Once. Somebody gave me a peanut there. I was so pleased that I buried it at once. I have been looking for it ever since. That is why I know the way so well." },
+  ],
+  "great-aunt-filberta": [
+    { ask: "What if nobody had forgotten that acorn?", answer: "Then it would have been eaten in January. One squirrel, one breakfast, and that would have been that. The world owes a great deal to people with a bad memory, child." },
+    { ask: "How old is the tree?", answer: "We counted the rings once. We took turns. In the fourth year somebody sneezed. Since then we say: quite old." },
+    { ask: "Why do the little ones leave home?", answer: "Because they are curious. Every spring, one from each part of the tree comes to the door, with a bundle on a stick. I put a nut in it. And then the nice doctor writes to me whom it went with. The letter about yours begins with: \"You can stop worrying.\"" },
+  ],
+  "nut-roaster-praline": [
+    { ask: "What is your secret?", answer: "Butter, sugar, and never, ever turning round while you stir. I have been married for twenty years, and I know my husband mostly by his voice." },
+    { ask: "What if somebody does bury a bag?", answer: "Then next year a tree will grow there with roasted nuts on it. Half the village believes that. Me too, a little. I have left a place free." },
+  ],
+  "little-kernel": [
+    { ask: "What does the place look like?", answer: "Like a hill! A very small one. And next to it there is a stone. And then another stone. And... oh. There are an awful lot of stones here." },
+    { ask: "How do you remember your secrets?", answer: "I say them to myself before I go to sleep: behind the root, behind the root, behind the root! In the morning I still know all of it. Only not which root." },
+  ],
+  "treasure-mapper-cashew": [
+    { ask: "Why were nine of them in the kitchen?", answer: "Somebody had put them where they belong. That is the last place in which a squirrel would look." },
+    { ask: "What do you do when you find a nut?", answer: "First we cheer. Then somebody makes a speech. And then we bury it again, in a safe place. ...Now that I say it out loud, I do see the problem." },
+  ],
+  "stair-keeper-twig": [
+    { ask: "Why do you not move the bench?", answer: "We have tried. It is very heavy. After three steps one has to sit down for a moment. And what does one sit down on? You see." },
+    { ask: "How often do you go up?", answer: "Once up, once down, every day. In between I drink a cup of tea. The cup is downstairs. The tea is upstairs. That was the other mistake in the planning." },
+  ],
+  "stair-keeper-twig-crown": [
+    { ask: "Have you really counted all the steps?", answer: "Every single one. Two thousand nine hundred and ninety-nine. There is one that I always leave out. It creaks, and I think that it does not like being stepped on." },
+  ],
+  "ida-foot": [
+    { ask: "Why do you have to be the first?", answer: "Because the first one is the one they remember! Who was the second on Cloud Summit, for example? You see? Nobody knows! ...Now I would like to know, though. I hope they are all right." },
+  ],
+  "ida-crown": [
+    { ask: "Shall we go up together?", answer: "Together? But who would be the first then? ...Side by side? At the same moment? With the same foot? Hm. Nobody has ever tried that. We would be THE FIRST!" },
+  ],
+  "ida-nest": [
+    { ask: "So what is the view like?", answer: "Do you see the green dot down there? That is Willowbrook. I ran past all of it. Next time I shall walk. ...No, not to win. Just walk. With somebody, perhaps." },
+  ],
+  "ripple-reader-selma": [
+    { ask: "What does the water say about me?", answer: "One moment... \"Blub\". Oh! That is good. That is very good, even. Most people only get a \"glug\"." },
+  ],
+  "pebble-skipper-jonne": [
+    { ask: "Do the sharks have names too?", answer: "Of course! Olav, Olav and Olav. I am not good at names. But when I call, everybody comes." },
+  ],
+  "hat-maker-rosalba": [
+    { ask: "Would you make me a hat?", answer: "For that head? Turn round... A splendid head! Room for a brim, three flowers, and a small bird that never pays its rent. Come back in the spring. One must not rush a hat." },
+  ],
+  "sunbather-ingo": [
+    { ask: "Do you never get hungry?", answer: "The cacti bring me berries. I never asked them to. They put them down on the edge of the towel and go away on tiptoe. I think they think that I am ill." },
+  ],
+  "nap-guard-dormer": [
+    { ask: "Who guards the cubs when you are asleep?", answer: "I do not sleep! But if I did, which I do not, then the cubs would guard me. And put a blanket over me. A blue one. With stars. ...So I have heard." },
+  ],
+  "leaf-catcher-samara": [
+    { ask: "And what if you miss one?", answer: "Then it lies down with the others, and that is nice as well. A wish that nobody has wished yet is not lost. It is only still free." },
+  ],
+  "wing-tester-amadou": [
+    { ask: "What exactly are you afraid of?", answer: "Not of the flying. I have worked out the flying. Not of the landing either. Only of the one step in between, where I have to let go of the branch. It is a very good branch." },
+  ],
+  "warden-maple": [
+    { ask: "Do the three kings never quarrel?", answer: "Once, about who has the best bed. One likes it wet, one likes it dry, and one likes it high up. Then they noticed that there was nothing to quarrel about, and were a little disappointed." },
+    { ask: "Did she ever find her acorn?", answer: "She came back every autumn to look for it. And while she was thinking, she leaned against the tree. In the end she said: never mind, it is a good place for looking." },
+  ],
 };
 
 /** Moments in a battle at which a trainer says something. */
@@ -842,6 +908,17 @@ export const BATTLE_LINES: Record<string, Partial<Record<BattleMoment, readonly 
     start: ["Now let us hear those footsteps."],
     hurt: ["The ground is shaking! How lovely!"],
     last: ["This is the biggest one. Mind your toes."],
+  },
+  maple: {
+    start: ["The whole tree is watching. Stand up nice and straight."],
+    hurt: ["Oh! They felt that one down in the roots."],
+    last: ["The king of the crown. Close your eyes a little, he is bright."],
+  },
+  ida: {
+    start: ["First! I said it first!"],
+    hurt: ["That does not count! I was not first yet!"],
+    last: ["The last one is the first one too. If you count from the back!"],
+    proud: ["First hit! Did somebody write that down?"],
   },
   hugo: {
     start: ["I need no help. You just stand over there!"],

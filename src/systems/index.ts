@@ -31,6 +31,7 @@ export {
   parkOpen,
   libraryOpen,
   daleOpen,
+  treeOpen,
   isRematchTrainer,
   isRematchJourney,
   journeyOf,

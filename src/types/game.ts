@@ -207,7 +207,13 @@ export type ZoneId =
   | 'stillhere'
   | 'fern-deep'
   | 'long-skeleton'
-  | 'big-step';
+  | 'big-step'
+  | 'acornwick'
+  | 'tree-foot'
+  | 'rootwater'
+  | 'warm-hollow'
+  | 'golden-crown'
+  | 'topmost-nest';
 
 export interface Vec2 {
   x: number;
@@ -299,7 +305,7 @@ export interface NpcDefinition {
   requiresDefeated?: string;
   /** Frostveil Isle, the desert, the Coral Isles and the jungle: the team always grows to this many levels above the player's best creature (max 50). */
   scaleToPlayer?: number;
-  /** Not a human being: the model from data/folk.ts that is drawn instead of a person (the moles of Diggleby, the goats of Loftwhistle, the raccoons of Stubtown, the owls of Hushwick, the dodos of Stillhere). */
+  /** Not a human being: the model from data/folk.ts that is drawn instead of a person (the moles of Diggleby, the goats of Loftwhistle, the raccoons of Stubtown, the owls of Hushwick, the dodos of Stillhere, the squirrels of Acornwick). */
   folk?: string;
 }
 
@@ -545,4 +551,6 @@ export interface GameState extends SaveData {
 export interface InteractableHint {
   label: string;
   actionText: string;
+  /** One of the rare ones is meant: its mark stands beside the words. */
+  rare?: boolean;
 }

@@ -1,11 +1,11 @@
 import { Vector3, type Camera } from 'three';
-import { getSpecies } from '../data/creatures';
+import { getSpecies, isRareFamily } from '../data/creatures';
 import { TYPE_COLORS } from '../data/typesChart';
 import { isForSelf } from './fieldRules';
 import { createSkillChooser, skillIcon, styleSign, type SkillPick } from '../ui/skills';
 import type { BattleContext, CreatureInstance, EffectKind, Inventory, MoveDefinition } from '../types/game';
 import { creaturePortrait, speakerPortrait } from '../assets/portraits';
-import { el } from '../ui/helpers';
+import { createRareMark, el } from '../ui/helpers';
 import { t } from '../i18n';
 import { speak } from '../audio/speech';
 import '../styles/field.css';
@@ -106,7 +106,10 @@ export function createCommandBar(root: HTMLElement, command: (key: string) => vo
   const enemyRow = el('div', 'field-enemy-row');
   const enemyName = el('strong');
   const enemyLevel = el('span', 'field-enemy-level');
-  enemyRow.append(enemyName, enemyLevel);
+  const enemyRare = createRareMark();
+  const enemyWho = el('div', 'field-enemy-who');
+  enemyWho.append(enemyName, enemyRare);
+  enemyRow.append(enemyWho, enemyLevel);
   const hp = el('div', 'field-hp field-hp-big');
   const hpFill = el('i');
   hp.append(hpFill);
@@ -343,6 +346,8 @@ export function createCommandBar(root: HTMLElement, command: (key: string) => vo
         label(enemyOwner, v.ctx.kind === 'wild' ? 'Wild creature' : (v.ctx.trainerName ?? 'Opponent'));
         setFace(enemyFaceImg, v.enemy.speciesId);
         label(enemyName, title(v.enemy));
+        enemyRare.hidden = !isRareFamily(v.enemy.speciesId);
+        label(enemyRare.lastElementChild as HTMLElement, 'Rare');
         label(enemyLevel, `Lv ${v.enemy.level}`);
         label(enemyHpText, `${v.enemy.currentHp} / ${v.enemy.maxHp}`);
         setBar(hpFill, v.enemy.currentHp, v.enemy.maxHp);

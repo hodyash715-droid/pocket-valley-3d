@@ -153,6 +153,10 @@ export interface OverworldController {
   prepareLibrary(): Promise<THREE.Object3D>;
   /** The valley of the dinosaurs, built the first time the player goes round and round through the stone shell. */
   prepareDale(): Promise<THREE.Object3D>;
+  /** The foot of the First Tree, built the first time the player goes through the little door in the stump. */
+  prepareTree(): Promise<THREE.Object3D>;
+  /** Its crown, built the first time the player climbs the Winding Stair. */
+  prepareCrown(): Promise<THREE.Object3D>;
   /** Merrymoor: the hero gets on a ride and the picture is seen from the seat. Gives the seconds of one ride. */
   takeSeat(kind: 'coaster' | 'wheel' | 'carousel'): number;
   leaveSeat(): void;
