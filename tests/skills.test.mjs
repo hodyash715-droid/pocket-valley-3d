@@ -224,3 +224,27 @@ test('after an evolution the battle waits for the choice, then goes on with the 
 test('creatures of others come with a finished path of their own', () => {
   for (const first of Object.keys(SKILL_TREES)) for (const sp of family(first)) assert.equal(rules.openPicks(mon(sp.id, 45)).length, 0);
 });
+
+test('the first attack follows an element that changes on the way', () => {
+  const forms = family('acornip');
+  const types = forms.map((f) => f.type);
+  assert.ok(new Set(types).size > 1);
+  forms.forEach((f, i) => {
+    const m = mon(f.id, 40);
+    m.skills = { picks: [] };
+    assert.equal(techniques(m).find((x) => x.id === SKILL_TREES.acornip.root).type, types[i], f.id);
+  });
+});
+
+test('more reach helps what flies, and leaves a tackle a tackle', () => {
+  const card = Object.values(SKILL_CARDS).find((c) => c.always?.reach);
+  let near = 0, far = 0;
+  for (const [first, tree] of Object.entries(SKILL_TREES)) {
+    const m = mon(first, 20);
+    m.skills = { picks: [card.id] };
+    const root = rules.skillMoves(m).find((x) => x.id === tree.root);
+    if (getMove(tree.root).vfx === 'tackle') { near++; assert.equal(root.fx.reach, undefined, first); }
+    else { far++; assert.ok(root.fx.reach > 8, first); }
+  }
+  assert.ok(near && far, `${near} near, ${far} far`);
+});

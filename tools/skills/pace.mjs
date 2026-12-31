@@ -50,7 +50,8 @@ function play(own) {
   store.setMode('battle');
   battle.start(ctx);
   for (let i = 0; i < 40; i++) battle.update(0.05, 0);
-  const full = foe.maxHp;
+  // far more than it could lose at once: with its usual HP every strong hit would be cut off at the last point
+  const full = foe.maxHp * 100;
   foe.currentHp = full;
   const worth = (m) => {
     if (m.power > 0) return m.power * (1 + (m.fx?.extra ?? []).reduce((a, b) => a + b, 0));
