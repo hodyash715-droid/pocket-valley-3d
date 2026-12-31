@@ -130,6 +130,8 @@ export const GREAT_MAP = { x: X, z: Z + 34.2, r: 3.5, h: 0.95 };
 export const NUT_HEAPS: readonly (readonly [number, number, number])[] = [[X + 12.8, Z + 47.4, 1.3], [X - 23.4, Z + 34.2, 1.2], [X + 23.4, Z + 34.0, 1.4]];
 /** Holes in the grass, with the earth beside them, where nothing was. x, z, radius. */
 export const DUG_HOLES: readonly (readonly [number, number, number])[] = [[X - 11.6, Z + 21.4, 0.8], [X + 11.2, Z + 21.2, 0.7], [X - 10.8, Z + 47.6, 0.9], [X + 13.4, Z + 34.0, 0.7]];
+/** The boards that say so, beside the holes. */
+export const NOT_HERE: readonly (readonly [number, number])[] = DUG_HOLES.map(([x, z, r]) => [x + (x < X ? -1 : 1) * (r + 0.45), z - 0.3]);
 /** Little tables and stools of mushrooms and thimble-sized logs: benches, x, z, which way they look. */
 export const TREE_BENCHES: readonly (readonly [number, number, number])[] = [
   [X - 9.6, Z + 34.2, Math.PI / 2], [X + 9.6, Z + 34.2, -Math.PI / 2], [X - 14.8, Z - 1.2, Math.PI / 2], [X + 25.6, Z + 6.4, -Math.PI / 2], [X + 15.2, C + 16.6, -Math.PI / 2], [X - 15.2, C + 16.6, Math.PI / 2],
@@ -164,7 +166,7 @@ export const TREE_LAMPS: readonly (readonly [number, number])[] = [
   [X - 4.6, Z + 7.4], [X + 4.6, Z + 7.4], [X - 5.4, Z - 9.4], [X + 9.6, Z - 9.4], [X - 15.8, Z - 9.4], [X + 15.8, Z + 7.6],
   [X + 25.8, Z - 3.6], [X + 25.8, Z + 2.4], [X + 40.6, Z - 3.6], [X + 44.4, Z - 7.6], [X + 50.4, Z - 24.6], [X + 38.2, Z - 37.4], [X + 55.8, Z + 7.8],
   [X - 25.2, Z - 10.4], [X - 37.4, Z - 16.4], [X - 52.6, Z - 27.2], [X - 37.2, Z - 30.6],
-  [X - 5.4, C + 32.0], [X + 5.4, C + 24.6], [X - 7.6, C + 3.0], [X + 7.6, C + 3.0], [X - 29.6, C + 1.2], [X - 43.2, C - 0.4], [X + 29.0, C + 10.4], [X + 41.2, C + 12.6], [X - 4.0, C - 14.4], [X + 4.0, C - 20.4], [X - 5.6, C - 36.0], [X + 5.6, C - 36.0], [X - 11.0, C - 48.8], [X + 11.0, C - 48.8], [X - 11.6, C - 66.6], [X + 11.6, C - 66.6],
+  [X - 5.4, C + 32.0], [X + 5.4, C + 24.6], [X - 7.6, C + 3.0], [X + 7.6, C + 3.0], [X - 29.6, C + 1.2], [X - 43.2, C - 0.4], [X + 29.0, C + 10.4], [X + 41.2, C + 12.6], [X - 4.0, C - 14.4], [X + 4.0, C - 20.4], [X - 5.6, C - 36.0], [X + 5.6, C - 36.0], [X - 11.0, C - 48.8], [X + 11.0, C - 48.8], [X - 11.6, C - 66.6], [X + 11.6, C - 66.6], [X - 5.8, C - 69.6], [X + 5.8, C - 69.6],
 ];
 
 const post = (x: number, z: number, w: number): Rect2D => ({ x, z, w, d: w });
@@ -174,10 +176,11 @@ export const TREE_COLLIDERS: readonly Rect2D[] = [
   post(GREAT_MAP.x, GREAT_MAP.z, GREAT_MAP.r * 1.76),
   ...NUT_HEAPS.map(([x, z, r]) => post(x, z, r * 1.7)),
   ...DUG_HOLES.map(([x, z, r]) => post(x, z, r * 1.5)),
+  ...NOT_HERE.map(([x, z]) => post(x, z, 0.5)),
   ...TREE_BENCHES.map(([x, z]) => post(x, z, 1.2)),
   // the foot of the trunk bulges into the court on both sides of the door
   { x: X, z: Z - 11.4, w: 5.4, d: 1.8 }, { x: X - 12.6, z: Z - 11.6, w: 9.0, d: 2.6 }, { x: X + 13.2, z: Z - 11.6, w: 8.4, d: 2.6 },
-  ...HOLLOW_CACTI.map(([x, z]) => post(x, z, 1.3)),
+  ...HOLLOW_CACTI.map(([x, z]) => post(x, z, 1.8)),
   HAT_STAND,
   post(STEM.x, STEM.z, STEM.r * 1.84), { x: STEM.x, z: STEM.z, w: STEM.r * 2.1, d: STEM.r * 1.2 }, { x: STEM.x, z: STEM.z, w: STEM.r * 1.2, d: STEM.r * 2.1 },
   ...CROWN_TWIGS.map(([x, z]) => post(x, z, 1.4)),

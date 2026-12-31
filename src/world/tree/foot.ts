@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ACORN_HOUSES, DECKS, DOOR_HOME, DUG_HOLES, GREAT_MAP, HAT_STAND, HOLLOW_CACTI, isInCrown, LAKE, NUT_HEAPS, ROOT_ARCH, TOWEL, TREE_BENCHES, TREE_LAMPS, TREE_LAND, TREE_NPCS, TREE_PATCHES, TREE_SIGNS } from '../../data/tree';
+import { ACORN_HOUSES, DECKS, DOOR_HOME, DUG_HOLES, GREAT_MAP, HAT_STAND, HOLLOW_CACTI, isInCrown, LAKE, NOT_HERE, NUT_HEAPS, ROOT_ARCH, TOWEL, TREE_BENCHES, TREE_LAMPS, TREE_LAND, TREE_NPCS, TREE_PATCHES, TREE_SIGNS } from '../../data/tree';
 import { wetUniform } from '../../rendering/pbrSurfaces';
 import { REALISTIC } from '../../rendering/quality';
 import { stone, type Tone } from '../desert/structures';
@@ -14,7 +14,7 @@ import { awayFromDecks, awayFromLand, awayFromLevel, bankAt, EARTH, FALLEN, grou
 import { bush, createFlowers, createLawn, createWoods, fallenAcorn, flowerTone, giantAcorn, GOLD_LEAF, GREEN_LEAF, mushrooms, oakLeaf, plantLook, RUST_LEAF, sapling, type FlowerSpot, type WoodSpot } from './plants';
 import type { Built } from './scene';
 import { createTrunk } from './trunk';
-import { acornHouse, acornLamp, bloomCactus, doorHome, dugHole, greatMap, hatStand, logBench, nutHeap, sunTowel } from './village';
+import { acornHouse, acornLamp, bloomCactus, doorHome, dugHole, greatMap, hatStand, laundry, letterBox, logBench, notHereSign, nutHeap, sleepBasket, sunTowel, twigFence } from './village';
 import { boardwalk, bulrush, createTreeWater, decks, knothole, lilies, lilyBeds, treeTime } from './water';
 
 type Thing = { x: number; y: number; z: number; turn?: number; fn: (b: TownBuilder) => void };
@@ -37,6 +37,20 @@ export function buildFoot(group: THREE.Group, phone: boolean): Built {
   yard.raise(DUG_HOLES.map(([x, z, q], i) => ({ x, z, turn: i * 1.9, fn: (b) => dugHole(b, q) })), here);
   TREE_BENCHES.filter(([, z]) => !isInCrown(z)).forEach(([x, z, turn]) => one(x, z, turn, logBench, here));
 
+  // the small things: letter boxes in the corner beside each door, washing and fences behind the houses, boards beside the holes
+  for (const h of ACORN_HOUSES) {
+    const s = h.door === 'east' ? 1 : -1;
+    one(h.x + s * (h.w / 2 - 0.35), h.z + h.d / 2 - 0.4, s * W, letterBox, here);
+    if (h.kind === 'elder' || h.kind === 'healer') one(h.x - s * 7.6, h.z, W, (b) => laundry(b, 4.4), here);
+    else one(h.x - s * (h.w / 2 + 0.2), h.z + h.d / 2 - 0.6, -s * W, sleepBasket, here);
+  }
+  NOT_HERE.forEach(([x, z]) => one(x, z, 0, notHereSign, here));
+  for (const s of [-1, 1]) {
+    for (const x of [10.4, 15.2, 20.0]) one(X + s * x, Z + 51.7, 0, (b) => twigFence(b, 4.4), here);
+    for (const z of [20.6, 32.6, 37.2, 48.4]) one(X + s * 26.7, Z + z, W, (b) => twigFence(b, 4.2), here);
+    for (const x of [9.2, 14.0]) one(X + s * x, Z + 17.5, 0, (b) => twigFence(b, 4.4), here);
+  }
+
   // ---- the Warm Hollow
   HOLLOW_CACTI.forEach(([x, z, h], i) => one(x, z, i * 1.7, (b) => bloomCactus(b, h)));
   one(HAT_STAND.x, HAT_STAND.z, Math.PI, hatStand, here);
@@ -47,6 +61,9 @@ export function buildFoot(group: THREE.Group, phone: boolean): Built {
   for (const s of water.springs) one(s.x, s.z, 0, (b) => knothole(b, s.w), phone ? 130 : 1e9, s.y);
   const clearOfDecks = (x: number, z: number): boolean => awayFromDecks(x, z) > 2.2;
   for (const [x, z, q, n] of lilyBeds(phone ? 14 : 26, water.springs, clearOfDecks)) one(x, z, 0, (b) => lilies(b, q, n), phone ? 70 : 150, WATER + 0.012);
+
+  yard.lights.push(...trunk.lamps);
+  yard.windows.push(...trunk.windows);
 
   // ---- lamps look at the way, signs at whoever comes
   /** The nearest place on a path, a boardwalk or in the hollow. */
@@ -193,6 +210,7 @@ export function buildFoot(group: THREE.Group, phone: boolean): Built {
     },
     prepareFrame(camera, focus, fight, elapsed) {
       yard.look(camera.position);
+      trunk.look(camera.position);
       for (const t of tufts) t.prepare(camera.position);
       beds.prepare(camera.position);
       lawns?.prepare(camera.position);

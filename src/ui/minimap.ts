@@ -410,6 +410,9 @@ export function createMinimapRenderer(canvas: HTMLCanvasElement): MinimapRendere
       const oval = (x: number, z: number, rx: number, rz: number): void => { sctx.beginPath(); sctx.ellipse(toX(x), toY(z), rx * cachedScale, rz * cachedScale, 0, 0, Math.PI * 2); sctx.fill(); };
       const box = (x: number, z: number, w: number, d: number): void => sctx.fillRect(toX(x - w), toY(z - d), Math.max(1.5, w * 2 * cachedScale), Math.max(1.5, d * 2 * cachedScale));
       const land = (p: { minX: number; maxX: number; minZ: number; maxZ: number }): void => sctx.fillRect(toX(p.minX), toY(p.minZ), (p.maxX - p.minX) * cachedScale, (p.maxZ - p.minZ) * cachedScale);
+      // no squares of the zones here: leaves or meadow all over, and the land drawn on it
+      sctx.fillStyle = onTree === 'crown' ? '#d9a63a' : '#6f9a48';
+      sctx.fillRect(0, 0, sctx.canvas.width, sctx.canvas.height);
       if (onTree === 'crown') {
         // leaves all round, the boughs, the stem with its rings, and the nest
         for (let i = 0; i < 90; i++) { sctx.fillStyle = ['#e9bf52', '#cf9730', '#f2d070', '#c4862a'][i % 4]; disc(CROWN.x + Math.sin(i * 2.4) * (8 + (i % 9) * 8), CROWN.z + 40 - i * 1.35, 3 + (i % 4) * 1.6); }

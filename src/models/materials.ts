@@ -473,7 +473,7 @@ export function createContactShadow(radiusX = 0.55, radiusZ = radiusX): THREE.Me
   const tex = getContactShadowTexture();
   const mat = new THREE.MeshBasicMaterial({
     map: tex,
-    color: tex ? 0xffffff : 0x1a222b,
+    color: tex ? new THREE.Color(0.32, 0.24, 0.18) : 0x1a222b, // nearly black: this disc takes no light, and at night anything brighter would shine
     transparent: true,
     opacity: tex ? 0.94 : 0.3,
     depthWrite: false,

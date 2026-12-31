@@ -855,7 +855,7 @@ export const WORLD_LAYOUT: WorldLayout = {
       hairColor: 0xc27b38,
       dialogueBefore: [
         'Psst! Have you explored Sunlit Forest just west of town?',
-        'People say Buzzlets blink in the tall grass there, and sometimes something rarer.',
+        'People say Buzzlets blink in the tall grass there.',
       ],
     },
     {
