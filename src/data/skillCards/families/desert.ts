@@ -15,7 +15,7 @@ const dunekit: SkillTree = {
     {
       attack: [
         NORMAL.stubbornBump,
-        attack('i-heard-that', 'I Heard That!', 'normal', 77, 'Somebody across the oasis whispered about its ears. Reaches much farther than usual, and the startled foe hits 15% weaker for 8 seconds.', { reach: 11, effects: [foe('power', -0.15)] }),
+        attack('i-heard-that', 'I Heard That!', 'normal', 74, 'Somebody across the oasis whispered about its ears. Reaches much farther than usual, and the startled foe hits 15% weaker for 8 seconds.', { reach: 11, effects: [foe('power', -0.15)] }),
         NORMAL.awfulRacket,
       ],
       strategy: [
@@ -27,7 +27,7 @@ const dunekit: SkillTree = {
     {
       attack: [
         NORMAL.soreSpot,
-        attack('not-that-one', 'Not That One', 'normal', 76, 'The foe sees two foxes and dodges the wrong one. A small second hit follows, even after a dodge. Confused, the foe is 20% slower for 8 seconds.', { extra: [0.18], homing: true, effects: [foe('speed', -0.2)] }),
+        attack('not-that-one', 'Not That One', 'normal', 74, 'The foe sees two foxes and dodges the wrong one. A small second hit follows, even after a dodge. Confused, the foe is 20% slower for 8 seconds.', { extra: [0.12], homing: true, effects: [foe('speed', -0.2)] }),
         NORMAL.doneWithThat,
       ],
       strategy: [
