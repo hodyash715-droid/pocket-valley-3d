@@ -73,7 +73,7 @@ const PLAIN_GROUND = /* glsl */ `
   c = mix(c, vec3(0.34, 0.27, 0.15), smoothstep(0.62, 0.80, dlNoise(w * 0.33 + 20.0)) * 0.5);
   float clay = smoothstep(0.30, 0.62, vLay.z + (fine - 0.5) * 0.24 + (mid - 0.5) * 0.24);
   vec2 cr = dlCracks(w * 0.9);
-  vec3 pale = mix(vec3(0.60, 0.51, 0.38), vec3(0.72, 0.63, 0.48), broad * 0.5 + fine * 0.5) * (0.92 + 0.12 * cr.y) * (1.0 - 0.34 * seen * (1.0 - smoothstep(0.03, 0.10, cr.x)));
+  vec3 pale = mix(vec3(0.46, 0.345, 0.215), vec3(0.575, 0.445, 0.285), broad * 0.5 + fine * 0.5) * (0.92 + 0.12 * cr.y) * (1.0 - 0.34 * seen * (1.0 - smoothstep(0.03, 0.10, cr.x)));
   vec2 sh = dlShells(w); pale = mix(pale, pale * mix(0.72, 1.24, sh.y), sh.x * seen);
   c = mix(c, pale, clay);
   float path = 1.0 - smoothstep(-0.35, 0.45, dlEarth(w) + (mid - 0.5) * 1.3);

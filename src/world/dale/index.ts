@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BIG_EGG, DALE_BENCHES, DALE_LAMPS, DALE_NESTS, DALE_PATCHES, DALE_SIGNS, DIGS, DOOR_HOME, DOOR_SHELL, EASEL, EGG_HOUSES, FIRE_BOWLS, GREAT_POUR, LOOKOUT, MAIL_SACK, SKELETON, TAR, TOOTHGATE, TREE_FERNS } from '../../data/dale';
+import { BIG_EGG, DALE_BENCHES, DALE_LAMPS, DALE_NESTS, DALE_NPCS, DALE_PATCHES, DALE_SIGNS, DIGS, DOOR_HOME, DOOR_SHELL, EASEL, EGG_HOUSES, FIRE_BOWLS, GREAT_POUR, LOOKOUT, MAIL_SACK, SKELETON, TAR, TOOTHGATE, TREE_FERNS } from '../../data/dale';
 import type { NightLamp } from '../../rendering/nightLight';
 import { wetUniform } from '../../rendering/pbrSurfaces';
 import { REALISTIC } from '../../rendering/quality';
@@ -14,7 +14,7 @@ import { createTufts } from '../tufts';
 import { Yard } from '../yard';
 import { createDaleGround, daleDamp, daleFeet } from './ground';
 import { cycad, groundFern, horsetails, treeFern } from './kit';
-import { awayFromLand, awayFromLevel, daleHeight, layAt, pathX, seeded, spineY, stepAt, TAKEN, tarAt, TAR_LEVEL, waterAt, X, Z } from './land';
+import { awayFromLand, awayFromLevel, daleHeight, layAt, onEarth, pathX, seeded, spineY, stepAt, TAKEN, tarAt, TAR_LEVEL, waterAt, X, Z } from './land';
 import { bigEgg, boneBench, boneLamp, boots, crutch, digPit, easel, elderEgg, fireBowl, halfDug, healerBoard, healerEgg, hips, kitchenEgg, lookout, mailSack, neckBone, oldPine, ribFence, ribPair, shellStone, shopEgg, shoulder, skull, smallNest, standing, stoneShell, swatches, tailBridge, toothgate } from './structures';
 import { createDaleWater, daleTime } from './water';
 
@@ -119,12 +119,19 @@ function build(group: THREE.Group, phone: boolean): Built {
   /** At the water: horsetails with their feet in it. */
   const bank = (x: number, z: number): number | null => { const d = waterAt(x, z).d; return d > -0.5 && d < 1.5 && awayFromLand(x, z) > 1.0 && !(z < Z - 128 && Math.abs(x - X) < 15) && z > Z - 146 ? Math.max(-0.95, daleHeight(x, z)) - 0.05 : null; };
   const near = { minX: X - 74, maxX: X + 74, minZ: Z - 146, maxZ: Z + 70 }, wide = { minX: X - 140, maxX: X + 140, minZ: Z - 225, maxZ: Z + 130 };
-  const k = phone ? 0.5 : 1;
-  spread(fine ? 116 : phone ? 62 : 90, 2.3, near, slope(1.6, 30, 1.6), (x, y, z) => { const h = 6.0 + r() * 5.4; put({ x, y, z, turn: r() * 6, fn: (b) => treeFern(b, h) }); });
+  /** Anywhere off the walked ground, level or not: `free` metres from where people walk, at most `high` from level ground. */
+  const wild = (free: number, high: number, dry = 1.2) => (x: number, z: number): number | null => { const q = awayFromLand(x, z); return q < free ? null : slope(0, high, dry)(x, z); };
+  /** In between, where people do walk: low ferns that one wades through, off the paths and out of the patches. */
+  const wade = (x: number, z: number): number | null => (awayFromLand(x, z) > 0 || z < Z - 38 || onEarth(x, z) || Math.abs(x - pathX(z)) < 2.6 || (z > Z + 9 && Math.abs(x - X) < 13 && z < Z + 44) || z > Z + 41.5 || DALE_PATCHES.some((p) => Math.abs(p.x - x) < p.w / 2 + 0.7 && Math.abs(p.z - z) < p.d / 2 + 0.7) || DALE_LAMPS.some(([a, b]) => Math.hypot(a - x, b - z) < 1.2) || DALE_NPCS.some((n) => Math.hypot(n.x - x, n.z - z) < 1.8) || DALE_SIGNS.some((n) => Math.hypot(n.x - x, n.z - z) < 1.5) ? null : 0);
+  const k = phone ? 0.62 : 1, forest = { ...near, minZ: Z - 44, maxZ: Z + 10 };
+  spread(phone ? 46 : 64, 2.2, forest, wild(1.4, 16), (x, y, z) => { const h = 7.4 + r() * 4.8; put({ x, y, z, turn: r() * 6, fn: (b) => treeFern(b, h) }); });
+  spread(fine ? 104 : phone ? 56 : 84, 2.3, near, wild(1.6, 30, 1.6), (x, y, z) => { const h = 6.0 + r() * 5.4; put({ x, y, z, turn: r() * 6, fn: (b) => treeFern(b, h) }); });
   spread(70 * k, 0.8, near, bank, (x, y, z) => { const s = 1.4 + r() * 1.8; put({ x, y, z, turn: r() * 6, fn: (b) => horsetails(b, s) }); });
-  spread(46 * k, 1.2, near, slope(0.4, 26), (x, y, z) => { const s = 0.9 + r() * 0.9; put({ x, y, z, turn: r() * 6, fn: (b) => cycad(b, s) }); });
-  spread(230 * k, 0.7, near, slope(0.2, 26), (x, y, z) => { const s = 0.7 + r() * 0.9; put({ x, y, z, turn: r() * 6, fn: (b) => groundFern(b, s) }); });
-  spread(46 * k, 1.0, near, slope(0.8, 24, 0), (x, y, z) => { const s = 0.3 + r() ** 2 * 1.3; put({ x, y, z, turn: r() * 6, fn: (b) => stone(b, s, 0.75, [1.02, 0.92, 0.78], 0.5) }); });
+  spread(44 * k, 1.2, near, wild(0.9, 26), (x, y, z) => { const s = 0.9 + r() * 0.9; put({ x, y, z, turn: r() * 6, fn: (b) => cycad(b, s) }); });
+  spread(150 * k, 0.6, forest, wild(0.5, 14), (x, y, z) => { const s = 0.9 + r() * 1.1; put({ x, y, z, turn: r() * 6, fn: (b) => groundFern(b, s) }); });
+  spread(170 * k, 0.7, near, wild(0.5, 26), (x, y, z) => { const s = 0.7 + r() * 0.9; put({ x, y, z, turn: r() * 6, fn: (b) => groundFern(b, s) }); });
+  spread(120 * k, 0.55, forest, wade, (x, y, z) => { const s = 0.46 + r() * 0.52; put({ x, y, z, turn: r() * 6, fn: (b) => groundFern(b, s) }); });
+  spread(46 * k, 1.0, near, wild(0.9, 24, 0), (x, y, z) => { const s = 0.3 + r() ** 2 * 1.3; put({ x, y, z, turn: r() * 6, fn: (b) => stone(b, s, 0.75, [1.02, 0.92, 0.78], 0.5) }); });
   // conifers on the steps of the rock and beyond, so that the edge of the valley is a dark line of trees
   if (grown) spread(330, 2.8, wide, slope(24, 100, 3), (x, y, z) => trees.push({ x, y: y - 0.2, z, scale: 1.05 + r() * 0.95, turn: r() * 6.283, woods: true, kind: 'spruce', tint: [0.92 + r() * 0.2, 1.0, 0.78 + r() * 0.2] }));
   else spread(phone ? 120 : 200, 3.2, wide, slope(24, 84, 3), (x, y, z) => { const h = 11 + r() * 9; put({ x, y, z, turn: r() * 6, fn: (b) => oldPine(b, h) }); });

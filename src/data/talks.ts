@@ -697,6 +697,65 @@ export const TALKS: Record<string, readonly TalkTopic[]> = {
     { ask: "Who were the big readers?", answer: "I only know what they left behind: a cup of tea, a blanket, and the lamp switched on. Nobody leaves the lamp on who is not going to come back." },
     { ask: "Is it always this quiet here?", answer: "Listen again. The leaves, the pages, somebody turning over in their sleep. That is not quiet. That is a very long sentence, spoken very softly." },
   ],
+  "bone-finder-scoop": [
+    { ask: "How did you find that shell?", answer: "I was looking for my spade. It was leaning against it. I had leaned it there myself, thirty years ago, against \"some sort of rock\"." },
+    { ask: "Why does the way go round and round?", answer: "A shell like that grows by one little room a year. You walk past every single year. In the middle it is still quite early. Mind your head, and mind the Tuesday." },
+  ],
+  "bone-finder-scoop-stillhere": [
+    { ask: "What do you do with everything you find?", answer: "I dust it off, look at it for a while, and put it back. It was lying so nicely. The spade I take home with me." },
+  ],
+  "granny-yesterday": [
+    { ask: "How old are you?", answer: "Old enough to stop counting, and young enough to be asked. When I was small, this valley was still flat." },
+    { ask: "Why did you never leave the valley?", answer: "We cannot fly, we do not run, and there are three steps up to the shell. We talked it over. We are still talking it over." },
+    { ask: "Is something going to hatch out of the Big Egg?", answer: "Of course. Today! I have been saying so every morning, and one of these mornings I shall be right. All the others were a rehearsal." },
+  ],
+  "porridge-cook-stodge": [
+    { ask: "What goes into your porridge?", answer: "Oats, water, and a stone. The stone comes out again afterwards. It has been in the family for a very long time." },
+    { ask: "Does nobody get tired of porridge?", answer: "On Wednesdays I leave the stone out. You should see the faces! Half the village stays at home." },
+  ],
+  "little-peck": [
+    { ask: "How high did you fly today?", answer: "Up to the bench! From the bench I then flew down again. That bit goes much faster!" },
+    { ask: "Do dodos fly at all?", answer: "Granny says no. But Granny also says that we died out. So!" },
+  ],
+  "knitter-purl": [
+    { ask: "What will you do when it is finished?", answer: "By then it will have grown, and I shall start again at the bottom. One does not knit so as to be finished, dear. One knits so that somebody is warm." },
+    { ask: "Who taught you to knit?", answer: "My mother. She started this one. The red stripe is hers. I always go round it very carefully." },
+  ],
+  "postbird-dawdle": [
+    { ask: "Have you ever been in time?", answer: "Once. It was dreadful! Nobody was at home yet, and then I did not know where to go with my feet." },
+    { ask: "What do people write to you?", answer: "To me? Nobody. I only bring them. ...Well, that is odd. In three hundred years nobody has asked me that. I think I am going to sit down for a moment." },
+  ],
+  "hugo-deep": [
+    { ask: "How do you know which bone goes where?", answer: "By feeling! And by trying it out. And by feeling where it hurts when it falls on my foot. I have a system." },
+  ],
+  "hugo-skeleton": [
+    { ask: "Why don't you ask somebody?", answer: "Because then they would know that I don't know! ...That was said very loudly just now, wasn't it? The skull has got such an echo." },
+  ],
+  "hugo-step": [
+    { ask: "Is asking still hard?", answer: "Every time! My ears go red, and then somebody says \"but of course\". Nobody told me that part. It is nearly always \"but of course\"!" },
+  ],
+  "egg-sitter-plume": [
+    { ask: "Don't you get bored?", answer: "Bored? I have eleven of them to talk to! The striped one is a good listener. The ball always wants to go last." },
+  ],
+  "fern-counter-ilse": [
+    { ask: "How many ferns are there?", answer: "More than yesterday. That is the trouble: while I am counting at the back, they grow at the front. I think they are doing it on purpose. I think they like being counted." },
+  ],
+  "monster-painter-paolo": [
+    { ask: "Would you paint me?", answer: "Let me see... The chin, terrifying! The eyebrows, a thunderstorm! ...No. It is no use. You look friendly as well. It is this valley, there is something in the light." },
+  ],
+  "bone-polisher-bruno": [
+    { ask: "Who asked you to polish it?", answer: "Nobody. It was lying there, so big and so dusty, and I thought: you have come such a long way. Somebody ought to do something nice for you." },
+  ],
+  "tar-wader-tuula": [
+    { ask: "How do you get out again?", answer: "Slowly. Whoever pulls, stays. Whoever stands still and tells it something gets let go at some point. I believe it is just lonely." },
+  ],
+  "weather-watcher-drizzle": [
+    { ask: "What is the weather going to be like?", answer: "Dry, with a slight chance of the end of the world. Around five it clears up. Take a jacket." },
+  ],
+  "warden-dodora": [
+    { ask: "What were the big ones like?", answer: "They always walked round us. Every single time. Can you imagine it, as big as a hill, and looking where they put their feet? That is how you tell that somebody is big." },
+    { ask: "What will you do now?", answer: "Today I looked down for the first time. There are flowers in the footprint! They must have been there for years. I am going to be very busy." },
+  ],
 };
 
 /** Moments in a battle at which a trainer says something. */
@@ -778,6 +837,17 @@ export const BATTLE_LINES: Record<string, Partial<Record<BattleMoment, readonly 
     hurt: ["That was part of it! ...Was that part of it?"],
     last: ["My last card. It is a boot."],
     proud: ["It worked! Did you see that? IT WORKED!"],
+  },
+  dodora: {
+    start: ["Now let us hear those footsteps."],
+    hurt: ["The ground is shaking! How lovely!"],
+    last: ["This is the biggest one. Mind your toes."],
+  },
+  hugo: {
+    start: ["I need no help. You just stand over there!"],
+    hurt: ["That was planned!"],
+    last: ["This bone holds everything together!"],
+    proud: ["It fits! IT FITS!"],
   },
   prudence: {
     start: ["Quietly, now. We begin."],

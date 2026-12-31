@@ -58,6 +58,7 @@ const NICO = m('trek_m', 'asia_m', 0x2a1c14, 0x2f8a8a, 0xc08a34, { idle: 'folded
 const TILDA = f('guard_f', 'girl_f', 0xb8562a, 0x5a6c86, 0xc8a03a, { idle: 'folded', scale: 0.97 });
 const MAGNUS = m('coat_m', 'kai', 0x2a1a14, 0x4a2468, 0x9a2634, { idle: 'folded', hat: 'cone', hatDye: 0x2c1c48, hatBand: 0xc49a44 });
 const PENNY = f('coat_f', 'pale_f', 0x7a2e1a, 0x2f6b6b, 0xc88a3a, { hat: 'knit', hatDye: 0xc88a3a, idle: 'folded', scale: 0.98 });
+const HUGO = m('trek_m', 'boy', 0xb98438, 0xb89a68, 0x7a4a26, { hat: 'felt', hatDye: 0x8a5a30, idle: 'folded', scale: 0.98 });
 const MEDIC = 0x86b89a;
 const APRON = 0xd8d2c4;
 
@@ -258,6 +259,14 @@ export const PEOPLE: Record<string, PersonSheet> = {
   'overdue-oscar': m('trek_m', 'asia_m', 0x3a2618, 0x5a6a4a, 0x8a6a42, { hat: 'knit', hatDye: 0x7a2c34 }),
   'leaf-presser-linnea': f('dress_f', 'blond_f', 0xd0a858, 0x8a3420, 0xc8a05a, { hat: 'felt', hatDye: 0xb8863a, idle: 'talking' }),
   'crossword-casimir': m('coat_m', 'old_m', 0xc8c6c2, 0x34383f, 0xd8d4ca, { idle: 'folded' }),
+  // ---- Yesterdale (the dodos of Stillhere are in data/folk.ts)
+  'hugo-deep': HUGO,
+  'hugo-skeleton': HUGO,
+  'hugo-step': HUGO,
+  'fern-counter-ilse': f('dress_f', 'maren', 0x6a4a2a, 0x4a7a3e, 0xd8c08a, { hat: 'felt', hatDye: 0xd8c088, idle: 'talking' }),
+  'monster-painter-paolo': m('tunic_m', 'dark_m', 0x1c1614, 0x2f5f92, 0xb83434, { hat: 'knit', hatDye: 0xb83434, idle: 'talking' }),
+  'bone-polisher-bruno': m('tunic_m', 'beard_m', 0x5a5a60, 0x75588a, 0xe4dccb, { idle: 'folded', scale: 1.05 }),
+  'tar-wader-tuula': f('trek_f', 'blond_f', 0xdcc890, 0xc08a2c, 0x2f6b6b, { hat: 'knit', hatDye: 0x2f6b6b, idle: 'talking' }),
 };
 
 export function sheetFor(w: PersonWish): PersonSheet | null {

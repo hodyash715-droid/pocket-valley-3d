@@ -23,18 +23,28 @@ export const green = (b: TownBuilder, k = 1): Tone => { const g = k * (0.78 + b.
 /** One frond: from `from`, setting out in `dir`, `long` metres of it, rising by `up` and falling over by `droop`. */
 export function frond(b: TownBuilder, from: THREE.Vector3, a: number, long: number, up: number, droop: number, wide: number, c: Tone, seg = b.fine ? 15 : 5): void {
   const d = V(Math.sin(a), 0, Math.cos(a)), side = V(d.z, 0, -d.x), ph = b.rnd() * 6, at = (t: number): THREE.Vector3 => from.clone().addScaledVector(d, long * (t - 0.12 * t * t * droop)).add(V(0, long * (up * t - droop * t * t), 0));
+  const width = (t: number): number => long * wide * Math.min(1, t * 5 + 0.22) * (1 - t) ** 0.62, tone = (t: number, k: number): Tone => { const hot = 0.85 + 0.55 * t; return [c[0] * hot * (0.8 + 0.65 * k), c[1] * hot * (0.8 + 0.45 * k), c[2] * hot * (0.8 + 0.3 * k)]; };
+  if (!b.fine) {
+    // from afar one leaf with a toothed edge: its two halves hang down a little from the rib
+    for (let i = 0; i < seg; i++) {
+      const t = i / seg, u = (i + 1) / seg, p = at(t), q = at(u), sway = 0.014 * t * long, n0 = V(0, 1, 0).addScaledVector(d, 2 * droop * t - up).normalize();
+      for (const e of [-1, 1]) {
+        const nn = n0.clone().addScaledVector(side, e * 0.3).normalize(), out = (x: number, k: number, on: number): THREE.Vector3 => { const w = width(x) * k; return at(Math.min(1, x + on)).addScaledVector(side, e * w).add(V(0, -w * 0.30, 0)); };
+        const a0 = out(t, i ? 0.62 : 0.5, 0), tip = out(t + 0.55 / seg, 1.12, 0.30 / seg), a1 = i === seg - 1 ? q : out(u, 0.62, 0);
+        for (const [v, k] of [[p, 0], [q, 0], [a1, 0.6], [p, 0], [a1, 0.6], [a0, 0.6], [a0, 0.6], [a1, 0.6], [tip, 1]] as const) b.softVertex(v, nn, 0, 0, tone(t, k), sway, 0, ph, 1);
+      }
+    }
+    return;
+  }
   for (let i = 0; i < seg; i++) {
-    const t = (i + 0.25) / seg, p = at(t), q = at(Math.min(1, t + 0.86 / seg)), w = long * wide * Math.min(1, t * 5 + 0.22) * (1 - t) ** 0.62, slope = up - 2 * droop * t, n = V(0, 1, 0).addScaledVector(d, -slope).normalize(), hot = 0.85 + 0.55 * t, base: Tone = [c[0] * hot * 0.8, c[1] * hot * 0.8, c[2] * hot * 0.8], far: Tone = [c[0] * hot * 1.45, c[1] * hot * 1.25, c[2] * hot * 1.1], sway = 0.035 * t * long * 0.4;
+    const t = (i + 0.25) / seg, p = at(t), q = at(Math.min(1, t + 0.86 / seg)), w = width(t), n = V(0, 1, 0).addScaledVector(d, 2 * droop * t - up).normalize(), base = tone(t, 0), mid = tone(t, 0.5), far = tone(t, 1), sway = 0.014 * t * long;
     for (const e of [-1, 1]) {
-      const nn = n.clone().addScaledVector(side, e * 0.25).normalize(), tip = p.clone().lerp(q, 0.5).addScaledVector(side, e * w).addScaledVector(d, w * 0.38).add(V(0, -w * 0.24, 0));
-      if (b.fine) {
-        // a leaflet with a bend in it
-        const m0 = p.clone().lerp(tip, 0.5).add(V(0, w * 0.06, 0)), m1 = q.clone().lerp(tip, 0.5).add(V(0, w * 0.06, 0));
-        for (const [v, k] of [[p, 0], [q, 0], [m1, 1], [p, 0], [m1, 1], [m0, 1], [m0, 1], [m1, 1], [tip, 2]] as const) b.softVertex(v, nn, 0, 0, k === 2 ? far : k ? [(base[0] + far[0]) / 2, (base[1] + far[1]) / 2, (base[2] + far[2]) / 2] : base, sway, 0, ph, 1);
-      } else for (const v of [p, q, tip]) b.softVertex(v, nn, 0, 0, v === tip ? far : base, sway, 0, ph, 1);
+      // a leaflet with a bend in it
+      const nn = n.clone().addScaledVector(side, e * 0.25).normalize(), tip = p.clone().lerp(q, 0.5).addScaledVector(side, e * w).addScaledVector(d, w * 0.38).add(V(0, -w * 0.24, 0)), m0 = p.clone().lerp(tip, 0.5).add(V(0, w * 0.06, 0)), m1 = q.clone().lerp(tip, 0.5).add(V(0, w * 0.06, 0));
+      for (const [v, k] of [[p, base], [q, base], [m1, mid], [p, base], [m1, mid], [m0, mid], [m0, mid], [m1, mid], [tip, far]] as const) b.softVertex(v, nn, 0, 0, k, sway, 0, ph, 1);
     }
   }
-  if (b.fine) { b.wear(paint([0.050, 0.075, 0.018], 0.8)); for (let i = 0; i < 5; i++) b.pole(at(i / 6), at((i + 1) / 6), 0.028 * long * 0.3 * (1 - i / 7), 0.028 * long * 0.3 * (1 - (i + 1) / 7), 4, false); }
+  b.wear(paint([0.050, 0.075, 0.018], 0.8)); for (let i = 0; i < 5; i++) b.pole(at(i / 6), at((i + 1) / 6), 0.028 * long * 0.3 * (1 - i / 7), 0.028 * long * 0.3 * (1 - (i + 1) / 7), 4, false);
 }
 /** A frond that has not unrolled yet. */
 export function crosier(b: TownBuilder, x: number, z: number, y: number, h: number, a: number): void {
@@ -49,7 +59,7 @@ export function treeFern(b: TownBuilder, h: number): void {
   { const rows = line.flatMap((p, i) => (i < n && b.fine ? [p, p.clone().lerp(line[i + 1], 0.5)] : [p])), m = rows.length - 1; limb(b, rows.map((p, i) => [p.x, p.y, p.z, w * (1.55 - 0.75 * Math.min(1, (i / m) * 3) + 0.18 * (i / m)) * (b.fine ? 1 + 0.10 * (i % 2) : 1)] as [number, number, number, number]), 9, 1); }
   // stumps of old fronds
   if (b.fine) for (let k = 0; k < 26; k++) { const t = 0.35 + 0.63 * r(), i = Math.min(n - 1, Math.floor(t * n)), p = line[i].clone().lerp(line[i + 1], t * n - i), a = k * 2.4; b.wear(paint([0.10, 0.062, 0.034], 0.95)).pole(p.clone().add(polar(a, w * 0.8, 0)), p.clone().add(polar(a, w * 1.7, 0.16)), 0.035, 0.018, 4, false); }
-  const count = b.fine ? 15 : 8, long = h * 0.40 + 0.5;
+  const count = b.fine ? 15 : 10, long = h * 0.40 + 0.5;
   for (let k = 0; k < count; k++) { const a = k * 2.4 + r() * 0.4, old = k / count; frond(b, top.clone().add(polar(a, w * 0.5, 0)), a, long * (0.85 + r() * 0.3), 0.72 - old * 0.62, 0.66 + r() * 0.16 - old * 0.16, 0.19, green(b, 1.12 - old * 0.34)); }
   // last year's, brown and hanging
   if (b.fine) for (let k = 0; k < 4; k++) { const a = r() * TAU; frond(b, top.clone().add(polar(a, w * 0.6, -0.1)), a, long * 0.66, -0.35, 0.85, 0.13, [0.15, 0.085, 0.030], 9); }
@@ -105,7 +115,7 @@ export const eggR = (r: number, h: number, y: number, sunk = 0.10): number => { 
 /** An eggshell on end; with `cut` it is broken off there, in zigzags, and one can look inside. */
 export function eggshell(b: TownBuilder, r: number, h: number, c: Tone, o: { cut?: number; speck?: Tone; specks?: number; sunk?: number; from?: number } = {}): void {
   const { cut = h, speck, specks = 46, sunk = 0.10, from = -0.25 } = o, n = b.fine ? 40 : 16, m = b.fine ? 22 : 9, broken = cut < h;
-  const edge = (i: number): number => (broken ? cut + (i % 2 ? 1 : -1) * h * 0.045 * (0.6 + 0.8 * Math.abs(Math.sin(i * 2.7))) : h), P = (i: number, j: number, off = 0): THREE.Vector3 => { const a = (i / n) * TAU, y = from + (edge(i % n) - from) * (j / m) ** (broken ? 1 : 0.9); return polar(a, Math.max(0.001, eggR(r, h, y, sunk) - off), y); };
+  const edge = (i: number): number => (broken ? cut + (i % 2 ? 1 : -1) * h * 0.045 * (0.6 + 0.8 * Math.abs(Math.sin(i * 2.7))) : h), P = (i: number, j: number, off = 0): THREE.Vector3 => { const a = (i / n) * TAU, t = j / m, y = from + (edge(i % n) - from) * (broken ? t : from < 0 ? 1 - (1 - t) ** 1.8 : 0.5 - 0.5 * Math.cos(Math.PI * t)); return polar(a, Math.max(0.001, eggR(r, h, y, sunk) - off), y); };
   b.wear(shell(c)); b.skin(Array.from({ length: n + 1 }, (_, i) => Array.from({ length: m + 1 }, (_v, j) => P(i, j))), 1, 1);
   if (broken) {
     const t = r * 0.045; b.wear(shell(dim(c, 0.62))); b.skin(Array.from({ length: n + 1 }, (_, i) => Array.from({ length: m + 1 }, (_v, j) => P(n - i, j, t))), 1, 1);

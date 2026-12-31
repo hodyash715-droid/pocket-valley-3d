@@ -64,7 +64,7 @@ export function digPit(b: TownBuilder, r: number): void {
 /** A porch of mud and pebbles with a round door in it, on a wall that looks to +z at `z`. */
 function porch(b: TownBuilder, z: number, r: number, c: Tone): void {
   b.moved(0, 0, z, 0, () => {
-    b.wear(shell([0.42, 0.29, 0.18], 1, 0.12)); const n = b.fine ? 18 : 8; b.skin(Array.from({ length: n + 1 }, (_, i) => { const a = -0.35 + (i / n) * (Math.PI + 0.7), x = -Math.cos(a) * (r + 0.34), y = r + 0.02 + Math.sin(a) * (r + 0.30); return [V(x, Math.max(-0.1, y), -0.9), V(x, Math.max(-0.1, y), 0.10)]; }).reverse(), 0.4, 1);
+    b.wear(shell([0.42, 0.29, 0.18], 1, 0.12)); const n = b.fine ? 18 : 8; b.skin(Array.from({ length: n + 1 }, (_, i) => { const a = -0.35 + (i / n) * (Math.PI + 0.7), x = -Math.cos(a) * (r + 0.34), y = r + 0.02 + Math.sin(a) * (r + 0.30); return [V(x, Math.max(-0.1, y), -1.5), V(x, Math.max(-0.1, y), 0.10)]; }).reverse(), 0.4, 1);
     b.moved(0, 0, 0.12, 0, () => roundDoor(b, r, c, BONEY));
     // a tooth for a knocker, and a mat of fern
     b.wear(bone(1.1)); limb(b, [[0, r * 1.42, 0.2, 0.05], [0, r * 1.28, 0.24, 0.045], [0, r * 1.12, 0.22, 0.008]], 7, 2);
@@ -87,7 +87,7 @@ export function healerEgg(b: TownBuilder, w: number, h: number, c: Tone): void {
   b.wear(DARK).lathe(0, 0, [[r * 0.80, cut - 0.42], [0.001, cut - 0.40]], 20);
   // the cap: the same egg from there up, tilted
   b.within(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0.10, 0.2, -0.17)).setPosition(-0.12, 0.34, 0.05), () => { const n = b.fine ? 40 : 16, m = b.fine ? 10 : 4, P = (i: number, j: number): THREE.Vector3 => { const lo = cut + (i % 2 ? 1 : -1) * h * 0.03, y = lo + (h - lo) * (1 - (1 - j / m) ** 1.6); return polar((i / n) * TAU, Math.max(0.001, eggR(r, h, y)), y); }; b.wear(shell(c, 0.98)); b.skin(Array.from({ length: n + 1 }, (_, i) => Array.from({ length: m + 1 }, (_v, j) => P(i % n, j)))); });
-  porch(b, r * 0.86, 1.02, [0.10, 0.26, 0.17]); peep(b, r, h, 0.92, 3.1, 0.42); peep(b, r, h, -0.92, 3.1, 0.42); peep(b, r, h, 0, 4.5, 0.36); peep(b, r, h, 2.4, 3.0, 0.4); peep(b, r, h, -2.4, 3.6, 0.36);
+  porch(b, r + 0.10, 1.02, [0.10, 0.26, 0.17]); peep(b, r, h, 0.92, 3.1, 0.42); peep(b, r, h, -0.92, 3.1, 0.42); peep(b, r, h, 0, 4.5, 0.36); peep(b, r, h, 2.4, 3.0, 0.4); peep(b, r, h, -2.4, 3.6, 0.36);
   crack(b, r, h, -0.5, h * 0.72, 1.6); crack(b, r, h, 1.9, h * 0.70, 1.9);
   // bunches of leaves hung up to dry
   b.wear(ROPE).pole(V(-1.9, 2.75, r * 0.80), V(1.9, 2.75, r * 0.80), 0.012, 0.012, 4, false); for (let k = 0; k < 6; k++) { const x = -1.6 + k * 0.64; if (Math.abs(x) < 0.5) continue; for (let i = 0; i < (b.fine ? 5 : 2); i++) frond(b, V(x, 2.74, r * 0.82), i * 1.3, 0.42, -1.0, 0.15, 0.18, dim(green(b), 0.8), b.fine ? 7 : 3); }
@@ -116,7 +116,7 @@ export function kitchenEgg(b: TownBuilder, w: number, h: number, c: Tone): void 
   fernRoof(b, r * 1.22, h * 0.62, h * 1.02);
   // the pipe leans; at its foot the wall is warm
   longBone(b, V(-r * 0.62, 0.3, -r * 0.78), V(-r * 0.78, h * 1.12, -r * 0.66), 0.26, 0.9); b.wear(DARK).lathe(-r * 0.785, -r * 0.655, [[0.20, h * 1.15 + 0.13], [0.001, h * 1.15 + 0.14]], 10);
-  porch(b, r * 0.86, 1.0, [0.12, 0.17, 0.33]); peep(b, r, H, 0.98, 2.2, 0.40); peep(b, r, H, -0.98, 2.2, 0.40);
+  porch(b, r + 0.10, 1.0, [0.12, 0.17, 0.33]); peep(b, r, H, 0.98, 2.2, 0.40); peep(b, r, H, -0.98, 2.2, 0.40);
   // the pot outside, big enough for the whole village, and a spoon for it
   b.moved(2.35, 0, r * 0.92, 0.3, () => { b.wear(paint([0.055, 0.055, 0.062], 0.55)).lathe(0, 0, [[0.30, 0.26], [0.56, 0.36], [0.68, 0.66], [0.62, 0.94], [0.68, 1.0], [0.60, 1.0], [0.56, 0.9]], 20); b.wear(paint([0.52, 0.44, 0.30], 0.7)).lathe(0, 0, [[0.58, 0.90], [0.3, 0.93], [0.001, 0.92]], 18); for (let i = 0; i < 3; i++) { const a = i * 2.1; b.wear(bone(0.8)).pole(polar(a, 0.72, 0), polar(a, 0.44, 0.42), 0.06, 0.05, 6); } b.wear(wood(1.2)).pole(V(-0.1, 0.8, 0), V(0.5, 1.72, 0.12), 0.034, 0.03, 6); });
 }
@@ -127,16 +127,16 @@ export function elderEgg(b: TownBuilder, w: number, h: number, c: Tone): void {
   // growing on top
   b.wear(paint([0.050, 0.085, 0.020], 1)); const n = b.fine ? 30 : 12; b.skin(Array.from({ length: n + 1 }, (_, i) => Array.from({ length: 5 }, (_v, j) => { const a = ((i % n) / n) * TAU, y = h * (0.80 + 0.03 * Math.sin((i % n) * 2.3)) + (h * 1.012 - h * 0.80) * (1 - (1 - j / 4) ** 1.6); return polar(a, Math.max(0.001, eggR(r, h, Math.min(h, y)) + 0.07 * (j < 4 ? 1 : 0)), y + 0.03); })));
   for (let k = 0; k < (b.fine ? 22 : 9); k++) { const a = k * 2.4, y = h * (0.82 + 0.17 * b.rnd()); b.moved(Math.sin(a) * eggR(r, h, y) * 0.96, y - 0.05, Math.cos(a) * eggR(r, h, y) * 0.96, a, () => groundFern(b, 0.45 + b.rnd() * 0.5)); }
-  porch(b, r * 0.86, 1.0, [0.27, 0.09, 0.22]); peep(b, r, h, 0.9, 2.9, 0.44); peep(b, r, h, -0.9, 2.9, 0.44); peep(b, r, h, 0.0, 4.3, 0.40); peep(b, r, h, 2.6, 3.2, 0.40); crack(b, r, h, 0.55, h * 0.68, 1.4);
+  porch(b, r + 0.10, 1.0, [0.27, 0.09, 0.22]); peep(b, r, h, 0.9, 2.9, 0.44); peep(b, r, h, -0.9, 2.9, 0.44); peep(b, r, h, 0.0, 4.3, 0.40); peep(b, r, h, 2.6, 3.2, 0.40); crack(b, r, h, 0.55, h * 0.68, 1.4);
   // pots with rolled-up ferns to the left and right of the door
-  for (const s of [-1, 1]) b.moved(s * 1.75, 0, r * 0.92 + 0.35, 0, () => { b.wear(shell(dim(c, 0.9))).lathe(0, 0, [[0.16, 0], [0.30, 0.18], [0.32, 0.40], [0.27, 0.50], [0.24, 0.44]], 14); for (let k = 0; k < 4; k++) crosier(b, Math.sin(k * 1.7) * 0.10, Math.cos(k * 1.7) * 0.10, 0.36, 0.7 + k * 0.12, k * 1.7); });
+  for (const s of [-1, 1]) b.moved(s * 1.85, 0, r * 1.0 + 0.35, 0, () => { b.wear(shell(dim(c, 0.9))).lathe(0, 0, [[0.16, 0], [0.30, 0.18], [0.32, 0.40], [0.27, 0.50], [0.24, 0.44]], 14); for (let k = 0; k < 4; k++) crosier(b, Math.sin(k * 1.7) * 0.10, Math.cos(k * 1.7) * 0.10, 0.36, 0.7 + k * 0.12, k * 1.7); });
 }
 export const healerBoard = (b: TownBuilder): void => { healerSign(b, 2.35, 0.42); b.wear(paint([0.62, 0.05, 0.05], 0.6)); for (const s of [-1, 1]) b.box(0, 2.35, s * 0.058, 0.14, 0.46, 0.015).box(0, 2.35, s * 0.058, 0.46, 0.14, 0.015); };
 
 /** A nest: twigs laid round, a rim of ferns and down in the middle; `r` to its outer edge. */
 export function nest(b: TownBuilder, r: number, h: number): void {
-  const n = b.fine ? Math.round(46 + r * 26) : Math.round(16 + r * 5);
-  b.wear(paint([0.075, 0.048, 0.026], 1)); b.lathe(0, 0, [[r * 0.98, -0.1], [r * 1.0, h * 0.45], [r * 0.90, h * 0.94], [r * 0.76, h * 0.92], [r * 0.62, h * 0.36], [0.001, h * 0.20]], 30);
+  const n = b.fine ? Math.round(46 + r * 26) : Math.round(20 + r * 14);
+  b.wear(paint(b.fine ? [0.075, 0.048, 0.026] : [0.20, 0.135, 0.075], 1)); b.lathe(0, 0, [[r * 0.98, -0.1], [r * 1.0, h * 0.45], [r * 0.90, h * 0.94], [r * 0.76, h * 0.92], [r * 0.62, h * 0.36], [0.001, h * 0.20]], 30);
   for (let k = 0; k < n; k++) {
     const a = k * 2.4 + b.rnd(), t = b.rnd(), q = r * (0.80 + 0.22 * Math.sin(Math.PI * t)), y = h * (0.08 + 0.92 * t), long = (0.30 + b.rnd() * 0.35) * (1 + 0.6 / r), v = 0.7 + b.rnd() * 0.7, w = 0.028 + 0.012 * r;
     b.wear(b.rnd() < 0.8 ? wood(v) : paint(dim([0.30, 0.22, 0.12], v), 0.95)); const p = (e: number, up: number, o: number): [number, number, number, number] => [Math.sin(a + e) * (q + o), Math.max(0.03, y + up), Math.cos(a + e) * (q + o), w];

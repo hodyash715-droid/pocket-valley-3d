@@ -156,7 +156,10 @@ const NPC_DRAW_RANGE = 62;
 const NPC_DRAW_RANGE_PHONE = 48; // each person is ~6 skinned draws plus a skeleton to animate
 const NPC_SHADOW_RANGE = 24;
 
-/** Turns real-time shadow casting on/off for a whole model; only touches the scene graph when the state flips. */
+/**
+ * Turns real-time shadow casting on/off for a whole model; only touches the scene graph when the state flips.
+ * The ink line goes with it: on somebody that small it is a black smudge, and it doubles what is drawn.
+ */
 function setShadowDetail(group: THREE.Object3D, on: boolean): void {
   if (group.userData.shadowDetail === on) return;
   group.userData.shadowDetail = on;
@@ -165,6 +168,10 @@ function setShadowDetail(group: THREE.Object3D, on: boolean): void {
     if (!mesh.isMesh) return;
     if (mesh.userData.castShadowBase === undefined) mesh.userData.castShadowBase = mesh.castShadow;
     mesh.castShadow = on && mesh.userData.castShadowBase === true;
+    if (mesh.userData.isOutline) {
+      mesh.userData.shownBase ??= mesh.visible;
+      mesh.visible = on && mesh.userData.shownBase === true;
+    }
   });
 }
 
@@ -432,7 +439,7 @@ export function createOverworld(
   // a floor of red and golden leaves throws its colour up under everything
   const redBounce = new THREE.Color(0.64, 0.42, 0.29);
   // moss, ferns and old bone: green light from below, but a warm green
-  const fernBounce = new THREE.Color(0.47, 0.50, 0.34);
+  const fernBounce = new THREE.Color(0.54, 0.49, 0.36);
   // heather in bloom and pale earth: the shade of the park is warm
   const heatherBounce = new THREE.Color(0.56, 0.47, 0.43);
   const strokeColor = new THREE.Color(0.74, 0.84, 1);
