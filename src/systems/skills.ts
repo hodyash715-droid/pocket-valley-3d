@@ -64,11 +64,14 @@ export function choosePath(mon: CreatureInstance, random: () => number = Math.ra
 }
 
 export function passiveOf(mon: CreatureInstance): Passive {
-  const sum: Passive = {};
+  const all: Passive = {};
   for (const card of pickedCards(mon)) {
-    Object.assign(sum, card.always);
+    for (const [key, value] of Object.entries(card.always ?? {}) as [keyof Passive, number | boolean][]) {
+      // the same gift twice does not add up: the bigger one counts
+      if (!(Number(all[key] ?? 0) >= Number(value))) Object.assign(all, { [key]: value });
+    }
   }
-  return sum;
+  return all;
 }
 
 /** The elements it has now: a card can bring a second one, or turn it down. */
@@ -103,11 +106,14 @@ export function skillMoves(mon: CreatureInstance): MoveDefinition[] {
   const own = getSpecies(mon.speciesId).type;
   const passive = passiveOf(mon);
   const cards = pickedCards(mon);
-  const root = { ...getMove(tree.root), power: ROOT_POWER[formIndex(mon.speciesId)], fx: cards.reduce<MoveFx>((fx, c) => (c.root ? merge(fx, c.root) : fx), {}) };
+  const first = getMove(tree.root);
+  // the first attack is always of its own element, also in a family that changes it on the way (Grumlet turns to rock)
+  const root: MoveDefinition = { ...first, type: own, power: ROOT_POWER[formIndex(mon.speciesId)], fx: cards.reduce<MoveFx>((fx, c) => (c.root ? merge(fx, c.root) : fx), {}) };
   const moves = [root, ...cards.flatMap((c) => (c.move ? [c.move] : []))].map((move) => {
     if (!move.power) return move;
     const fx = { ...move.fx };
-    if (passive.reach && (fx.reach ?? 8) > 4) fx.reach = (fx.reach ?? 8) + passive.reach;
+    const far = fx.reach ?? (move.vfx === 'tackle' ? 0 : 8);
+    if (passive.reach && far > 4) fx.reach = far + passive.reach;
     return { ...move, fx, power: Math.round(move.power * (move.type === own ? 1 + (passive.ownPower ?? 0) : 1)) };
   });
   const order = mon.skills.order ?? [];

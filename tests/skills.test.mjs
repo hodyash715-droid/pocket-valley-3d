@@ -13,6 +13,7 @@ const { createFieldBattle } = await load('battle/fieldBattle');
 const { createWildBattleContext: wild } = await load('systems/encounters');
 const { buyItem } = await load('systems/economy');
 const { getEvolutionFamily: family } = await load('data/creatures');
+const { getMove } = await load('data/moves');
 const random = Math.random;
 after(async () => { Math.random = random; await server.close(); });
 const noop = () => {};
@@ -66,22 +67,27 @@ function fight(own, foe, roll = 0.65) {
 }
 
 test('every tree offers three cards for attack and three for strategy at each of its evolutions', () => {
-  const seen = new Set();
+  const cards = new Map();
   for (const [first, tree] of Object.entries(SKILL_TREES)) {
+    const seen = new Set(); // families may share a card, but nobody meets the same one twice
     assert.equal(family(first)[0].id, first);
+    assert.equal(getMove(tree.root).type, family(first)[0].type, first);
     assert.equal(tree.tiers.length, family(first).length - 1);
     for (const tier of tree.tiers) for (const row of ['attack', 'strategy']) {
       assert.equal(tier[row].length, 3);
       for (const card of tier[row]) {
-        assert.ok(!seen.has(card.id), card.id);
+        assert.ok(!seen.has(card.id), `${card.id} twice in the tree of ${first}`);
         seen.add(card.id);
+        assert.ok(!cards.has(card.id) || cards.get(card.id) === card, `two different cards are called ${card.id}`);
+        assert.ok(SKILL_CARDS[card.id] === card, card.id);
+        cards.set(card.id, card);
         assert.ok(card.move || card.root || card.signature || card.always, card.id);
       }
     }
     // the third evolution: two elements to choose from, or none
     assert.deepEqual(tree.tiers[2].attack.map((c) => (c.element ? 'second' : c.pure ? 'pure' : '')), ['second', 'second', 'pure']);
   }
-  assert.equal(Object.keys(SKILL_CARDS).length, seen.size);
+  assert.equal(Object.keys(SKILL_CARDS).length, cards.size);
 });
 
 test('a first form has one attack and the dash; picks add buttons, the fifth waits and can be swapped in', () => {
