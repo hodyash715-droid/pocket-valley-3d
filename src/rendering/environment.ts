@@ -235,6 +235,8 @@ export function createDynamicSkyEnvironment(renderer: THREE.WebGLRenderer): Dyna
 
   let lastHour = -99;
   let lastOvercast = -1;
+  /** How green the ground was: somebody who comes from the meadows into a valley of clay stands on another ground at once. */
+  let lastLean = 0;
   let cooldown = 0;
   /** What is left to do for the next map: it is softened step by step, one a picture, so that no picture has to wait. */
   let steps: (() => void)[] = [];
@@ -257,12 +259,15 @@ export function createDynamicSkyEnvironment(renderer: THREE.WebGLRenderer): Dyna
     cooldown -= dt;
     if (steps.length) return steps.shift()!();
     const hourMove = Math.abs(sky.hour - lastHour);
-    const moved = Math.min(hourMove, 24 - hourMove) > 0.2 || Math.abs(sky.overcast - lastOvercast) > 0.08;
+    const { r, g, b } = sky.hemiGround;
+    const lean = (g - r) / (r + g + b + 1e-3);
+    const moved = Math.min(hourMove, 24 - hourMove) > 0.2 || Math.abs(sky.overcast - lastOvercast) > 0.08 || Math.abs(lean - lastLean) > 0.2;
     if (!moved || cooldown > 0) return;
     cooldown = 1.2;
     const jump = lastHour < 0 || Math.min(hourMove, 24 - hourMove) > 0.6; // the first one, and after a night's sleep
     lastHour = sky.hour;
     lastOvercast = sky.overcast;
+    lastLean = lean;
     uniforms.uZenith.value.copy(sky.zenith);
     uniforms.uHorizon.value.copy(sky.horizon);
     uniforms.uGround.value.copy(sky.hemiGround);

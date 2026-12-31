@@ -166,6 +166,12 @@ export function bigEgg(b: TownBuilder, nestR: number, r: number, h: number): voi
     pompom(b, 0, h + 0.42, 0, 0.62, YARN[0]);
     crack(b, r, h, -0.1, h * 0.76, 0.9);
   });
+  // amber on the rim of the nest, so that nobody knocks against the egg in the dark; the bone each lump sits in keeps it from rolling off
+  for (const e of [-0.9, 0.5, 2.3, 3.8]) {
+    const q = polar(e, nestR * 0.84, 1.62);
+    b.wear(bone(1)); for (let i = 0; i < 3; i++) { const g = (i / 3) * TAU + e; limb(b, [[q.x + Math.sin(g) * 0.12, 1.02, q.z + Math.cos(g) * 0.12, 0.05], [q.x + Math.sin(g) * 0.30, 1.42, q.z + Math.cos(g) * 0.30, 0.04], [q.x + Math.sin(g) * 0.24, 1.80, q.z + Math.cos(g) * 0.24, 0.012]], 6, 3); }
+    amberLump(b, q.x, q.y, q.z, 0.27); b.lights.push(b.world(V(q.x, 1.75, q.z)));
+  }
   // a ladder, a basket of wool and the end of the thread
   b.moved(Math.sin(0.62) * (nestR - 0.1), 0, Math.cos(0.62) * (nestR - 0.1), 0.62, () => { b.wear(wood(1.1)); for (const s of [-1, 1]) b.pole(V(s * 0.30, 0, 0.62), V(s * 0.24, 2.5, -0.5), 0.045, 0.04, 7); for (let k = 0; k < 6; k++) { const t = (k + 0.7) / 6.6; b.pole(V(-0.31, 2.5 * t, 0.62 - 1.12 * t), V(0.31, 2.5 * t, 0.62 - 1.12 * t), 0.03, 0.03, 6); } });
   b.moved(nestR * 0.86, 0, nestR * 0.72, 0, () => { b.wear(paint([0.36, 0.24, 0.11], 0.95)).lathe(0, 0, [[0.34, 0], [0.44, 0.24], [0.48, 0.46], [0.42, 0.46], [0.36, 0.2]], 18); for (let i = 0; i < 5; i++) { b.wear(paint(YARN[i], 0.97)); ball(b, Math.sin(i * 1.3) * 0.20, 0.46 + (i === 4 ? 0.15 : 0), Math.cos(i * 1.3) * 0.20, 0.17, 12); } b.wear(paint(YARN[0], 0.97)); limb(b, [[0.2, 0.55, 0.3, 0.02], [0.5, 0.02, 0.5, 0.02], [0.2, 0.02, 0.9, 0.02], [-0.5, 0.02, 0.7, 0.02], [-1.3, 0.02, 0.9, 0.02]], 5, 5); });

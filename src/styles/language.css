@@ -221,7 +221,7 @@ body.is-touch .dialogue-choice kbd {
   .field-bark {
     top: 46px;
     left: 306px;
-    max-width: min(262px, 100vw - 590px);
+    max-width: clamp(172px, 100vw - 590px, 262px); /* never thinner than a few words, on the smallest phones too */
     padding: 5px 10px 5px 7px;
   }
   .field-bark::before {
