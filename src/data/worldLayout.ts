@@ -788,7 +788,7 @@ export const WORLD_LAYOUT: WorldLayout = {
       dialogueBefore: [
         'Ah, you made it! I study the creatures that live around Willowbrook.',
         'Three young ones on my table are ready for a partner. Look at each Bond Seed and choose the one you click with!',
-        'They are very rare, all three of them. Where they come from? Oh, look, what a lovely cloud!',
+        'They are very rare, all three of them. Where do they come from? Oh, look, what a lovely cloud!',
       ],
       dialogueAfter: [
         'Your partner trusts you already. Head north on the Meadow Trail and meet the wild creatures there.',

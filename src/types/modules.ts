@@ -72,7 +72,8 @@ export interface WorldCallbacks {
   onInteractNpc(npc: NpcDefinition): void;
   onInteractSign(sign: SignDefinition): void;
   onInteractStarterOrb(pedestal: StarterOrbPedestal): void;
-  onInteractHealStation(): void;
+  /** `carer`: the healer spoken to; none at the healing tray itself. */
+  onInteractHealStation(carer?: NpcDefinition): void;
   onInteractMart(): void;
   onWildEncounter(speciesId: string, level: number, zoneName: string): void;
   onTrainerSpotted(npc: NpcDefinition): void;
@@ -157,6 +158,8 @@ export interface OverworldController {
   prepareTree(): Promise<THREE.Object3D>;
   /** Its crown, built the first time the player climbs the Winding Stair. */
   prepareCrown(): Promise<THREE.Object3D>;
+  /** What is still being built between the pictures is finished at once: for the moment behind the veil. */
+  finishPlaces(): void;
   /** Merrymoor: the hero gets on a ride and the picture is seen from the seat. Gives the seconds of one ride. */
   takeSeat(kind: 'coaster' | 'wheel' | 'carousel'): number;
   leaveSeat(): void;

@@ -18,6 +18,8 @@ export interface TuftPlan {
   root: string;
   tip: string;
   plume: string;
+  /** Computers: metres at which the loose tufts are no longer drawn (else 62). */
+  end?: number;
   loose: { count: number; land: { minX: number; maxX: number; minZ: number; maxZ: number }; size: [number, number]; grows(x: number, z: number): boolean };
 }
 
@@ -56,7 +58,7 @@ export interface Tufts {
   dispose(): void;
 }
 
-export function createTufts({ name, fine, phone, patches, height, seed, plumes, root, tip, plume, loose }: TuftPlan): Tufts {
+export function createTufts({ name, fine, phone, patches, height, seed, plumes, root, tip, plume, end = 62, loose }: TuftPlan): Tufts {
   const group = new THREE.Group();
   group.name = 'Tufts';
   const near = fine ? tuft(26, 5, 1, plumes) : tuft(phone ? 7 : 10, 2, 2.4, plumes), far = fine ? tuft(9, 2, 2.4, plumes) : near;
@@ -162,7 +164,7 @@ export function createTufts({ name, fine, phone, patches, height, seed, plumes, 
       for (const { mesh, patch } of all) {
         const b = mesh.boundingSphere!, away = eye.distanceTo(b.center) - b.radius;
         mesh.geometry = away < (mesh.geometry === near ? 14.5 : 13) ? near : far;
-        mesh.visible = patch ? away < (phone ? 50 : 160) : away < (phone ? 26 : 62);
+        mesh.visible = patch ? away < (phone ? 50 : 160) : away < (phone ? 26 : end);
       }
     },
     press(elapsed, walkers, fight, dt) {

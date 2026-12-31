@@ -90,15 +90,16 @@ export function createTrainerBattleContext(npc: NpcDefinition): BattleContext {
   const onField = sizeOnField(enemyParty, isGymLeader, st.party.filter((m) => m.currentHp > 0).length);
   const firstHealthy = gameStore.getFirstHealthyPartyIndex();
   const baseCoins = npc.rewardCoins ?? (isGymLeader ? 1000 : 200);
+  const hasCrest = st.badges.includes(npc.badgeReward ?? '');
 
   return {
     kind: isGymLeader ? 'gym-leader' : 'trainer',
     trainerId: npc.id,
     trainerName: npc.name,
-    trainerDialogueAfter: rematch ? rematchAfter(npc) : npc.dialogueAfter,
+    trainerDialogueAfter: rematch || hasCrest ? rematchAfter(npc) : npc.dialogueAfter,
     rewardCoins: rematch ? Math.round((baseCoins * rewardMultiplier(st)) / 10) * 10 : baseCoins,
     // A crest is only handed over once; rematches pay coins instead.
-    badgeReward: rematch && st.badges.includes(npc.badgeReward ?? '') ? undefined : npc.badgeReward,
+    badgeReward: hasCrest ? undefined : npc.badgeReward,
     enemyParty,
     enemyActiveIndex: 0,
     onField,

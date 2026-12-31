@@ -42,7 +42,7 @@ function lakeSkin(cell: number): THREE.BufferGeometry {
 
 /** Clear water that hardly moves: small ripples, rings where the falls land, a pale rim. */
 function lakeMaterial(fine: boolean, feet: THREE.Vector3[]): THREE.MeshStandardMaterial {
-  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.08, metalness: 0, transparent: true, envMapIntensity: fine ? 0.24 : 0.4 });
+  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.08, metalness: 0, transparent: true, envMapIntensity: fine ? 0.13 : 0.22 });
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uRunTime = treeTime;
     shader.uniforms.uFalls = { value: feet };
@@ -64,17 +64,17 @@ function lakeMaterial(fine: boolean, feet: THREE.Vector3[]): THREE.MeshStandardM
           float shore = 1.0 - smoothstep(0.02, 0.16, vDeep + (h - 0.5) * 0.22 + 0.02 * sin(t * 0.8 + vLake.x * 0.6));
           rwFoam = clamp(max(max(rwFoam, ring), shore * 0.34), 0.0, 1.0);
           rwSlope = vec3(s.x, 0.0, s.y);
-          vec3 c = mix(vec3(0.095, 0.330, 0.255), vec3(0.004, 0.105, 0.110), smoothstep(0.05, 1.45, vDeep + (h - 0.5) * 0.25)) * ${fine ? '1.0' : '1.75'};
+          float down = vDeep + (h - 0.5) * 0.25; vec3 c = mix(mix(vec3(0.085, 0.290, 0.225), vec3(0.008, 0.125, 0.112), smoothstep(0.05, 0.95, down)), vec3(0.002, 0.058, 0.062), smoothstep(0.7, 2.1, down)) * ${fine ? '1.0' : '1.5'};
           c *= 0.90 + 0.22 * smoothstep(0.45, 0.75, h);
           diffuseColor.rgb = mix(c, vec3(0.82, 0.90, 0.90), rwFoam);
-          diffuseColor.a = smoothstep(-0.05, 0.05, vDeep) * max(mix(0.42, 0.93, smoothstep(0.05, 1.25, vDeep)), rwFoam);
+          diffuseColor.a = smoothstep(-0.05, 0.05, vDeep) * max(mix(0.38, 0.96, smoothstep(0.05, 1.15, vDeep)), rwFoam);
         }`)
-      // it gives the sky back a little greener than it is
-      .replace('#include <opaque_fragment>', 'outgoingLight *= mix(vec3(0.55, 1.0, 0.80), vec3(1.0), rwFoam);\n#include <opaque_fragment>')
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(0.06, 0.75, rwFoam);')
+      // it gives the sky back greener than it is, but the sun as it is
+      .replace('#include <opaque_fragment>', `outgoingLight *= mix(mix(vec3(0.34, 1.0, 0.72), vec3(1.0, 0.96, 0.84), smoothstep(0.5, 1.6, outgoingLight.g)), vec3(1.0), rwFoam);${fine ? '' : ' outgoingLight = min(outgoingLight, vec3(1.05, 1.0, 0.88));'}\n#include <opaque_fragment>`)
+      .replace('#include <roughnessmap_fragment>', `float roughnessFactor = mix(${fine ? '0.07' : '0.24'}, 0.75, rwFoam);`)
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(normalize(vec3(-rwSlope.x, 1.0, -rwSlope.z)), 0.0)).xyz);');
   };
-  mat.customProgramCacheKey = () => `pv-tree-lake-${fine ? 1 : 0}`;
+  mat.customProgramCacheKey = () => `pv-tree-lake-${fine ? 1 : 0}-4`;
   return mat;
 }
 
@@ -122,25 +122,47 @@ function fallMaterial(fine: boolean): THREE.MeshStandardMaterial {
           float t = (sqrt(1.0 + down * 2.0) - 1.0) * 1.15 - uRunTime * 1.45, x = vRun.x + vOwn.z * 9.0;
           float thread = rwNoise(vec2(x * 3.2, t * 0.60)) * 0.55 + rwNoise(vec2(x * 8.5 + 3.0, t * 1.6)) * 0.45, veil = rwNoise(vec2(x * 1.5 + 5.0, t * 0.30 + 2.0));
           float white = smoothstep(0.0, 1.4, down), k = smoothstep(0.24, 0.72, thread * 0.72 + veil * 0.36), foot = smoothstep(0.86, 1.0, vOwn.y);
-          k = smoothstep(0.10, 0.90, k); vec3 c = mix(vec3(0.10, 0.40, 0.46), vec3(0.62, 0.80, 0.84), mix(0.12 + 0.4 * k, 0.10 + 0.86 * k, white));
-          float edge = 1.0 - smoothstep(0.80, 1.0, abs(vOwn.x) + (thread - 0.5) * 0.34);
-          diffuseColor.rgb = mix(c, vec3(0.72, 0.84, 0.84), foot * 0.6);
-          diffuseColor.a = edge * mix(0.86, 0.56 + 0.44 * k, white * (1.0 - foot * 0.7));
+          k = smoothstep(0.10, 0.90, k); vec3 c = mix(vec3(0.040, 0.235, 0.240), vec3(0.55, 0.70, 0.69), mix(0.06 + 0.34 * k, 0.05 + 0.80 * k, white));
+          float edge = 1.0 - smoothstep(0.52, 0.98, abs(vOwn.x) + (thread - 0.5) * 0.55 + (veil - 0.5) * 0.25);
+          diffuseColor.rgb = mix(c, vec3(0.70, 0.80, 0.78), foot * 0.6);
+          diffuseColor.a = edge * mix(0.88, 0.50 + 0.48 * k, white * (1.0 - foot * 0.7));
         }`)
+      // running water keeps a little of the light of the night sky
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * vec3(0.020, 0.028, 0.034);')
       .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize((viewMatrix * vec4(normalize(vec3(0.10, 0.62, 0.75)), 0.0)).xyz);\nvec3 nonPerturbedNormal = normal;');
   };
-  mat.customProgramCacheKey = () => `pv-tree-falls-${fine ? 1 : 0}`;
+  mat.customProgramCacheKey = () => `pv-tree-falls-${fine ? 1 : 0}-2`;
   return mat;
+}
+
+/**
+ * How far to the south the bark of the root reaches at (x, y), asked thousands of times: only the few triangles in the
+ * strip behind each fall are looked at (a ray through the whole root took half of the time the foot needs to be built).
+ */
+function rootFace(root: THREE.Mesh): (x: number, y: number) => number {
+  const pos = root.geometry.attributes.position, idx = root.geometry.index!, strips = ROOT_FALLS.map(([x, , w]) => ({ x0: x - w * 0.6, x1: x + w * 0.6, tris: [] as number[] }));
+  for (let k = 0; k < idx.count; k += 3) {
+    const a = idx.getX(k), b = idx.getX(k + 1), c = idx.getX(k + 2), ax = pos.getX(a), ay = pos.getY(a), bx = pos.getX(b), by = pos.getY(b), cx = pos.getX(c), cy = pos.getY(c), area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+    if (area <= 1e-9 || pos.getZ(a) > LAKE.z) continue; // it looks away
+    for (const s of strips) if (Math.max(ax, bx, cx) >= s.x0 && Math.min(ax, bx, cx) <= s.x1) s.tris.push(ax, ay, pos.getZ(a), bx, by, pos.getZ(b), cx, cy, pos.getZ(c), area);
+  }
+  return (x, y) => {
+    let best = -1e9;
+    const t = strips.find((s) => x >= s.x0 && x <= s.x1)?.tris ?? [];
+    for (let k = 0; k < t.length; k += 10) {
+      const u = ((x - t[k]) * (t[k + 7] - t[k + 1]) - (y - t[k + 1]) * (t[k + 6] - t[k])) / t[k + 9], v = ((t[k + 3] - t[k]) * (y - t[k + 1]) - (t[k + 4] - t[k + 1]) * (x - t[k])) / t[k + 9];
+      if (u >= -1e-6 && v >= -1e-6 && u + v <= 1.000001) best = Math.max(best, t[k + 2] + (t[k + 5] - t[k + 2]) * u + (t[k + 8] - t[k + 2]) * v);
+    }
+    return best;
+  };
 }
 
 export interface TreeWater { group: THREE.Group; /** Where the falls come out of the root: for the knotholes. */ springs: Spring[]; dispose(): void }
 
 /** `root`: the long root the falls run down. */
 export function createTreeWater(root: THREE.Mesh, fine: boolean, phone: boolean): TreeWater {
-  const group = new THREE.Group(), ray = new THREE.Raycaster(), from = new THREE.Vector3(), north = new THREE.Vector3(0, 0, -1);
+  const group = new THREE.Group(), side = rootFace(root);
   group.name = 'TreeWater';
-  root.updateMatrixWorld();
-  const side = (x: number, y: number): number => { ray.set(from.set(x, y, LAKE.z), north); return ray.intersectObject(root, false)[0]?.point.z ?? -1e9; };
   const springs = ROOT_FALLS.map(([x, , w, h]): Spring => ({ x, y: h, z: side(x, h), w, foot: 0 })), sheets = springs.map((s) => fallSkin(s, side, fine)), sheetMat = fallMaterial(fine);
   for (const g of sheets) {
     const m = new THREE.Mesh(g, sheetMat);

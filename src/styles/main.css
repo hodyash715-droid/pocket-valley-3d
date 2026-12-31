@@ -2869,6 +2869,17 @@ body.is-realistic .field-tools button:disabled {
   opacity: 0.55;
 }
 
+/* Where the window is small, the map makes room for whoever is talking and for the answers */
+.minimap-card {
+  transition: opacity 0.2s;
+}
+@media (max-width: 1400px), (max-height: 760px) {
+  body.is-talking .minimap-card {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
 /* The mark of the three rare families: a golden acorn and one word */
 .rare-mark {
   display: inline-flex;

@@ -21,7 +21,7 @@ import { BOOK_PRESS, DESK, DOOR_BOOK, HUSH_TREE, INK_BOTTLE, isInLibrary, LEAF_P
 import { libraryHeight, libraryRoof, libraryWall } from './library/land';
 import { BIG_EGG, DALE_WALKABLE, DOOR_SHELL, EGG_HOUSES, isInDale, SKELETON, TOOTHGATE } from '../data/dale';
 import { daleHeight, daleRoof } from './dale/land';
-import { ACORN_HOUSES, DOOR_STUMP, HOLLOW_CACTI, isInTree, STEM, TREE_WALKABLE } from '../data/tree';
+import { ACORN_HOUSES, DOOR_HOME, DOOR_STUMP, HOLLOW_CACTI, CROWN_TWIGS, isInTree, STEM, TOP_NEST, TREE_WALKABLE } from '../data/tree';
 import { treeHeight, treeRoof } from './tree/land';
 import type { BuildingKind, LedgeDefinition, Rect2D, Vec2 } from '../types/game';
 
@@ -466,11 +466,15 @@ const CAMERA_OBSTACLE_BOXES: readonly Box3Bounds[] = [
     { minX: SKELETON.x + s * 5.6 - 0.6, maxX: SKELETON.x + s * 5.6 + 0.6, minY: -0.5, maxY: 6, minZ: SKELETON.hips - 1.0, maxZ: SKELETON.hips + 0.8 },
     { minX: SKELETON.x + s * 4.8 - 0.7, maxX: SKELETON.x + s * 4.8 + 0.7, minY: -0.5, maxY: 5.4, minZ: SKELETON.jaws, maxZ: SKELETON.skull },
   ]),
-  // the stump in Willowbrook, the acorns of Acornwick, the cacti of the Warm Hollow and the stem in the crown
+  // the stump in Willowbrook and the hollow root on the other side of its door, the acorns of Acornwick, the cacti of the Warm Hollow and the stem in the crown
   { minX: DOOR_STUMP.x - 1.2, maxX: DOOR_STUMP.x + 1.4, minY: -0.5, maxY: 2.6, minZ: DOOR_STUMP.z - 1.3, maxZ: DOOR_STUMP.z + 1.3 },
+  { minX: DOOR_HOME.x - 2.0, maxX: DOOR_HOME.x + 2.0, minY: -0.5, maxY: 3.7, minZ: DOOR_HOME.z - 0.7, maxZ: DOOR_HOME.z + 6.4 },
   ...ACORN_HOUSES.map((h) => ({ minX: h.x - h.w / 2 + 0.6, maxX: h.x + h.w / 2 - 0.6, minY: -0.5, maxY: h.h * 0.8, minZ: h.z - h.d / 2 + 0.6, maxZ: h.z + h.d / 2 - 0.6 })),
   ...HOLLOW_CACTI.map(([x, z, h]) => ({ minX: x - 0.5, maxX: x + 0.5, minY: -0.5, maxY: h * 0.8, minZ: z - 0.5, maxZ: z + 0.5 })),
   { minX: STEM.x - STEM.r * 0.85, maxX: STEM.x + STEM.r * 0.85, minY: -0.5, maxY: 30, minZ: STEM.z - STEM.r * 0.85, maxZ: STEM.z + STEM.r * 0.85 },
+  // the twigs as thick as trees up there, and the three crowns on the rim of the nest
+  ...CROWN_TWIGS.map(([x, z, h]) => ({ minX: x - 0.55, maxX: x + 0.55, minY: -0.5, maxY: h * 0.55, minZ: z - 0.55, maxZ: z + 0.55 })),
+  { minX: TOP_NEST.x - 8.0, maxX: TOP_NEST.x + 8.0, minY: 1, maxY: 5.6, minZ: TOP_NEST.z - 22.5, maxZ: TOP_NEST.z - 16.9 },
   // the molehill in Willowbrook, the burrows of Diggleby and the stems of the great mushrooms
   { minX: MOLEHILL.x - 4.6, maxX: MOLEHILL.x - 0.4, minY: -0.5, maxY: 3.0, minZ: MOLEHILL.z - 2.9, maxZ: MOLEHILL.z + 2.9 },
   ...HOLLOW_HOUSES.map((h) => ({ minX: h.x - h.w / 2 + 0.6, maxX: h.x + h.w / 2 - 0.6, minY: -0.5, maxY: h.h - 0.9, minZ: h.z - h.d / 2 + 0.8, maxZ: h.z + h.d / 2 - 0.8 })),
@@ -590,10 +594,10 @@ export function clampCameraPosition(
       const steps = Math.ceil(fullLen / 0.45);
       for (let i = 2; i <= steps; i++) {
         const t = i / steps;
-        if (t >= bestT) break;
+        if (t > bestT) break;
         const px = originX + dx * t, py = originY + dy * t, pz = originZ + dz * t;
         if ((isles ? islesHeight(px, pz) : jungle ? jungleHeight(px, pz) : vale ? valeHeight(px, pz) : volcano ? volcanoHeight(px, pz) : hollow ? hollowHeight(px, pz) : castles ? castlesHeight(px, pz) : park ? parkHeight(px, pz) : library ? Math.max(libraryHeight(px, pz), libraryWall(px, pz)) : dale ? daleHeight(px, pz) : tree ? treeHeight(px, pz) : desertHeight(px, pz)) + 0.35 > py || (isles && caveRoof(px, pz) - 0.5 < py) || (hollow && hollowRoof(px, pz) - 0.5 < py) || (castles && castlesRoof(px, pz) - 0.35 < py) || (park && parkRoof(px, pz) - 0.35 < py) || (library && libraryRoof(px, pz) - 0.4 < py) || (dale && daleRoof(px, pz) - 0.4 < py) || (tree && treeRoof(px, pz) - 0.4 < py)) {
-          bestT = t;
+          bestT = Math.min(t, 0.9999); // also when only the very end of the line is inside: the camera itself
           break;
         }
       }

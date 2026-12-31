@@ -700,6 +700,7 @@ export function createUiController(
       }
 
       dialogueActive = true;
+      document.body.classList.add('is-talking');
       updateInteractHintVisibility();
 
       const face = speakerPortrait(speaker);
@@ -738,6 +739,7 @@ export function createUiController(
         hush();
         activeDialogueSession = null;
         dialogueActive = false;
+        document.body.classList.remove('is-talking');
         dialogueWrap.classList.add('hidden');
         updateInteractHintVisibility();
       }
@@ -841,7 +843,7 @@ export function createUiController(
       touch?.dispose();
       modals.dispose();
       minimap.dispose();
-      document.body.classList.remove('retro-gb');
+      document.body.classList.remove('retro-gb', 'is-talking');
       root.replaceChildren();
     },
   };

@@ -1,4 +1,4 @@
-import { TREE_LAND, TRUNK } from '../../data/tree';
+import { HOLLOW_CAVE, TREE_LAND, TRUNK } from '../../data/tree';
 import { fbm, noise, smooth, X, Z } from './land';
 
 /** The shape of the trunk of the First Tree: how far its bark is from its middle, and the great niche over the Warm Hollow. */
@@ -28,7 +28,7 @@ for (const [a, y, r] of HOLES) EYES.push({ a: a * RAD, y, r: r + 0.35 });
 export const KNOTS: readonly Eye[] = [{ a: -13 * RAD, y: 17.5, r: 1.7 }, { a: 27 * RAD, y: 22, r: 1.3 }, { a: 63 * RAD, y: 12.5, r: 1.5 }, { a: 12 * RAD, y: 34, r: 1.9 }, { a: -33 * RAD, y: 31, r: 1.4 }, { a: 84 * RAD, y: 33, r: 1.8 }];
 
 /** The niche: a vault of the inside of the tree over the sand. */
-export const NICHE = { x: X - 42.2, half: 19.1, high: 15.4, front: Z - 20.6, deep: 12.5 };
+export const NICHE = { x: HOLLOW_CAVE.x, half: HOLLOW_CAVE.half, high: HOLLOW_CAVE.h, front: HOLLOW_CAVE.front, deep: HOLLOW_CAVE.deep };
 export const nicheX = (a: number): number => Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** (2 / 2.4);
 export const nicheY = (a: number): number => Math.max(0, Math.sin(a)) ** (2 / 2.4);
 /** Below 1: inside the hollow room (with `more` metres of wood round it). */

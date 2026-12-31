@@ -14,4 +14,6 @@ Node scripts (gltf-transform + gl-matrix). Run `npm i @gltf-transform/core @gltf
   bone, and new parts skinned to the body next to them. The result carries no animation.
 - `build-light.mjs <spec.json|-> <source.glb> <models dir> <design.json...>` does the same as build.mjs, `pack.mjs body` and anatomy.mjs together, with nothing
   installed but the game's own packages. The squirrels were built with it (`squirrels.spec.json`).
+- `lighten.mjs <triangles> <glb...>` adds a second, lighter list of triangles over the same points to finished models (worn from afar, see
+  `wearLight` in `src/assets/library.ts`). The squirrels have it: `node lighten.mjs 10000 ../../src/assets/models/mon-evo-squirrel-*.glb`.
 - `info.mjs <glb>` lists a model's joints and the palette colours it uses.

@@ -216,6 +216,8 @@ export function objective(state: GameState) {
     const round = cupRound(state.defeatedTrainers);
     return { label: round === 0 ? "Enter the Champions' Cup" : `Champions' Cup: ${CUP_ROUND_TITLES[round].toLowerCase()}`, place: 'Crown Arena', point: cupOpponent(round) };
   }
+  // Cup winners too: the newest region has a door in Willowbrook that they have never seen
+  if (treeOpen(state) && !state.badges.includes(ACORN_CREST)) return tree();
   if (CREATURE_LIST.every(sp => state.caughtSpecies.includes(sp.id))) {
     return { label: 'Valley Champion', place: 'Field Guide complete!', point: undefined };
   }

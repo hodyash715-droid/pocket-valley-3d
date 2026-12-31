@@ -212,7 +212,7 @@ body.is-touch .dex-grid {
 body.is-touch .btn-key,
 body.is-touch .field-hud kbd,
 body.is-touch .field-hint,
-body.is-touch .modal-footer > span:first-child:not(:only-child) {
+body.is-touch .modal-card:not(.victory-card) .modal-footer > span:first-child:not(:only-child) {
   display: none;
 }
 body:not(.is-touch) .hud-full-btn {
@@ -462,6 +462,27 @@ body.is-touch .field-tools button {
   }
   .dialogue-wrap.has-portrait .dialogue-speaker {
     margin-left: 84px;
+  }
+
+  /* a crest won: the medal beside its text, so that the text shows without scrolling */
+  .victory-hero {
+    grid-template-columns: 168px minmax(0, 1fr);
+    align-items: start;
+  }
+  .badge-stage-box {
+    height: 156px;
+  }
+  .victory-card .modal-footer {
+    gap: 16px;
+  }
+  .victory-card .modal-footer .modal-subtitle {
+    display: block;
+    flex: 1;
+    font-size: 11.5px;
+    line-height: 1.3;
+    text-align: start;
+    text-transform: none;
+    letter-spacing: 0;
   }
 
   /* modals: use the whole screen, scroll the middle */

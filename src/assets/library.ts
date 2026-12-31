@@ -79,6 +79,32 @@ function store(name: string, gltf: { scene: THREE.Object3D; animations: THREE.An
   assets.set(name, { scene: gltf.scene, clips: gltf.animations });
 }
 
+/** Some of the townsfolk carry a second list with a quarter of the triangles, over the same points (tools/models/lighten.mjs). */
+async function noteLight({ scene, parser }: GLTF): Promise<void> {
+  const lists: Promise<void>[] = [];
+  scene.traverse((o) => {
+    const { light } = o.userData as { light?: number };
+    if (light === undefined || !(o as THREE.Mesh).isMesh) return;
+    lists.push(parser.getDependency('accessor', light).then((list) => void ((o as THREE.Mesh).geometry.userData.light = list)));
+  });
+  await Promise.all(lists);
+}
+
+/** From afar: the same shape in fewer triangles, or the full one again. Shapes without a lighter list stay as they are. */
+export function wearLight(root: THREE.Object3D, on: boolean): void {
+  root.traverse((o) => {
+    const mesh = o as THREE.Mesh, full = mesh.isMesh && ((mesh.userData.full as THREE.BufferGeometry | undefined) ?? mesh.geometry);
+    if (!full || !full.userData.light) return;
+    if ((full.userData.light as THREE.BufferAttribute).isBufferAttribute) {
+      const light = new THREE.BufferGeometry();
+      for (const [name, points] of Object.entries(full.attributes)) light.setAttribute(name, points);
+      full.userData.light = light.setIndex(full.userData.light as THREE.BufferAttribute);
+    }
+    mesh.userData.full = full;
+    mesh.geometry = on ? (full.userData.light as THREE.BufferGeometry) : full;
+  });
+}
+
 const modelName = (path: string): string => path.slice(path.lastIndexOf('/') + 1).replace(/\.glb$/, '');
 
 export function loadModelLibrary(onProgress?: (done: number, total: number) => void): Promise<void> {
@@ -88,7 +114,9 @@ export function loadModelLibrary(onProgress?: (done: number, total: number) => v
     let done = 0;
     await Promise.all(
       entries.map(async ([path, url]) => {
-        store(modelName(path), await loader.parseAsync(await fetchBuffer(url), ''));
+        const gltf = await loader.parseAsync(await fetchBuffer(url), '');
+        await noteLight(gltf);
+        store(modelName(path), gltf);
         onProgress?.(++done, entries.length);
       })
     );

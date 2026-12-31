@@ -813,8 +813,8 @@ export const QUESTS: readonly QuestDefinition[] = [
     requires: { crest: 'Fossil Crest' },
     goal: { kind: 'defeated', trainerIds: ['nap-guard-dormer', 'sunbather-ingo'] },
     intro: [
-      'I have remembered it! I know where my secret is! In the sand, in the Warm Hollow! Either in the one place or in the other.',
-      'But Dormer is standing on the one place, and he says: nobody digs during nap time. And on the other place there is a towel, and on the towel there is a man. Would you win against both of them? Then they have to get up, and I can dig!',
+      'I have remembered it! I know where my secret is! In the sand, in the Warm Hollow! It is one of two places.',
+      'But Dormer is standing on the first one, and he says: nobody digs during nap time. And on the second one there is a towel, and on the towel there is a man. Would you beat them both? Then they have to move, and I can dig!',
     ],
     reminder: 'In the Warm Hollow! Dormer stands under the bark, right at the back, and Ingo lies further to the west. You cannot miss him, he shines.',
     done: ['I have got it! I have GOT it! It is a parcel! There is something written on it! "For my best friend." ...Oh. Now I remember. In the autumn I did not have one yet. So I buried it, so that it would keep until I did.', 'Here. This is for you. It is half a biscuit. The other half was very good.'],

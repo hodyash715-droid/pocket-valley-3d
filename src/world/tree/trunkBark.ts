@@ -21,7 +21,7 @@ export function warmBark(fine: boolean, kind: 'bark' | 'vault' = 'bark'): THREE.
       #if NUM_DIR_LIGHTS > 0
         totalEmissiveRadiance += diffuseColor.rgb * directionalLights[0].color * vec3(1.0, 0.74, 0.44) * vBark.z * ${kind === 'bark' ? '(0.030 + 0.085 * max(0.0, -normalize(vBarkN).y))' : '0.19'};
       #endif
-      totalEmissiveRadiance += diffuseColor.rgb * vec3(0.012, 0.015, 0.024); // at night it is not quite black against the sky`);
+      totalEmissiveRadiance += diffuseColor.rgb * vec3(0.018, 0.024, 0.040); // at night it is not quite black against the sky`);
     shader.fragmentShader = f;
   };
   mat.customProgramCacheKey = () => `${key}-${kind}`;

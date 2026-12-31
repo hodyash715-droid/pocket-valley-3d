@@ -69,7 +69,7 @@ const PLAIN_GROUND = /* glsl */ `
   c = mix(c, trWoods(w) * 1.5, smoothstep(105.0, 170.0, out1) * 0.85);
   vec4 bl = trBloom(w, px); c = mix(c, bl.rgb, bl.a);
   float sand = smoothstep(0.32, 0.62, vLay.z + (fine - 0.5) * 0.20 + (mid - 0.5) * 0.20);
-  c = mix(c, mix(vec3(0.660, 0.440, 0.185), vec3(0.800, 0.585, 0.290), broad * 0.4 + fine * 0.3 + 0.3 * sin(w.x * 0.6 + w.y * 2.4 + mid * 4.0) * 0.5 + 0.15), sand);
+  c = mix(c, mix(vec3(0.700, 0.410, 0.130), vec3(0.860, 0.570, 0.215), broad * 0.4 + fine * 0.3 + 0.3 * sin(w.x * 0.6 + w.y * 2.4 + mid * 4.0) * 0.5 + 0.15), sand);
   c = mix(c, vec3(0.30, 0.22, 0.11), smoothstep(0.1, 0.9, vLay.x + (mid - 0.5) * 0.5) * 0.6 * (1.0 - 0.6 * sand));
   float earth = trEarth(w), path = 1.0 - smoothstep(-0.35, 0.40, earth + (mid - 0.5) * 1.1);
   c = mix(c, mix(vec3(0.440, 0.260, 0.115), vec3(0.560, 0.355, 0.170), broad * 0.5 + fine * 0.5), path * (1.0 - 0.5 * sand));
@@ -98,10 +98,10 @@ void trGround(inout vec3 albedo) {
   float lum = dot(turf, vec3(0.30, 0.60, 0.10)) / 0.125, wl = dot(wide, vec3(0.33)) / 0.12, soft = smoothstep(0.32, 0.72, trNoise(w * 0.21 + 9.0) + (mid - 0.5) * 0.4);
   vec3 c = mix(turf * vec3(1.22, 1.36, 0.42), mix(vec3(0.120, 0.180, 0.022), vec3(0.235, 0.265, 0.034), broad) * (0.55 + 0.5 * lum) * (0.8 + 0.5 * fine), 0.35 + soft * 0.5);
   c *= mix(1.0, 0.7 + 0.3 * wl, 0.8);
-  c = mix(c, trWoods(w) * (0.6 + 0.4 * wl), smoothstep(105.0, 170.0, out1) * 0.85);
+  if (out1 > 105.0) c = mix(c, trWoods(w) * (0.6 + 0.4 * wl), smoothstep(105.0, 170.0, out1) * 0.85);
   vec3 n = normalize(N + vec3(trTilt(turfDat).x, 0.0, trTilt(turfDat).y) * 0.55 * (1.0 - far));
   float rough = 0.95, ao = 1.0, shine = 0.0;
-  vec4 bl = trBloom(w, px); c = mix(c, bl.rgb * 0.7, bl.a);
+  if (px < 0.16) { vec4 bl = trBloom(w, px); c = mix(c, bl.rgb * 0.7, bl.a); }
   vec3 dirt = texture(uPhoto, vec3(w / 2.5, 2.0)).rgb, dirtDat = texture(uPhotoDat, vec3(w / 2.5, 2.0)).rgb; vec3 dn = normalize(vec3(trTilt(dirtDat).x * 0.55, 1.0, trTilt(dirtDat).y * 0.55));
   // ---- under the roots: brown leaf mould
   float mould = smoothstep(0.15, 0.95, vLay.x + (mid - 0.5) * 0.6 + (fine - 0.5) * 0.25);
@@ -111,7 +111,7 @@ void trGround(inout vec3 albedo) {
   if (sand > 0.0) {
     vec2 q = w + (vec2(trNoise(w * 0.35), trNoise(w * 0.35 + 30.0)) - 0.5) * 3.0; float ph = q.x * 3.2 + q.y * 9.4, wave = sin(ph), calm = smoothstep(0.30, 0.70, trNoise(w * 0.14 + 12.0)), seen = calm * (1.0 - smoothstep(0.04, 0.16, px));
     float grain = mix(0.5, trHash(floor(w * 110.0)), near), dl = dot(dirt, vec3(0.33)) / 0.17;
-    vec3 sc = mix(vec3(0.560, 0.345, 0.130), vec3(0.740, 0.500, 0.225), broad * 0.5 + 0.25 * fine + 0.25 * mid) * (0.90 + 0.20 * grain) * mix(1.0, 0.78 + 0.22 * dl, 0.8) * (1.0 + 0.10 * wave * seen);
+    vec3 sc = mix(vec3(0.590, 0.345, 0.096), vec3(0.775, 0.500, 0.160), broad * 0.5 + 0.25 * fine + 0.25 * mid) * (0.90 + 0.20 * grain) * mix(1.0, 0.78 + 0.22 * dl, 0.8) * (1.0 + 0.10 * wave * seen);
     // blown together against the bark there are bits of leaf in it
     sc = mix(sc, vec3(0.42, 0.26, 0.09), mould * 0.5 * step(0.5, fine));
     vec3 sn = normalize(vec3(-cos(ph) * 0.10 * seen, 1.0, -cos(ph) * 0.26 * seen) + vec3(dn.x, 0.0, dn.z) * 0.35);
@@ -121,21 +121,24 @@ void trGround(inout vec3 albedo) {
   float earth = trEarth(w), worn = 1.0 - smoothstep(-0.2, 1.1, earth + 0.25 + (mid - 0.5) * 1.5 + (fine - 0.5) * 0.7), trod = 1.0 - smoothstep(-0.9, 0.4, earth + (mid - 0.5) * 1.4);
   if (worn > 0.0) {
     vec3 soil = dirt * mix(vec3(1.02, 0.72, 0.42), vec3(1.72, 1.20, 0.72), trod) * (0.88 + 0.26 * broad);
-    vec3 pb = trPebbles(w * 6.2); float peb = step(0.74, pb.y) * smoothstep(0.08, 0.20, pb.x) * (1.0 - smoothstep(0.30, 0.38, pb.z)) * near * trod; soil = mix(soil, mix(vec3(0.24, 0.19, 0.13), vec3(0.52, 0.45, 0.35), fract(pb.y * 17.0)), peb * 0.85);
+    // (what costs much is reckoned only where it can be seen)
+    if (near * trod > 0.0) { vec3 pb = trPebbles(w * 6.2); float peb = step(0.74, pb.y) * smoothstep(0.08, 0.20, pb.x) * (1.0 - smoothstep(0.30, 0.38, pb.z)) * near * trod; soil = mix(soil, mix(vec3(0.24, 0.19, 0.13), vec3(0.52, 0.45, 0.35), fract(pb.y * 17.0)), peb * 0.85); }
     float cover = worn * mix(0.95, 0.60, sand);
     c = mix(c, soil, cover); n = normalize(mix(n, dn, worn)); rough = mix(rough, 0.90, worn); shine = trod * 0.8;
-    vec4 st = trStones(w); float rim = st.x + (fine - 0.5) * 0.03, on = smoothstep(-0.008 - px * 0.5, 0.012 + px * 0.5, rim) * smoothstep(0.25, 0.75, worn) * (1.0 - smoothstep(0.10, 0.30, px)), gap = smoothstep(-0.12, 0.0, rim) * (1.0 - on) * worn;
+    if (px < 0.30 && worn > 0.25) {
+    vec4 st = trStones(w); float rim = st.x + (fine - 0.5) * 0.03, on = smoothstep(-0.008 - px * 0.5, 0.012 + px * 0.5, rim) * smoothstep(0.25, 0.75, worn) * (1.0 - smoothstep(0.10, 0.30, px)), gap = smoothstep(-0.12, 0.0, rim) * (1.0 - on) * worn * smoothstep(0.25, 0.40, worn);
     c *= 1.0 - 0.52 * gap; ao *= 1.0 - 0.35 * gap;
     float cl = dot(texture(uPhoto, vec3(w / 3.4 + st.y * 3.0, 2.0)).rgb, vec3(0.33)) / 0.12 + 0.35 * trNoise(w * 14.0 + st.y * 90.0);
     vec3 sc = mix(vec3(0.360, 0.270, 0.170), vec3(0.540, 0.425, 0.285), fract(st.y * 9.0)) * mix(0.66, 1.12, clamp(cl * 0.6, 0.0, 1.0)) * (0.88 + 0.24 * mid);
     sc = mix(sc, vec3(0.120, 0.150, 0.040), smoothstep(0.62, 0.80, trNoise(w * 2.2 + 40.0) + (0.10 - min(rim, 0.10)) * 1.6) * 0.75);
     vec2 to = normalize(st.zw + vec2(1e-4)); float bevel = (1.0 - smoothstep(0.0, 0.075, rim));
     c = mix(c, sc, on); n = normalize(mix(n, normalize(vec3(to.x * bevel * 0.85 + (fract(st.y * 5.0) - 0.5) * 0.10 + dn.x * 0.2, 1.0, to.y * bevel * 0.85 + (fract(st.y * 13.0) - 0.5) * 0.10 + dn.z * 0.2)), on)); rough = mix(rough, 0.78, on);
+    }
   }
   // ---- the rim of the lake: dark, wet, pebbles; and its bed
   float shore = 1.0 - smoothstep(-0.3, 1.25, vLay.w + (mid - 0.5) * 1.2 + (fine - 0.5) * 0.6);
   if (shore > 0.0) {
-    vec3 pb = trPebbles(w * 7.0 + (mid - 0.5) * 0.8), po = trPebbles(w * 15.0 + 7.0); float big = step(0.48, pb.y) * smoothstep(0.02, 0.12, pb.x) * (1.0 - smoothstep(0.34, 0.44, pb.z)), low = smoothstep(0.02, 0.14, po.x) * (1.0 - smoothstep(0.36, 0.48, po.z)) * (1.0 - big), lot = big > 0.5 ? fract(pb.y * 23.0) : fract(po.y * 23.0), round = big > 0.5 ? pb.z : po.z;
+    vec3 pb = vec3(0.0, 0.5, 1.0), po = pb; if (near > 0.0) { pb = trPebbles(w * 7.0 + (mid - 0.5) * 0.8); po = trPebbles(w * 15.0 + 7.0); } float big = step(0.48, pb.y) * smoothstep(0.02, 0.12, pb.x) * (1.0 - smoothstep(0.34, 0.44, pb.z)), low = smoothstep(0.02, 0.14, po.x) * (1.0 - smoothstep(0.36, 0.48, po.z)) * (1.0 - big), lot = big > 0.5 ? fract(pb.y * 23.0) : fract(po.y * 23.0), round = big > 0.5 ? pb.z : po.z;
     vec3 peb = mix(mix(vec3(0.150, 0.110, 0.068), vec3(0.390, 0.310, 0.205), lot), vec3(0.42, 0.38, 0.30), step(0.86, lot)) * (1.12 - 0.95 * round * round * 2.0);
     c = mix(c, mix(dirt * vec3(0.72, 0.56, 0.34), peb, near * max(big, low * 0.85)), shore * 0.90); rough = mix(rough, 0.68, shore); n = normalize(mix(n, normalize(N + vec3(pb.y - 0.5, 0.0, fract(pb.y * 5.0) - 0.5) * 0.5 * near), shore));
     float deep = smoothstep(${f(WATER + 0.1)}, ${f(WATER - 1.0)}, vTree.y); c = mix(c, mix(vec3(0.34, 0.33, 0.18), vec3(0.18, 0.27, 0.12), broad) * (0.75 + 0.5 * fine), deep * 0.75);
@@ -178,19 +181,19 @@ function material(fine: boolean): THREE.MeshStandardMaterial {
       // wide flat ground turns grey under the contact shadows (see spareGrass in postfx.ts)
       .replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a = 0.08;');
   };
-  mat.customProgramCacheKey = () => (fine ? 'pv-tree-ground-1' : 'pv-tree-ground-plain-1');
+  mat.customProgramCacheKey = () => (fine ? 'pv-tree-ground-2' : 'pv-tree-ground-plain-2');
   return mat;
 }
 
 export interface TreeGround { group: THREE.Group; /** In the order of ROOTS. */ roots: THREE.Mesh[]; dispose(): void }
 
-export function createTreeGround(phone: boolean): TreeGround {
+export function* createTreeGround(phone: boolean): Generator<void, TreeGround, void> {
   const fine = REALISTIC && townPhotosReady(), mat = material(fine), group = new THREE.Group();
   group.name = 'TreeGround';
   const cell = fine ? 0.62 : phone ? 1.6 : 1.15, grow = fine ? 1.085 : phone ? 1.22 : 1.16, reach = fine ? 520 : phone ? 230 : 330;
   const xs = gridLines(LAND.minX, LAND.maxX, cell, grow, reach), zs = gridLines(LAND.minZ, LAND.maxZ, cell, grow, reach), nx = xs.length, nz = zs.length;
   const high = new Float32Array(nx * nz), stem = new Float32Array(nx * nz);
-  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { high[j * nx + i] = groundAt(xs[i], zs[j]); stem[j * nx + i] = awayFromLand(xs[i], zs[j]) < 2.5 ? 9 : trunkAt(xs[i], zs[j]); }
+  for (let j = 0; j < nz; j++) { if (j % 40 === 39) yield; for (let i = 0; i < nx; i++) { high[j * nx + i] = groundAt(xs[i], zs[j]); stem[j * nx + i] = awayFromLand(xs[i], zs[j]) < 2.5 ? 9 : trunkAt(xs[i], zs[j]); } }
   const small = (list: readonly (readonly [number, number, ...unknown[]])[], w: number) => list.map(([x, z]) => ({ x, z, w, d: w }));
   const blocks = [
     ...ACORN_HOUSES.map((h) => ({ x: h.x, z: h.z, w: h.w * 0.8, d: h.d * 0.8 })), HAT_STAND, ...small([[GREAT_MAP.x, GREAT_MAP.z]], GREAT_MAP.r * 1.4), ...small([[DOOR_HOME.x, DOOR_HOME.z]], 3), ...small(NUT_HEAPS, 1.6), ...FALLEN.map(([x, z, r]) => ({ x, z, w: r * 1.7, d: r * 1.7 })),
@@ -225,6 +228,7 @@ export function createTreeGround(phone: boolean): TreeGround {
       if (Math.abs(pos[a * 3 + 1] - pos[e * 3 + 1]) < Math.abs(pos[b * 3 + 1] - pos[c * 3 + 1])) idx.push(a, c, e, a, e, b);
       else idx.push(a, c, b, b, c, e);
     }
+    yield;
     if (!idx.length) continue;
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -242,7 +246,7 @@ export function createTreeGround(phone: boolean): TreeGround {
   }
   // the roots
   const bark = warmBark(fine), roots: THREE.Mesh[] = [];
-  ROOTS.forEach((line, i) => {
+  for (const [i, line] of ROOTS.entries()) {
     const g = rootSkin(line, fine, phone, i);
     geos.push(g);
     const m = new THREE.Mesh(g, bark);
@@ -251,7 +255,8 @@ export function createTreeGround(phone: boolean): TreeGround {
     m.castShadow = m.receiveShadow = true;
     m.matrixAutoUpdate = false;
     group.add(m);
-  });
+    yield;
+  }
   return {
     group,
     roots,

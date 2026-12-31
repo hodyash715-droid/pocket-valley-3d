@@ -1117,6 +1117,18 @@ body.is-touch .field-other strong { display: none; }
 body.is-touch .field-other-body { position: absolute; left: 2px; right: 2px; bottom: 0; }
 body.is-touch .field-hud.has-others .field-message { max-width: 20vw; }
 
+/* phones: what is said about a rare one goes on one line, between its card and the pause button, clear of the plate over its head */
+body.is-touch .field-hud.has-rare:not(.has-others) .field-message {
+  top: 6px;
+  padding-block: 3px;
+  left: calc(min(300px, 34vw) + 20px + env(safe-area-inset-left, 0px));
+  right: calc(92px + env(safe-area-inset-right, 0px));
+  width: fit-content;
+  max-width: none;
+  margin: 0 auto;
+  transform: none;
+}
+
 /* ---------- the mark of a rare one, beside its name ---------- */
 .field-enemy-who {
   display: flex;

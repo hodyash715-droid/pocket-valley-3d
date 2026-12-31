@@ -58,7 +58,7 @@ export function plainSoft(): THREE.MeshStandardMaterial {
 
 const NEAR: Record<QualityLevel, number> = { ultra: 60, high: 40, medium: 26, low: 14 };
 
-interface Site { near: THREE.Mesh[]; far: THREE.Mesh[]; at: THREE.Vector3; reach: number; end: number; whole?: THREE.Object3D }
+interface Site { near: THREE.Mesh[]; far: THREE.Mesh[]; at: THREE.Vector3; reach: number; end: number; /** Share of the usual distance up to which it is detailed. */ sharp: number; whole?: THREE.Object3D }
 
 /** Raises things with the town's tools and swaps the detailed version for the simple one with distance. */
 export class Yard {
@@ -75,8 +75,8 @@ export class Yard {
 
   constructor(private readonly name: string) {}
 
-  /** Several things in one site; `end` = metres at which it is no longer drawn; `simple` = never looked at closely. */
-  raise(list: readonly { x: number; y?: number; z: number; turn?: number; fn: (b: TownBuilder) => void }[], end = 1e9, detail: 'both' | 'simple' = 'both'): void {
+  /** Several things in one site; `end` = metres at which it is no longer drawn; `simple` = never looked at closely; `sharp` below 1: detailed only closer by than usual. */
+  raise(list: readonly { x: number; y?: number; z: number; turn?: number; fn: (b: TownBuilder) => void }[], end = 1e9, detail: 'both' | 'simple' = 'both', sharp = 1): void {
     if (!list.length) return;
     const s = this.seed++;
     const make = (fine: boolean): [THREE.Mesh[], TownBuilder] => {
@@ -102,7 +102,7 @@ export class Yard {
     const ball = new THREE.Sphere();
     far.forEach((m, i) => { const q = m.geometry.boundingSphere!; if (i === 0) ball.copy(q); else ball.union(q); });
     if (near !== far) for (const m of near) m.visible = false;
-    this.sites.push({ near, far, at: ball.center, reach: ball.radius, end });
+    this.sites.push({ near, far, at: ball.center, reach: ball.radius, end, sharp });
   }
 
   /**
@@ -129,13 +129,13 @@ export class Yard {
     whole.matrixAutoUpdate = false;
     whole.updateMatrix();
     this.group.add(whole);
-    this.sites.push({ near, far, at: new THREE.Vector3(x, y, z), reach: far.reduce((r, m) => Math.max(r, m.geometry.boundingSphere!.radius), 0), end, whole });
+    this.sites.push({ near, far, at: new THREE.Vector3(x, y, z), reach: far.reduce((r, m) => Math.max(r, m.geometry.boundingSphere!.radius), 0), end, sharp: 1, whole });
     return whole;
   }
 
   look(eye: THREE.Vector3): void {
     for (const s of this.sites) {
-      const away = Math.max(0, eye.distanceTo(s.at) - s.reach), close = away < this.near, seen = away < s.end;
+      const away = Math.max(0, eye.distanceTo(s.at) - s.reach), close = away < this.near * s.sharp, seen = away < s.end;
       if (s.whole) s.whole.visible = seen;
       for (const m of s.far) m.visible = seen && (!close || s.near === s.far);
       if (s.near !== s.far) for (const m of s.near) m.visible = seen && close;

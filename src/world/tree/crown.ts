@@ -9,11 +9,12 @@ import { townLight, townPhotosReady } from '../town/surfaces';
 import { createTufts } from '../tufts';
 import { Yard } from '../yard';
 import { BarkPiece, crownDamp, crownFeet } from './crownBark';
+import { BELLIES, ONWARD } from './crownBoughs';
 import { createCrownGround } from './crownGround';
 import { canopy, createClumps, createFallen, createSprigs, gold, rises, type Clump } from './crownLeaves';
 import { createMist, mistTime } from './crownMist';
 import { acorn, blanket, blocks, cushion, dragonCrown, eggBit, eggHalf, flowerCrown, garland, lookout, plankBridge, ropeRail, roundDoor, roundWindow, sharkCrown, toyBall, toyDragon, washing } from './crownThings';
-import { awayFromBark, awayFromLand, C, layAt, leavesAt, nestAt, seeded, STUB, treeHeight, X } from './land';
+import { awayFromBark, awayFromLand, C, gapAt, layAt, leavesAt, nestAt, noise, seeded, SIDE, STUB, treeHeight, X } from './land';
 import type { Built } from './scene';
 import { acornLamp, logBench, nutHeap, wingStand } from './village';
 
@@ -25,19 +26,25 @@ import { acornLamp, logBench, nutHeap, wingStand } from './village';
 
 /** Boughs overhead: direction from the stem (0 = south, to the east), where they leave it, how far they reach, how much they rise, how thick. */
 const OVERHEAD: readonly (readonly [number, number, number, number, number])[] = [
+  // low ones that reach out over the ways, with their leaves hanging into the picture
+  [0.80, 7.6, 25, 4.8, 1.50], [5.50, 8.3, 26, 5.0, 1.45], [1.26, 6.5, 26, 2.4, 1.35], [5.02, 6.7, 26, 2.6, 1.35], [4.12, 8.4, 26, 5.4, 1.45], [2.45, 8.8, 23, 5.0, 1.30], [3.90, 9.6, 22, 5.0, 1.20],
   [0.75, 15.0, 22, 7.0, 1.30], [2.05, 13.5, 25, 6.0, 1.45], [3.55, 16.5, 23, 6.5, 1.25], [4.55, 14.0, 26, 6.5, 1.40], [5.70, 17.5, 20, 7.0, 1.15], [1.35, 23.0, 19, 8.0, 0.95], [3.0, 25.0, 18, 8.5, 0.95], [4.9, 24.0, 18, 8.0, 0.90], [0.1, 27.0, 14, 8.0, 0.80],
 ];
 const NEST = { x: TOP_NEST.x, z: TOP_NEST.z };
 /** A point of the nest: `a` from the north, to the east; `q` metres outside the line of its rim. */
 const onRim = (a: number, q: number): { x: number; z: number } => { const s = Math.sin(a), c = -Math.cos(a), r = 20 - nestAt(NEST.x + s * 20, NEST.z + c * 20).q + q; return { x: NEST.x + s * r, z: NEST.z + c * r }; };
 
-/** Leaves this golden must not give back the blue of the sky: takes the shine off them. */
+/** Leaves this golden must not give back the blue of the sky: takes the shine off them. And their trunks go: these are the leaves of one tree, on its own boughs. */
 function golden(wood: THREE.Group): void {
   const done = new Set<THREE.Material>();
   wood.traverse((o) => {
     const m = (o as THREE.Mesh).material as THREE.Material | undefined;
     if (!m || done.has(m)) return;
     done.add(m);
+    const cut = (x: THREE.Material): void => { const own = x.onBeforeCompile.bind(x), name = x.customProgramCacheKey.bind(x); x.onBeforeCompile = (shader, renderer) => { own(shader, renderer); shader.vertexShader = shader.vertexShader.replace('#include <morphtarget_vertex>', 'if (aLeaf.w < 0.5) transformed = vec3(0.0, 5.0, 0.0);\n#include <morphtarget_vertex>'); }; x.customProgramCacheKey = () => `${name()}-bare`; };
+    cut(m);
+    const depth = (o as THREE.Mesh).customDepthMaterial;
+    if (depth && !done.has(depth)) { done.add(depth); cut(depth); }
     const before = m.onBeforeCompile.bind(m), key = m.customProgramCacheKey.bind(m);
     m.onBeforeCompile = (shader, renderer) => { before(shader, renderer); shader.fragmentShader = shader.fragmentShader.replace('reflectedLight.indirectSpecular *= open * open;', 'reflectedLight.indirectSpecular *= open * open * 0.15;'); };
     m.customProgramCacheKey = () => `${key()}-crown`;
@@ -59,27 +66,20 @@ export function buildCrown(group: THREE.Group, phone: boolean): Built {
   };
 
   // ---- the country of leaves
-  canopy(grown ? 9.7 : phone ? 11 : 8.2, grown ? 110 : 106, awayFromBark, (x, z, d, k) => {
-    const away = z < C - 38 ? Math.min(d, Math.max(0, nestAt(x, z).q)) : d;
-    if (away < 1.6) return;
-    const wide = (8.4 + 3.6 * k) * (grown ? 1.15 : phone ? 1.14 : 1), up = rises(x, z) * Math.min(1, Math.max(0, (away - wide * 0.55 - 0.6) / 5)), low = leavesAt(x, z) + 3.2 + k * 1.2;
-    leaves(x, Math.min(low, away < 6 ? -2.2 : 1) + up * (6.5 + 3 * k), z, wide);
+  const clear = (x: number, z: number): number => { const d = Math.min(awayFromBark(x, z), awayFromLand(x, z)); return z < C - 38 ? Math.min(d, Math.max(0, nestAt(x, z).q)) : d; };
+  canopy(grown ? 9.9 : phone ? 10.6 : 8.8, 122, clear, (x, z, away, k) => {
+    if (away < 5 || gapAt(x, z) > 0.08) return;
+    const wide = (8.4 + 3.6 * k) * (grown ? 1.15 : phone ? 1.12 : 1), up = rises(x, z) * Math.min(1, Math.max(0, (away - 15) / 9)), far_ = Math.min(1, Math.max(0, (away - 9) / 15)), low = leavesAt(x, z) + 3.4 + k * 1.4 + 9.5 * far_ * far_ * (3 - 2 * far_);
+    leaves(x, Math.min(low, away < 11 ? -5.4 : -2.2) + up * (6 + 5 * k), z, wide);
   });
-
-  if (grown || !phone) canopy(grown ? 7.4 : 5.6, 92, awayFromBark, (x, z, d, k) => {
-    const away = z < C - 38 ? Math.min(d, Math.max(0, nestAt(x, z).q)) : d;
-    if (away < 1.8 || away > 6.4) return;
-    leaves(x, away > 3.4 ? -0.8 + k * 2.6 : -1.7 + k * 0.8, z, (5.2 + 1.4 * k) * (grown ? 1.25 : 1));
+  // here and there leaves grow out of the side of a bough, low enough to look out over them
+  canopy(grown ? 6.6 : 6.0, 92, clear, (x, z, away, k) => {
+    if (away < 3.0 || away > 6.6 || noise(x * 0.085 + 31, z * 0.085 + 12) < 0.56) return;
+    leaves(x, -2.5 + k * 0.9 - (away - 3) * 0.3, z, (4.6 + 1.4 * k) * (grown ? 1.25 : 1.1));
   });
-  // on both sides of the landing and in the corners of the Fork the gold rises over one's head
-  const RISING = [[-13.5, 29, 4.6, 9], [13.5, 28, 3.8, 8.6], [-12.4, 38.5, 6.4, 10], [12.6, 38.6, 7.2, 10.5], [-23.5, 24, 6.2, 10], [23.5, 24.5, 5.4, 10], [-25, -8.5, 6.8, 10], [25, -9.5, 6.0, 10], [-12.8, -14.6, 3.4, 7.8], [13.2, -14.2, 4.2, 8.2], [-27, -32, 5.8, 10], [27.4, -31, 6.6, 10],
-    // lower ones round the ends of the two long boughs, with room between them to look out
-    [-74, -7, 1.4, 9], [-75, 14, 2.0, 9.5], [-63, 27, 3.0, 9], [-56, -19, 2.4, 9], [71, -6, 1.2, 9], [71.5, 17, 2.0, 9.5], [61, 28, 2.8, 9], [53, -18, 2.2, 9]] as const;
-  for (const [x, z, top, wide] of RISING) {
-    leaves(X + x, top, C + z, wide);
-    // and more of it about the foot, so that no stalk stands bare
-    for (const k of [0]) { const a = x * 2.1 + z + k * 2.6, q = wide * 0.34, lx = X + x + Math.sin(a) * q, lz = C + z + Math.cos(a) * q; if (awayFromBark(lx, lz) > 3.4) leaves(lx, top - wide * (0.42 + 0.14 * k), lz, wide * 0.72); }
-  }
+  // behind the door the gold rises over one's head
+  const RISING = [[-12.6, 39.5, 6.4, 10], [12.8, 39.6, 7.2, 10.5]] as const;
+  for (const [x, z, top, wide] of RISING) for (let k = 0; k < 5; k++) { const a = k * 1.257 + x, q = k ? wide * 0.30 : 0; leaves(X + x + Math.sin(a) * q, top - (k ? wide * (0.12 + 0.13 * (k % 2)) : 0), C + z + Math.cos(a) * q, wide * (k ? 0.62 : 0.72)); }
 
   // ---- the stem, and boughs high above
   const wood = new BarkPiece(fine), ribs = (a: number, t: number): number => 1 + 0.055 * Math.sin(a * 5 + 1 + t * 1.5) + 0.035 * Math.sin(a * 11 + 2 - t * 2) + 0.018 * Math.sin(a * 23 + t * 3), R = STEM.r;
@@ -92,7 +92,26 @@ export function buildCrown(group: THREE.Group, phone: boolean): Built {
   }
   for (const [dx, y, dz, w] of [[0, 52, 0, 13], [5, 44, 3, 11], [-6, 45, -2, 11], [1, 43, -7, 11]] as const) mass(STEM.x + dx, y - 5, STEM.z + dz, w);
 
-  // the limbs that carry the leaves beside the landing and the Fork
+  // ---- the bellies of the boughs, and the great boughs that go on where the level ground ends
+  for (const line of BELLIES) {
+    const n = line.length - 1, alongX = Math.abs(line[n][0] - line[0][0]) > Math.abs(line[n][1] - line[0][1]), up = alongX ? -Math.sign(line[n][0] - line[0][0]) : Math.sign(line[n][1] - line[0][1]);
+    wood.bough(line.map(([x, z, half]) => [X + x, -SIDE.h, C + z, half + SIDE.r + 0.15] as const), 26, 4, { moss: 0.42, shade: 0.86, shape: (a, t) => {
+      const k = Math.min(n - 1e-6, t * n), i = Math.floor(k), deep = line[i][3] + (line[i + 1][3] - line[i][3]) * (k - i), half = line[i][2] + (line[i + 1][2] - line[i][2]) * (k - i) + SIDE.r, high = Math.sin(a) * up > 0;
+      return (1 + 0.03 * Math.sin(a * 7 + t * 9)) / Math.hypot(Math.cos(a), Math.sin(a) * (half / (high ? SIDE.h - 0.5 : deep)));
+    } });
+  }
+  ONWARD.forEach(({ line, leaves: ends }, i) => {
+    wood.bough(line.map(([x, y, z, q]) => [X + x, y, C + z, q] as const), 20, 6, { moss: 0.42, shape: (a, t) => 1 + 0.06 * Math.sin(a * 4 + i + t * 4) + 0.03 * Math.sin(a * 9 - t * 6) });
+    const at = (t: number): readonly [number, number, number, number] => { const k = Math.min(line.length - 1.001, t * (line.length - 1)), j = Math.floor(k), e = k - j; return [0, 1, 2, 3].map((c) => line[j][c] + (line[j + 1][c] - line[j][c]) * e) as [number, number, number, number]; };
+    // it ends in one great mass of leaves; the side twigs reach into it
+    for (const [t, wide] of ends) { const [x, y, z] = at(t); for (let k = 0; k < 3; k++) { const a = i * 1.3 + k * 2.1 + t * 5, q = wide * (0.34 + 0.12 * r()), w = wide * (0.72 + 0.26 * r()); leaves(X + x + Math.sin(a) * q, y + w * 0.46 + (k - 1) * wide * 0.13, C + z + Math.cos(a) * q, w); } }
+    for (const [t, side] of [[0.56, 1], [0.70, -1], [0.82, 1]] as const) {
+      const [x, y, z, thick] = at(t), [x2, , z2] = at(t + 0.1), a = Math.atan2(x2 - x, z2 - z) + side * (0.7 + 0.3 * r()), l = 5.5 + 2 * r();
+      wood.bough([[X + x, y - 0.1, C + z, thick * 0.36], [X + x + Math.sin(a) * l * 0.5, y + 1.2, C + z + Math.cos(a) * l * 0.5, thick * 0.26], [X + x + Math.sin(a) * l, y + 2.9, C + z + Math.cos(a) * l, 0.12]], 8, 3, { moss: 0.4 });
+      if (t > 0.6) leaves(X + x + Math.sin(a) * l, y + 4.6, C + z + Math.cos(a) * l, 5.6 + 1.4 * r());
+    }
+  });
+  // the limbs that carry the leaves behind the door
   RISING.forEach(([x, z, top, wide], i) => wood.bough([[X + x * 0.94, leavesAt(X + x, C + z) - 1.5, C + z, 1.15], [X + x + 0.3 * Math.sin(i), (top - wide * 0.6 + leavesAt(X + x, C + z)) / 2, C + z, 0.92], [X + x, top - wide * 0.5, C + z, 0.66]], 10, 3, { moss: 0.4 }));
 
   // ---- twigs as thick as trees
@@ -139,8 +158,8 @@ export function buildCrown(group: THREE.Group, phone: boolean): Built {
   yard.raise([{ x: CROWN_DOOR.x, y: 0.02, z: STUB.z - STUB.r - 0.02, turn: Math.PI, fn: (b) => { roundDoor(b, 1.55, [0.30, 0.055, 0.030]); b.moved(-2.7, 4.3, -0.62, -0.62, () => roundWindow(b, 0.42)); acorn(b, 0, 4.15, 0.22, 0.62); } }], far);
   // small doors and windows in the stem, for people who are smaller still
   const onStem = (a: number, y: number, fn: (b: TownBuilder) => void): void => yard.raise([{ x: STEM.x + Math.sin(a) * (R - 0.10 - y * 0.006), y, z: STEM.z + Math.cos(a) * (R - 0.10 - y * 0.006), turn: a, fn }], far);
-  onStem(0.16, 5.4, (b) => roundDoor(b, 0.72, [0.045, 0.20, 0.21])); onStem(-0.42, 3.5, (b) => roundWindow(b, 0.36)); onStem(0.62, 8.4, (b) => roundWindow(b, 0.32)); onStem(-0.18, 9.6, (b) => roundWindow(b, 0.38, 0.7));
-  onStem(2.75, 5.0, (b) => roundDoor(b, 0.66, [0.40, 0.23, 0.035])); onStem(3.5, 7.4, (b) => roundWindow(b, 0.34)); onStem(-1.7, 6.4, (b) => roundWindow(b, 0.34)); onStem(1.75, 7.0, (b) => roundDoor(b, 0.6, [0.30, 0.06, 0.14], false));
+  onStem(0.16, 5.4, (b) => roundDoor(b, 0.72, [0.045, 0.20, 0.21])); onStem(-0.42, 3.5, (b) => roundWindow(b, 0.36)); onStem(0.27, 9.0, (b) => roundWindow(b, 0.32)); onStem(-0.18, 9.6, (b) => roundWindow(b, 0.38, 0.7));
+  onStem(2.75, 5.0, (b) => roundDoor(b, 0.66, [0.40, 0.23, 0.035])); onStem(3.5, 7.4, (b) => roundWindow(b, 0.34)); onStem(-1.7, 6.4, (b) => roundWindow(b, 0.34)); onStem(1.95, 6.2, (b) => roundDoor(b, 0.6, [0.30, 0.06, 0.14], false));
   one(-65.0, 4.1, W, (b) => lookout(b, 6.4), far);
   // washing between the stem and the twigs of the Fork
   const line = (ax: number, ay: number, az: number, cx: number, cy: number, cz: number, sag: number): void => one(ax, az, 0, (b) => washing(b, V(0, ay, 0), V(cx - ax, cy, cz - az), sag), here);
@@ -176,14 +195,14 @@ export function buildCrown(group: THREE.Group, phone: boolean): Built {
   inNest(1.62, -2.6, (b) => b.within(new THREE.Matrix4().makeRotationZ(0.9).setPosition(0, 0.5, 0), () => eggHalf(b, 1.05, 1.3, [0.10, 0.22, 0.33])), 1.1, 0.25);
   for (const [a, q, s] of [[-1.05, -3.6, 0.5], [-1.52, -3.9, 0.34], [1.36, -3.8, 0.42], [1.0, -3.5, 0.3], [-1.2, -4.3, 0.26]] as const) inNest(a, q, (b) => eggBit(b, s, a < 0 ? [0.58, 0.20, 0.075] : [0.20, 0.30, 0.13]), a * 5, 0);
   inNest(-1.78, -2.7, (b, y) => blanket(b, 3.4, 2.5, y, 0), null, 0); inNest(1.95, -2.8, (b, y) => blanket(b, 3.0, 2.3, y, 3), null, 0); inNest(-0.80, -2.4, (b, y) => blanket(b, 2.8, 2.1, y, 2), null, 0);
-  inNest(-1.98, -4.2, toyDragon, 0.9, 0.02); inNest(0.78, -2.8, (b) => toyBall(b, 0.52), 0.4, 0.06); inNest(1.75, -4.6, blocks, 0.5, 0.02);
+  inNest(-1.98, -4.2, toyDragon, 0.9, 0.02); inNest(0.78, -1.5, (b) => toyBall(b, 0.52), 0.4, 0.06); inNest(1.75, -4.6, blocks, 0.5, 0.02);
   group.add(yard.group);
 
   // ---- leaves
   let wild: RealisticTrees | null = null;
   if (grown && trees.length) { wild = createRealisticTrees(trees); if (wild) { golden(wild.group); wild.group.traverse((o) => { if (o.name.endsWith('-wood')) o.visible = false; }); group.add(wild.group); } }
   const round = createClumps([...clumps, ...close.map((c) => ({ ...c, r: c.r * (fine ? 0.76 : 1), tint: (fine ? [3.4, 0.95, 0.03] : c.tint) as [number, number, number] }))], fine, phone);
-  const sprigs = phone ? null : createSprigs(close, fine ? 8 : 4, fine);
+  const sprigs = phone && !fine ? null : createSprigs(close, fine ? (phone ? 5 : 8) : 4, fine);
   group.add(round.group); if (sprigs) group.add(sprigs.mesh);
   const lands = Object.values(CROWN_LAND), taken = [...CROWN_TWIGS.map(([x, z]) => [x, z, 0.9]), [STEM.x, STEM.z, R + 0.5]];
   const fallen = [false, true].map((far_) => createFallen(fine ? 4200 : phone ? 620 : 1600, fine, (q) => {

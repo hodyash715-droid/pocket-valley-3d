@@ -92,9 +92,9 @@ export const ROOTS: readonly (readonly (readonly [number, number, number, number
   // south of the Warm Hollow, low
   [[X - 21, Z + 1.6, 1.6, 1.5], [X - 34, Z + 1.6, 2.1, 2.6], [X - 50, Z + 2.4, 2.2, 2.5], [X - 62, Z + 7, 1.7, 1.4]],
   // between the court and the hollow
-  [[X - 16.1, Z - 26.1, 4.6, 12], [X - 18, Z - 22, 5, 12], [X - 21.4, Z - 14.6, 2.6, 5.2], [X - 21.8, Z - 11.2, 1.4, 1.8]],
+  [[X - 14.6, Z - 29.5, 5.2, 21], [X - 17.4, Z - 23.4, 4.8, 13.2], [X - 19.8, Z - 18.4, 3.5, 7.4], [X - 21.4, Z - 14.4, 2.3, 3.8], [X - 21.9, Z - 11.2, 1.3, 1.7]],
   // between the court and the lake
-  [[X + 15.2, Z - 26, 5, 12], [X + 18, Z - 22, 5.4, 12], [X + 22.6, Z - 15.4, 2.8, 5.4], [X + 26.4, Z - 12.2, 1.6, 2.0]],
+  [[X + 14.0, Z - 29.5, 5.2, 21], [X + 17.2, Z - 23.4, 5.0, 13.2], [X + 20.2, Z - 18.2, 3.7, 7.6], [X + 23.2, Z - 14.6, 2.5, 4.0], [X + 26.4, Z - 12.2, 1.5, 1.9]],
   // north of Rootwater, the long high one that the waterfalls come down from
   [[X + 23, Z - 48, 7, 20], [X + 42, Z - 47.4, 6, 15], [X + 62, Z - 43, 5.4, 11], [X + 78, Z - 28, 4.6, 7.4], [X + 86, Z - 6, 3.6, 4.4], [X + 96, Z + 14, 2.4, 1.4]],
   // the one that arches over the path: its two ends on the ground
@@ -112,8 +112,8 @@ export const STAIR_DOOR = { x: X, z: Z - 12.2 };
 export const LAKE = { x: X + 49, z: Z - 14, rx: 34, rz: 31, level: -0.7 };
 /** Waterfalls down the long root: x, z of the foot, width, height. */
 export const ROOT_FALLS: readonly (readonly [number, number, number, number])[] = [[X + 33.6, Z - 41.0, 3.4, 13.0], [X + 47.4, Z - 41.6, 5.2, 13.6], [X + 61.4, Z - 37.4, 2.6, 9.4]];
-/** The Warm Hollow: the mouth of the cave in the bark that hangs over its northern half. */
-export const HOLLOW_CAVE = { x: X - 40, z: Z - 32, half: 19, h: 15 };
+/** The Warm Hollow: the vault in the bark over its northern half: middle, the line of its mouth, half its width, height, how far it goes in. */
+export const HOLLOW_CAVE = { x: X - 42.2, front: Z - 20.6, half: 19.1, h: 15.4, deep: 12.5 };
 
 // ---- Acornwick
 export interface AcornHouse extends Rect2D { h: number; paint: number; door: 'west' | 'east'; kind: 'healer' | 'shop' | 'roaster' | 'elder' }
@@ -164,9 +164,9 @@ export const WING_STAND: Rect2D = { x: X + 57.6, z: C + 5.0, w: 1.6, d: 4.4 };
 export const TREE_LAMPS: readonly (readonly [number, number])[] = [
   [X - 5.4, Z + 56.4], [X + 5.4, Z + 52.6], [X - 9.0, Z + 44.7], [X + 9.0, Z + 44.7], [X - 9.0, Z + 23.7], [X + 9.0, Z + 23.7], [X - 14.6, Z + 34.2], [X + 14.8, Z + 37.4], [X - 5.0, Z + 19.6], [X + 5.0, Z + 19.6],
   [X - 4.6, Z + 7.4], [X + 4.6, Z + 7.4], [X - 5.4, Z - 9.4], [X + 9.6, Z - 9.4], [X - 15.8, Z - 9.4], [X + 15.8, Z + 7.6],
-  [X + 25.8, Z - 3.6], [X + 25.8, Z + 2.4], [X + 40.6, Z - 3.6], [X + 44.4, Z - 7.6], [X + 50.4, Z - 24.6], [X + 38.2, Z - 37.4], [X + 55.8, Z + 7.8],
+  [X + 25.8, Z - 3.6], [X + 25.8, Z + 2.4], [X + 40.6, Z - 3.6], [X + 44.4, Z - 7.6], [X + 50.4, Z - 24.6], [X + 38.2, Z - 37.4], [X + 55.8, Z - 37.2], [X + 55.8, Z + 7.8],
   [X - 25.2, Z - 10.4], [X - 37.4, Z - 16.4], [X - 52.6, Z - 27.2], [X - 37.2, Z - 30.6],
-  [X - 5.4, C + 32.0], [X + 5.4, C + 24.6], [X - 7.6, C + 3.0], [X + 7.6, C + 3.0], [X - 29.6, C + 1.2], [X - 43.2, C - 0.4], [X + 29.0, C + 10.4], [X + 41.2, C + 12.6], [X - 4.0, C - 14.4], [X + 4.0, C - 20.4], [X - 5.6, C - 36.0], [X + 5.6, C - 36.0], [X - 11.0, C - 48.8], [X + 11.0, C - 48.8], [X - 11.6, C - 66.6], [X + 11.6, C - 66.6], [X - 5.8, C - 69.6], [X + 5.8, C - 69.6],
+  [X - 5.4, C + 32.0], [X + 5.4, C + 24.6], [X - 7.6, C + 3.0], [X + 7.6, C + 3.0], [X - 29.6, C + 1.2], [X - 43.2, C - 0.4], [X + 29.0, C + 10.4], [X + 41.2, C + 12.6], [X - 4.0, C - 14.4], [X + 4.0, C - 20.4], [X - 5.6, C - 36.0], [X + 5.6, C - 36.0], [X - 11.0, C - 48.8], [X + 11.0, C - 48.8], [X - 11.6, C - 66.6], [X + 11.6, C - 66.6], [X - 5.8, C - 69.6], [X + 5.8, C - 69.6], [X - 63.6, C + 11.6], [X + 61.6, C + 11.8],
 ];
 
 const post = (x: number, z: number, w: number): Rect2D => ({ x, z, w, d: w });
@@ -182,6 +182,8 @@ export const TREE_COLLIDERS: readonly Rect2D[] = [
   { x: X, z: Z - 11.4, w: 5.4, d: 1.8 }, { x: X - 12.6, z: Z - 11.6, w: 9.0, d: 2.6 }, { x: X + 13.2, z: Z - 11.6, w: 8.4, d: 2.6 },
   ...HOLLOW_CACTI.map(([x, z]) => post(x, z, 1.8)),
   HAT_STAND,
+  // along the walls of the vault: far enough away for whoever looks over the hero's shoulder, and out of its round corners (in pieces: large ones throw shadows at night)
+  ...[Z - 22.7, Z - 29.1].flatMap((z) => [{ x: X - 24.4, z, w: 1.8, d: 6.4 }, { x: X - 59.7, z, w: 1.4, d: 6.4 }]), ...[-55.8, -46.6, -37.4, -28.2].map((x) => ({ x: X + x, z: Z - 31.8, w: 9.2, d: 1.2 })),
   post(STEM.x, STEM.z, STEM.r * 1.84), { x: STEM.x, z: STEM.z, w: STEM.r * 2.1, d: STEM.r * 1.2 }, { x: STEM.x, z: STEM.z, w: STEM.r * 1.2, d: STEM.r * 2.1 },
   ...CROWN_TWIGS.map(([x, z]) => post(x, z, 1.4)),
   WING_STAND,
@@ -416,9 +418,9 @@ export const TREE_NPCS: NpcDefinition[] = [
     shirtColor: 0xb0603a, hatColor: 0x3a4a6a, hairColor: 0xd8b878,
     dialogueBefore: [
       'Seven! Did you count? Seven jumps! My record is nine, but on that day a shark helped along with its nose.',
-      'They always bring the pebbles back. They think that this is the game. I have been throwing the same pebble since March. Its name is Olav.',
+      'The sharks always bring the pebble back. They think that this is the game. I have been throwing the same pebble since March. Its name is Olav.',
     ],
-    dialogueAfter: ['You throw your partners into battle the way I throw Olav: with a lot of swing, and in the hope that they will come back. And they do!'],
+    dialogueAfter: ['You throw your partners into battle the way I throw Olav: with plenty of spin, and in the hope that they will come back. And they do!'],
     party: [{ speciesId: 'mirabilord', level: 47 }, { speciesId: 'archipelord', level: 48 }, { speciesId: 'tarnarch', level: 48 }],
     rewardCoins: 4000, scaleToPlayer: 1,
   },

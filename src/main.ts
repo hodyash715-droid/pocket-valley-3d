@@ -85,7 +85,7 @@ import { PASS_LANDING, TUBE_HOME, TUBE_OUT, VOLCANO_ARRIVAL } from './data/volca
 import { CASTLES_ARRIVAL, STAIR_HOME, STAIR_OUT, SUMMIT_LANDING } from './data/castles';
 import { MARSH_LANDING, MIRROR_HOME, MIRROR_OUT, PARK_ARRIVAL, RIDE_SIGNS } from './data/park';
 import { BOOK_HOME, BOOK_OUT, LAKESHORE_LANDING, LIBRARY_ARRIVAL } from './data/library';
-import { CROWN_ARRIVAL, FOOT_LANDING, STAIR_DOWN, STAIR_UP, STUMP_HOME, STUMP_OUT, TREE_ARRIVAL, WILLOWBROOK_LANDING } from './data/tree';
+import { CROWN_ARRIVAL, FOOT_LANDING, isInCrown, STAIR_DOWN, STAIR_UP, STUMP_HOME, STUMP_OUT, TREE_ARRIVAL, WILLOWBROOK_LANDING } from './data/tree';
 import { DALE_ARRIVAL, PLATEAU_LANDING, SHELL_HOME, SHELL_OUT } from './data/dale';
 import { HOLLOW_ARRIVAL, LIFT_HOME, LIFT_OUT, MOLEHILL_LANDING } from './data/hollow';
 import { CARAVAN_HOME, CARAVAN_OUT, CROSSROADS_STOP, DESERT_ARRIVAL } from './data/desert';
@@ -224,9 +224,9 @@ async function initGame(): Promise<void> {
       openStarterSelection(pedestal.speciesId);
     },
 
-    onInteractHealStation(): void {
+    onInteractHealStation(carer?: NpcDefinition): void {
       if (sequenceBusy || gameStore.getState().mode !== 'overworld') return;
-      void handleHealingSequence();
+      void handleHealingSequence(carer);
     },
 
     onInteractMart(): void {
@@ -1258,6 +1258,7 @@ async function initGame(): Promise<void> {
       veil.style.opacity = '1';
       audio.playSfx('run-away');
       await sleep(1300);
+      if (scenery) overworld.finishPlaces(); // nobody sees the game stand still now
       const built = scenery ? await Promise.race([scenery, sleep(8000)]) : null; // a slow line lands on the plain island, which is swapped later
       if (built && surfaces) await Promise.race([surfaces, sleep(45000)]); // long only on the first crossing
       overworld.teleportPlayer(spot.x, spot.z, spot.facing);
@@ -1394,8 +1395,12 @@ async function initGame(): Promise<void> {
             spot = { x: n.x + Math.sin(n.facing) * 2.2, z: n.z + Math.cos(n.facing) * 2.2 };
           }
         }
-        overworld.teleportPlayer(spot.x, spot.z, 0);
         gameStore.healAllParty();
+        if (isInCrown(here.z) && !isInCrown(spot.z)) {
+          // the healer of the First Tree sits at its foot, which may not be built yet: the way down hides that
+          const scenery = overworld.prepareTree();
+          await sailTo({ ...spot, facing: 0 }, scenery, scenery.then((foot) => prepareAhead(renderer, overworld.scene, overworld.camera, foot, 60000)), '~ down the handrail, all the way round ~');
+        } else overworld.teleportPlayer(spot.x, spot.z, 0);
         gameStore.setMode('overworld');
         gameStore.save();
         overworld.setInputEnabled(true);

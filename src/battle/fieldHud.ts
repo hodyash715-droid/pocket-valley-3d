@@ -347,6 +347,7 @@ export function createCommandBar(root: HTMLElement, command: (key: string) => vo
         setFace(enemyFaceImg, v.enemy.speciesId);
         label(enemyName, title(v.enemy));
         enemyRare.hidden = !isRareFamily(v.enemy.speciesId);
+        panel.classList.toggle('has-rare', v.ctx.kind === 'wild' && !enemyRare.hidden);
         label(enemyRare.lastElementChild as HTMLElement, 'Rare');
         label(enemyLevel, `Lv ${v.enemy.level}`);
         label(enemyHpText, `${v.enemy.currentHp} / ${v.enemy.maxHp}`);

@@ -14,11 +14,13 @@ export function gold(k: number, x: number, z: number): [number, number, number] 
   return [c[0] * v, c[1] * v, c[2] * v];
 }
 
-function clumpShape(detail: number, below = true): THREE.BufferGeometry {
+/** A round heart of leaves with `loose` single ones standing out of it all over, so that its edge is one of leaves. */
+function clumpShape(detail: number, loose: number, below = true): THREE.BufferGeometry {
   let g: THREE.BufferGeometry = new THREE.IcosahedronGeometry(1, detail), p = g.getAttribute('position'), v = new THREE.Vector3(), lay = new Float32Array(p.count);
+  const lumps = (d: THREE.Vector3): number => 0.70 + 0.46 * noise(d.x * 2.3 + 5, d.z * 2.3 + d.y * 1.9) + 0.18 * noise(d.x * 5 + 9, d.z * 5 - d.y * 4);
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i);
-    const lump = 0.72 + 0.44 * noise(v.x * 2.3 + 5, v.z * 2.3 + v.y * 1.9) + 0.16 * noise(v.x * 5 + 9, v.z * 5 - v.y * 4);
+    const lump = lumps(v);
     v.multiplyScalar(lump); v.y *= 0.78;
     p.setXYZ(i, v.x, v.y, v.z);
     lay[i] = Math.min(1, Math.max(0, 0.42 + v.y * 0.62 + (lump - 0.98) * 1.1));
@@ -26,7 +28,7 @@ function clumpShape(detail: number, below = true): THREE.BufferGeometry {
   g.computeVertexNormals();
   // rounder light than the corners would give
   const n = g.getAttribute('normal'), q = new THREE.Vector3();
-  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).normalize(); q.fromBufferAttribute(n, i).lerp(v, 0.55).normalize(); n.setXYZ(i, q.x, q.y, q.z); }
+  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).normalize(); q.fromBufferAttribute(n, i).lerp(v, 0.80).normalize(); n.setXYZ(i, q.x, q.y, q.z); }
   g.setAttribute('aOpen', new THREE.BufferAttribute(lay, 1));
   g.deleteAttribute('uv');
   if (!below) {
@@ -37,11 +39,23 @@ function clumpShape(detail: number, below = true): THREE.BufferGeometry {
     for (const name of ['position', 'normal', 'aOpen']) { const a = g.getAttribute(name); cut.setAttribute(name, new THREE.BufferAttribute(new Float32Array(keep.flatMap((i) => Array.from({ length: a.itemSize }, (_, k) => a.getComponent(i, k)))), a.itemSize)); }
     g.dispose(); g = cut;
   }
+  if (loose) {
+    const r = seeded(4117), pos = Array.from(g.getAttribute('position').array), nrm = Array.from(g.getAttribute('normal').array), open = Array.from(g.getAttribute('aOpen').array), out = new THREE.Vector3(), along = new THREE.Vector3(), side = new THREE.Vector3(), at = new THREE.Vector3();
+    for (let k = 0; k < loose; k++) {
+      const y = below ? 1 - 2 * r() : 1 - 1.25 * r(), a = r() * 6.283, s = Math.sqrt(1 - y * y), l = 0.20 + 0.13 * r(), w = l * 0.36, own = r();
+      out.set(Math.cos(a) * s, y, Math.sin(a) * s); at.copy(out).multiplyScalar(lumps(out) * 0.95); at.y *= 0.78;
+      along.set(r() - 0.5, r() - 0.6, r() - 0.5).normalize().addScaledVector(out, 0.75).normalize(); side.crossVectors(along, out).normalize();
+      const c = [at.clone(), at.clone().addScaledVector(along, l * 0.45).addScaledVector(side, w), at.clone().addScaledVector(along, l), at.clone().addScaledVector(along, l * 0.45).addScaledVector(side, -w)];
+      for (const i of [0, 1, 2, 0, 2, 3]) { pos.push(c[i].x, c[i].y, c[i].z); nrm.push(out.x, out.y, out.z); open.push(Math.min(1, Math.max(0.1, 0.34 + y * 0.34 + own * 0.42 + (i === 2 ? 0.1 : 0)))); }
+    }
+    g.dispose(); g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nrm), 3)); g.setAttribute('aOpen', new THREE.BufferAttribute(new Float32Array(open), 1));
+  }
   return g;
 }
 
 export function createClumps(list: readonly Clump[], fine: boolean, phone: boolean): { group: THREE.Group; dispose(): void } {
-  const group = new THREE.Group(), whole = clumpShape(phone ? 1 : 2), upper = clumpShape(phone ? 1 : 2, false), mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92, metalness: 0 });
+  const group = new THREE.Group(), loose = fine ? 0 : phone ? 90 : 170, whole = clumpShape(2, loose), upper = clumpShape(2, loose, false), mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92, metalness: 0, side: THREE.DoubleSide });
   group.name = 'CrownClumps';
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uClumpTime = townLight.time;
@@ -60,7 +74,18 @@ export function createClumps(list: readonly Clump[], fine: boolean, phone: boole
           }
           diffuseColor.rgb *= mix(0.40, 1.12, smoothstep(0.05, 0.85, vOpen)) * (1.0 + light * fade); }`);
   };
-  mat.customProgramCacheKey = () => `pv-crown-clumps-${fine ? 1 : 0}`;
+  // the light sees a clump as one round thing, whichever side of a leaf shows
+  const lit = mat.onBeforeCompile;
+  mat.onBeforeCompile = (shader, renderer) => { lit(shader, renderer); shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal);\nvec3 nonPerturbedNormal = normal;'); };
+  mat.customProgramCacheKey = () => `pv-crown-clumps-${fine ? 3 : 2}`;
+  // overhead the sun comes through between the leaves: the shade of a clump is full of holes
+  const shade = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+  shade.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vHoleAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvHoleAt = (instanceMatrix * vec4(position, 1.0)).xyz;');
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vHoleAt; float cpHole(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }')
+      .replace('#include <map_fragment>', '#include <map_fragment>\n{ vec3 q = vHoleAt * 1.15 + 0.35 * sin(vHoleAt.yzx * 2.3), k = floor(q), f = q - k - 0.5; if (length(f) > 0.30 + 0.34 * cpHole(k)) discard; }');
+  };
+  shade.customProgramCacheKey = () => 'pv-crown-clump-shade';
   // in quarters, so that what is behind one's back is not drawn
   const parts: Clump[][] = [[], [], [], [], [], [], []], e = new THREE.Object3D(), c = new THREE.Color();
   for (const q of list) parts[q.high ? 6 : (q.x < X ? 0 : 1) + (q.z < C - 40 ? 0 : q.z < C + 8 ? 2 : 4)].push(q);
@@ -72,10 +97,10 @@ export function createClumps(list: readonly Clump[], fine: boolean, phone: boole
       e.position.set(q.x, q.y, q.z); e.rotation.set(0, q.x * 3.1 + q.z, 0); e.scale.set(q.r, q.r * (0.86 + 0.2 * noise(q.x, q.z)), q.r); e.updateMatrix();
       m.setMatrixAt(i, e.matrix); m.setColorAt(i, c.setRGB(q.tint[0] * 0.165, q.tint[1] * (fine ? 0.285 : 0.255), q.tint[2] * 0.30));
     });
-    m.name = 'CrownClumps'; m.receiveShadow = !phone; m.castShadow = !phone; m.computeBoundingSphere();
+    m.name = 'CrownClumps'; m.receiveShadow = !phone; m.castShadow = !phone; if (part[0].high) m.customDepthMaterial = shade; m.computeBoundingSphere();
     group.add(m); meshes.push(m);
   }
-  return { group, dispose() { whole.dispose(); upper.dispose(); mat.dispose(); for (const m of meshes) m.dispose(); } };
+  return { group, dispose() { whole.dispose(); upper.dispose(); mat.dispose(); shade.dispose(); for (const m of meshes) m.dispose(); } };
 }
 
 /** Where the clumps and crowns of the canopy stand: tops of the hills of leaves, in no order. `free` keeps them off the boughs. */
@@ -83,7 +108,7 @@ export function canopy(gap: number, reach: number, free: (x: number, z: number) 
   const r = seeded(8123), n = Math.ceil(reach / gap);
   for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) {
     const x = X + (i + (j % 2 ? 0.5 : 0) + (r() - 0.5) * 0.62) * gap, z = C - 14 + (j + (r() - 0.5) * 0.62) * gap * 0.92, k = r();
-    if (Math.hypot(x - X, (z - (C - 14)) * 0.94) > reach) continue;
+    if (Math.hypot((x - X) * 0.86, z - (C - 14)) > reach * 0.9) continue;
     const d = free(x, z);
     if (d < 1.6) continue;
     use(x, z, d, k);

@@ -89,7 +89,7 @@ import { soundsAt } from './soundscape';
 import { blowWind } from './wind';
 import { beginStaticBatch } from './staticBatch';
 import { upgradeKitMaterial, upgradeWorldSurfaces, wetUniform } from '../rendering/pbrSurfaces';
-import { getKitMaterial } from '../assets/library';
+import { getKitMaterial, wearLight } from '../assets/library';
 import { toonRimUniform } from '../models/toon';
 import { livingFillUniform } from '../rendering/livingSurfaces';
 import { lensEvents } from '../rendering/battleLens';
@@ -157,6 +157,8 @@ const BATTLE_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDo
 const NPC_DRAW_RANGE = 62;
 const NPC_DRAW_RANGE_PHONE = 48; // each person is ~6 skinned draws plus a skeleton to animate
 const NPC_SHADOW_RANGE = 24;
+/** From here on townsfolk wear their lighter shape, where they have one: on phones as soon as nobody can tell. */
+const NPC_FINE_RANGE_PHONE = 10;
 
 /**
  * Turns real-time shadow casting on/off for a whole model; only touches the scene graph when the state flips.
@@ -170,6 +172,7 @@ function setShadowDetail(group: THREE.Object3D, on: boolean): void {
     if (!mesh.isMesh) return;
     if (mesh.userData.castShadowBase === undefined) mesh.userData.castShadowBase = mesh.castShadow;
     mesh.castShadow = on && mesh.userData.castShadowBase === true;
+    mesh.userData.farAway = !on; // creatures set their shadow anew in every picture
     if (mesh.userData.isOutline) {
       mesh.userData.shownBase ??= mesh.visible;
       mesh.visible = on && mesh.userData.shownBase === true;
@@ -386,7 +389,7 @@ export function createOverworld(
   scene.add(treeFoot.group, treeCrown.group);
   const doorStump = createDoorStump();
   scene.add(doorStump.group);
-  if (isInTree(gameStore.getState().playerPos.z)) void (isInCrown(gameStore.getState().playerPos.z) ? treeCrown : treeFoot).prepare();
+  if (isInTree(gameStore.getState().playerPos.z)) queueMicrotask(() => void (isInCrown(gameStore.getState().playerPos.z) ? treeCrown : treeFoot).prepare(true)); // whoever wakes up there sees it at once
   if (import.meta.env.DEV) Object.assign(window as unknown as Record<string, unknown>, { __pvFoot: treeFoot, __pvCrown: treeCrown });
   if (isInCastles(gameStore.getState().playerPos.z)) void castles.prepare();
   if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__pvCastles = castles;
@@ -416,6 +419,7 @@ export function createOverworld(
     onQualityChange((q) => realWeather.setAmounts(q));
   }
   const lightOffset = new THREE.Vector3(18, 32, 20);
+  const lookAhead = new THREE.Vector3();
   let inDesert = false;
   let onIsles = false;
   let inJungle = false;
@@ -450,10 +454,11 @@ export function createOverworld(
   // a floor of red and golden leaves throws its colour up under everything
   const redBounce = new THREE.Color(0.64, 0.42, 0.29);
   // moss, ferns and old bone: green light from below, but a warm green
-  // meadow, bark and dry leaves at the foot of the First Tree; in its crown the gold of the leaves comes up from below
-  const rootBounce = new THREE.Color(0.54, 0.50, 0.34);
-  const crownBounce = new THREE.Color(0.70, 0.54, 0.26);
   const fernBounce = new THREE.Color(0.54, 0.49, 0.36);
+  // meadow, bark and dry leaves at the foot of the First Tree; in its crown the gold of the leaves comes up from below
+  const rootBounce = new THREE.Color(0.68, 0.51, 0.31);
+  const crownBounce = new THREE.Color(0.70, 0.54, 0.26);
+  const leafSun = new THREE.Color(1.12, 0.97, 0.76), leafLight = new THREE.Color();
   // heather in bloom and pale earth: the shade of the park is warm
   const heatherBounce = new THREE.Color(0.56, 0.47, 0.43);
   const strokeColor = new THREE.Color(0.74, 0.84, 1);
@@ -513,6 +518,12 @@ export function createOverworld(
       hemiLight.color.lerp(inHollow ? hollowSky : caveSky, cave);
       hemiLight.groundColor.lerp(inHollow ? hollowGround : caveGround, cave);
     }
+    // the sun comes through a whole tree of golden leaves
+    if (onTree === 'crown') {
+      sunLight.color.multiply(leafLight.setRGB(1, 1, 1).lerp(leafSun, a.daylight));
+      // the red sun of the evening on wood and leaves this golden would leave no other colour
+      for (const c of [sunLight.color, hemiLight.color, hemiLight.groundColor]) c.g = Math.max(c.g, c.r * 0.58);
+    }
     if (stroke?.power && cave < 0.5) {
       hemiLight.intensity += stroke.power * 0.7;
       sunLight.shadow.intensity = 1;
@@ -527,6 +538,7 @@ export function createOverworld(
     if (inJungle) fog.color.lerp(leafAir, 0.40 * a.daylight);
     if (inVale) fog.color.lerp(goldAir, 0.30 * a.daylight);
     if (onVolcano) fog.color.lerp(emberAir, 0.34 * a.daylight);
+    if (onTree === 'crown') fog.color.lerp(goldAir, 0.26 * a.daylight);
     if (inCastles) fog.color.lerp(highAir, 0.30 * a.daylight);
     if (cave > 0) fog.color.lerp(inHollow ? hollowAir : caveAir, cave);
     // phones draw a shorter distance (see farCull), so their haze closes in a little sooner
@@ -1221,7 +1233,7 @@ export function createOverworld(
         const defeated = state.defeatedTrainers.includes(npc.def.id);
         let actionText = 'Talk';
         if (npc.def.role === 'gym-leader' && !defeated) {
-          actionText = 'Challenge Warden';
+          actionText = npc.def.name.startsWith('Warden') ? 'Challenge' : 'Challenge Warden';
         } else if (npc.def.role === 'trainer' && !defeated) {
           actionText = 'Battle Trainer';
         } else if (npc.def.role === 'nurse') {
@@ -1305,7 +1317,7 @@ export function createOverworld(
           target.npc.model.group.rotation.y = target.npc.facing;
         }
         if (target.npc.def.role === 'nurse') {
-          callbacks.onInteractHealStation();
+          callbacks.onInteractHealStation(target.npc.def);
         } else if (target.npc.def.role === 'merchant') {
           callbacks.onInteractMart();
         } else {
@@ -1722,6 +1734,11 @@ export function createOverworld(
 
     prepareTree(): Promise<THREE.Object3D> {
       return treeFoot.prepare().then(() => treeFoot.group);
+    },
+
+    finishPlaces(): void {
+      treeFoot.hurry();
+      treeCrown.hurry();
     },
 
     prepareCrown(): Promise<THREE.Object3D> {
@@ -2666,7 +2683,7 @@ export function createOverworld(
       if (atTree !== onTree) {
         const before = onTree;
         onTree = atTree;
-        if (atTree) void (atTree === 'crown' ? treeCrown : treeFoot).prepare();
+        if (atTree) void (atTree === 'crown' ? treeCrown : treeFoot).prepare(true);
         treeFoot.show(atTree === 'foot');
         treeCrown.show(atTree === 'crown');
         environment.setSkyCentre(atTree ? { x: TREE.x, z: atTree === 'crown' ? CROWN.z - 14 : TREE.z, scale: town ? 1 : 0.86 } : undefined);
@@ -2698,6 +2715,7 @@ export function createOverworld(
         }
       }
 
+      camera.getWorldDirection(lookAhead);
       for (const npc of npcs.values()) {
         // Level of detail: people far from the camera are neither animated nor drawn,
         // and only nearby people cast real-time shadows (each character is ~60 meshes).
@@ -2707,6 +2725,10 @@ export function createOverworld(
         npc.model.group.visible = inRange;
         if (!inRange) continue;
         setShadowDetail(npc.model.group, camDist < NPC_SHADOW_RANGE);
+        // behind the camera only the shadow is seen
+        const behind = (npc.x - camera.position.x) * lookAhead.x + (npc.z - camera.position.z) * lookAhead.z < -1.5;
+        const light = behind || camDist > (phoneView ? NPC_FINE_RANGE_PHONE : NPC_SHADOW_RANGE);
+        if (npc.def.folk && npc.model.group.userData.light !== light) wearLight(npc.model.group, (npc.model.group.userData.light = light));
         npc.model.update(dt, elapsed);
         if (guardian) guardian.update(dt, elapsed);
         if (npc.indicator) {

@@ -85,7 +85,7 @@ export function createFlowers(spots: readonly FlowerSpot[], fine: boolean, phone
   const forget = onQualityChange((_, l) => apply(l));
   return {
     group,
-    prepare(eye) { for (const { mesh, kind } of all) { const b = mesh.boundingSphere!, away = eye.distanceTo(b.center) - b.radius; mesh.geometry = away < 9 ? near[kind] : far[kind]; mesh.visible = away < (phone ? 30 : 75); } },
+    prepare(eye) { for (const { mesh, kind } of all) { const b = mesh.boundingSphere!, away = eye.distanceTo(b.center) - b.radius; mesh.geometry = away < 9 ? near[kind] : far[kind]; mesh.visible = away < (phone ? 30 : 46); } },
     dispose() { forget(); for (const g of new Set([...near, ...far])) g.dispose(); mat.dispose(); for (const { mesh } of all) mesh.dispose(); },
   };
 }
@@ -97,7 +97,7 @@ export function createFlowers(spots: readonly FlowerSpot[], fine: boolean, phone
 export interface Lawn { group: THREE.Group; prepare(eye: THREE.Vector3): void; press(elapsed: number, walkers: readonly { x: number; z: number }[]): void; dispose(): void }
 
 /** `per` tufts on every square metre where `grows` says yes; they get shorter with distance until the painted ground takes over. */
-export function createLawn(land: { minX: number; maxX: number; minZ: number; maxZ: number }, per: number, grows: (x: number, z: number) => boolean, height: (x: number, z: number) => number): Lawn {
+export function* createLawn(land: { minX: number; maxX: number; minZ: number; maxZ: number }, per: number, grows: (x: number, z: number) => boolean, height: (x: number, z: number) => number): Generator<void, Lawn, void> {
   const group = new THREE.Group(), r = seeded(1207), pos: number[] = [], blade: number[] = [];
   group.name = 'Lawn';
   for (let i = 0; i < 13; i++) {
@@ -134,6 +134,7 @@ export function createLawn(land: { minX: number; maxX: number; minZ: number; max
   const cells = new Map<string, THREE.Matrix4[]>(), e = new THREE.Object3D(), all: THREE.InstancedMesh[] = [], side = 10;
   for (let i = 0, n = (land.maxX - land.minX) * (land.maxZ - land.minZ) * per; i < n; i++) {
     const x = land.minX + r() * (land.maxX - land.minX), z = land.minZ + r() * (land.maxZ - land.minZ), s = 0.65 + r() * 0.4 + 0.5 * noise(x * 0.4 + 7, z * 0.4);
+    if (i % 4000 === 3999) yield;
     if (!grows(x, z)) continue;
     const key = `${Math.floor(x / side)},${Math.floor(z / side)}`, of = cells.get(key) ?? [];
     cells.set(key, of);
@@ -226,8 +227,8 @@ function clump(b: TownBuilder, at: THREE.Vector3, q: number, c: Tone): void {
   const r = b.rnd, n = 10, m = 6, k = b.fine ? 0.42 : 1, ph = r() * 9, on = (a: number, e: number): THREE.Vector3 => { const w = q * (0.88 + 0.10 * Math.sin(a * 3 + ph) * Math.cos(e * 2 + ph) + 0.06 * Math.sin(a * 5 + e * 4)); return V(at.x + Math.sin(a) * Math.cos(e) * w, at.y + Math.sin(e) * w * 0.86, at.z + Math.cos(a) * Math.cos(e) * w); };
   const put = (p: THREE.Vector3, o: THREE.Vector3, t: Tone): void => b.softVertex(p, o, 0, 0, t, 0.02, 0, ph, 1);
   for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]] as const) { const p = on(((i + u) / n) * TAU, ((j + v) / m - 0.5) * Math.PI); put(p, p.clone().sub(at).normalize(), mul(c, k)); }
-  for (let i = 0, count = Math.round(330 * Math.min(1.5, q) ** 1.5) + 60; i < count; i++) {
-    const a = r() * TAU, e = Math.asin(-0.35 + r() * 1.35 > 1 ? 1 : -0.35 + r() * 1.35), p = on(a, e), out = p.clone().sub(at).normalize(), side = V(Math.cos(a), 0, -Math.sin(a)), down = side.clone().cross(out), turn = (r() - 0.5) * 2.4, along = down.multiplyScalar(Math.cos(turn)).addScaledVector(side, Math.sin(turn)).addScaledVector(out, 0.25 + r() * 0.75).normalize(), over = along.clone().cross(out).normalize(), long = 0.15 + r() * 0.09, wide = long * 0.27;
+  for (let i = 0, count = Math.round(250 * Math.min(1.5, q) ** 1.5) + 50; i < count; i++) {
+    const a = r() * TAU, e = Math.asin(-0.35 + r() * 1.35 > 1 ? 1 : -0.35 + r() * 1.35), p = on(a, e), out = p.clone().sub(at).normalize(), side = V(Math.cos(a), 0, -Math.sin(a)), down = side.clone().cross(out), turn = (r() - 0.5) * 2.4, along = down.multiplyScalar(Math.cos(turn)).addScaledVector(side, Math.sin(turn)).addScaledVector(out, 0.25 + r() * 0.75).normalize(), over = along.clone().cross(out).normalize(), long = 0.17 + r() * 0.10, wide = long * 0.28;
     p.addScaledVector(out, (r() - 0.35) * 0.10 * q);
     const tip = p.clone().addScaledVector(along, long), mid = p.clone().addScaledVector(along, long * 0.45), l = mid.clone().addScaledVector(over, wide).addScaledVector(out, 0.02), g = mid.clone().addScaledVector(over, -wide).addScaledVector(out, 0.02), v = (0.72 + r() * 0.55) * (0.72 + 0.42 * Math.max(0, out.y)), t: Tone = [c[0] * v * (1 + r() * 0.25), c[1] * v, c[2] * v], hot = mul(t, 1.28), up = out.clone().add(V(0, 0.45, 0)).normalize();
     for (const [w, s] of [[p, t], [l, t], [tip, hot], [p, t], [tip, hot], [g, t]] as const) put(w, up, s);

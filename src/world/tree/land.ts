@@ -99,14 +99,28 @@ function groundLay(x: number, z: number): Lay {
   return out;
 }
 
-/** The leaves under the boughs: hills of gold, and where the tree ends they fall away. */
+/** Between the boughs there are places without a leaf, where one looks down to the mist: middle, radius. Beside the landing they go on outwards, or one would see only the next leaves. */
+const GAPS: readonly (readonly [number, number, number])[] = [
+  [X - 21, C + 29, 11.5], [X - 39, C + 36, 12], [X - 60, C + 42, 14], [X - 82, C + 47, 16], [X + 22, C + 30, 11], [X + 38, C + 39, 11], [X + 55, C + 50, 14], [X + 72, C + 62, 16], [X - 37, C + 22, 7.5], [X + 36, C + 24, 7.5], [X - 29, C - 11.5, 10], [X + 29.5, C - 11, 10], [X - 24, C - 50, 11], [X + 24.5, C - 51, 11],
+  [X - 80, C + 4, 9], [X + 79, C + 5, 9.5], [X - 58, C - 24, 8.5], [X + 57, C - 24, 8.5], [X, C + 58, 8], [X - 56, C + 33, 7.5], [X + 54, C + 34, 7.5],
+];
+/** 0 under leaves .. 1 in the middle of a gap. */
+export function gapAt(x: number, z: number): number {
+  const ragged = (noise(x * 0.21 + 2, z * 0.21 + 9) - 0.5) * 5;
+  let g = 0;
+  for (const [a, b, r] of GAPS) { const q = Math.hypot(x - a, z - b) + ragged; if (q < r + 3) g = Math.max(g, smooth(r + 3, r - 3.5, q)); }
+  return g;
+}
+/** The leaves under the boughs: hills of gold deep down, torn open here and there, and where the tree ends they fall away. */
 export function leavesAt(x: number, z: number): number {
-  const r = Math.hypot(x - X, (z - (C - 14)) * 0.94), heaps = Math.abs(fbm(x * 0.055 + 3, z * 0.055 + 40) - 0.5) * 9 + 2.2 * noise(x * 0.16, z * 0.16 + 6);
-  return -9.5 + heaps - 0.0105 * Math.max(0, r - 46) ** 2;
+  const r = Math.hypot((x - X) * 0.80, (z - (C - 14)) * 0.94), heaps = Math.abs(fbm(x * 0.055 + 3, z * 0.055 + 40) - 0.5) * 11 + 2.6 * noise(x * 0.16, z * 0.16 + 6);
+  return -16.5 + heaps - 0.0095 * Math.max(0, r - 50) ** 2 - 62 * gapAt(x, z) ** 1.5;
 }
 /** The mist far below the crown. */
 export const MIST = -62;
 
+/** The sides of the boughs: so far out and so deep they are round; what is under that is a shape of its own (crown.ts). */
+export const SIDE = { r: 3.6, h: 4.8 };
 const high = (x0: number, x1: number, z0: number, z1: number): Rect => ({ minX: X + x0, maxX: X + x1, minZ: C + z0, maxZ: C + z1 });
 /** What one sees of the boughs: where people walk (but for the bridge to the nest, which hangs free), the foot of the broken bough with the door, and a knob for the lookout. */
 const BARK: Rect[] = [...Object.entries(CROWN_LAND).filter(([name]) => name !== 'ladder').map(([, r]) => r), high(-4.6, 4.6, 33, 42.5), high(-67.4, -62, 1.6, 6.6)];
@@ -123,13 +137,13 @@ export function nestAt(x: number, z: number): { q: number; gate: number; a: numb
 
 function crownLay(x: number, z: number): Lay {
   const d = away(BARK, x, z), n = fbm(x * 0.06 + 7, z * 0.06 + 21), mid = noise(x * 0.27 + 5, z * 0.27), fine = noise(x * 0.9 + 2, z * 0.9);
-  const gap = smooth(9, 5, Math.abs(z - (C - 41))) * smooth(14, 9, Math.abs(x - X)), past = d - (0.45 + 1.9 * n + 0.35 * mid) * (1 - 0.75 * gap), leaves = leavesAt(x, z);
+  const gap = smooth(9, 5, Math.abs(z - (C - 41))) * smooth(14, 9, Math.abs(x - X)), past = d - (0.10 + 0.75 * n) * (1 - 0.6 * gap), leaves = leavesAt(x, z);
   let h = 0;
-  if (d > 0.05) h = (0.16 * mid + 0.06 * fine - 0.06) * smooth(0.2, 1.4, d);
+  if (d > 0.05) h = (0.14 * mid + 0.05 * fine - 0.05) * smooth(0.2, 1.4, d);
   if (past > 0) {
-    // round backs; under the bridge to the nest the two boughs end more steeply
-    const r = 4.6 - 3.0 * gap, q = Math.min(1, past / r);
-    h -= r * (1 - Math.sqrt(1 - q * q)) + Math.max(0, past - r) * 6;
+    // round backs that fall away on both sides, right from where people walk; under the bridge to the nest they end more steeply
+    const r = SIDE.r - 2.0 * gap, q = Math.min(1, past / r);
+    h -= SIDE.h * (1 - Math.sqrt(1 - q * q)) + Math.max(0, past - r) * 6;
   }
   out.sand = smooth(-0.6, 0.6, leaves - h);
   // the nest: its floor rises softly to the rim, outside it falls away
@@ -157,7 +171,14 @@ export const treeHeight = (x: number, z: number): number => layAt(x, z).h;
 /** What the camera may not go through overhead: the root over the path, and the roof of the cave in the bark. */
 export function treeRoof(x: number, z: number): number {
   if (Math.abs(z - ROOT_ARCH.z) < 3.0 && Math.abs(x - X) < ROOT_ARCH.half + 3) return ROOT_ARCH.h - 0.4;
-  if (z < HOLLOW_CAVE.z + 9 && z > HOLLOW_CAVE.z - 8 && Math.abs(x - HOLLOW_CAVE.x) < HOLLOW_CAVE.half) return HOLLOW_CAVE.h - 3.5;
+  // under the hood: the inside of the vault, a hand's breadth lower than it is (see vaultSkin); beside and behind it there is wood
+  const { x: mid, front, half, h, deep } = HOLLOW_CAVE, side = Math.abs(x - mid);
+  if (z < front + 1.6 && z > front - deep - 6 && side < half + 5) {
+    const d = Math.max(0, front - z) / deep;
+    if (d >= 1) return 0;
+    const u = side / (half * (1 - d ** 9) ** (1 / 9) - 0.7);
+    return u >= 1 ? 0 : (h * (1 - d ** 3.2) ** (1 / 3.2) - 0.6) * (1 - u ** 2.4) ** (1 / 2.4);
+  }
   return 1e9;
 }
 

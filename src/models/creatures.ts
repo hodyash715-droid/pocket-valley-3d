@@ -905,7 +905,7 @@ export function createCreatureModel(speciesId: string): CreatureModelHandle {
       const thin = Math.max(0.45, 1 - Math.max(0, motion.rise01) * 0.32) * left;
       shadowDisc.scale.set(baseShadow * thin, baseShadow * 0.86 * thin, 1);
       shadowDisc.position.set(rigRoot.position.x, 0.02, rigRoot.position.z);
-      for (const mesh of bodies) mesh.castShadow = left > 0.45;
+      for (const mesh of bodies) mesh.castShadow = left > 0.45 && mesh.userData.farAway !== true; // see setShadowDetail in world/index.ts
     } else {
       // 1. Looping clip for the current state, once any one-shot has played out
       if (animState !== 'faint' && attackTimer <= 0 && hitTimer <= 0) {

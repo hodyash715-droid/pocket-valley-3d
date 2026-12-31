@@ -18,6 +18,15 @@ export function createFolkModel(folk: string): CharacterModelHandle {
   /** Where a mark over the head belongs. */
   group.userData.markHeight = height + 0.42;
 
+  // whoever is out of sight is not drawn; a ball a third bigger than its body leaves room for every gesture
+  body.group.traverse((o) => {
+    const mesh = o as THREE.SkinnedMesh;
+    if (!mesh.isSkinnedMesh || !mesh.boundingBox) return;
+    mesh.boundingSphere = mesh.boundingBox.getBoundingSphere(new THREE.Sphere());
+    mesh.boundingSphere.radius *= 1.3;
+    mesh.frustumCulled = true;
+  });
+
   const bubble = createAlertBubble();
   bubble.position.y = height + 0.45;
   group.add(bubble);

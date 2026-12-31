@@ -33,13 +33,21 @@ const FADE = (from: number, to: number, most: number): string => `#ifdef USE_FOG
   gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, max(${most.toFixed(2)} * smoothstep(${from.toFixed(1)}, ${to.toFixed(1)}, vFogDepth), 0.0));
 #endif`;
 
+/** The simple pictures: by day the mist stays pale to its end; at night it goes dark and melts into the sky much sooner, or it lies there like sheets of ice. */
+const SIMPLE_FADE = (end: number): string => `#ifdef USE_FOG
+  float mtNight = 1.0 - smoothstep(0.03, 0.30, dot(fogColor, vec3(0.3, 0.6, 0.1)));
+  gl_FragColor.rgb = mix(gl_FragColor.rgb * mix(1.0, 0.42, mtNight), fogColor, mix(0.55, 1.0, mtNight) * smoothstep(${end.toFixed(1)} * mix(0.62, 0.22, mtNight), ${end.toFixed(1)} * mix(1.02, 0.92, mtNight), vFogDepth));
+#endif`;
+
 export function createMist(fine: boolean, phone: boolean): { group: THREE.Group; dispose(): void } {
-  const group = new THREE.Group(), end = phone ? 200 : fine ? 660 : 225, from = 84, rings = fine ? 54 : phone ? 16 : 28, turns = fine ? 144 : phone ? 56 : 90;
+  const group = new THREE.Group(), end = fine ? 660 : phone ? 200 : 225, from = 0, rings = fine ? 60 : phone ? 24 : 34, turns = fine ? 144 : phone ? 56 : 90;
   group.name = 'CrownMist';
+  // where the picture ends sooner the mist rises softly towards its end, or one would see where it stops
+  const level = (r: number): number => (fine ? MIST : MIST + (-5 - MIST) * Math.min(1, Math.max(0, (r - 88) / (end - 88))) ** 1.35);
   const pos = new Float32Array((rings + 1) * (turns + 1) * 3), idx: number[] = [], mid = C - 14;
   for (let i = 0, k = 0; i <= rings; i++) for (let j = 0; j <= turns; j++, k++) {
     const r = from + (end - from) * (i / rings) ** 1.6, a = (j / turns) * Math.PI * 2;
-    pos.set([X + Math.sin(a) * r, MIST, mid + Math.cos(a) * r], k * 3);
+    pos.set([X + Math.sin(a) * r, level(r), mid + Math.cos(a) * r], k * 3);
     if (i < rings && j < turns) { const b = k + turns + 1; idx.push(k, b, k + 1, k + 1, b, b + 1); }
   }
   const geo = new THREE.BufferGeometry();
@@ -60,8 +68,8 @@ export function createMist(fine: boolean, phone: boolean): { group: THREE.Group;
         float mtHigh = vSea.y;
         ${fine ? 'float mtPx = length(fwidth(vSea.xz)); vec3 mtH = mtSea(vSea.xz, mtPx > 3.0 ? 3 : mtPx > 0.8 ? 4 : 5); mtHigh = mtH.x;' : ''}
         float mtOpen = smoothstep(-2.5, 7.0, mtHigh);
-        diffuseColor.rgb = mix(vec3(0.54, 0.56, 0.70), vec3(0.97, 0.87, 0.74), mtOpen);`)
-      .replace('#include <fog_fragment>', fine ? FADE(end * 0.30, end * 0.93, 1) : FADE(end * 0.55, end * 1.02, 0.85));
+        diffuseColor.rgb = mix(${fine ? 'vec3(0.54, 0.56, 0.70), vec3(0.97, 0.87, 0.74)' : 'vec3(0.42, 0.48, 0.70), vec3(1.0, 0.92, 0.80)'}, mtOpen);`)
+      .replace('#include <fog_fragment>', fine ? FADE(end * 0.30, end * 0.93, 1) : SIMPLE_FADE(end));
     if (fine) shader.fragmentShader = shader.fragmentShader
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(normalize(vec3(-mtH.y, 1.0, -mtH.z)), 0.0)).xyz);')
       .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= mix(0.70, 1.15, mtOpen); reflectedLight.indirectSpecular *= 0.0; reflectedLight.directSpecular *= 0.0;')
@@ -74,12 +82,13 @@ export function createMist(fine: boolean, phone: boolean): { group: THREE.Group;
   group.add(sea);
 
   // hills: rows of them, one behind the other, each paler than the one before
-  const hills: number[] = [], air: number[] = [], hi: number[] = [], rows = fine ? [[380, 8, 0.25], [480, 13, 0.52], [600, 20, 0.78]] : [[end * 0.80, 7, 0.3], [end * 0.95, 11, 0.6]], parts = fine ? 260 : phone ? 72 : 120, ups = fine ? 3 : 2;
+  const hills: number[] = [], air: number[] = [], hi: number[] = [], rows = fine ? [[380, 14, 0.2], [480, 23, 0.48], [600, 36, 0.76]] : [[end * 0.80, 20, 0.15], [end * 0.97, 24, 0.55]], parts = fine ? 260 : phone ? 132 : 170, ups = fine ? 3 : 2;
   rows.forEach(([r, tall, pale], row) => {
+    const foot = level(r) - 6;
     const first = hills.length / 3;
     for (let j = 0; j <= parts; j++) {
-      const a = ((j % parts) / parts) * Math.PI * 2, sx = Math.sin(a), sz = Math.cos(a), ridge = smooth(0.36, 0.74, fbm(sx * 5.2 + row * 9 + 30, sz * 5.2 + row * 5)), top = MIST - 6 + tall * (0.16 + 1.25 * ridge) * (0.45 + 0.85 * noise(sx * 11 + row * 4, sz * 11 + 7)) + (fine ? tall * 0.10 * noise(sx * 40, sz * 40 + row) : 0) + 8 * ridge;
-      for (let i = 0; i <= ups; i++) { const t = i / ups, near = r - (1 - t) * tall * 0.9; hills.push(X + sx * near, MIST - 6 + (top - MIST + 6) * t ** 1.25, mid + sz * near); air.push(pale, t); if (i < ups && j < parts) { const k = first + j * (ups + 1) + i, b = k + ups + 1; hi.push(k, k + 1, b, b, k + 1, b + 1); } }
+      const a = ((j % parts) / parts) * Math.PI * 2, sx = Math.sin(a), sz = Math.cos(a), ridge = smooth(0.36, 0.74, fbm(sx * 5.2 + row * 9 + 30, sz * 5.2 + row * 5)), top = foot + tall * (0.16 + 1.25 * ridge) * (0.45 + 0.85 * noise(sx * 11 + row * 4, sz * 11 + 7)) + (fine ? tall * 0.10 * noise(sx * 40, sz * 40 + row) : 0) + 8 * ridge;
+      for (let i = 0; i <= ups; i++) { const t = i / ups, near = r - (1 - t) * tall * 0.9; hills.push(X + sx * near, foot + (top - foot) * t ** 1.25, mid + sz * near); air.push(pale, t); if (i < ups && j < parts) { const k = first + j * (ups + 1) + i, b = k + ups + 1; hi.push(k, k + 1, b, b, k + 1, b + 1); } }
     }
   });
   const hg = new THREE.BufferGeometry();

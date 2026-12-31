@@ -710,6 +710,49 @@ test('The First Tree: Burr opens the little door after the Fossil Crest, the foo
   assert.ok(st.badges.includes('Acorn Crest'));
 });
 
+test('a wild rare one is never knocked out: the last blow leaves it one point, and then it can be bonded',async()=>{
+  const st=reset();
+  st.party[0]=mon('sunsovereign',50);
+  const b=fight(wild('aquashell',8));
+  for(let i=0;i<12;i++){b.send('move:0');b.advance(2);}
+  assert.equal(b.v.enemy.currentHp,1);assert.equal(b.result,undefined);
+  st.inventory['capture-orb']=20;
+  for(let i=0;i<20&&!b.result;i++){Math.random=()=>0;b.send('item:capture-orb');b.advance(5);await Promise.resolve();}
+  await b.done;assert.equal(b.result.outcome,'caught');
+  // everybody else still can be, and so can a trainer's own
+  reset().party[0]=mon('sunsovereign',50);
+  const c=fight(wild('mossbug',4));
+  for(let i=0;i<12&&!c.result;i++){c.send('move:0');c.advance(2);await Promise.resolve();}
+  await c.finish();assert.equal(c.result.outcome,'win');
+});
+
+test('Maple gives her crest once, and whoever won the Cup before the First Tree was there is sent to it too',async()=>{
+  const {objective}=await load('systems/fieldGuide');
+  const st=reset(3),maple=map.npcs.find(n=>n.id==='warden-maple');
+  assert.equal(trainer(maple).badgeReward,'Acorn Crest');
+  const earlier=['Stone Crest','Tide Crest','Ember Crest','Storm Crest','Sun Crest','Pearl Crest','Jade Crest','Brass Crest','Crater Crest','Truffle Crest','Feather Crest','Carousel Crest','Quill Crest'];
+  Object.assign(st,{badges:[...earlier,'Fossil Crest'],storyComplete:true,cupWins:1,playerPos:{...st.playerPos,x:0,z:0}});
+  st.defeatedTrainers=['kai-summit'];
+  assert.equal(objective(st).point?.id,'doorkeeper-burr');
+  st.badges=[...earlier];
+  assert.notEqual(objective(st).point?.id,'doorkeeper-burr');
+  st.badges=[...earlier,'Fossil Crest','Acorn Crest'];
+  assert.equal(objective(st).label,'Find new species');
+  st.journey=2;
+  const again=trainer(maple);
+  assert.equal(again.badgeReward,undefined);
+  assert.notDeepEqual(again.trainerDialogueAfter,maple.dialogueAfter);
+});
+
+test('Rootwater can be heard at the foot of the First Tree, and nothing of the valley’s lake in its crown',async()=>{
+  const {soundsAt}=await load('world/soundscape');
+  const d=await load('data/tree'),[fx,fz]=d.ROOT_FALLS[1];
+  assert.ok(soundsAt(fx,fz+14).lake.away<6);
+  const {away,z}=soundsAt(d.TREE_ARRIVAL.x,d.TREE_ARRIVAL.z).lake;
+  assert.ok(away>8&&away<120&&d.isInTree(z),String(away));
+  assert.ok(soundsAt(d.CROWN_ARRIVAL.x,d.CROWN_ARRIVAL.z).lake.away>500);
+});
+
 test('the little door in Willowbrook can be reached, and stands in nobody’s way',async()=>{
   const terrain=await load('world/terrain');
   const d=await load('data/tree');

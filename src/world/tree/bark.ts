@@ -3,6 +3,8 @@ import { getSurfaceTextures, wetUniform } from '../../rendering/pbrSurfaces';
 import { REALISTIC } from '../../rendering/quality';
 import { townPhotosReady } from '../town/surfaces';
 import { awayFromLand, smooth } from './land';
+import { TRUNK } from '../../data/tree';
+import { coreR } from './trunkShape';
 
 /**
  * The bark of the First Tree: honey-coloured, all fibres, with moss where it lies level or near the ground. Every
@@ -48,7 +50,7 @@ void bkPaint(inout vec3 albedo) {
 
 const PLAIN = /* glsl */ `
 {
-  vec3 f = bkFibre(vBark.xy, 0.0), c = bkColour(f) * 1.22; float lump = bkNoise(vBarkAt.xz * 0.45 + vBarkAt.y * 0.3);
+  vec3 f = bkFibre(vBark.xy, 1.0 - smoothstep(0.010, 0.045, length(fwidth(vBark.xy)))), c = bkColour(f) * 1.22; float lump = bkNoise(vBarkAt.xz * 0.45 + vBarkAt.y * 0.3);
   c = mix(c, mix(vec3(0.16, 0.27, 0.06), vec3(0.30, 0.42, 0.10), f.x), smoothstep(0.50, 0.72, vBark.w * 0.62 + normalize(vBarkN).y * 0.28 + (lump - 0.5) * 0.62));
   diffuseColor.rgb = c * mix(0.5, 1.0, vBark.z);
 }`;
@@ -77,7 +79,7 @@ export function createBarkMaterial(fine = REALISTIC && townPhotosReady(), side: 
         }`)
       .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= bkAo; reflectedLight.indirectSpecular *= bkAo * bkAo; reflectedLight.directDiffuse *= mix(1.0, bkAo, 0.35);');
   };
-  mat.customProgramCacheKey = () => (fine ? 'pv-tree-bark-1' : 'pv-tree-bark-plain-1');
+  mat.customProgramCacheKey = () => (fine ? 'pv-tree-bark-1' : 'pv-tree-bark-plain-2');
   return mat;
 }
 
@@ -107,7 +109,7 @@ export function rootSkin(line: readonly (readonly [number, number, number, numbe
   for (let k = 0, rounds = Math.min(260, Math.round((110 * line[0][2] ** 2) / Math.max(20, long))); k < rounds; k++) path = path.map((p, i) => (i === 0 || i === 80 ? p : p.clone().multiplyScalar(2).add(path[i - 1]).add(path[i + 1]).multiplyScalar(0.25)));
   const curve = new THREE.CatmullRomCurve3(path);
   const step = fine ? 0.8 : phone ? 3.2 : 1.8, m = fine ? 44 : phone ? 10 : 18, dip = 0.30, last = line.length - 1;
-  const width = (t: number, k: 2 | 3): number => { const q = t * last, i = Math.min(last - 1, Math.floor(q)), e = q - i; return line[i][k] + (line[i + 1][k] - line[i][k]) * e; };
+  const width = (t: number, k: 2 | 3): number => { const q = t * last, i = Math.min(last - 1, Math.floor(q)), e = q - i, a = line[Math.max(0, i - 1)][k], b = line[i][k], c = line[i + 1][k], d = line[Math.min(last, i + 2)][k]; return Math.max(0.4 * Math.min(b, c), b + 0.5 * e * (c - a + e * (2 * a - 5 * b + 4 * c - d + e * (3 * (b - c) + d - a)))); }; // without a kink at the nodes
   // where the nodes lie by length, so that every width stays where the map has it
   const marks = raw.getLengths(last * 40), node = (s: number): number => { let i = 1; while (i < marks.length - 1 && marks[i] < s) i++; return (i - 1 + (s - marks[i - 1]) / Math.max(1e-6, marks[i] - marks[i - 1])) / (marks.length - 1); };
   const w0 = line[0][2] * 0.8, w1 = line[last][2], stops: number[] = [];
@@ -141,6 +143,10 @@ export function rootSkin(line: readonly (readonly [number, number, number, numbe
     }
     rows.push(row);
   }
-  return barkSkin(rows, (i) => stops[i] + seed * 31, (_, j) => (j / m - 0.5) * girth, // strands run together where a root gets thin
-     (p) => 0.42 + 0.58 * smooth(-0.2, 1.5, p.y), (p) => 0.40 + 0.45 * smooth(2.4, 0, p.y));
+  // one stands close to them: on the thick ones the pattern is drawn closer than on the trunk
+  const close = 1 + 0.75 * smooth(4, 6, line[0][2]);
+  /** 0 where it touches the trunk .. 1 a step away from it. */
+  const apart = (p: THREE.Vector3): number => { const dx = p.x - TRUNK.x, dz = p.z - TRUNK.z, r = Math.hypot(dx, dz); return r > 46 ? 1 : smooth(-0.2, 2.2, r - coreR(Math.atan2(dx, dz), p.y)); };
+  return barkSkin(rows, (i) => stops[i] * close + seed * 31, (_, j) => (j / m - 0.5) * girth * close, // strands run together where a root gets thin
+     (p) => (0.42 + 0.58 * smooth(-0.2, 1.5, p.y)) * (0.45 + 0.55 * apart(p)), (p) => 0.40 + 0.45 * smooth(2.4, 0, p.y));
 }

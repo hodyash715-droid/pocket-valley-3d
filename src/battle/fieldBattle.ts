@@ -1751,6 +1751,9 @@ export function createFieldBattle(
       damage = Math.round(damage * 1.5);
       f.counter = false;
     }
+    // nobody is allowed to knock out a wild rare one: the last blow holds back and leaves it a single point
+    const spared = isFoe(target) && ctx.kind === 'wild' && isRareFamily(target.mon.speciesId) && damage >= target.mon.currentHp;
+    if (spared) damage = target.mon.currentHp - 1;
     const half = target.mon.maxHp / 2;
     const wasWell = target.mon.currentHp > half;
     target.mon.currentHp = Math.max(0, target.mon.currentHp - damage);
@@ -1788,7 +1791,7 @@ export function createFieldBattle(
       gainBurst(f, (strong ? 30 : 22) * share);
       gainBurst(target, 12 * share);
     }
-    hud.damage(target.pos.clone(), damage, strong, world.camera, signature);
+    if (damage) hud.damage(target.pos.clone(), damage, strong, world.camera, signature);
 
     // Impact feel: a beat of hit-stop, camera shake and knockback away from the attacker
     freeze = Math.max(freeze, signature ? 0.2 : further ? 0.03 : strong ? 0.11 : 0.06);
@@ -1816,7 +1819,10 @@ export function createFieldBattle(
     target.knockZ = (kz / kl) * push;
     if (isFoe(target)) target.next += 0.12;
 
-    say(
+    if (spared) {
+      say('Enough! Now offer it a Bond Seed.', 2.4);
+      sayHeld = clock + 1.6;
+    } else say(
       `${move.name} · −${damage}` +
         (countered
           ? ' counter!'
