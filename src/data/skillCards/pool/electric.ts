@@ -16,7 +16,7 @@ export const ELECTRIC = {
   spareBattery: attack('spare-battery', 'Spare Battery', 'electric', 80, 'Second element: electric. Always one more in the drawer: ready again after 2 seconds.', { wait: 2 }, { element: 'electric' }),
   forgetfulBolt: attack('forgetful-bolt', 'Forgetful Bolt', 'electric', 80, 'Second element: electric. It forgot something, so it comes back for a small second strike that no dodge can escape.', { extra: [0.25], homing: true }, { element: 'electric' }),
   pureElectric: always('pure-electric', 'Pure Electricity', 'Stays electric alone. Every electric attack hits 20% harder.', { ownPower: 0.2 }, { pure: true }),
-  hushAfterThunder: signature('hush-after-thunder', 'Hush After Thunder', 'The signature move leaves the foe speechless and stops it for a second and a half.', { effects: [foe('stun', 1, 1.5)] }),
+  hushAfterThunder: signature('hush-after-thunder', 'Hush After Thunder', 'The signature move leaves the foe speechless: it stops for a second and a half, and is 20% slower for 8 seconds.', { effects: [foe('stun', 1, 1.5), foe('speed', -0.2)] }),
   fullyCharged: boost('fully-charged', 'Fully Charged', 'electric', 'Hits 30% harder for 12 seconds.', self('power', 0.3)),
   electricFence: boost('electric-fence', 'Electric Fence', 'electric', 'Takes 15% less damage for 12 seconds. Whoever strikes from close by gets 40% of it back. There was a sign.', self('thorns', 0.4), self('guard', 0.15)),
   quickRecharge: heal('quick-recharge', 'Quick Recharge', 'electric', 'Wins back 15% of its HP over 6 seconds, and is 25% faster for 12 seconds.', self('mend', 0.15 / 6, 6), self('speed', 0.25)),

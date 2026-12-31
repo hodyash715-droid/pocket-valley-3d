@@ -19,7 +19,7 @@ export const ANY = {
   showOff: always('show-off', 'Show-Off', 'Dodges, then takes a bow. The signature meter fills 20% faster, and dodging is ready again 30% faster.', { burst: 0.2, dodge: 1.3 }),
   noHurryAtAll: always('no-hurry-at-all', 'No Hurry at All', 'It has all day. Slowly mends all the time, a little every second.', { regen: 0.006 }),
   likeAtGrandmas: always('like-at-grandmas', "Like at Grandma's", 'The whole team takes 5% less damage while it stands on the field, and it slowly mends all the time. More soup, anyone?', { regen: 0.004, auraGuard: 0.05 }),
-  didItsHomework: always('did-its-homework', 'Did Its Homework', 'Attacks of its own element hit 10% harder, and ranged attacks reach a bit farther. All that practice shows.', { ownPower: 0.1, reach: 1.5 }),
+  didItsHomework: always('did-its-homework', 'Did Its Homework', 'It knows this one by heart. The signature meter fills 15% faster, and ranged attacks reach a bit farther.', { reach: 1.5, burst: 0.15 }),
   grumpyMorning: boost('grumpy-morning', 'Grumpy Morning', 'normal', 'Got up on the wrong side of the bed. Hits 30% harder for 12 seconds.', self('power', 0.3)),
   stubbornAsEver: boost('stubborn-as-ever', 'Stubborn as Ever', 'normal', 'Nobody is going to budge it. Takes 35% less damage for 12 seconds.', self('guard', 0.35)),
   lateForDinner: boost('late-for-dinner', 'Late for Dinner', 'normal', 'Moves and attacks 30% faster for 12 seconds. The food is getting cold.', self('speed', 0.3)),
