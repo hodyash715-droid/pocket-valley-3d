@@ -200,6 +200,13 @@ export function createPostFxPipeline(
       0.52, // radius
       0.94  // threshold
     );
+    // one broken pixel would be spread by the glow over the whole picture and turn it black; the realistic
+    // picture mends them where it is joined (see joinedPicture.ts), the simple one here. Read bit by bit: some
+    // compilers take it for granted that a number is a number and leave out isnan
+    if (!realistic && isWebGL2) {
+      const bright = bloomPass.materialHighPassFilter, look = 'vec4 texel = texture2D( tDiffuse, vUv );';
+      bright.fragmentShader = bright.fragmentShader.replace(look, `${look} for (int i = 0; i < 4; i++) if ((floatBitsToUint(texel[i]) & 0x7f800000u) == 0x7f800000u) texel[i] = 0.0;`);
+    }
     if (realistic) for (const t of [bloomPass.renderTargetBright, ...bloomPass.renderTargetsHorizontal, ...bloomPass.renderTargetsVertical]) t.depthBuffer = false;
     if (realistic) withoutClears(renderer, bloomPass);
     // the realistic picture adds its glow, grades its colours and goes to the screen in one step

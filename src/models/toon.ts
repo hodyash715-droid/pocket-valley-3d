@@ -37,6 +37,8 @@ export function applyToonShading(mat: THREE.MeshStandardMaterial, rim = 0.5, ban
           float toonEdge = 1.0 - saturate( dot( normalize( vViewPosition ), normal ) );
           float toonRim = smoothstep( 0.62, 0.86, toonEdge ) * ( 0.45 + 0.55 * saturate( normal.y * 0.5 + 0.5 ) );
           outgoingLight += mix( diffuseColor.rgb, vec3( 1.0, 0.97, 0.9 ), 0.45 ) * toonRim * uToonRim * ${rim.toFixed(2)};
+          // where the grain of a detailed skin meets itself the light can come out as no number at all (asked bit by bit, see postfx.ts)
+          for ( int i = 0; i < 3; i ++ ) if ( ( floatBitsToUint( outgoingLight[ i ] ) & 0x7f800000u ) == 0x7f800000u ) outgoingLight[ i ] = diffuseColor[ i ] * 0.6;
         }
         #include <opaque_fragment>`
       );

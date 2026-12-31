@@ -181,9 +181,7 @@ body.lang-he .field-hud .skill-panel :is(strong, small, span, b, em) {
   box-shadow: 0 0 0 3px #0c121b, 0 0 0 5px var(--gold);
 }
 .skill-node.is-picked .skill-medal {
-  border-color: #fff3cf;
-  color: #2a1a05;
-  background: radial-gradient(circle at 50% 28%, #fff0c4, #e3b659 60%, #a87728);
+  border-color: #ffe08a;
   box-shadow: 0 0 0 3px #0c121b, 0 0 0 6px var(--element);
 }
 .skill-node.is-picked strong {
@@ -410,3 +408,25 @@ body.lang-he .field-hud .skill-panel :is(strong, small, span, b, em) {
     font-size: 14px;
   }
 }
+
+/* one square out of a sheet of five by five; pictures with room round the thing are shown a little closer */
+.move-art {
+  --zoom: 1;
+  --cut: calc((var(--zoom) - 1) / 2 / var(--zoom));
+  display: block;
+  background-size: calc(500% * var(--zoom)) auto;
+  background-position:
+    calc((var(--col) + var(--cut)) / (5 - 1 / var(--zoom)) * 100%)
+    calc((var(--row) + var(--cut)) / (5 - 1 / var(--zoom)) * 100%);
+}
+.move-art.is-airy { --zoom: 1.24; }
+.skill-medal .move-art { --zoom: 1; }
+
+/* the painted pictures: they fill the medallion, and rest in the dark until they are within reach */
+.skill-medal { overflow: hidden; }
+.skill-medal .move-art { display: block; width: 100%; height: 100%; filter: saturate(0.65) brightness(0.78); }
+.skill-node.is-strategy .move-art { width: 142%; height: 142%; max-width: none; transform: rotate(-45deg); }
+.skill-node:hover .move-art, .skill-node.is-open .move-art, .skill-node.is-picked .move-art { filter: none; }
+.skill-node.is-passed .skill-medal, .skill-node.is-locked .skill-medal { opacity: 0.85; }
+.skill-move { display: inline-flex; align-items: center; gap: 8px; }
+.skill-move .move-art { flex: none; width: 30px; height: 30px; border-radius: 7px; }
