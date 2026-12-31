@@ -28,6 +28,8 @@ interface CreatureLook {
   weapon?: boolean;
   /** Built forms (tools/blender/evolve, tools/models) carry no clips: they play the clips of the model they were made from. */
   clips?: string;
+  /** Long bodies: how much of the height and of the length counts for the size (1 and 1 when left out). */
+  counts?: readonly [number, number];
 }
 
 // species id -> model. Ids are stable save keys.
@@ -378,6 +380,39 @@ const LOOKS: Record<string, CreatureLook> = {
   'owl-watch': { asset: 'mon-evo-owl-watch', rig: 'big', clips: 'mon-big-frog' },
   'owl-scribe': { asset: 'mon-evo-owl-scribe', rig: 'big', clips: 'mon-big-frog' },
   'owl-warden': { asset: 'mon-evo-owl-warden', rig: 'big', clips: 'mon-big-frog' },
+  // Yesterdale: thunder lizards full of amber, long necks in scarves, three-horns in bloom, the good china
+  resnip: { asset: 'mon-evo-resnip', rig: 'blob', clips: 'mon-blob-ninja' },
+  ambite: { asset: 'mon-evo-ambite', rig: 'big', clips: 'clips-big-jawdino', counts: [0.86, 0.62] },
+  gnashock: { asset: 'mon-evo-gnashock', rig: 'big', clips: 'clips-big-jawdino', counts: [0.86, 0.62] },
+  voltooth: { asset: 'mon-evo-voltooth', rig: 'big', clips: 'clips-big-jawdino', counts: [0.86, 0.62] },
+  tyramber: { asset: 'mon-evo-tyramber', rig: 'big', clips: 'clips-big-jawdino', counts: [0.86, 0.62] },
+  necklet: { asset: 'mon-evo-necklet', rig: 'blob', clips: 'mon-blob-ninja' },
+  mufflong: { asset: 'mon-evo-mufflong', rig: 'big', clips: 'clips-big-longdino', counts: [0.72, 0.6] },
+  scarvosaur: { asset: 'mon-evo-scarvosaur', rig: 'big', clips: 'clips-big-longdino', counts: [0.72, 0.6] },
+  purladon: { asset: 'mon-evo-purladon', rig: 'big', clips: 'clips-big-longdino', counts: [0.72, 0.6] },
+  brontowool: { asset: 'mon-evo-brontowool', rig: 'big', clips: 'clips-big-longdino', counts: [0.72, 0.6] },
+  budhorn: { asset: 'mon-evo-budhorn', rig: 'blob', clips: 'mon-blob-ninja' },
+  frillip: { asset: 'mon-evo-frillip', rig: 'big', clips: 'clips-big-quaddino', counts: [1, 0.62] },
+  tripetal: { asset: 'mon-evo-tripetal', rig: 'big', clips: 'clips-big-quaddino', counts: [1, 0.62] },
+  dahliatops: { asset: 'mon-evo-dahliatops', rig: 'big', clips: 'clips-big-quaddino', counts: [1, 0.62] },
+  tricerosa: { asset: 'mon-evo-tricerosa', rig: 'big', clips: 'clips-big-quaddino', counts: [1, 0.62] },
+  sippling: { asset: 'mon-evo-sippling', rig: 'blob', clips: 'mon-blob-ninja' },
+  cuppasaur: { asset: 'mon-evo-cuppasaur', rig: 'big', clips: 'clips-big-quaddino', counts: [0.86, 0.62], weapon: true },
+  stegosaucer: { asset: 'mon-evo-stegosaucer', rig: 'big', clips: 'clips-big-quaddino', counts: [0.86, 0.62], weapon: true },
+  delftadon: { asset: 'mon-evo-delftadon', rig: 'big', clips: 'clips-big-quaddino', counts: [0.86, 0.62], weapon: true },
+  porcelarch: { asset: 'mon-evo-porcelarch', rig: 'big', clips: 'clips-big-quaddino', counts: [0.86, 0.62], weapon: true },
+  // the dodos of Stillhere
+  'dodo-digger': { asset: 'mon-evo-dodo-digger', rig: 'big', clips: 'mon-big-frog' },
+  'dodo-healer': { asset: 'mon-evo-dodo-healer', rig: 'big', clips: 'mon-big-frog' },
+  'dodo-trader': { asset: 'mon-evo-dodo-trader', rig: 'big', clips: 'mon-big-frog' },
+  'dodo-elder': { asset: 'mon-evo-dodo-elder', rig: 'big', clips: 'mon-big-frog' },
+  'dodo-cook': { asset: 'mon-evo-dodo-cook', rig: 'big', clips: 'mon-big-frog' },
+  'dodo-kid': { asset: 'mon-evo-dodo-kid', rig: 'big', clips: 'mon-big-frog' },
+  'dodo-knitter': { asset: 'mon-evo-dodo-knitter', rig: 'big', clips: 'mon-big-frog' },
+  'dodo-post': { asset: 'mon-evo-dodo-post', rig: 'big', clips: 'mon-big-frog' },
+  'dodo-sitter': { asset: 'mon-evo-dodo-sitter', rig: 'big', clips: 'mon-big-frog' },
+  'dodo-watch': { asset: 'mon-evo-dodo-watch', rig: 'big', clips: 'mon-big-frog' },
+  'dodo-warden': { asset: 'mon-evo-dodo-warden', rig: 'big', clips: 'mon-big-frog' },
 };
 
 interface RigClips {
@@ -428,7 +463,8 @@ function fitAsset(look: CreatureLook, speciesScale: number): AssetFit {
   scene.updateMatrixWorld(true);
   fitBox.setFromObject(scene);
   fitBox.getSize(fitSize);
-  const body = Math.max(fitSize.y, fitSize.z, fitSize.x * (look.rig === 'flying' ? 0.6 : 0.72), 0.01);
+  const [tall, long] = look.counts ?? [1, 1];
+  const body = Math.max(fitSize.y * tall, fitSize.z * long, fitSize.x * (look.rig === 'flying' ? 0.6 : 0.72), 0.01);
   const target = BASE_SIZE * speciesScale;
   const scale = target / body;
   const hover = look.rig === 'flying' ? target * 0.3 : 0;
@@ -445,7 +481,7 @@ function fitAsset(look: CreatureLook, speciesScale: number): AssetFit {
 const HIDE_FOLD: Record<LivingFamily, number> = { skin: 0.7, fur: 0.6, wet: 1, plant: 0.6, velvet: 0.5, stone: 1, crystal: 0.4, bone: 0.7, metal: 0.3 };
 
 /** Wet, but no toad: a snail is smooth, and so is an axolotl. */
-const SMOOTH = /olotl|volcaxol|ohmlet|coilusk|solenail|dynamollusk|galvanaut/;
+const SMOOTH = /olotl|volcaxol|ohmlet|coilusk|solenail|dynamollusk|galvanaut|sippling|cuppasaur|stegosaucer|delftadon|porcelarch/;
 
 /** Models with a tail, cape or scarf that is modelled but has no bones: it swings in the shader. */
 const TRAILING = /tidal|abyss|cinder|volcan|infern|tempest|maelstr|squall|umbra|eclips|duskr|garden|eden|whorlbloom|toxi|miasma|veno|tadbit|marshking|deluge|mire|nimbray|aether|zephyrion|cyclonis|strato(?!rex)|dunek|dunef|mira|scutl|gritj|canyod|mesaur|stratarex|driftb|sprayb|tradew|typhoon|medus|aurorei|glidgit|sailynx|canopard|zephard|monsoonyx|swivlet|huelisk|chromaleon|spectrazor|kaleidrax|clockoo|pendulark|olotl|volcaxol/;

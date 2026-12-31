@@ -234,7 +234,7 @@ export function createCreatureMotion(parts: MotionParts): CreatureMotion {
   const kept = touched.map((b) => ({ b, p: b.position.clone(), q: b.quaternion.clone(), s: b.scale.clone() }));
 
   // ---- clips ----
-  const feet = kind === 'big' ? ['FootL', 'FootR'] : ['Body'];
+  const feet = kind === 'big' ? ['FootL', 'FootR', 'PawL', 'PawR'] : ['Body'];
   const walkTread = treadOf(walk, feet);
   const runTread = kind === 'big' ? treadOf(run, feet) : null;
   for (const a of [idle, walk, run, celebrate]) {

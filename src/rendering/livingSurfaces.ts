@@ -58,8 +58,8 @@ const BONE = ['skull', 'ossarok'];
 const STONE = ['monolith', 'titanolith', 'spirelith', 'thornolith', 'totem', 'golem', 'avalanch'];
 const WET = ['olotl', 'volcaxol', 'ohmlet', 'coilusk', 'solenail', 'dynamollusk', 'galvanaut', 'fish', 'frog', 'squidle', 'glub', 'tadbit', 'mire', 'toxileap', 'venoleap', 'tidal', 'abyss', 'deluge', 'marsh', 'maelstr', 'pincrit', 'quartzclaw', 'geodermit', 'amethyrant', 'crystaloss', 'blinkjel', 'lampelle', 'medus', 'aurorei', 'whispup', 'cumulump', 'nimbusk', 'stormtusk', 'skymarch'];
 
-/** Rock by type, but in the flesh: the hide of elephants and boars. */
-const HIDE = ['trumpip', 'elefern', 'mossodon', 'templephant', 'monumoth', 'scorihog', 'hogsidian', 'warthrock', 'eruptusk'];
+/** Rock or wool by type, but in the flesh: the hide of elephants, boars and long-necked dinosaurs. */
+const HIDE = ['trumpip', 'elefern', 'mossodon', 'templephant', 'monumoth', 'scorihog', 'hogsidian', 'warthrock', 'eruptusk', 'necklet', 'mufflong', 'scarvosaur', 'purladon', 'brontowool'];
 
 /** What a creature's body is made of, from its model and its type. */
 export function creatureFamily(asset: string, type: string): LivingFamily {

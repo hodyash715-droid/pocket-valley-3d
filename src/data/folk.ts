@@ -3,7 +3,7 @@ import type { ElementType } from '../types/game';
 /**
  * People of the world who are not human beings. They are built like the creatures (same skeleton, same materials)
  * but belong to nobody and never fight themselves: the moles of Diggleby, the goats of
- * Loftwhistle, the raccoons of Stubtown and the owls of Hushwick, each dressed for their trade.
+ * Loftwhistle, the raccoons of Stubtown, the owls of Hushwick and the dodos of Stillhere, each dressed for their trade.
  */
 export interface Folk {
   id: string;
@@ -15,6 +15,7 @@ export interface Folk {
 const mole = (trade: string, scale: number): [string, Folk] => [`mole-${trade}`, { id: `mole-${trade}`, type: 'normal' as ElementType, scale }];
 const goat = (trade: string, scale: number): [string, Folk] => [`goat-${trade}`, { id: `goat-${trade}`, type: 'normal' as ElementType, scale }];
 const coon = (trade: string, scale: number): [string, Folk] => [`coon-${trade}`, { id: `coon-${trade}`, type: 'normal' as ElementType, scale }];
+const dodo = (trade: string, scale: number): [string, Folk] => [`dodo-${trade}`, { id: `dodo-${trade}`, type: 'normal' as ElementType, scale }];
 const owl = (trade: string, scale: number): [string, Folk] => [`owl-${trade}`, { id: `owl-${trade}`, type: 'normal' as ElementType, scale }];
 
 export const FOLK: Record<string, Folk> = Object.fromEntries([
@@ -62,4 +63,15 @@ export const FOLK: Record<string, Folk> = Object.fromEntries([
   owl('watch', 1.36),
   owl('scribe', 1.3),
   owl('warden', 1.6),
+  dodo('digger', 1.3),
+  dodo('healer', 1.28),
+  dodo('trader', 1.34),
+  dodo('elder', 1.26),
+  dodo('cook', 1.36),
+  dodo('kid', 0.86),
+  dodo('knitter', 1.28),
+  dodo('post', 1.3),
+  dodo('sitter', 1.34),
+  dodo('watch', 1.32),
+  dodo('warden', 1.64),
 ]);
