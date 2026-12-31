@@ -1,5 +1,6 @@
 import { getSpecies } from '../data/creatures';
 import { getMove } from '../data/moves';
+import { choosePath, formIndex, pickSkill, resetSkills, swapSkill, treeOf, type SkillRow } from '../systems/skills';
 import { WORLD_LAYOUT } from '../data/worldLayout';
 import type {
   BattleContext,
@@ -71,7 +72,7 @@ export function createCreatureInstance(speciesId: string, level: number): Creatu
     learned.push({ moveId: tackle.id, pp: tackle.maxPp, maxPp: tackle.maxPp });
   }
 
-  return {
+  const mon: CreatureInstance = {
     uid: `mon_${Date.now().toString(36)}_${uidCounter++}`,
     speciesId,
     level,
@@ -82,6 +83,11 @@ export function createCreatureInstance(speciesId: string, level: number): Creatu
     stats,
     moves: learned,
   };
+  if (treeOf(speciesId)) {
+    mon.skills = { picks: [] };
+    choosePath(mon);
+  }
+  return mon;
 }
 
 export function createDefaultSave(): SaveData {
@@ -105,6 +111,7 @@ export function createDefaultSave(): SaveData {
       'super-potion': 0,
       'growth-drop': 0,
       'growth-elixir': 0,
+      'fresh-start': 0,
     },
     seenSpecies: [],
     caughtSpecies: [],
@@ -113,6 +120,7 @@ export function createDefaultSave(): SaveData {
     playTimeSeconds: 0,
     questsTaken: [],
     questsDone: [],
+    knowsSkills: true,
   };
 }
 
@@ -200,6 +208,8 @@ class GameStore {
 
   addCreature(creature: CreatureInstance): 'party' | 'storage' {
     this.registerCaught(creature.speciesId);
+    // from now on the player decides: the moves it came with last until the first pick
+    if (creature.skills && formIndex(creature.speciesId) > 0) delete creature.skills;
     if (this.state.party.length < 6) {
       this.state.party.push(creature);
       this.save();
@@ -390,7 +400,7 @@ class GameStore {
       for (const entry of sp.learnset) {
         if (entry.level === creature.level) {
           const alreadyHas = creature.moves.some((m) => m.moveId === entry.moveId);
-          if (!alreadyHas && teachMove(creature, entry.moveId)) {
+          if (!creature.skills && !alreadyHas && teachMove(creature, entry.moveId)) {
             learnedMoveName = getMove(entry.moveId).name;
           }
         }
@@ -439,7 +449,7 @@ class GameStore {
     // The new form brings the moves only it can learn; moves it already forgot stay forgotten
     const before = new Set(getSpecies(evo.fromSpeciesId).learnset.map((entry) => entry.moveId));
     const sp = getSpecies(evo.toSpeciesId);
-    for (const entry of sp.learnset) {
+    if (!mon.skills) for (const entry of sp.learnset) {
       if (entry.level > mon.level || before.has(entry.moveId)) continue;
       if (!mon.moves.some((m) => m.moveId === entry.moveId)) teachMove(mon, entry.moveId);
     }
@@ -449,6 +459,28 @@ class GameStore {
     this.save();
     this.notify();
     return mon;
+  }
+
+  /** Takes cards of the skill tree; returns how many were taken. */
+  pickSkills(mon: CreatureInstance, picks: { tier: number; row: SkillRow; id: string }[]): number {
+    const taken = picks.filter((p) => pickSkill(mon, p.tier, p.row, p.id)).length;
+    this.save();
+    this.notify();
+    return taken;
+  }
+
+  swapSkill(mon: CreatureInstance, outId: string, inId: string): boolean {
+    const ok = swapSkill(mon, outId, inId);
+    if (ok) this.save();
+    this.notify();
+    return ok;
+  }
+
+  /** Fresh Start Potion: all picks of one creature come back. */
+  freshStart(mon: CreatureInstance): boolean {
+    if ((this.state.inventory['fresh-start'] ?? 0) < 1 || !resetSkills(mon)) return false;
+    this.useItemCount('fresh-start', -1);
+    return true;
   }
 
   hasSaveData(): boolean {
@@ -493,6 +525,7 @@ class GameStore {
         timeOfDay: this.state.timeOfDay ?? 9,
         journey: this.state.journey ?? 1,
         pastDefeated: [...(this.state.pastDefeated ?? [])],
+        knowsSkills: true,
       };
       localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
     } catch {
@@ -514,6 +547,11 @@ class GameStore {
         pendingEvolution: null,
       };
       // Saves from before the crest rename keep their first crest.
+      if (!parsed.knowsSkills) {
+        // a save from before the skill trees: one free Fresh Start Potion to try things out
+        this.state.knowsSkills = true;
+        this.state.inventory = { ...this.state.inventory, 'fresh-start': (this.state.inventory['fresh-start'] ?? 0) + 1 };
+      }
       this.state.badges = this.state.badges.map((b) => (b === 'Boulder Badge' ? 'Stone Crest' : b));
       this.notify();
       return true;

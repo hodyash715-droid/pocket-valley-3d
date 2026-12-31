@@ -235,6 +235,10 @@ export interface UiCallbacks {
   onSwapParty(idxA: number, idxB: number): void;
   onTransfer(partyIndex: number | null, boxIndex: number | null): void;
   onUseFieldPotion(itemId: ItemId, partyIndex: number): void;
+  /** Skill tree: cards taken, a waiting move changed for one in use, everything given back. */
+  onPickSkills(partyIndex: number, picks: { tier: number; row: 'attack' | 'strategy'; id: string }[]): void;
+  onSwapSkill(partyIndex: number, outId: string, inId: string): void;
+  onFreshStart(partyIndex: number): void;
   onBuyItem(itemId: ItemId): boolean;
   onCloseOverlay(): void;
   onContinueAfterVictory(): void;

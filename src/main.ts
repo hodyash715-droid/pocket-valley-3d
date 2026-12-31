@@ -105,6 +105,7 @@ import type { BattleResult, UiCallbacks, WorldCallbacks } from './types/modules'
 import { createUiController } from './ui';
 import { isTouchDevice } from './input/touch';
 import { createOverworld } from './world';
+import { openPicks } from './systems/skills';
 import './styles/touch.css'; // last, so its phone rules win over the HUD stylesheets
 import './styles/language.css'; // the Hebrew layout turns the panels round after everything else
 
@@ -328,6 +329,7 @@ async function initGame(): Promise<void> {
       if (gameStore.getFirstHealthyPartyIndex() < 0 && st.party.length) {
         gameStore.healAllParty();
       }
+      if (st.party.some((mon) => openPicks(mon).length)) ui.showToast('Your partners can choose skills now! Open the Party screen.');
       if (shouldStartNextJourney(gameStore.getState())) {
         void beginNextJourney();
         return;
@@ -422,6 +424,23 @@ async function initGame(): Promise<void> {
         audio.playSfx('ui-cancel');
       }
       ui.showToast(res.message);
+    },
+
+    onPickSkills(partyIndex, picks): void {
+      const mon = gameStore.getState().party[partyIndex];
+      if (mon && picks.length && gameStore.pickSkills(mon, picks)) audio.playSfx('level-up');
+    },
+
+    onSwapSkill(partyIndex, outId, inId): void {
+      const mon = gameStore.getState().party[partyIndex];
+      audio.playSfx(mon && gameStore.swapSkill(mon, outId, inId) ? 'ui-confirm' : 'ui-cancel');
+    },
+
+    onFreshStart(partyIndex): void {
+      const mon = gameStore.getState().party[partyIndex];
+      const ok = !!mon && gameStore.freshStart(mon);
+      audio.playSfx(ok ? 'heal-jingle' : 'ui-cancel');
+      if (ok) ui.showToast(`${mon.nickname ?? getSpecies(mon.speciesId).name} is ready to choose again!`);
     },
 
     onBuyItem(itemId: ItemId): boolean {

@@ -12,6 +12,7 @@ const {WORLD_LAYOUT:map} = await load('data/worldLayout');
 const {CREATURE_LIST,STARTER_IDS,getEvolutionFamily:family,getFormAtLevel:formAt} = await load('data/creatures');
 const {encountersFor} = await load('systems/fieldGuide');
 const {techniques} = await load('battle/fieldRules');
+const {treeOf} = await load('systems/skills');
 const originalRandom = Math.random;
 after(async()=>{Math.random=originalRandom;await server.close()});
 const noop=()=>{};
@@ -54,18 +55,18 @@ test('six partners, one manual, independent cooldowns, pause and recall',()=>{
   reset(6);
   const b=fight(wild('granitox',40));
   b.advance(.5);
-  assert.deepEqual(b.v.remaining,[0,0,0,0]);
-  b.send('move:2');b.advance(.1);
-  assert.ok(b.v.remaining[2]>0);
+  assert.deepEqual(b.v.remaining.slice(0,2),[0,0]);
+  b.send('move:0');b.advance(.1);
+  assert.ok(b.v.remaining[0]>0);
   b.send('all');b.advance(1.2);assert.equal(b.v.active.length,6);
-  let remaining=b.v.remaining[2];
+  let remaining=b.v.remaining[0];
   assert.ok(remaining>0);
   b.send('next');assert.equal(b.v.selected.speciesId,'aquashell');
-  b.send('party:0');assert.equal(b.v.remaining[2],remaining);
-  b.send('pause');b.advance(3);assert.equal(b.v.remaining[2],remaining);
+  b.send('party:0');assert.equal(b.v.remaining[0],remaining);
+  b.send('pause');b.advance(3);assert.equal(b.v.remaining[0],remaining);
   b.send('pause');b.send('recall');assert.equal(b.v.active.length,5);
   b.send('party:0');b.advance(.6);remaining-=.6;
-  assert.ok(Math.abs(b.v.remaining[2]-remaining)<1e-6);
+  assert.ok(Math.abs(b.v.remaining[0]-remaining)<1e-6);
   b.advance(1.8);
   assert.ok(b.v.enemy.currentHp<b.v.enemy.maxHp);
   // Auto partners keep using techniques on their own cooldowns.
@@ -131,6 +132,7 @@ test('three-stage families: the final form arrives at its level with its own mov
   assert.equal(formAt('emberkit',9),'emberkit');
   assert.equal(formAt('emberkit',27),'solardrake');
   // A partner that is long overdue climbs both stages, one ceremony after the other
+  delete lead.skills; // as in a save from before the skill trees: it still learns the classic moves
   lead.level=24;
   let b=fight(wild('acornip',2));b.send('run');await b.finish();
   assert.equal(lead.speciesId,'solardrake');
@@ -144,7 +146,7 @@ test('three-stage families: the final form arrives at its level with its own mov
 });
 
 test('learning a fifth move replaces the weakest one, never the newest',()=>{
-  reset(1);const m=mon('emberkit',9);
+  reset(1);const m=mon('emberkit',9);delete m.skills;
   assert.deepEqual(m.moves.map(x=>x.moveId),['scratch','growl','ember','quick-attack']);
   store.getState().party=[m];
   store.grantXp(m,m.nextLevelXp);
@@ -163,7 +165,8 @@ test('every species is reachable and has four techniques',()=>{
     for(const sp of CREATURE_LIST)if(ids.has(sp.id)&&sp.evolvesTo)ids.add(sp.evolvesTo);
     assert.deepEqual(CREATURE_LIST.filter(sp=>!ids.has(sp.id)).map(sp=>sp.id),[]);
   }
-  for(const sp of CREATURE_LIST)assert.equal(new Set(techniques(mon(sp.id,2)).map(m=>m.id)).size,4);
+  // a family with a skill tree starts with two and gets the others from its picks
+  for(const sp of CREATURE_LIST){const n=new Set(techniques(mon(sp.id,2)).map(m=>m.id)).size;assert.ok(n===4||(treeOf(sp.id)&&n>=2),sp.id);}
 });
 
 test('every catchable creature belongs to a family of five stages, each stage stronger and later than the last',()=>{

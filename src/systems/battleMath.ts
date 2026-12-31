@@ -1,6 +1,7 @@
 import { getSpecies } from '../data/creatures';
 import { getMove } from '../data/moves';
 import { getTypeEffectiveness } from '../data/typesChart';
+import { elementsOf } from './skills';
 import type { CreatureInstance, ItemDefinition, MoveDefinition } from '../types/game';
 
 export interface StatStages {
@@ -65,15 +66,10 @@ export function calculateDamage(
   attackerStages?: Partial<StatStages>,
   defenderStages?: Partial<StatStages>
 ): DamageResult {
-  const attackerSpecies = getSpecies(attacker.speciesId);
-  const defenderSpecies = getSpecies(defender.speciesId);
-  const effectiveness = getTypeEffectiveness(
-    move.type,
-    defenderSpecies.type,
-    defenderSpecies.secondaryType
-  );
-  const isStab =
-    move.type === attackerSpecies.type || move.type === attackerSpecies.secondaryType;
+  const own = elementsOf(attacker);
+  const theirs = elementsOf(defender);
+  const effectiveness = getTypeEffectiveness(move.type, theirs.type, theirs.second);
+  const isStab = move.type === own.type || move.type === own.second;
 
   if (move.category === 'status' || move.power <= 0) {
     return {
@@ -154,8 +150,8 @@ export function chooseEnemyMove(
     return candidateIndices[0];
   }
 
-  const attackerSpecies = getSpecies(attacker.speciesId);
-  const defenderSpecies = getSpecies(defender.speciesId);
+  const own = elementsOf(attacker);
+  const theirs = elementsOf(defender);
   const defenderHpRatio = defender.maxHp > 0 ? defender.currentHp / defender.maxHp : 1;
 
   const scored = candidateIndices.map((idx) => {
@@ -166,13 +162,9 @@ export function chooseEnemyMove(
       return { idx, score: statusWeight };
     }
 
-    const eff = getTypeEffectiveness(
-      move.type,
-      defenderSpecies.type,
-      defenderSpecies.secondaryType
-    );
+    const eff = getTypeEffectiveness(move.type, theirs.type, theirs.second);
     const stab =
-      move.type === attackerSpecies.type || move.type === attackerSpecies.secondaryType
+      move.type === own.type || move.type === own.second
         ? 1.25
         : 1.0;
     const acc = move.accuracy / 100;

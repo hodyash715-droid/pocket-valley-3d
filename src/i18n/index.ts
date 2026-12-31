@@ -3,6 +3,7 @@ import items from './he/items.json';
 import moves from './he/moves.json';
 import people from './he/people.json';
 import quests from './he/quests.json';
+import skills from './he/skills.json';
 import talks from './he/talks.json';
 import ui from './he/ui.json';
 import zones from './he/zones.json';
@@ -32,7 +33,7 @@ interface Pattern {
 }
 const patterns: Pattern[] = [];
 
-for (const file of [creatures, moves, zones, items, people, quests, talks, ui] as Record<string, string>[]) {
+for (const file of [creatures, moves, zones, items, people, quests, skills, talks, ui] as Record<string, string>[]) {
   for (const [en, he] of Object.entries(file)) {
     if (/\{\d\}/.test(en)) {
       const parts: number[] = [];

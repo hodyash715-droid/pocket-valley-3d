@@ -1,0 +1,355 @@
+/* Skill trees: the choice after an evolution and the page of one creature. Dark and flat, the same in a battle and in the Party screen. */
+.skill-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(980px, 100%);
+  max-height: 100%;
+  padding: 16px 20px;
+  box-sizing: border-box;
+  border-radius: 16px;
+  background: #162133;
+  color: #fff;
+  font: 700 14px/1.35 var(--font-display, 'Trebuchet MS', sans-serif);
+  pointer-events: auto;
+  text-align: start;
+}
+body.lang-he .skill-panel {
+  direction: rtl;
+}
+.modal-backdrop .skill-panel {
+  max-height: min(680px, 94vh);
+}
+.field-skills {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+  background: rgba(8, 13, 22, 0.55);
+  pointer-events: auto;
+}
+.skill-panel button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  text-align: start;
+}
+.skill-panel button:focus-visible {
+  outline: 3px solid #ffd84d;
+  outline-offset: 2px;
+}
+.skill-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.skill-head-text {
+  flex: 1;
+  min-width: 0;
+}
+.skill-head-text strong {
+  display: block;
+  font-size: 20px;
+  font-weight: 900;
+  line-height: 1.2;
+}
+.skill-head-text small {
+  color: #ffd84d;
+  font-size: 13px;
+}
+.skill-dots {
+  display: flex;
+  gap: 6px;
+}
+.skill-dots button {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  text-align: center;
+  border-radius: 50%;
+  border: 2px solid #4b5d7c;
+  background: transparent;
+}
+.skill-dots .is-full {
+  background: #2c8f5c;
+  border-color: #2c8f5c;
+}
+.skill-dots .is-here {
+  border-color: #ffd84d;
+}
+.skill-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow-y: auto;
+  min-height: 0;
+  padding: 3px;
+}
+.skill-row {
+  display: grid;
+  grid-template-columns: 84px 1fr;
+  gap: 10px;
+  align-items: stretch;
+}
+.skill-row-name {
+  align-self: center;
+  font-size: 15px;
+  font-weight: 900;
+}
+.skill-row-name small {
+  display: block;
+  font-size: 11px;
+  color: #aebcd4;
+}
+.skill-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.skill-card {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 11px 12px;
+  border-radius: 12px;
+  border: 2px solid #3a4a66;
+  background: #223049;
+  min-width: 0;
+}
+.skill-card:hover {
+  border-color: #6f83a8;
+}
+.skill-card-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.skill-card-text {
+  flex: 1;
+  min-width: 0;
+}
+.skill-card-text strong {
+  display: block;
+  font-weight: 900;
+  font-size: 15px;
+  line-height: 1.15;
+}
+.skill-card-text small {
+  font-size: 12px;
+  color: #b9c6dc;
+}
+.skill-card-about {
+  font-weight: 500;
+  font-size: 13.5px;
+  color: #dbe4f3;
+}
+.skill-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: var(--element, #7a8699);
+  color: #10192a;
+}
+.skill-icon svg {
+  width: 62%;
+  height: 62%;
+  fill: currentColor;
+}
+.skill-card.is-picked,
+.skill-move.is-picked {
+  border-color: #ffd84d;
+  background: #3a3f3a;
+}
+.skill-card.is-small {
+  padding: 6px 7px;
+  border-width: 2px;
+}
+.skill-card.is-small strong {
+  font-size: 12px;
+}
+.skill-card.is-small .skill-card-head {
+  gap: 6px;
+}
+.skill-card.is-small .type-pill {
+  display: none;
+}
+.skill-card.is-small .skill-icon {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+}
+.skill-cards.is-six {
+  gap: 6px;
+}
+.skill-card.is-passed,
+.skill-row.is-locked .skill-card {
+  opacity: 0.55;
+}
+.skill-moves {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.skill-move {
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 2px solid #3a4a66;
+  border-inline-start: 6px solid var(--element);
+  background: #223049;
+}
+.skill-moves.is-asking .skill-move {
+  border-color: #ffd84d;
+}
+.skill-about {
+  margin: 0;
+  min-height: 38px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: #0e1726;
+  font-weight: 500;
+}
+.skill-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+}
+.skill-panel .skill-btn {
+  min-height: 44px;
+  padding: 8px 18px;
+  text-align: center;
+  border-radius: 11px;
+  border: 0;
+  font-weight: 900;
+  background: #35486a;
+}
+.skill-panel .skill-btn.is-quiet {
+  background: transparent;
+  box-shadow: inset 0 0 0 2px #45587a;
+}
+.skill-panel .skill-btn.is-main {
+  background: #ffd84d;
+  color: #2a1d00;
+}
+.skill-panel .skill-btn.is-sure {
+  background: #c2453c;
+}
+.skill-panel .skill-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* over the heads in a battle: what is running, and how much of it is left */
+.field-effects {
+  display: flex;
+  justify-content: center;
+  gap: 3px;
+  height: 20px;
+  margin-bottom: 3px;
+}
+.field-effects:empty {
+  display: none;
+}
+.field-effects span {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: conic-gradient(var(--chip) calc(var(--left) * 1%), #101826 0);
+}
+.field-effects .skill-icon {
+  width: 14px;
+  height: 14px;
+  background: #101826;
+  color: #fff;
+}
+.field-effects svg {
+  width: 10px;
+  height: 10px;
+}
+.party-card .skill-open.is-waiting {
+  background: #ffd84d;
+  color: #2a1d00;
+}
+
+@media (max-height: 520px) {
+  .skill-panel {
+    gap: 7px;
+    padding: 9px 12px;
+    font-size: 12px;
+  }
+  .field-skills {
+    padding: 5px;
+  }
+  .modal-backdrop .skill-panel {
+    max-height: 100%;
+  }
+  .skill-head .species-medallion {
+    width: 36px;
+    height: 36px;
+  }
+  .skill-head-text strong {
+    font-size: 15px;
+  }
+  .skill-head-text small {
+    font-size: 11px;
+  }
+  .skill-rows,
+  .skill-cards {
+    gap: 7px;
+  }
+  .skill-row {
+    grid-template-columns: 62px 1fr;
+    gap: 6px;
+  }
+  .skill-row-name {
+    font-size: 12px;
+  }
+  .skill-card {
+    gap: 4px;
+    padding: 6px 8px;
+  }
+  .skill-card-text strong {
+    font-size: 13px;
+  }
+  .skill-card-text small {
+    font-size: 10.5px;
+  }
+  .skill-card-about {
+    font-size: 11.5px;
+    line-height: 1.25;
+  }
+  .skill-card:not(.is-small) .skill-icon {
+    width: 26px;
+    height: 26px;
+  }
+  .skill-panel .skill-btn {
+    min-height: 40px;
+    padding: 5px 14px;
+  }
+  .skill-about {
+    min-height: 0;
+    padding: 5px 9px;
+  }
+}
+/* a phone held upright: the cards go below each other */
+@media (max-width: 620px) and (min-height: 521px) {
+  .skill-row {
+    grid-template-columns: 1fr;
+  }
+  .skill-cards:not(.is-six) {
+    grid-template-columns: 1fr;
+  }
+  .skill-moves {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

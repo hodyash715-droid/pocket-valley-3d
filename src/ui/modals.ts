@@ -9,6 +9,8 @@ import { TYPE_COLORS } from '../data/typesChart';
 import type { AudioEngineAPI, CreatureSpecies, GameState, ItemId } from '../types/game';
 import type { ModelsAndVfxContract, UiCallbacks } from '../types/modules';
 import { t } from '../i18n';
+import { elementsOf, openPicks, skillMoves, treeOf } from '../systems/skills';
+import { createSkillBook, createSkillChooser, type SkillPanel } from './skills';
 import {
   createFamilyRow,
   createHpBarWidget,
@@ -98,6 +100,10 @@ export function createModalsController(
   let martFeedbackText = 'Welcome! Stock up on Bond Seeds, Tonics and Growth Drops.';
   let martFeedbackError = false;
   let victoryBadgeName = 'Stone Crest';
+  /** The skill page of one partner lies over the Party screen; while the player is choosing it is left alone. */
+  let skillsOf: string | null = null;
+  let skillPanel: SkillPanel | null = null;
+  let choosing = false;
 
   const cleanup3D = () => {
     if (starterPreview) {
@@ -112,6 +118,9 @@ export function createModalsController(
 
   const hideAll = () => {
     cleanup3D();
+    skillsOf = null;
+    skillPanel = null;
+    choosing = false;
     activeModal = null;
     host.classList.add('hidden');
     host.replaceChildren();
@@ -296,10 +305,45 @@ export function createModalsController(
   /* ======================================================================
      2. PARTY SCREEN MODAL
      ====================================================================== */
+  const showSkills = (uid: string | null, choose = false) => {
+    skillsOf = uid;
+    choosing = choose;
+    skillPanel = null;
+    audio.playSfx(uid ? 'ui-select' : 'ui-cancel');
+    renderPartyModal(getState());
+  };
+
+  /** The skill page instead of the roster, when one is open. */
+  const renderSkills = (state: GameState): boolean => {
+    const index = state.party.findIndex((m) => m.uid === skillsOf);
+    const mon = state.party[index];
+    if (!mon) return false;
+    if (choosing) {
+      if (skillPanel) return true;
+      skillPanel = createSkillChooser(mon, (picks) => {
+        choosing = false;
+        if (picks.length) callbacks.onPickSkills(index, picks);
+        renderPartyModal(getState());
+      });
+    } else {
+      const potions = state.inventory['fresh-start'] ?? 0;
+      skillPanel = createSkillBook(mon, {
+        back: () => showSkills(null),
+        choose: () => showSkills(mon.uid, true),
+        swap: (outId, inId) => callbacks.onSwapSkill(index, outId, inId),
+        reset: potions && mon.skills?.picks.some(Boolean) ? () => callbacks.onFreshStart(index) : null,
+        potions,
+      });
+    }
+    host.replaceChildren(skillPanel.element);
+    return true;
+  };
+
   const renderPartyModal = (state: GameState) => {
     cleanup3D();
     activeModal = 'party';
     host.classList.remove('hidden');
+    if (skillsOf && renderSkills(state)) return;
     host.replaceChildren();
 
     const card = el('div', 'gb-panel modal-card');
@@ -374,6 +418,7 @@ export function createModalsController(
 
       state.party.forEach((mon, idx) => {
         const sp = getSpecies(mon.speciesId);
+        const elements = elementsOf(mon);
         const isLead = idx === 0;
         const isFainted = mon.currentHp <= 0;
         const needsHeal = mon.currentHp > 0 && mon.currentHp < mon.maxHp;
@@ -398,7 +443,7 @@ export function createModalsController(
         const subRow = el('div', 'party-card-name-row');
         subRow.style.marginTop = '4px';
         subRow.append(
-          createTypePillsRow(sp.type, sp.secondaryType),
+          createTypePillsRow(elements.type, elements.second),
           el('span', 'battle-mon-lv', `Lv.${mon.level}`)
         );
         ident.append(nameRow, subRow);
@@ -435,8 +480,8 @@ export function createModalsController(
         );
 
         const movesRow = el('div', 'starter-moves-row');
-        for (const slot of mon.moves) {
-          const def = getMove(slot.moveId);
+        const known = skillMoves(mon);
+        for (const def of known.length ? known : mon.moves.map((m) => getMove(m.moveId))) {
           const chip = el('span', 'move-chip');
           const dot = el('span', 'move-dot');
           dot.style.backgroundColor = TYPE_COLORS[def.type];
@@ -445,6 +490,14 @@ export function createModalsController(
         }
 
         const actions = el('div', 'party-card-actions');
+
+        if (treeOf(mon.speciesId)) {
+          const waiting = openPicks(mon).length;
+          const skillsBtn = el('button', `gb-btn gb-btn-sm skill-open${waiting ? ' is-waiting' : ''}`, waiting ? `CHOOSE SKILLS (${waiting})` : 'SKILLS');
+          skillsBtn.type = 'button';
+          skillsBtn.addEventListener('click', () => showSkills(mon.uid, waiting > 0));
+          actions.appendChild(skillsBtn);
+        }
 
         if (!isLead) {
           const leadBtn = el('button', 'gb-btn gb-btn-sm gb-btn-primary', 'SET LEAD');
@@ -1144,6 +1197,11 @@ export function createModalsController(
           return true;
         }
         return false;
+      }
+
+      if (activeModal === 'party' && skillsOf && skillPanel?.key(e)) {
+        e.preventDefault();
+        return true;
       }
 
       if (e.code === 'Escape') {

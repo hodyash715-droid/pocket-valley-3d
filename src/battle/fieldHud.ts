@@ -1,7 +1,9 @@
 import { Vector3, type Camera } from 'three';
 import { getSpecies } from '../data/creatures';
 import { TYPE_COLORS } from '../data/typesChart';
-import type { BattleContext, CreatureInstance, Inventory, MoveDefinition } from '../types/game';
+import { isForSelf } from './fieldRules';
+import { createSkillChooser, skillIcon, type SkillPick } from '../ui/skills';
+import type { BattleContext, CreatureInstance, EffectKind, Inventory, MoveDefinition } from '../types/game';
 import { creaturePortrait, speakerPortrait } from '../assets/portraits';
 import { el } from '../ui/helpers';
 import { t } from '../i18n';
@@ -18,6 +20,8 @@ export interface FieldTagView {
   hp: number;
   maxHp: number;
   pos: Vector3;
+  /** What is running on it right now, and how much of its time is left (0..1). */
+  effects: { kind: EffectKind; bad: boolean; left: number; word: string }[];
 }
 
 interface View {
@@ -77,7 +81,7 @@ export function createCommandBar(root: HTMLElement, command: (key: string) => vo
 
   // Slim overhead health bars projected from the 3D scene
   const tagsLayer = el('div', 'field-tags-layer');
-  const tagPool = new Map<string, { wrap: HTMLElement; name: HTMLElement; fill: HTMLElement }>();
+  const tagPool = new Map<string, { wrap: HTMLElement; name: HTMLElement; fill: HTMLElement; effects: HTMLElement; shown: string }>();
 
   function button(parent: HTMLElement, key: string, text: string, cls = '') {
     const b = el('button', cls, text);
@@ -213,9 +217,10 @@ export function createCommandBar(root: HTMLElement, command: (key: string) => vo
         const barWrap = el('div', 'field-hp');
         const fill = el('i');
         barWrap.append(fill);
-        wrap.append(nameEl, barWrap);
+        const effects = el('div', 'field-effects');
+        wrap.append(effects, nameEl, barWrap);
         tagsLayer.append(wrap);
-        entry = { wrap, name: nameEl, fill };
+        entry = { wrap, name: nameEl, fill, effects, shown: '' };
         tagPool.set(t.id, entry);
       }
 
@@ -241,6 +246,7 @@ export function createCommandBar(root: HTMLElement, command: (key: string) => vo
       entry.wrap.dataset.role = t.role;
       label(entry.name, t.role === 'you' ? `▼ ${t.label}` : t.role === 'auto' ? t.label : `${t.label} · Lv ${t.level}`);
       setBar(entry.fill, t.hp, t.maxHp);
+      syncEffects(entry, t.effects);
     }
 
     for (const [id, entry] of tagPool) {
@@ -249,6 +255,31 @@ export function createCommandBar(root: HTMLElement, command: (key: string) => vo
         tagPool.delete(id);
       }
     }
+  }
+
+  /** Rebuilt only when something starts or ends; in between just the clock hands move, in twenty steps. */
+  function syncEffects(entry: { effects: HTMLElement; shown: string }, effects: FieldTagView['effects']) {
+    const shown = effects.map((e) => e.kind + (e.bad ? '-' : '+')).join();
+    if (shown !== entry.shown) {
+      entry.shown = shown;
+      entry.effects.replaceChildren(
+        ...effects.map((e) => {
+          const chip = el('span');
+          chip.style.setProperty('--chip', e.bad ? '#c77bff' : '#43e08a');
+          chip.title = t(e.word);
+          chip.append(skillIcon(e.kind));
+          return chip;
+        })
+      );
+    }
+    effects.forEach((e, i) => {
+      const left = String(Math.ceil(e.left * 20) * 5);
+      const chip = entry.effects.children[i] as HTMLElement;
+      if (chip.dataset.left !== left) {
+        chip.dataset.left = left;
+        chip.style.setProperty('--left', left);
+      }
+    });
   }
 
   function float(pos: Vector3, text: string, kind: string, camera: Camera) {
@@ -340,7 +371,11 @@ export function createCommandBar(root: HTMLElement, command: (key: string) => vo
               ? 'charging in…'
               : move.power
                 ? `${move.type} ${move.power}`
-                : `${move.type} boost`
+                : move.fx?.effects?.[0]?.kind === 'mend'
+                  ? 'healing'
+                  : isForSelf(move)
+                    ? `${move.type} boost`
+                    : 'weakens'
         );
       });
 
@@ -499,6 +534,24 @@ export function createCommandBar(root: HTMLElement, command: (key: string) => vo
       side.append(stats, extra);
       box.append(faces, text, side, ok);
       panel.append(box);
+    },
+
+    /** After an evolution: the player picks what the new form learns. Answers with nothing for "later". */
+    skillChoice(mon: CreatureInstance, done: (picks: SkillPick[]) => void) {
+      const layer = el('div', 'field-skills');
+      const chooser = createSkillChooser(mon, (picks) => {
+        window.removeEventListener('keydown', onKey, true);
+        layer.remove();
+        done(picks);
+      });
+      const onKey = (e: KeyboardEvent) => {
+        if (!chooser.key(e)) return;
+        e.preventDefault();
+        e.stopPropagation();
+      };
+      window.addEventListener('keydown', onKey, true);
+      layer.append(chooser.element);
+      panel.append(layer);
     },
 
     evolveClear() {

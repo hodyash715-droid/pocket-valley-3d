@@ -31,6 +31,36 @@ export interface StatBlock {
   spd: number;
 }
 
+/** What lasts for a while. An amount below zero makes it weaker. */
+export type EffectKind = 'power' | 'guard' | 'speed' | 'thorns' | 'mend' | 'burn' | 'poison' | 'mark' | 'stun';
+
+export interface TimedEffect {
+  on: 'self' | 'enemy';
+  kind: EffectKind;
+  amount: number;
+  /** Seconds of fighting. Used again it starts over, it never adds up. */
+  seconds: number;
+}
+
+/** What makes a move of a skill tree more than its power. */
+export interface MoveFx {
+  effects?: TimedEffect[];
+  /** Further strikes right after the first, each with this share of its power. */
+  extra?: number[];
+  /** The further strikes cannot be dodged. */
+  homing?: boolean;
+  /** Blast radius (a normal attack has 1.45). */
+  radius?: number;
+  /** From how far it can be used (metres). */
+  reach?: number;
+  /** Times the usual knock-back; below zero it drags the foe in. */
+  push?: number;
+  /** Share of the damage that comes back as HP. */
+  drain?: number;
+  /** Fixed wait before it can be used again (seconds). */
+  wait?: number;
+}
+
 export interface MoveDefinition {
   id: string;
   name: string;
@@ -46,6 +76,7 @@ export interface MoveDefinition {
     stat: 'atk' | 'def' | 'spd';
     stages: number;
   };
+  fx?: MoveFx;
 }
 
 export interface MoveSlot {
@@ -89,16 +120,25 @@ export interface CreatureInstance {
   maxHp: number;
   stats: StatBlock;
   moves: MoveSlot[];
+  /** Families with a skill tree. Missing on a creature from before the trees, until its first pick. */
+  skills?: {
+    /** Card ids, two to an evolution: attack, strategy (null = still open). */
+    picks: (string | null)[];
+    /** Order of the moves; the first four are the buttons. */
+    order?: string[];
+    /** It had its second element before the trees and keeps it until another is picked. */
+    keepsElement?: boolean;
+  };
 }
 
-export type ItemId = 'capture-orb' | 'super-orb' | 'potion' | 'super-potion' | 'growth-drop' | 'growth-elixir';
+export type ItemId = 'capture-orb' | 'super-orb' | 'potion' | 'super-potion' | 'growth-drop' | 'growth-elixir' | 'fresh-start';
 
 export interface ItemDefinition {
   id: ItemId;
   name: string;
   description: string;
   price: number;
-  kind: 'orb' | 'heal' | 'xp';
+  kind: 'orb' | 'heal' | 'xp' | 'reset';
   /** Levels gained at once (kind 'xp') */
   levels?: number;
   catchMultiplier?: number;
@@ -484,6 +524,8 @@ export interface SaveData {
   journey?: number;
   /** Trainers beaten in earlier journeys (defeatedTrainers holds only the current journey). */
   pastDefeated?: string[];
+  /** The skill trees have been here before (an older save gets a present the first time). */
+  knowsSkills?: boolean;
 }
 
 export interface GameState extends SaveData {

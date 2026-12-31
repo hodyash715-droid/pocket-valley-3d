@@ -55,6 +55,14 @@ export const ITEMS: Record<ItemId, ItemDefinition> = {
     levels: 5,
     color: '#ff8a1f',
   },
+  'fresh-start': {
+    id: 'fresh-start',
+    name: 'Fresh Start Potion',
+    description: 'One creature forgets every skill you picked for it, and you choose again from the beginning.',
+    price: 600,
+    kind: 'reset',
+    color: '#2fb7a4',
+  },
 };
 
 export const ITEM_LIST: ItemDefinition[] = [
@@ -64,4 +72,5 @@ export const ITEM_LIST: ItemDefinition[] = [
   ITEMS['super-potion'],
   ITEMS['growth-drop'],
   ITEMS['growth-elixir'],
+  ITEMS['fresh-start'],
 ];

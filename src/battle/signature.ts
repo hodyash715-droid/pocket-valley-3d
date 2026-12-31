@@ -1,4 +1,5 @@
 import { getSpecies } from '../data/creatures';
+import { signatureFx } from '../systems/skills';
 import type { CreatureInstance, ElementType, MoveDefinition, VfxType } from '../types/game';
 
 /** One signature move per species: the big, meter-charged finisher. Names are the game's own. */
@@ -160,5 +161,6 @@ export function signatureMove(mon: CreatureInstance, enemy: boolean): MoveDefini
     maxPp: 0,
     vfx: BASE_VFX[species.type],
     description: `${species.name}'s signature move.`,
+    fx: signatureFx(mon),
   };
 }

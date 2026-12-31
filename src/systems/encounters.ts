@@ -41,6 +41,7 @@ export function createRivalBattleContext(playerStarterId: string): BattleContext
   if (basicMoves.length > 0) {
     rivalMon.moves = basicMoves;
   }
+  delete rivalMon.skills; // no element attack yet: it would be twice as strong against the player's partner
 
   const rivalNpc = WORLD_LAYOUT.npcs.find((n) => n.id === 'rival-kai');
   const firstHealthy = gameStore.getFirstHealthyPartyIndex();
