@@ -734,7 +734,7 @@ async function initGame(): Promise<void> {
     if (npc.role === 'professor') {
       if (!st.starterChosen) {
         await runDialogue(npc.name, npc.dialogueBefore);
-        openStarterSelection('emberkit');
+        openStarterSelection();
       } else {
         await chat(npc, npc.dialogueAfter ?? npc.dialogueBefore);
       }

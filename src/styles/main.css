@@ -1647,7 +1647,7 @@ body.retro-gb #retro-filter-overlay {
 
 .starter-tabs {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 10px;
   margin-bottom: 14px;
 }
@@ -1659,6 +1659,15 @@ body.retro-gb #retro-filter-overlay {
   gap: 8px;
   padding: 10px 12px;
   font-size: 14px;
+}
+
+/* a phone on its side: the whole partner is in view without scrolling */
+@media (max-height: 480px) {
+  .starter-tabs { margin-bottom: 8px; gap: 8px; }
+  .starter-tab { padding: 6px 8px; }
+  .starter-stage-box { min-height: 0; align-self: start; }
+  .starter-stage-box .starter-preview-canvas { height: 200px; }
+  .starter-stage-box .starter-stage-caption { bottom: 4px; }
 }
 
 .starter-tab.active {

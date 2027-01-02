@@ -1,5 +1,6 @@
 import { createTrophyModel } from '../models/trophy';
 import * as THREE from 'three';
+import { REALISTIC } from '../rendering/quality';
 import { indoors } from '../rendering/weatherSurfaces';
 import { getSpecies } from '../data/creatures';
 import type { CreatureModelHandle, ElementType } from '../types/game';
@@ -160,12 +161,15 @@ function createPedestalGlowTexture(): THREE.CanvasTexture {
   return tex;
 }
 
+/** A little to the side, so that the tail shows too. */
+const FRONT = 0.3;
+
 export interface StarterPreviewController {
   setSpecies(speciesId: string): void;
   dispose(): void;
 }
 
-/** Dedicated mini WebGL studio viewport that spins a live 3D starter creature on a glowing pedestal */
+/** Dedicated mini WebGL studio viewport: a live 3D starter creature on a glowing pedestal. It looks at the player; a drag turns it round. */
 export function createStarterPreview3D(
   canvas: HTMLCanvasElement,
   models: ModelsAndVfxContract
@@ -193,20 +197,22 @@ export function createStarterPreview3D(
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.1;
 
+  // computers: living skin scatters light, so the studio lamps are turned down
+  const soft = REALISTIC ? 0.55 : 0.8;
   const scene = new THREE.Scene();
   const envRT = createStudioEnvRT(renderer, 'creature');
   scene.environment = envRT.texture;
-  scene.environmentIntensity = 0.85;
+  scene.environmentIntensity = 0.85 * soft;
 
   const camera = new THREE.PerspectiveCamera(35, width / height, 0.1, 40);
   camera.position.set(0, 1.42, 3.85);
   camera.lookAt(0, 0.7, 0);
 
   // 3-Point Studio + Elemental Bounce Lighting
-  const hemi = new THREE.HemisphereLight(0xfffef6, 0x82a37a, 0.78);
+  const hemi = new THREE.HemisphereLight(0xfffef6, 0x82a37a, 0.78 * soft);
   scene.add(hemi);
 
-  const keyLight = new THREE.DirectionalLight(0xfff4d6, 1.8);
+  const keyLight = new THREE.DirectionalLight(0xfff4d6, REALISTIC ? 1.5 : 1.8);
   keyLight.position.set(3.2, 5.4, 4.2);
   scene.add(keyLight);
 
@@ -214,7 +220,7 @@ export function createStarterPreview3D(
   rimLight.position.set(-3.6, 3.0, -3.2);
   scene.add(rimLight);
 
-  const bounceLight = new THREE.PointLight(0x4fd972, 1.35, 6.5);
+  const bounceLight = new THREE.PointLight(0x4fd972, 1.35 * soft * soft, 6.5);
   bounceLight.position.set(0, 0.42, 0.95);
   scene.add(bounceLight);
 
@@ -285,6 +291,8 @@ export function createStarterPreview3D(
   let dragging = false;
   let dragStartX = 0;
   let dragSpinVelocity = 0;
+  /** Seconds since the player let go: after a moment it turns back to face them. */
+  let released = 9;
 
   const onPointerDown = (e: PointerEvent) => {
     dragging = true;
@@ -301,6 +309,7 @@ export function createStarterPreview3D(
   };
   const onPointerUp = (e: PointerEvent) => {
     dragging = false;
+    released = 0;
     canvas.releasePointerCapture?.(e.pointerId);
   };
 
@@ -319,8 +328,14 @@ export function createStarterPreview3D(
     elapsed += dt;
 
     if (!dragging) {
-      turntable.rotation.y += dt * 0.68 + dragSpinVelocity;
+      released += dt;
+      turntable.rotation.y += dragSpinVelocity;
       dragSpinVelocity *= 0.9;
+      if (released > 2.5) {
+        const front = FRONT + Math.sin(elapsed * 0.7) * 0.32;
+        const off = Math.atan2(Math.sin(front - turntable.rotation.y), Math.cos(front - turntable.rotation.y));
+        turntable.rotation.y += off * Math.min(1, dt * 3);
+      }
     }
     glowMat.opacity = 0.32 + Math.sin(elapsed * 2.4) * 0.09;
     ringMat.emissiveIntensity = 0.58 + Math.sin(elapsed * 2.4) * 0.16;
@@ -379,7 +394,7 @@ export function createStarterPreview3D(
       const size = new THREE.Vector3();
       box.getSize(size);
 
-      const maxDim = Math.max(size.x, size.y, size.z, 0.5);
+      const maxDim = Math.max(size.x, size.y, size.z * 0.72, 0.5); // on four legs they are long: that is no reason to show them small
       const targetScale = 1.56 / maxDim;
       pivot.scale.setScalar(targetScale);
 
@@ -393,7 +408,9 @@ export function createStarterPreview3D(
       pivot.position.y += 0.03 - scaledBox.min.y;
 
       turntable.add(pivot);
-      turntable.rotation.y = 0.35;
+      turntable.rotation.y = FRONT;
+      dragSpinVelocity = 0;
+      released = 9;
       currentPivot = pivot;
       currentHandle = handle;
     },

@@ -768,9 +768,10 @@ export const WORLD_LAYOUT: WorldLayout = {
     ...DOOR_STUMP_COLLIDERS,
   ],
   starterOrbs: [
-    { index: 0, speciesId: 'sproutling', x: 8.3, z: 16.4 },
-    { index: 1, speciesId: 'emberkit', x: 10.0, z: 16.4 },
-    { index: 2, speciesId: 'aquashell', x: 11.7, z: 16.4 },
+    { index: 0, speciesId: 'panglet', x: 8.11, z: 16.4 },
+    { index: 1, speciesId: 'coalf', x: 9.37, z: 16.4 },
+    { index: 2, speciesId: 'hippuddle', x: 10.63, z: 16.4 },
+    { index: 3, speciesId: 'jerbolt', x: 11.89, z: 16.4 },
   ],
   healStationPos: { x: -12, z: -46.4 },
   martCounterPos: { x: 12, z: -46.4 },
@@ -787,8 +788,8 @@ export const WORLD_LAYOUT: WorldLayout = {
       hairColor: 0x8b8c94,
       dialogueBefore: [
         'Ah, you made it! I study the creatures that live around Willowbrook.',
-        'Three young ones on my table are ready for a partner. Look at each Bond Seed and choose the one you click with!',
-        'They are very rare, all three of them. Where do they come from? Oh, look, what a lovely cloud!',
+        'Four young ones on my table are ready for a partner. Look at each Bond Seed and choose the one you click with!',
+        'They are very rare, all four of them. Where do they come from? Oh, look, what a lovely cloud!',
       ],
       dialogueAfter: [
         'Your partner trusts you already. Head north on the Meadow Trail and meet the wild creatures there.',

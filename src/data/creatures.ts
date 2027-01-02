@@ -3102,13 +3102,213 @@ export const CREATURES: Record<string, CreatureSpecies> = {
     palette: { primary: 0xf6f6f2, secondary: 0x1f3f92, accent: 0xe0ab3a, eye: 0x20262a },
     scale: 1.7,
   },
+  // The four partners on Dr. Maren's table and everything they grow into
+  panglet: {
+    id: 'panglet', dexNumber: 312, name: 'Panglet', type: 'grass',
+    title: 'Leaf Pup',
+    description: 'It grew between two rows of artichokes and has been trying to look like one ever since. When somebody comes, it holds its breath and hopes.',
+    baseStats: { hp: 50, atk: 48, def: 56, spd: 46 }, catchRate: 0.05, baseXpYield: 66,
+    learnset: [{ level: 1, moveId: 'tackle' }, { level: 1, moveId: 'growl' }, { level: 4, moveId: 'vine-whip' }, { level: 7, moveId: 'defense-curl' }, { level: 10, moveId: 'razor-leaf' }, { level: 16, moveId: 'solar-bloom' }],
+    evolvesTo: 'pangleaf', evolveLevel: 10,
+    palette: { primary: 0xc9bb7c, secondary: 0x8fcc54, accent: 0xb2de72, eye: 0x5a3a1e },
+    scale: 1.0, isStarter: true,
+  },
+  pangleaf: {
+    id: 'pangleaf', dexNumber: 313, name: 'Pangleaf', type: 'grass',
+    title: 'Salad Scales',
+    description: 'Every leaf on its back is a scale, and it sorts them each morning by length. If you pull one out, it gives you a second one, out of politeness.',
+    baseStats: { hp: 76, atk: 74, def: 82, spd: 62 }, catchRate: 0.035, baseXpYield: 148,
+    learnset: [{ level: 1, moveId: 'tackle' }, { level: 1, moveId: 'vine-whip' }, { level: 7, moveId: 'defense-curl' }, { level: 10, moveId: 'razor-leaf' }, { level: 16, moveId: 'solar-bloom' }, { level: 18, moveId: 'bite' }],
+    evolvesTo: 'artigolin', evolveLevel: 22,
+    palette: { primary: 0xb5a866, secondary: 0x6fb848, accent: 0x93cf60, eye: 0x6a4420 },
+    scale: 1.25,
+  },
+  artigolin: {
+    id: 'artigolin', dexNumber: 314, name: 'Artigolin', type: 'grass',
+    title: 'Artichoke Armour',
+    description: 'It rolls itself up into an artichoke. Gardeners have carried it home like that, and it let them, because of the soup.',
+    baseStats: { hp: 98, atk: 94, def: 104, spd: 74 }, catchRate: 0.03, baseXpYield: 216,
+    learnset: [{ level: 1, moveId: 'vine-whip' }, { level: 7, moveId: 'defense-curl' }, { level: 10, moveId: 'razor-leaf' }, { level: 16, moveId: 'solar-bloom' }, { level: 22, moveId: 'leaf-by-leaf' }, { level: 30, moveId: 'quake-slam' }],
+    evolvesTo: 'thistlord', evolveLevel: 36,
+    palette: { primary: 0xa39a6c, secondary: 0x4f9a4c, accent: 0xa868c8, eye: 0xb8741e },
+    scale: 1.5,
+  },
+  thistlord: {
+    id: 'thistlord', dexNumber: 315, name: 'Thistlord', type: 'grass',
+    title: 'Thistle Lord',
+    description: 'It wears three thistles and no longer hides from anybody. Bees ask it for directions.',
+    baseStats: { hp: 108, atk: 106, def: 116, spd: 82 }, catchRate: 0.025, baseXpYield: 243,
+    learnset: [{ level: 1, moveId: 'vine-whip' }, { level: 10, moveId: 'razor-leaf' }, { level: 16, moveId: 'solar-bloom' }, { level: 22, moveId: 'leaf-by-leaf' }, { level: 36, moveId: 'rolling-artichoke' }],
+    evolvesTo: 'cynarch', evolveLevel: 44,
+    palette: { primary: 0x8f8a78, secondary: 0x35784a, accent: 0xb45ad0, eye: 0xe0a02a },
+    scale: 1.6,
+  },
+  cynarch: {
+    id: 'cynarch', dexNumber: 316, name: 'Cynarch', type: 'grass',
+    title: 'Heart of the Garden',
+    description: 'The collar opens only when everybody is safe. In the middle there is a soft spot, and it shows it to very few people. You are one of them.',
+    baseStats: { hp: 120, atk: 118, def: 128, spd: 92 }, catchRate: 0.02, baseXpYield: 274,
+    learnset: [{ level: 1, moveId: 'vine-whip' }, { level: 16, moveId: 'solar-bloom' }, { level: 22, moveId: 'leaf-by-leaf' }, { level: 36, moveId: 'rolling-artichoke' }, { level: 44, moveId: 'heart-of-the-thistle' }],
+    palette: { primary: 0x6f6c80, secondary: 0x1f5a4a, accent: 0xd070e8, eye: 0xffc84a },
+    scale: 1.7,
+  },
+  coalf: {
+    id: 'coalf', dexNumber: 317, name: 'Coalf', type: 'fire',
+    title: 'Warm Nose',
+    description: 'Its horns are still only warm. In winter everybody wants to sit next to it, and it pretends not to notice how nice that is.',
+    baseStats: { hp: 48, atk: 56, def: 50, spd: 50 }, catchRate: 0.05, baseXpYield: 66,
+    learnset: [{ level: 1, moveId: 'tackle' }, { level: 1, moveId: 'growl' }, { level: 4, moveId: 'ember' }, { level: 7, moveId: 'defense-curl' }, { level: 10, moveId: 'flame-burst' }, { level: 16, moveId: 'inferno-rush' }],
+    evolvesTo: 'kilnox', evolveLevel: 10,
+    palette: { primary: 0xb5683c, secondary: 0xf0d2a4, accent: 0xff8a1e, eye: 0x8a4a1c },
+    scale: 1.0, isStarter: true,
+  },
+  kilnox: {
+    id: 'kilnox', dexNumber: 318, name: 'Kilnox', type: 'fire',
+    title: 'Walking Stove',
+    description: 'You can bake bread on its back. It stands quite still for that, and gets the crust.',
+    baseStats: { hp: 74, atk: 82, def: 74, spd: 62 }, catchRate: 0.035, baseXpYield: 148,
+    learnset: [{ level: 1, moveId: 'tackle' }, { level: 1, moveId: 'ember' }, { level: 7, moveId: 'defense-curl' }, { level: 10, moveId: 'flame-burst' }, { level: 16, moveId: 'inferno-rush' }, { level: 18, moveId: 'bite' }],
+    evolvesTo: 'forgehorn', evolveLevel: 22,
+    palette: { primary: 0xa05432, secondary: 0x4a2a24, accent: 0xff8a1e, eye: 0xb8741e },
+    scale: 1.25,
+  },
+  forgehorn: {
+    id: 'forgehorn', dexNumber: 319, name: 'Forgehorn', type: 'fire',
+    title: 'Ring of Iron',
+    description: 'A smith once gave it a ring for its nose and four iron shoes. It has looked down at its feet ever since, and it is very pleased.',
+    baseStats: { hp: 96, atk: 104, def: 92, spd: 76 }, catchRate: 0.03, baseXpYield: 216,
+    learnset: [{ level: 1, moveId: 'ember' }, { level: 7, moveId: 'defense-curl' }, { level: 10, moveId: 'flame-burst' }, { level: 16, moveId: 'inferno-rush' }, { level: 22, moveId: 'while-it-is-hot' }, { level: 30, moveId: 'quake-slam' }],
+    evolvesTo: 'anvilhorn', evolveLevel: 36,
+    palette: { primary: 0x8a4630, secondary: 0x3d4049, accent: 0xff8a1e, eye: 0xe0a02a },
+    scale: 1.5,
+  },
+  anvilhorn: {
+    id: 'anvilhorn', dexNumber: 320, name: 'Anvilhorn', type: 'fire',
+    title: 'Anvil Bearer',
+    description: 'The anvil on its back was only meant to stay there for a moment. That was forty years ago. By now it would miss it.',
+    baseStats: { hp: 106, atk: 116, def: 102, spd: 84 }, catchRate: 0.025, baseXpYield: 243,
+    learnset: [{ level: 1, moveId: 'ember' }, { level: 10, moveId: 'flame-burst' }, { level: 16, moveId: 'inferno-rush' }, { level: 22, moveId: 'while-it-is-hot' }, { level: 36, moveId: 'the-flying-anvil' }],
+    evolvesTo: 'hearthrone', evolveLevel: 44,
+    palette: { primary: 0x6a3a30, secondary: 0x3d4049, accent: 0xffd04a, eye: 0xffc84a },
+    scale: 1.6,
+  },
+  hearthrone: {
+    id: 'hearthrone', dexNumber: 321, name: 'Hearthrone', type: 'fire',
+    title: 'Hearth of the World',
+    description: 'Its mane has burned since the first winter there ever was. Nobody lit it, and nobody who sits beside it is ever cold.',
+    baseStats: { hp: 118, atk: 128, def: 114, spd: 94 }, catchRate: 0.02, baseXpYield: 274,
+    learnset: [{ level: 1, moveId: 'ember' }, { level: 16, moveId: 'inferno-rush' }, { level: 22, moveId: 'while-it-is-hot' }, { level: 36, moveId: 'the-flying-anvil' }, { level: 44, moveId: 'the-hundred-year-fire' }],
+    palette: { primary: 0x4a3232, secondary: 0xd8481c, accent: 0xffd04a, eye: 0xffd552 },
+    scale: 1.7,
+  },
+  hippuddle: {
+    id: 'hippuddle', dexNumber: 322, name: 'Hippuddle', type: 'water',
+    title: 'Puddle Calf',
+    description: 'It has one water lily on its head and waters it every hour. If it rains, it looks up and says thank you.',
+    baseStats: { hp: 56, atk: 46, def: 54, spd: 44 }, catchRate: 0.05, baseXpYield: 66,
+    learnset: [{ level: 1, moveId: 'tackle' }, { level: 1, moveId: 'tail-whip' }, { level: 4, moveId: 'water-gun' }, { level: 7, moveId: 'defense-curl' }, { level: 10, moveId: 'bubble-beam' }, { level: 16, moveId: 'hydro-surge' }],
+    evolvesTo: 'pondamus', evolveLevel: 10,
+    palette: { primary: 0x7fb0ee, secondary: 0xf6cdd0, accent: 0xf08ab8, eye: 0x243250 },
+    scale: 1.0, isStarter: true,
+  },
+  pondamus: {
+    id: 'pondamus', dexNumber: 323, name: 'Pondamus', type: 'water',
+    title: 'Garden Pond',
+    description: 'A whole pond has moved in on its back. The frogs pay no rent, but they sing in the evenings.',
+    baseStats: { hp: 84, atk: 70, def: 80, spd: 56 }, catchRate: 0.035, baseXpYield: 148,
+    learnset: [{ level: 1, moveId: 'tackle' }, { level: 1, moveId: 'water-gun' }, { level: 7, moveId: 'defense-curl' }, { level: 10, moveId: 'bubble-beam' }, { level: 16, moveId: 'hydro-surge' }, { level: 18, moveId: 'bite' }],
+    evolvesTo: 'rivermaw', evolveLevel: 22,
+    palette: { primary: 0x5f8fe0, secondary: 0xf6cdd0, accent: 0x5f9a3e, eye: 0x243250 },
+    scale: 1.25,
+  },
+  rivermaw: {
+    id: 'rivermaw', dexNumber: 324, name: 'Rivermaw', type: 'water',
+    title: 'River on Legs',
+    description: 'Where it walks, a river follows. It has never been to the same meadow twice, because afterwards it is a lake.',
+    baseStats: { hp: 106, atk: 90, def: 100, spd: 70 }, catchRate: 0.03, baseXpYield: 216,
+    learnset: [{ level: 1, moveId: 'water-gun' }, { level: 7, moveId: 'defense-curl' }, { level: 10, moveId: 'bubble-beam' }, { level: 16, moveId: 'hydro-surge' }, { level: 22, moveId: 'river-in-a-hurry' }, { level: 30, moveId: 'quake-slam' }],
+    evolvesTo: 'torrentusk', evolveLevel: 36,
+    palette: { primary: 0x4a74d0, secondary: 0xf6cdd0, accent: 0x3fb4ea, eye: 0x2aa0c8 },
+    scale: 1.5,
+  },
+  torrentusk: {
+    id: 'torrentusk', dexNumber: 325, name: 'Torrentusk', type: 'water',
+    title: 'Keeper of the Falls',
+    description: 'Two waterfalls run down its sides. It moves slowly, so that the ducks do not get dizzy.',
+    baseStats: { hp: 118, atk: 102, def: 112, spd: 78 }, catchRate: 0.025, baseXpYield: 243,
+    learnset: [{ level: 1, moveId: 'water-gun' }, { level: 10, moveId: 'bubble-beam' }, { level: 16, moveId: 'hydro-surge' }, { level: 22, moveId: 'river-in-a-hurry' }, { level: 36, moveId: 'over-the-falls' }],
+    evolvesTo: 'cataramus', evolveLevel: 44,
+    palette: { primary: 0x3a5cc0, secondary: 0xf6cdd0, accent: 0x8fdcf6, eye: 0x2aa0c8 },
+    scale: 1.6,
+  },
+  cataramus: {
+    id: 'cataramus', dexNumber: 326, name: 'Cataramus', type: 'water',
+    title: 'Mother of Rivers',
+    description: 'All the rivers of the valley are said to have started on its back. It says that it only went for a walk.',
+    baseStats: { hp: 132, atk: 112, def: 124, spd: 86 }, catchRate: 0.02, baseXpYield: 274,
+    learnset: [{ level: 1, moveId: 'water-gun' }, { level: 16, moveId: 'hydro-surge' }, { level: 22, moveId: 'river-in-a-hurry' }, { level: 36, moveId: 'over-the-falls' }, { level: 44, moveId: 'the-whole-lake' }],
+    palette: { primary: 0x2c3f9a, secondary: 0xf6cdd0, accent: 0xf08ab8, eye: 0x3fc8e0 },
+    scale: 1.7,
+  },
+  jerbolt: {
+    id: 'jerbolt', dexNumber: 327, name: 'Jerbolt', type: 'electric',
+    title: 'Cloud Hopper',
+    description: 'It hops so fast that its own tail cannot keep up, and the small cloud at the end of it is always a little late.',
+    baseStats: { hp: 44, atk: 52, def: 44, spd: 64 }, catchRate: 0.05, baseXpYield: 66,
+    learnset: [{ level: 1, moveId: 'tackle' }, { level: 1, moveId: 'growl' }, { level: 4, moveId: 'thunder-shock' }, { level: 7, moveId: 'quick-attack' }, { level: 10, moveId: 'spark-dash' }, { level: 16, moveId: 'thunderbolt' }],
+    evolvesTo: 'wattaby', evolveLevel: 10,
+    palette: { primary: 0x9aa4f0, secondary: 0xfbf1e2, accent: 0xc9743c, eye: 0xe08a1e },
+    scale: 1.0, isStarter: true,
+  },
+  wattaby: {
+    id: 'wattaby', dexNumber: 328, name: 'Wattaby', type: 'electric',
+    title: 'Little Sparring Partner',
+    description: 'The copper round its tail leads the lightning away. Mostly into the ground. Sometimes into the tea.',
+    baseStats: { hp: 66, atk: 78, def: 62, spd: 84 }, catchRate: 0.035, baseXpYield: 148,
+    learnset: [{ level: 1, moveId: 'tackle' }, { level: 1, moveId: 'thunder-shock' }, { level: 7, moveId: 'quick-attack' }, { level: 10, moveId: 'spark-dash' }, { level: 16, moveId: 'thunderbolt' }, { level: 18, moveId: 'bite' }],
+    evolvesTo: 'voltaroo', evolveLevel: 22,
+    palette: { primary: 0x7f86e0, secondary: 0xfbf1e2, accent: 0xc9743c, eye: 0xe08a1e },
+    scale: 1.25,
+  },
+  voltaroo: {
+    id: 'voltaroo', dexNumber: 329, name: 'Voltaroo', type: 'electric',
+    title: 'Thunder Boxer',
+    description: 'It wears gloves, so that nobody gets a shock when it shakes hands. It would much rather shake hands than box.',
+    baseStats: { hp: 86, atk: 100, def: 78, spd: 102 }, catchRate: 0.03, baseXpYield: 216,
+    learnset: [{ level: 1, moveId: 'thunder-shock' }, { level: 7, moveId: 'quick-attack' }, { level: 10, moveId: 'spark-dash' }, { level: 16, moveId: 'thunderbolt' }, { level: 22, moveId: 'two-storms-in-gloves' }, { level: 30, moveId: 'quake-slam' }],
+    evolvesTo: 'boomeroo', evolveLevel: 36,
+    palette: { primary: 0x6a6ed6, secondary: 0xfbf1e2, accent: 0xf5a623, eye: 0xe08a1e },
+    scale: 1.5,
+  },
+  boomeroo: {
+    id: 'boomeroo', dexNumber: 330, name: 'Boomeroo', type: 'electric',
+    title: 'Storm in a Pouch',
+    description: 'It throws a thunderclap, waits, and catches it again. In its pouch there is a very small storm, and it is asleep.',
+    baseStats: { hp: 96, atk: 112, def: 86, spd: 114 }, catchRate: 0.025, baseXpYield: 243,
+    learnset: [{ level: 1, moveId: 'thunder-shock' }, { level: 10, moveId: 'spark-dash' }, { level: 16, moveId: 'thunderbolt' }, { level: 22, moveId: 'two-storms-in-gloves' }, { level: 36, moveId: 'comes-right-back' }],
+    evolvesTo: 'marsupiter', evolveLevel: 44,
+    palette: { primary: 0x5a58c0, secondary: 0x39407e, accent: 0xf5a623, eye: 0xe08a1e },
+    scale: 1.6,
+  },
+  marsupiter: {
+    id: 'marsupiter', dexNumber: 331, name: 'Marsupiter', type: 'electric',
+    title: 'Storm King',
+    description: 'It wears a ring, like the really big planets do. On its hip a storm has been turning for three hundred years, and it is called Gisela.',
+    baseStats: { hp: 106, atk: 124, def: 96, spd: 126 }, catchRate: 0.02, baseXpYield: 274,
+    learnset: [{ level: 1, moveId: 'thunder-shock' }, { level: 16, moveId: 'thunderbolt' }, { level: 22, moveId: 'two-storms-in-gloves' }, { level: 36, moveId: 'comes-right-back' }, { level: 44, moveId: 'the-big-red-spot' }],
+    palette: { primary: 0xe9c69a, secondary: 0xb8583a, accent: 0xf5a623, eye: 0xe08a1e },
+    scale: 1.7,
+  },
 };
 
 export const CREATURE_LIST: CreatureSpecies[] = Object.values(CREATURES).sort(
   (a, b) => a.dexNumber - b.dexNumber
 );
 
-export const STARTER_IDS = ['sproutling', 'emberkit', 'aquashell'] as const;
+/** The four on Dr. Maren's table. */
+export const STARTER_IDS = ['panglet', 'coalf', 'hippuddle', 'jerbolt'] as const;
+/** The three that were on it before them. Older saves started with one of these. */
+export const FIRST_STARTER_IDS = ['sproutling', 'emberkit', 'aquashell'] as const;
 
 export function getSpecies(speciesId: string): CreatureSpecies {
   return CREATURES[speciesId] ?? CREATURES.emberkit;
@@ -3142,22 +3342,32 @@ export function getFormAtLevel(speciesId: string, level: number): string {
   return sp.id;
 }
 
-const RARE = new Set(STARTER_IDS.flatMap((id) => getEvolutionFamily(id).map((sp) => sp.id)));
+const familyIds = (firsts: readonly string[]) => new Set(firsts.flatMap((id) => getEvolutionFamily(id).map((sp) => sp.id)));
+const PARTNER = familyIds(STARTER_IDS);
+const RARE = familyIds([...STARTER_IDS, ...FIRST_STARTER_IDS]);
 
-/** The three families of Dr. Maren's table, cubs and grown ones. In the wild they live only in the First Tree. */
+/** The families of Dr. Maren's table, the four of today and the three before them. In the wild they live only in the First Tree. */
 export function isRareFamily(speciesId: string): boolean {
   return RARE.has(speciesId);
 }
 
+/** The four families on the table today: hardly ever seen in the wild, and very hard to bond with there. */
+export function isPartnerFamily(speciesId: string): boolean {
+  return PARTNER.has(speciesId);
+}
+
+/** Who has the edge over whom; the last three for saves that began with the first three partners. */
+const COUNTER: Record<string, string> = {
+  panglet: 'coalf',
+  coalf: 'hippuddle',
+  hippuddle: 'jerbolt',
+  jerbolt: 'panglet',
+  sproutling: 'emberkit',
+  emberkit: 'aquashell',
+  aquashell: 'sproutling',
+};
+
 /** Classic Rival counter-pick: Rival picks the type strong against player's starter */
 export function getRivalStarterId(playerStarterId: string): string {
-  switch (playerStarterId) {
-    case 'sproutling':
-      return 'emberkit';
-    case 'emberkit':
-      return 'aquashell';
-    case 'aquashell':
-    default:
-      return 'sproutling';
-  }
+  return COUNTER[playerStarterId] ?? 'sproutling';
 }

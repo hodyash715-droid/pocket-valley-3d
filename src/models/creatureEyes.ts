@@ -115,11 +115,13 @@ const IRIS: Record<string, readonly [Rgb, Rgb]> = {
 
 const SLIT = ['dragon', 'solarw', 'sunsov', 'fish', 'tidal', 'abyss', 'demon', 'cinder', 'infern', 'volcan', 'hywirl', 'shard', 'prism', 'diamon', 'squidle', 'nimbray', 'zeph', 'aether'];
 const BAR = ['frog', 'tadbit', 'venoleap', 'toxileap', 'miasmaw', 'alpaking', 'volt'];
+/** Lightning with a warm look: amber eyes. */
+const AMBER = ['jerbolt', 'wattaby', 'voltaroo', 'boomeroo', 'marsupiter'];
 
 export function creatureSkin(asset: string, type: string, fold: number): CreatureSkin {
   const a = CREATURE_ANATOMY[asset] ?? {};
-  const [rim, inner] = IRIS[type] ?? IRIS.normal;
   const has = (list: string[]): boolean => list.some((k) => asset.includes(k));
+  const [rim, inner] = has(AMBER) ? IRIS.wind : IRIS[type] ?? IRIS.normal;
   return {
     unit: 1,
     fold,
@@ -127,7 +129,7 @@ export function creatureSkin(asset: string, type: string, fold: number): Creatur
     metal: !!a.metal,
     coated: !!(a.fur || a.down),
     eyeLive: new Float32Array([OPEN, LOWER, 0, 0]),
-    eyeLook: new Float32Array([0.12, 0.4, has(SLIT) ? 1 : has(BAR) && !asset.includes('evo-voltemp') ? 2 : 0, 0]),
+    eyeLook: new Float32Array([0.12, 0.4, has(SLIT) ? 1 : has(BAR) && !asset.includes('evo-voltemp') && !has(AMBER) ? 2 : 0, 0]),
     iris: new THREE.Color(...rim),
     irisInner: new THREE.Color(...inner),
     lid: new THREE.Color(a.lid ?? 0x808080),

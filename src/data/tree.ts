@@ -4,11 +4,12 @@ import type { GrassPatchDefinition, NpcDefinition, Rect2D, SignDefinition, ZoneB
  * The First Tree: one tree as big as a mountain, reached through a little round door in a stump beside Dr. Maren's
  * table in Willowbrook, once the Fossil Crest is held. Somebody buried an acorn here and forgot about it; that was the
  * beginning of everything. Squirrels live at its foot and are still looking for the rest of what they buried.
- * The three families that Dr. Maren keeps on her table come from here, and in the wild they live nowhere else:
+ * The rare families come from here, and in the wild they live nowhere else. The three that used to be on Dr. Maren's table:
  * the sharks in Rootwater, the lake between the roots to the east; the cacti in the Warm Hollow, a cave of bark full of
  * sand to the west; the dragons in the Golden Crown, on boughs as broad as streets. South to north on the ground:
  * Acornwick, the village; the Foot of the Tree, with the way up the Winding Stair. The crown lies further north on the
  * map (it is up there, but the game's rules see flat ground): four boughs that meet in the Fork, and the Topmost Nest.
+ * The four that are on the table now live here too, one in each part, and hardly anybody ever sees one.
  * It lies at z < -4250, south of Yesterdale, away from everything else.
  * Plain data: everything that has to know the shape of the tree reads it from here.
  */
@@ -202,7 +203,7 @@ export const TREE_ZONES: ZoneBounds[] = [
 ];
 
 /*
- * The three rare families: cubs mostly, now and then a grown one. About one meeting in eight, and only in their own
+ * The first three rare families: cubs mostly, now and then a grown one. About one meeting in eight, and only in their own
  * part of the tree. The rest of the tall grass belongs to families one knows from elsewhere, big ones by now.
  */
 const shy = (cub: string, young: string, grown: string, k = 1) => [
@@ -213,6 +214,15 @@ const shy = (cub: string, young: string, grown: string, k = 1) => [
 const SHARKS = shy('aquashell', 'tidaltort', 'leviajaw');
 const CACTI = shy('sproutling', 'floradon', 'saguardian');
 const DRAGONS = shy('emberkit', 'pyrodrake', 'solardrake');
+/*
+ * The four of Dr. Maren's table, far rarer still: about one meeting in thirty, and never the family of the player's
+ * own first partner (systems/fieldGuide.ts). The leaf pangolins at the foot of the tree, the forge oxen in the Warm
+ * Hollow, the river hippos in Rootwater, the thunder kangaroos in the Golden Crown.
+ */
+const PANGOLINS = shy('panglet', 'pangleaf', 'artigolin', 0.25);
+const OXEN = shy('coalf', 'kilnox', 'forgehorn', 0.25);
+const HIPPOS = shy('hippuddle', 'pondamus', 'rivermaw', 0.25);
+const KANGAROOS = shy('jerbolt', 'wattaby', 'voltaroo', 0.25);
 
 export const TREE_PATCHES: GrassPatchDefinition[] = [
   {
@@ -222,6 +232,7 @@ export const TREE_PATCHES: GrassPatchDefinition[] = [
       { speciesId: 'russetail', minLevel: 36, maxLevel: 37, weight: 28 },
       { speciesId: 'branchorn', minLevel: 36, maxLevel: 37, weight: 20 },
       { speciesId: 'skullwarden', minLevel: 39, maxLevel: 40, weight: 8 },
+      ...PANGOLINS,
     ],
   },
   {
@@ -231,6 +242,7 @@ export const TREE_PATCHES: GrassPatchDefinition[] = [
       { speciesId: 'plashypus', minLevel: 36, maxLevel: 37, weight: 30 },
       { speciesId: 'reefgard', minLevel: 36, maxLevel: 37, weight: 18 },
       ...SHARKS,
+      ...HIPPOS,
     ],
   },
   {
@@ -240,6 +252,7 @@ export const TREE_PATCHES: GrassPatchDefinition[] = [
       { speciesId: 'prestiguin', minLevel: 36, maxLevel: 37, weight: 28 },
       { speciesId: 'fathompus', minLevel: 40, maxLevel: 41, weight: 14 },
       ...SHARKS,
+      ...HIPPOS,
     ],
   },
   {
@@ -249,6 +262,7 @@ export const TREE_PATCHES: GrassPatchDefinition[] = [
       { speciesId: 'atollarch', minLevel: 40, maxLevel: 41, weight: 24 },
       { speciesId: 'marshking', minLevel: 40, maxLevel: 41, weight: 24 },
       ...SHARKS,
+      ...HIPPOS,
     ],
   },
   {
@@ -258,6 +272,7 @@ export const TREE_PATCHES: GrassPatchDefinition[] = [
       { speciesId: 'whorlbloom', minLevel: 34, maxLevel: 35, weight: 28 },
       { speciesId: 'canyodon', minLevel: 34, maxLevel: 35, weight: 20 },
       ...CACTI,
+      ...OXEN,
     ],
   },
   {
@@ -267,6 +282,7 @@ export const TREE_PATCHES: GrassPatchDefinition[] = [
       { speciesId: 'venoleap', minLevel: 34, maxLevel: 35, weight: 26 },
       { speciesId: 'gardenwhorl', minLevel: 39, maxLevel: 40, weight: 16 },
       ...CACTI,
+      ...OXEN,
     ],
   },
   {
@@ -276,6 +292,7 @@ export const TREE_PATCHES: GrassPatchDefinition[] = [
       { speciesId: 'mesaurus', minLevel: 39, maxLevel: 40, weight: 24 },
       { speciesId: 'mirathane', minLevel: 39, maxLevel: 40, weight: 24 },
       ...CACTI,
+      ...OXEN,
     ],
   },
   {
@@ -285,6 +302,7 @@ export const TREE_PATCHES: GrassPatchDefinition[] = [
       { speciesId: 'nimbusk', minLevel: 36, maxLevel: 37, weight: 28 },
       { speciesId: 'gryphant', minLevel: 36, maxLevel: 37, weight: 20 },
       ...DRAGONS,
+      ...KANGAROOS,
     ],
   },
   {
@@ -294,6 +312,7 @@ export const TREE_PATCHES: GrassPatchDefinition[] = [
       { speciesId: 'canopard', minLevel: 36, maxLevel: 37, weight: 24 },
       { speciesId: 'heraldryx', minLevel: 40, maxLevel: 41, weight: 16 },
       ...DRAGONS,
+      ...KANGAROOS,
     ],
   },
   {
@@ -303,6 +322,7 @@ export const TREE_PATCHES: GrassPatchDefinition[] = [
       { speciesId: 'zephard', minLevel: 40, maxLevel: 41, weight: 24 },
       { speciesId: 'stormtusk', minLevel: 40, maxLevel: 41, weight: 24 },
       ...DRAGONS,
+      ...KANGAROOS,
     ],
   },
 ];
@@ -338,7 +358,7 @@ export const TREE_NPCS: NpcDefinition[] = [
     shirtColor: 0x6a4a7a, hatColor: 0xe8dcc8, hairColor: 0xb8b0a8,
     dialogueBefore: [
       'You want to know who planted the tree? Nobody did! Somebody buried an acorn for the winter and forgot where. And when they came back to look for it, there was a tree in the way.',
-      'That was the first one. All the others came out of it: the forests, the meadows, and the three little ones on the table of that nice doctor in Willowbrook. Sharks from the roots, cacti from the hollow, dragons from the crown. Nowhere else in the world do they run about free.',
+      'That was the first one. All the others came out of it: the forests, the meadows, and the little ones on the table of that nice doctor in Willowbrook. Sharks from the roots, cacti from the hollow, dragons from the crown. And four more, so shy that I have seen each of them only once. Nowhere else in the world do they run about free.',
       'So if you ever forget something, child, do not be cross with yourself. Come back in a thousand years and have a look at what has become of it.',
     ],
   },
@@ -484,7 +504,7 @@ export const TREE_NPCS: NpcDefinition[] = [
     shirtColor: 0xb8762a, hatColor: 0xe8c04a, hairColor: 0xb8562a,
     dialogueBefore: [
       'You have come all the way round. In at the beginning, through the whole world, and out again right beside the table where you chose your first partner. It is a very long way for ten steps.',
-      'I am Maple. It was my grandmother who forgot the acorn. My great-great-grandmother. With about forty more greats. We look after what became of it. Three kings live in this tree, and the doctor in Willowbrook looks after their little ones who want to see the world.',
+      'I am Maple. It was my grandmother who forgot the acorn. My great-great-grandmother. With about forty more greats. We look after what became of it. Three kings live in this tree, and four little ones who let nobody come near them. The doctor in Willowbrook looks after those who want to see the world.',
       'One of them went with you. I would like to see what became of that. Show me!',
     ],
     dialogueAfter: [

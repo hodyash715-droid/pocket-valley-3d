@@ -239,7 +239,7 @@ def build(kind, path):
     arm.animation_data_create()
     rest = {b.name: b.matrix_local.to_3x3() for b in ad.bones}
     for pb in arm.pose.bones: pb.rotation_mode = 'QUATERNION'
-    for name, (fn, secs) in clips(kind).items():
+    for name, (fn, secs) in (K['clips']() if 'clips' in K else clips(kind)).items():
         act = bpy.data.actions.new(name); act.use_fake_user = True; arm.animation_data.action = act
         n = max(2, round(secs * FPS))
         last = {}
@@ -252,7 +252,7 @@ def build(kind, path):
                 b = (R.transposed() @ q.to_matrix() @ R).to_quaternion()
                 if pb.name in last and last[pb.name].dot(b) < 0: b.negate()
                 last[pb.name] = b.copy()
-                x, fwd, up = p.loc.get(pb.name, (0, 0, 0)); pb.location = R.transposed() @ V((x, -fwd, up)); pb.rotation_quaternion = b
+                x, fwd, up = (v * K.get('size', 1) for v in p.loc.get(pb.name, (0, 0, 0))); pb.location = R.transposed() @ V((x, -fwd, up)); pb.rotation_quaternion = b
                 pb.keyframe_insert('rotation_quaternion', frame=i); pb.keyframe_insert('location', frame=i)
         act.use_frame_range = True; act.frame_start, act.frame_end = 0, n
     arm.animation_data.action = bpy.data.actions['Idle']; sc.frame_set(0)

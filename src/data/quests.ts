@@ -861,8 +861,8 @@ export const QUESTS: readonly QuestDefinition[] = [
     requires: { quest: 'cashew-flag-number-twelve' },
     goal: { kind: 'caught-species', speciesIds: ['aquashell', 'sproutling', 'emberkit'] },
     intro: [
-      "Every spring, one little shark, one little cactus and one little dragon go out through the door. The shark comes in the morning, the cactus at noon, when it is nice and warm, and the dragon always oversleeps. They only meet on the table of the doctor. And then each of them goes off with somebody else.",
-      'In all my years I have never seen the three of them together. I would so like to spread out a blanket. A Finlet, a Prickpod and a Cindrake, at home, for one afternoon. One of them you have known from the very beginning. It counts, even if it no longer fits on the blanket.',
+      "Every spring, one little shark, one little cactus and one little dragon go out through the door. The shark comes in the morning, the cactus at noon, when it is nice and warm, and the dragon always oversleeps. They only meet at the door. And then each of them goes off with somebody else.",
+      'In all my years I have never seen the three of them together. I would so like to spread out a blanket. A Finlet, a Prickpod and a Cindrake, at home, for one afternoon. It counts, even if one of them no longer fits on the blanket.',
     ],
     reminder: 'The Finlet from Rootwater, the Prickpod from the Warm Hollow and the Cindrake from the Golden Crown. They are shy. But there is tall grass, and there is cake.',
     done: ['Just look at them. The shark is laughing. The cactus has lent it its hat. And the dragon has fallen over its own wings, right into the cake. A thousand years, and it took somebody who walks all the way round the world to fit them on one blanket.', 'Do you know what I am going to do with this day? I shall bury it. Very deep, somewhere. And forget where. And in a thousand years, child, somebody will stand in front of it and look up.'],

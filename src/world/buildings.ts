@@ -17,6 +17,8 @@ export interface BuildingsHandle {
   dispose(): void;
 }
 
+const SAME_ELEMENT: Record<string, string> = { sproutling: 'panglet', emberkit: 'coalf', aquashell: 'hippuddle' };
+
 interface StarterOrbEntry {
   speciesId: string;
   orbWrapper: THREE.Group;
@@ -299,11 +301,12 @@ export function buildAllBuildings(
     if (town) town.craft(b.x + tableLocalX, baseY + 0.18, b.z + tableLocalZ, 0, (t) => table(t, 5.05, 1.34, 0.93));
     else g.add(tableGroup);
 
-    // --- 3 Glowing HDR Starter Pedestals & 3D Bond Seeds ---
+    // --- 4 Glowing HDR Starter Pedestals & 3D Bond Seeds ---
     const starterGlowColors: Record<string, number> = {
-      sproutling: 0x42e877,
-      emberkit: 0xff7830,
-      aquashell: 0x3bb8ff,
+      panglet: 0x42e877,
+      coalf: 0xff7830,
+      hippuddle: 0x3bb8ff,
+      jerbolt: 0xffd93b,
     };
 
     for (const ped of WORLD_LAYOUT.starterOrbs) {
@@ -673,7 +676,8 @@ export function buildAllBuildings(
         return;
       }
       for (const entry of starterEntries) {
-        if (entry.speciesId === speciesId) {
+        // (an older save began with a seed that is no longer on the table: the one of the same element is gone then)
+        if (entry.speciesId === speciesId || entry.speciesId === SAME_ELEMENT[speciesId]) {
           entry.taken = true;
           entry.orbWrapper.visible = false;
           entry.haloMesh.visible = false;

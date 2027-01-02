@@ -14,7 +14,7 @@ export const TALKS: Record<string, readonly TalkTopic[]> = {
   "prof-cedar": [
     { ask: "What are you studying?", answer: "Why creatures choose us. A Bond Seed never catches anybody, you know. The creature decides. Every single time." },
     { ask: "Did you have a partner too?", answer: "A Curlbud, when I was nine. It ate my homework. Then it ate the teacher's hat. Best friend I ever had." },
-    { ask: "Where did you find the three on your table?", answer: "From a very good place. And that is all I am going to say. ...Tea?" },
+    { ask: "Where did you find the four on your table?", answer: "From a very good place. And that is all I am going to say. ...Tea?" },
   ],
   "rival-kai": [
     { ask: "Why do you want to win so much?", answer: "Because you are good! If my rival were bad at this, winning would be boring." },

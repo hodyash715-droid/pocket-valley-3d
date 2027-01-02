@@ -13,6 +13,7 @@ import { MARSH } from './skillCards/families/marsh';
 import { MEADOW } from './skillCards/families/meadow';
 import { PARK } from './skillCards/families/park';
 import { PASS } from './skillCards/families/pass';
+import { PARTNERS } from './skillCards/families/partners';
 import { STARTERS } from './skillCards/families/starters';
 import { VOLCANO } from './skillCards/families/volcano';
 
@@ -32,6 +33,7 @@ export * from './skillCards/kit';
 /** By the first form of the family. */
 export const SKILL_TREES: Record<string, SkillTree> = {
   ...STARTERS,
+  ...PARTNERS,
   ...MEADOW,
   ...LAKESIDE,
   ...FOREST,

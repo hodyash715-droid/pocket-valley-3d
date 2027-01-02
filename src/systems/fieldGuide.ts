@@ -10,7 +10,7 @@ import { BOOK_HOME, BOOK_OUT, isInLibrary } from '../data/library';
 import { isInCrown, isInTree, STAIR_DOWN, STAIR_UP, STUMP_HOME, STUMP_OUT } from '../data/tree';
 import { isInDale, SHELL_HOME, SHELL_OUT } from '../data/dale';
 import { desertOpen, frostveilOpen, islesOpen, jungleOpen, valeOpen, volcanoOpen, hollowOpen, castlesOpen, parkOpen, libraryOpen, daleOpen, treeOpen, isRematchJourney, journeyOf, journeyProgress, JOURNEY_TRAINER_IDS } from './journey';
-import { CREATURE_LIST, getEvolutionFamily, getFormAtLevel, getSpecies, isRareFamily } from '../data/creatures';
+import { CREATURE_LIST, getEvolutionFamily, getFormAtLevel, getSpecies, isPartnerFamily, isRareFamily } from '../data/creatures';
 import { CUP_ROUND_TITLES, cupOpponent, cupRound } from '../data/cup';
 import { getZoneById, WORLD_LAYOUT } from '../data/worldLayout';
 import type { GameState, GrassPatchDefinition, ZoneId } from '../types/game';
@@ -67,8 +67,10 @@ const NIGHT_VISITOR: Partial<Record<ZoneId, string>> = {
   'mistfen-marsh': 'wispflame',
 };
 
-export function encountersFor(patch: GrassPatchDefinition, sky?: WildSky) {
-  const base = patch.encounters;
+/** `own`: the player's first partner. Its family is never met in the wild when it is one of the four from the table. */
+export function encountersFor(patch: GrassPatchDefinition, sky?: WildSky, own?: string | null) {
+  const mine = own && isPartnerFamily(own) ? getEvolutionFamily(own)[0].id : null;
+  const base = mine ? patch.encounters.filter(e => getEvolutionFamily(e.speciesId)[0].id !== mine) : patch.encounters;
   if (!sky?.night && !sky?.wet) return base;
   const list = base.map(e => {
     let weight = e.weight;
@@ -98,6 +100,7 @@ export function habitat(id: string, badges: readonly string[] = []): string {
   const zones = WORLD_LAYOUT.grassPatches.filter(p => p.encounters.some(e => e.speciesId === id))
     .map(p => getZoneById(p.zone).name);
   if (isRareFamily(id)) {
+    if (isPartnerFamily(id) && treeOpen({ badges: [...badges] })) return `One of the four from Dr. Maren's table. In the wild hardly anybody has ever seen one: the First Tree, ${zones[0]}.`;
     return treeOpen({ badges: [...badges] })
       ? `One of the rare ones. In the wild it lives only in the First Tree: ${zones[0]}.`
       : 'One of the rare ones. Nobody knows where they come from. Dr. Maren only smiles.';
@@ -222,7 +225,7 @@ export function objective(state: GameState) {
     return { label: 'Valley Champion', place: 'Field Guide complete!', point: undefined };
   }
   const missing = CREATURE_LIST.filter(sp => !state.caughtSpecies.includes(sp.id));
-  const patch = WORLD_LAYOUT.grassPatches.find(p => (treeOpen(state) || !isInTree(p.z)) && encountersFor(p).some(e => missing.some(sp => sp.id === e.speciesId)));
+  const patch = WORLD_LAYOUT.grassPatches.find(p => (treeOpen(state) || !isInTree(p.z)) && encountersFor(p, undefined, state.starterSpeciesId).some(e => missing.some(sp => sp.id === e.speciesId)));
   return patch
     ? { label: 'Find new species', place: getZoneById(patch.zone).name, point: patch }
     : { label: 'Evolve partners', place: 'Check the Field Guide [X]', point: undefined };

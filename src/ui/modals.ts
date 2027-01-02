@@ -267,7 +267,7 @@ export function createModalsController(
     const stageBox = el('div', 'starter-stage-box');
     const canvas = el('canvas', 'starter-preview-canvas');
     const caption = el('div', 'starter-stage-caption', 'DRAG TO ROTATE 3D MODEL');
-    stageBox.append(canvas, caption, createRareMark()); // all three on this table are
+    stageBox.append(canvas, caption, createRareMark()); // all four on this table are
 
     const infoPane = el('div', 'starter-info-pane');
     starterInfoContainer = infoPane;

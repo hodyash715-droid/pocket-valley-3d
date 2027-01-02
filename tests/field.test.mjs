@@ -9,7 +9,7 @@ const {gameStore:store, createCreatureInstance:mon} = await load('state/gameStor
 const {createFieldBattle} = await load('battle/fieldBattle');
 const {createWildBattleContext:wild,createTrainerBattleContext:trainer} = await load('systems/encounters');
 const {WORLD_LAYOUT:map} = await load('data/worldLayout');
-const {CREATURE_LIST,STARTER_IDS,getEvolutionFamily:family,getFormAtLevel:formAt,isRareFamily:isRare} = await load('data/creatures');
+const {CREATURE_LIST,STARTER_IDS,getEvolutionFamily:family,getFormAtLevel:formAt,isRareFamily:isRare,isPartnerFamily:isPartner,FIRST_STARTER_IDS,getRivalStarterId:rivalOf} = await load('data/creatures');
 const {encountersFor,habitat} = await load('systems/fieldGuide');
 const {techniques} = await load('battle/fieldRules');
 const {treeOf} = await load('systems/skills');
@@ -164,11 +164,11 @@ test('learning a fifth move replaces the weakest one, never the newest',()=>{
 });
 
 test('every species is reachable and has four techniques',()=>{
-  for(const initial of STARTER_IDS){
+  for(const initial of [...STARTER_IDS,...FIRST_STARTER_IDS]){
     const ids=new Set([initial]);
     for(const patch of map.grassPatches){
       assert.deepEqual(encountersFor(patch),patch.encounters);
-      for(const e of encountersFor(patch))ids.add(e.speciesId);
+      for(const e of encountersFor(patch,undefined,initial))ids.add(e.speciesId);
     }
     for(const n of map.npcs)if(n.role==='legend')ids.add('nimbuluma');
     for(const sp of CREATURE_LIST)if(ids.has(sp.id)&&sp.evolvesTo)ids.add(sp.evolvesTo);
@@ -195,7 +195,7 @@ test('every catchable creature belongs to a family of five stages, each stage st
   }
   assert.equal(new Set(CREATURE_LIST.map(sp=>sp.dexNumber)).size,CREATURE_LIST.length);
   // the starter families already reach five stages
-  for(const id of STARTER_IDS)assert.equal(family(id).length,5,id);
+  for(const id of [...STARTER_IDS,...FIRST_STARTER_IDS])assert.equal(family(id).length,5,id);
 });
 
 test('direct control: steering moves the selected partner, dodge dash bursts and refunds a wind-up',()=>{
@@ -593,44 +593,85 @@ test('Frostveil Isle: ferry only for champions on a rematch journey, every place
   assert.ok(st.badges.includes('Frost Crest'));
 });
 
-test('the three families of the first partners are the rare ones: in the wild only in the First Tree, about one meeting in eight, and a cub stays a cub',async()=>{
+test('the families of the first partners are the rare ones: in the wild only in the First Tree, the old three about one meeting in eight, the four of the table about one in thirty, and a cub stays a cub',async()=>{
   const d=await load('data/tree');
   const {rollWild}=await load('world/wildlife');
-  assert.equal(CREATURE_LIST.filter(sp=>isRare(sp.id)).length,15);
-  for(const id of STARTER_IDS)for(const sp of family(id))assert.ok(isRare(sp.id),sp.id);
+  assert.equal(CREATURE_LIST.filter(sp=>isRare(sp.id)).length,35);
+  assert.equal(CREATURE_LIST.filter(sp=>isPartner(sp.id)).length,20);
+  for(const id of [...STARTER_IDS,...FIRST_STARTER_IDS])for(const sp of family(id)){assert.ok(isRare(sp.id),sp.id);assert.equal(isPartner(sp.id),STARTER_IDS.includes(id));}
   assert.ok(!isRare('acornip')&&!isRare('nimbuluma'));
   // each family has its own part of the tree, and nobody meets one anywhere else, whatever the sky does
-  const home={rootwater:'aquashell','warm-hollow':'sproutling','golden-crown':'emberkit'};
-  const met=new Set();
+  const home={rootwater:['aquashell','hippuddle'],'warm-hollow':['sproutling','coalf'],'golden-crown':['emberkit','jerbolt'],'tree-foot':['panglet']};
+  const met=new Set(),first=id=>family(id)[0].id,sum=l=>l.reduce((a,e)=>a+e.weight,0);
   for(const patch of map.grassPatches)for(const sky of [undefined,{night:true},{wet:true},{night:true,wet:true}]){
     const list=encountersFor(patch,sky),rare=list.filter(e=>isRare(e.speciesId));
     if(!home[patch.zone]){assert.deepEqual(rare,[],patch.id);continue;}
-    const all=list.reduce((sum,e)=>sum+e.weight,0),share=rare.reduce((sum,e)=>sum+e.weight,0)/all;
-    assert.ok(share>=.1&&share<=.14,patch.id+' '+share.toFixed(3));
-    met.add(patch.zone);
+    const all=sum(list),old=sum(rare.filter(e=>!isPartner(e.speciesId)))/all,share=sum(rare.filter(e=>isPartner(e.speciesId)))/all;
+    if(patch.zone!=='tree-foot')assert.ok(old>=.1&&old<=.14,patch.id+' '+old.toFixed(3));
+    assert.ok(share>=.02&&share<=.04,patch.id+' '+share.toFixed(3));
     for(const e of rare){
-      assert.equal(family(e.speciesId)[0].id,home[patch.zone],patch.id);
-      for(const level of [e.minLevel,e.maxLevel])assert.equal(formAt(home[patch.zone],level),e.speciesId,patch.id+' '+level);
+      met.add(first(e.speciesId));assert.ok(home[patch.zone].includes(first(e.speciesId)),patch.id);
+      for(const level of [e.minLevel,e.maxLevel])assert.equal(formAt(first(e.speciesId),level),e.speciesId,patch.id+' '+level);
     }
+    // nobody meets the family of their own first partner; the other three are all there
+    for(const own of STARTER_IDS){
+      const seen=new Set(encountersFor(patch,sky,own).map(e=>first(e.speciesId)));
+      assert.ok(!seen.has(own),patch.id);
+      for(const id of home[patch.zone])if(id!==own)assert.ok(seen.has(id));
+    }
+    assert.deepEqual(encountersFor(patch,sky,'emberkit'),list); // an older save meets all four
   }
-  assert.deepEqual([...met].sort(),Object.keys(home).sort());
+  assert.deepEqual([...met].sort(),Object.values(home).flat().sort());
   // the later journeys make the grass stronger, but no cub of level fifty comes out of it
   const st=reset();
   for(const journey of [1,2,5]){
     st.journey=journey;
-    for(const patch of d.TREE_PATCHES)for(let r=.005;r<1;r+=.01){
+    for(const patch of d.TREE_PATCHES)for(let r=.0025;r<1;r+=.005){
       Math.random=()=>r;
       const {speciesId,level}=rollWild(patch);
       if(isRare(speciesId))assert.equal(formAt(speciesId,level),speciesId,speciesId+' '+level);
-      if(STARTER_IDS.includes(speciesId))assert.ok(level<10);
+      if([...STARTER_IDS,...FIRST_STARTER_IDS].includes(speciesId))assert.ok(level<10);
     }
   }
   // the field guide keeps the secret until the little door is open
-  for(const id of STARTER_IDS){
+  for(const id of [...STARTER_IDS,...FIRST_STARTER_IDS]){
     assert.match(habitat(id,['Stone Crest']),/Nobody knows where they come from/);
-    assert.match(habitat(id,['Fossil Crest']),/only in the First Tree/);
+    assert.match(habitat(id,['Fossil Crest']),/the First Tree/);
   }
   assert.match(habitat('aquashell',['Fossil Crest']),/Rootwater/);
+  assert.match(habitat('coalf',['Fossil Crest']),/hardly anybody.*Warm Hollow/);
+});
+
+test("four partners on Dr. Maren's table: each in reach, Kai takes the one with the edge, nobody else has one, and they hardly ever stay in a Bond Seed",async()=>{
+  const {getTypeEffectiveness:times}=await load('data/typesChart');
+  const {calculateCatchChecks}=await load('systems/battleMath');
+  const {ITEMS}=await load('data/items');
+  const {rematchParty,isRematchTrainer}=await load('systems/journey');
+  assert.deepEqual(map.starterOrbs.map(o=>o.speciesId),[...STARTER_IDS]);
+  assert.equal(new Set(STARTER_IDS.map(id=>family(id)[0].type)).size,4);
+  for(const ids of [STARTER_IDS,FIRST_STARTER_IDS]){
+    assert.deepEqual(ids.map(rivalOf).sort(),[...ids].sort());
+    const type=id=>family(id)[0].type;
+    for(const id of ids)assert.ok(times(type(rivalOf(id)),type(id))>=2*times(type(id),type(rivalOf(id))),id);
+  }
+  for(const id of STARTER_IDS){
+    Math.random=()=>.65;store.resetNewGame();store.chooseStarter(id);
+    assert.equal(store.getState().party[0].speciesId,id);
+    const kai=trainer(map.npcs.find(n=>n.id==='rival-kai'));
+    assert.equal(kai.enemyParty[0].speciesId,rivalOf(id));
+    const st=store.getState();st.journey=3;st.party[0].level=45;
+    for(const n of map.npcs.filter(n=>n.party?.length&&isRematchTrainer(n)))for(const m of rematchParty(n,st))
+      if(isPartner(m.speciesId))assert.equal(family(m.speciesId)[0].id,rivalOf(id),n.id);
+  }
+  // down to its last point, with the best Bond Seed: a handful in a hundred; an ordinary creature nearly always
+  const odds=(id,hp,item)=>{const m=mon(id,9);m.currentHp=Math.max(1,Math.round(m.maxHp*hp));let n=0,x=1;Math.random=()=>(x=x*16807%2147483647)/2147483647;for(let i=0;i<4000;i++)if(calculateCatchChecks(m,item).caught)n++;return n/4000;};
+  const best=Object.values(ITEMS).filter(i=>i.catchMultiplier).sort((a,b)=>b.catchMultiplier-a.catchMultiplier)[0];
+  for(const id of STARTER_IDS){
+    assert.ok(odds(id,0,best)>.08&&odds(id,0,best)<.16,id+' '+odds(id,0,best));
+    assert.ok(odds(id,1,best)<.07,id+' '+odds(id,1,best));
+    assert.ok(odds(id,0,best)<odds('emberkit',0,best)/4);
+  }
+  reset();
 });
 
 test('The First Tree: Burr opens the little door after the Fossil Crest, the foot and the crown can be walked to the last corner, nobody walks through trunk, roots or houses, Ida is met three times in order, Maple gives the sixteenth crest',async()=>{

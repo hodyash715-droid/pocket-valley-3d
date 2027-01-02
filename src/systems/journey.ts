@@ -4,7 +4,7 @@
  * again with new creatures, grown to match the player's own team, and the tall
  * grass holds stronger wild creatures. Crests, creatures, coins and quests are kept.
  */
-import { CREATURE_LIST, getEvolutionFamily, getFormAtLevel, getRivalStarterId, getSpecies } from '../data/creatures';
+import { CREATURE_LIST, getEvolutionFamily, getFormAtLevel, getRivalStarterId, getSpecies, isPartnerFamily } from '../data/creatures';
 import { isCupOpponent } from '../data/cup';
 import { WORLD_LAYOUT } from '../data/worldLayout';
 import type { GameState, NpcDefinition } from '../types/game';
@@ -159,8 +159,9 @@ function seeded(seed: number) {
   };
 }
 
+// (the four of Dr. Maren's table belong to the player and to Kai: nobody else has one)
 const FAMILY_BASES = CREATURE_LIST.filter(
-  (sp) => sp.id !== 'nimbuluma' && !CREATURE_LIST.some((other) => other.evolvesTo === sp.id)
+  (sp) => sp.id !== 'nimbuluma' && !isPartnerFamily(sp.id) && !CREATURE_LIST.some((other) => other.evolvesTo === sp.id)
 );
 
 /** A family of the given type, other than the ones in `avoid`, picked with the seeded roll. */

@@ -17,7 +17,7 @@ export function fitFieldModel(model: CreatureModelHandle) {
 }
 
 export function rollWild(patch: GrassPatchDefinition, sky?: WildSky) {
-  const choices = encountersFor(patch, sky);
+  const choices = encountersFor(patch, sky, gameStore.getState().starterSpeciesId);
   let roll = Math.random() * choices.reduce((sum, e) => sum + e.weight, 0);
   const entry = choices.find(e => (roll -= e.weight) < 0) ?? choices[0];
   const level = entry.minLevel + Math.floor(Math.random() * (entry.maxLevel - entry.minLevel + 1));
@@ -149,7 +149,7 @@ export function createWildlife(scene: THREE.Scene, models: ModelsAndVfxContract,
         // computers: fetch the detailed models of what lives here while the player is still walking up
         if (!h.animal && distance < 64 && (h.warm -= dt) <= 0) {
           h.warm = 4;
-          models.warmCreatureDetail(encountersFor(p, sky).map(e => e.speciesId));
+          models.warmCreatureDetail(encountersFor(p, sky, st.starterSpeciesId).map(e => e.speciesId));
         }
         if (!h.animal && distance < 32 && !h.wait) {
           const x = p.x + (Math.random() - 0.5) * p.w * 0.78;

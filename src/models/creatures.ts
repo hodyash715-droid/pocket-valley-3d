@@ -401,6 +401,27 @@ const LOOKS: Record<string, CreatureLook> = {
   stegosaucer: { asset: 'mon-evo-stegosaucer', rig: 'big', clips: 'clips-big-quaddino', counts: [0.86, 0.62], weapon: true },
   delftadon: { asset: 'mon-evo-delftadon', rig: 'big', clips: 'clips-big-quaddino', counts: [0.86, 0.62], weapon: true },
   porcelarch: { asset: 'mon-evo-porcelarch', rig: 'big', clips: 'clips-big-quaddino', counts: [0.86, 0.62], weapon: true },
+  // the four on Dr. Maren's table: leaf pangolin, forge ox, river hippo, thunder kangaroo
+  panglet: { asset: 'mon-evo-panglet', rig: 'big', clips: 'clips-big-pup', counts: [1, 0.72], weapon: true },
+  pangleaf: { asset: 'mon-evo-pangleaf', rig: 'big', clips: 'clips-big-pango', counts: [0.94, 0.62], weapon: true },
+  artigolin: { asset: 'mon-evo-artigolin', rig: 'big', clips: 'clips-big-pango', counts: [0.94, 0.62], weapon: true },
+  thistlord: { asset: 'mon-evo-thistlord', rig: 'big', clips: 'clips-big-pango', counts: [0.94, 0.62], weapon: true },
+  cynarch: { asset: 'mon-evo-cynarch', rig: 'big', clips: 'clips-big-pango', counts: [0.94, 0.62], weapon: true },
+  coalf: { asset: 'mon-evo-coalf', rig: 'big', clips: 'clips-big-calf', counts: [1, 0.72] },
+  kilnox: { asset: 'mon-evo-kilnox', rig: 'big', clips: 'clips-big-quaddino', counts: [0.94, 0.62] },
+  forgehorn: { asset: 'mon-evo-forgehorn', rig: 'big', clips: 'clips-big-quaddino', counts: [0.94, 0.62] },
+  anvilhorn: { asset: 'mon-evo-anvilhorn', rig: 'big', clips: 'clips-big-quaddino', counts: [0.94, 0.62] },
+  hearthrone: { asset: 'mon-evo-hearthrone', rig: 'big', clips: 'clips-big-quaddino', counts: [0.94, 0.62] },
+  hippuddle: { asset: 'mon-evo-hippuddle', rig: 'big', clips: 'clips-big-calf', counts: [1, 0.72] },
+  pondamus: { asset: 'mon-evo-pondamus', rig: 'big', clips: 'clips-big-quaddino', counts: [0.94, 0.62] },
+  rivermaw: { asset: 'mon-evo-rivermaw', rig: 'big', clips: 'clips-big-quaddino', counts: [0.94, 0.62] },
+  torrentusk: { asset: 'mon-evo-torrentusk', rig: 'big', clips: 'clips-big-quaddino', counts: [0.94, 0.62] },
+  cataramus: { asset: 'mon-evo-cataramus', rig: 'big', clips: 'clips-big-quaddino', counts: [0.94, 0.62] },
+  jerbolt: { asset: 'mon-evo-jerbolt', rig: 'big', clips: 'clips-big-joey', counts: [0.84, 0.62] },
+  wattaby: { asset: 'mon-evo-wattaby', rig: 'big', clips: 'clips-big-roo', counts: [0.88, 0.6] },
+  voltaroo: { asset: 'mon-evo-voltaroo', rig: 'big', clips: 'clips-big-roo', counts: [0.88, 0.6] },
+  boomeroo: { asset: 'mon-evo-boomeroo', rig: 'big', clips: 'clips-big-roo', counts: [0.88, 0.6] },
+  marsupiter: { asset: 'mon-evo-marsupiter', rig: 'big', clips: 'clips-big-roo', counts: [0.88, 0.6] },
   // the dodos of Stillhere
   'dodo-digger': { asset: 'mon-evo-dodo-digger', rig: 'big', clips: 'mon-big-frog' },
   'dodo-healer': { asset: 'mon-evo-dodo-healer', rig: 'big', clips: 'mon-big-frog' },
@@ -493,7 +514,7 @@ function fitAsset(look: CreatureLook, speciesScale: number): AssetFit {
 const HIDE_FOLD: Record<LivingFamily, number> = { skin: 0.7, fur: 0.6, wet: 1, plant: 0.6, velvet: 0.5, stone: 1, crystal: 0.4, bone: 0.7, metal: 0.3 };
 
 /** Wet, but no toad: a snail is smooth, and so is an axolotl. */
-const SMOOTH = /olotl|volcaxol|ohmlet|coilusk|solenail|dynamollusk|galvanaut|sippling|cuppasaur|stegosaucer|delftadon|porcelarch/;
+const SMOOTH = /olotl|volcaxol|ohmlet|coilusk|solenail|dynamollusk|galvanaut|sippling|cuppasaur|stegosaucer|delftadon|porcelarch|hippuddle|pondamus|rivermaw|torrentusk|cataramus/;
 
 /** Models with a tail, cape or scarf that is modelled but has no bones: it swings in the shader. */
 const TRAILING = /tidal|abyss|cinder|volcan|infern|tempest|maelstr|squall|umbra|eclips|duskr|garden|eden|whorlbloom|toxi|miasma|veno|tadbit|marshking|deluge|mire|nimbray|aether|zephyrion|cyclonis|strato(?!rex)|dunek|dunef|mira|scutl|gritj|canyod|mesaur|stratarex|driftb|sprayb|tradew|typhoon|medus|aurorei|glidgit|sailynx|canopard|zephard|monsoonyx|swivlet|huelisk|chromaleon|spectrazor|kaleidrax|clockoo|pendulark|olotl|volcaxol|squirrel-/;

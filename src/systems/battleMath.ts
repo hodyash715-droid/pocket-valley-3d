@@ -1,4 +1,4 @@
-import { getSpecies } from '../data/creatures';
+import { getSpecies, isPartnerFamily } from '../data/creatures';
 import { getMove } from '../data/moves';
 import { getTypeEffectiveness } from '../data/typesChart';
 import { elementsOf } from './skills';
@@ -232,7 +232,7 @@ export function calculateCatchChecks(
 
   const hpFactor = (3 * maxHp - 2 * curHp) / (3 * maxHp); // 0.333 at full HP -> ~0.97 at 1 HP
   const catchProbability = Math.max(
-    0.08,
+    isPartnerFamily(species.id) ? 0.02 : 0.08, // the four from the table hardly ever stay in the seed
     Math.min(0.96, hpFactor * species.catchRate * orbMult * 1.45)
   );
 

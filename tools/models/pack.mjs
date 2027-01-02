@@ -14,7 +14,8 @@ const root = doc.getRoot();
 if (what === 'clips') {
   const [donorPath, clip, out] = rest;
   const USED = ['Idle', 'Walk', 'Bite_Front', 'Jump', 'Yes', 'HitRecieve', 'Death', 'Dance', 'Run', 'Punch', 'Wave', 'HitReact'];
-  const big = root.listAnimations().some((a) => a.getName() === 'Punch');
+  if (process.env.KEEP) USED.push('Cast', 'Weapon');
+  const big = !process.env.KEEP && root.listAnimations().some((a) => a.getName() === 'Punch');
   for (const a of root.listAnimations()) if (!USED.includes(a.getName()) || (big && ['Walk', 'Jump'].includes(a.getName()))) a.dispose();
   const nodes = new Map(root.listNodes().map((n) => [n.getName(), n]));
   if (clip !== '-') {
